@@ -168,12 +168,38 @@ glowMat.onBeforeCompile = s => {
       diffuseColor.rgb *= mix(mix(glass, tint, bulb), tint, uNight);`)
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= tint * (1. - (1. - bulb) * .3 * soft(vPane));')
 }
-/** Folds in the cloth, below the neck and only close by: they bend the light, not the shape. */
-const FOLDS = `{ vec3 r = vRest; float cloth = (1. - smoothstep(1.36, 1.42, r.y)) * smoothstep(.1, .16, r.y) * (1. - smoothstep(5., 14., vViewPosition.z));
-  if (cloth > 0.) { float a = atan(r.x, r.z), waist = exp(-pow((r.y - .92) * 5., 2.)), fold = .0035 * sin(a * 9. + sin(r.y * 8.) * 1.5) * (1. - .6 * smoothstep(.9, 1.2, r.y)) + .003 * waist * sin(r.y * 62. + a * 3.) + .0022 * sin(r.y * 31. + r.x * 40. + sin(a * 5.) * 2.);
-    vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec3 R1 = cross(py, normal), R2 = cross(normal, px); float det = dot(px, R1); vec3 g = sign(det) * (dFdx(fold) * R1 + dFdy(fold) * R2); normal = normalize(abs(det) * normal - cloth * g + 1e-9 * normal); } }`
+/** What makes cloth, skin and hair look different close by: small heights that bend the light, not the shape. `vKind.x` tells them apart, `vKind.y` counts the strands of hair (see Body.mat in character.ts). */
+const FOLDS = `{ vec3 r = vRest; float far = vViewPosition.z, tall = 0.;
+  if (vKind.x < .5) { float cloth = (1. - smoothstep(1.36, 1.42, r.y)) * smoothstep(.1, .16, r.y) * (1. - smoothstep(5., 14., far));
+    if (cloth > 0.) { float a = atan(r.x, r.z), waist = exp(-pow((r.y - .92) * 5., 2.)); tall = cloth * (.0035 * sin(a * 9. + sin(r.y * 8.) * 1.5) * (1. - .6 * smoothstep(.9, 1.2, r.y)) + .003 * waist * sin(r.y * 62. + a * 3.) + .0022 * sin(r.y * 31. + r.x * 40. + sin(a * 5.) * 2.)); } }
+  else if (vKind.x > 1.5 && vKind.x < 2.5) tall = .0011 * strands(vKind.y) * (1. - smoothstep(3., 9., far));
+  else if (vKind.x > 2.5 && vKind.x < 3.5) tall = .0022 * curls(r) * (1. - smoothstep(3., 9., far));
+  if (tall != 0.) { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), R1 = cross(py, normal), R2 = cross(normal, px); float det = dot(px, R1); vec3 g = sign(det) * (dFdx(tall) * R1 + dFdy(tall) * R2); normal = normalize(abs(det) * normal - g + 1e-9 * normal); } }`
+const FUZZ = `uniform float uNight, uFill; varying vec3 vRest; varying vec2 vKind;
+  float dice(float n) { return fract(sin(n * 91.7) * 437.58); }
+  float thread(float x) { float i = floor(x), t = x - i; t = t * t * (3. - 2. * t); return mix(dice(i), dice(i + 1.), t) * (1. - smoothstep(.5, 1.6, fwidth(x))); }
+  float strands(float s) { return .5 * thread(s * 260. + 400.) + .35 * thread(s * 700. + 900.) + .2 * thread(s * 1500. + 2000.); }
+  float curls(vec3 p) { return sin(p.x * 330. + sin(p.y * 210.) * 2.) * sin(p.y * 350. + sin(p.z * 190.) * 2.) * sin(p.z * 310. + sin(p.x * 230.) * 2.); }\n`
+const TONE = `#include <color_fragment>
+  if (vKind.x < .5) { vec2 q = vec2(atan(vRest.x, vRest.z) * .16, vRest.y) * 2400.; float near = 1. - smoothstep(.8, 2.4, max(fwidth(q.x), fwidth(q.y))); diffuseColor.rgb *= 1. - .1 * near * (.5 + .5 * sin(q.x) * sin(q.y)); }
+  else if (vKind.x > 1.5 && vKind.x < 2.5) diffuseColor.rgb *= .72 + .62 * strands(vKind.y);
+  else if (vKind.x > 2.5 && vKind.x < 3.5) diffuseColor.rgb *= .95 + .35 * curls(vRest);`
+// Skin lets a little red light through where the shadow begins; cloth catches light at its edge.
+const GLOW = `#include <lights_fragment_end>
+  #if NUM_DIR_LIGHTS > 0
+  if (vKind.x > .5 && vKind.x < 1.5) { float d = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(.085, .026, .012) * smoothstep(-.4, .02, d) * (1. - smoothstep(.05, .5, d)); }
+  #endif
+  if (vKind.x < .5) { float rim = 1. - max(0., dot(normal, normalize(vViewPosition))); reflectedLight.indirectDiffuse *= 1. + .35 * rim * rim * rim; }`
 /** People keep a soft warm light of their own after dark, as if the photographer brought a lamp. It costs no real light. */
-const lit = (k: number) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 }), uFill = { value: k }; m.onBeforeCompile = s => { s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;'); s.fragmentShader = 'uniform float uNight, uFill; varying vec3 vRest;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', FOLDS).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vec3(1., .85, .7) * uNight * uFill * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition))));') }; return m }
+const lit = (k: number) => {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 }), uFill = { value: k }
+  m.onBeforeCompile = s => {
+    s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.vertexShader = 'attribute vec2 kind; varying vec3 vRest; varying vec2 vKind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vKind = kind;')
+    s.fragmentShader = FUZZ + s.fragmentShader.replace('#include <color_fragment>', TONE).replace('#include <normal_fragment_maps>', FOLDS).replace('#include <lights_fragment_end>', GLOW)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vKind.x < .5 ? .92 : vKind.x < 1.5 ? .56 : vKind.x < 2.5 ? .5 : vKind.x < 3.5 ? .75 : .34;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vec3(1., .85, .7) * uNight * uFill * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition))));')
+  }; return m
+}
 export const personMat = lit(.16), chosenMat = lit(.36)
 export const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
 leafMat.onBeforeCompile = s => {

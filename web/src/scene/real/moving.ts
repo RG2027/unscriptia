@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Layout } from '../../net'
 import { glowMat, lacquerMat, Parts, seeded } from '../geo'
 import { below, COACH, inside, lines, LONG, PLAT, trackZ, trainsAt } from '../rails'
-import { car, crowdGeometry, crowdMaterial, rickshaw, scooter } from '../vehicles'
+import { cabFront, car, carriage, crowdGeometry, crowdMaterial, plate, rickshaw, rod, scooter, words } from '../vehicles'
 
 import { METRO, type Metro } from './station'
 import { along, nodes, signal, state, tiles, WALK, type Edge, type Node, type Post } from './tiles'
@@ -20,16 +20,11 @@ export class Fleet {
   tint(i: number, c: THREE.Color) { if (i >= 0) { this.m[0].setColorAt(i, c); if (this.m[0].instanceColor) this.m[0].instanceColor.needsUpdate = true } }
   dispose() { for (const o of this.m) { o.geometry.dispose(); o.dispose() } }
 }
-/** One coach of a twelve-coach local: white and purple, three wide doors on each side that never close. */
+/** One coach of a twelve-coach local: white and purple, three wide doors on each side that never close. The sizes fit the platforms and the people who ride. */
 function emu(end: 0 | 1 | -1, pan = false) {
-  const k = new Parts(60 + end), L = 20.4, W = '#ece9e1', V = '#5f3f86', D = '#25262c'; k.box(3.2, 2.75, L, W, [0, 2.35, 0], undefined, .12); k.slab(3.24, .75, L - .06, V, [0, 1.5, 0]); k.slab(3.24, .14, L - .06, '#e08a2c', [0, 1.95, 0]); k.box(3, .34, L - .2, '#a9aaa6', [0, 3.8, 0], undefined, .14); k.slab(2.8, .55, L - 1, D, [0, .72, 0]); for (const z of [-7.4, -2.4, 2.4, 7.4]) k.box(1.5, .2, 1.4, '#8f908c', [0, 4.02, z], undefined, .05)
-  for (const s of [-1, 1]) {
-    for (const z of [-6.9, 0, 6.9]) { k.slab(.06, 2.15, 1.5, '#2c2730', [s * 1.6, 2.08, z]); k.slab(.07, .34, 1.2, '#fff0cc', [s * 1.605, 2.95, z], undefined, 'glow'); k.cyl(.025, .025, 2.1, '#d3d0c6', [s * 1.62, 2.08, z], undefined, 5); for (const o of [-.45, .45]) if (k.rand() < .7) { const top = k.pick(['#c8432f', '#e8ae3c', '#2f7f94', '#f3e8d2', '#5f8f56', '#d9698a']); k.box(.24, .56, .38, top, [s * 1.5, 1.72, z + o], undefined, .09); k.box(.2, .5, .28, '#33343a', [s * 1.5, 1.22, z + o], undefined, .06); k.ball(.1, k.pick(['#8d5834', '#a2683f', '#b5794c']), [s * 1.52, 2.14, z + o], [.95, 1.2, .9], 'solid', 7); k.ball(.106, '#1d1716', [s * 1.5, 2.175, z + o], [.95, 1.05, .92], 'solid', 6) } }
-    for (const z of [-9.1, -4.6, -3.4, -2.2, 2.2, 3.4, 4.6, 9.1]) { k.slab(.05, .82, .98, '#ffe6b4', [s * 1.6, 2.62, z], undefined, 'glow'); for (const o of [-.25, .05, .35]) k.slab(.07, .82, .03, '#c9c6bd', [s * 1.605, 2.62, z + o]) }
-  }
-  for (const z of [-7.2, 7.2]) for (const o of [-1.2, 1.2]) for (const s of [-1, 1]) k.cyl(.45, .45, .14, '#3a3a3e', [s * .84, .62, z + o], [0, 0, Math.PI / 2], 10)
-  if (end) { const z = end * L / 2, f = (d: number) => z + end * d; k.slab(2.9, 1.15, .06, '#2c3a44', [0, 2.95, f(.02)]); k.slab(3.1, .7, .05, V, [0, 1.6, f(.02)]); k.slab(1.6, .3, .07, '#ffb648', [0, 3.72, f(.03)], undefined, 'glow'); for (const s of [-1, 1]) k.ball(.17, end > 0 ? '#fff0c8' : '#ff5a3c', [s * 1.1, 1.75, z], [1, 1, .5], 'glow', 8); k.slab(2.6, .3, .3, D, [0, .8, f(.1)]) }
-  if (pan) { for (const s of [-1, 1]) { k.slab(.05, .05, 1.3, '#5a5c60', [s * .45, 4.45, .2], [.62, 0, 0]); k.slab(.05, .05, 1.2, '#5a5c60', [s * .45, 5.08, .2], [-.6, 0, 0]) } k.slab(1.8, .05, .3, '#5a5c60', [0, 5.42, -.2]) } return k
+  const k = new Parts(pan ? 64 : 60 + end), o = { L: 20.4, X: 1.61, floor: .92, foot: .84, roof: 3.56, doors: [-6.9, 0, 6.9], dw: 1.5, dh: 3.08, wins: [-9.1, -4.6, -3.4, -2.2, 2.2, 3.4, 4.6, 9.1], ww: .98, wy: [2.2, 3.02] as [number, number], skin: '#ece9e1', band: '#5f3f86', by: [1.12, 1.88] as [number, number], trim: '#e08a2c', ty: [1.91, 2.02] as [number, number], bay: [-3.45, 3.45], full: pan ? .8 : .62 }
+  carriage(k, o, end); if (end) cabFront(k, o, end, 'LOCAL 12'); for (const z of [-7.4, -2.4, 2.4, 7.4]) k.box(1.5, .2, 1.4, '#8f908c', [0, 4.02, z], undefined, .05)
+  if (pan) { for (const s of [-1, 1]) { k.slab(.05, .05, 1.3, '#5a5c60', [s * .45, 4.45, .2], [.62, 0, 0]); k.slab(.05, .05, 1.2, '#5a5c60', [s * .45, 5.08, .2], [-.6, 0, 0]); for (const z of [-.6, 1]) k.cyl(.05, .07, .2, '#8a4a34', [s * .45, 4.18, z], undefined, 7) } k.slab(1.8, .05, .3, '#5a5c60', [0, 5.42, -.2]) } return k
 }
 export class Trains {
   fleets: Fleet[]; group = new THREE.Group()
@@ -65,9 +60,47 @@ function cityBus() {
   for (const s of [-1, 1]) { k.slab(.02, .035, 9, '#c9c6bd', [s * 1.235, 2.12, -.1]); k.slab(.02, .05, 10.2, '#8f1f18', [s * 1.215, .82, 0]); k.box(.1, .36, .2, '#26282e', [s * 1.36, 2.3, 5.15], undefined, .04); k.slab(.3, .03, .03, '#26282e', [s * 1.25, 2.5, 5.14]); k.slab(.02, .75, .02, '#1b1c20', [s * .45, 1.78, 5.25], [0, 0, s * .5]) } k.slab(.03, 1.2, .03, '#1b1c20', [0, 2, 5.24]); for (const z of [5.29, -5.23]) k.slab(.6, .14, .02, '#efc53a', [0, .56, z]); k.box(2.42, .22, .2, '#d8d3c6', [0, .55, 5.18], undefined, .05); for (let i = 0; i < 7; i++) for (const s of [-1, 1]) if ((i + (s > 0 ? 0 : 1)) % 2) { k.ball(.1, i % 3 ? '#8d5834' : '#b5794c', [s * .85, 2.2, -4 + i * 1.18], [.9, 1.2, 1], 'solid', 8); k.ball(.106, '#1d1716', [s * .85, 2.235, -4.02 + i * 1.18], [.92, 1.05, 1], 'solid', 7) }
   for (const z of [3.1, -3.2]) for (const s of [-1, 1]) { k.cyl(.58, .58, .03, '#1b1c20', [s * 1.2, .56, z], [0, 0, Math.PI / 2], 20); k.cyl(.48, .48, .26, '#1c1d20', [s * 1.1, .48, z], [0, 0, Math.PI / 2], 20); k.cyl(.27, .27, .27, '#9a968c', [s * 1.11, .48, z], [0, 0, Math.PI / 2], 14); k.cyl(.1, .12, .3, '#5a5c60', [s * 1.12, .48, z], [0, 0, Math.PI / 2], 8) } for (const s of [-1, 1]) { k.ball(.13, '#fff0c8', [s * .9, .85, 5.2], [1, 1, .4], 'glow', 7); k.slab(.24, .14, .05, '#ff5a3c', [s * .95, .9, -5.22], undefined, 'glow') } return k
 }
-function truck() { const k = new Parts(82); k.box(2.1, 1.9, 1.7, '#e08a2c', [0, 1.55, 2.5], undefined, .14); k.slab(1.8, .75, .05, '#2f3f48', [0, 1.95, 3.37]); k.box(2.25, 1.7, 4.4, '#6f7f4f', [0, 1.75, -.7], undefined, .04); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.slab(.04, 1.5, .1, '#e8ae3c', [s * 1.13, 1.75, -2.5 + i * 1.2]); k.slab(1.6, .3, .06, '#c8432f', [0, 2.68, 3.2]); for (const z of [2.3, -2]) for (const s of [-1, 1]) k.cyl(.45, .45, .28, '#25262a', [s * .95, .45, z], [0, 0, Math.PI / 2], 10); for (const s of [-1, 1]) { k.ball(.12, '#fff0c8', [s * .8, .95, 3.36], [1, 1, .4], 'glow', 7); k.slab(.2, .12, .05, '#ff5a3c', [s * .9, .9, -2.92], undefined, 'glow') } return k }
+/** A wheel with its tyre, rim and hub. */
+function wheel(k: Parts, x: number, z: number, r: number, w: number) { const R: [number, number, number] = [0, 0, Math.PI / 2], s = Math.sign(x); k.cyl(r, r, w, '#1c1d20', [x, r, z], R, 18); k.cyl(r * .58, r * .58, w + .02, '#a8a59b', [x, r, z], R, 14); k.cyl(r * .3, r * .36, w + .05, '#5a5c60', [x + s * .01, r, z], R, 8) }
+/** A goods truck as they are painted in India: a wooden crown over the windscreen, bright panels on the sides, flowers, peacock feathers and a polite request on the tail. */
+function truck() {
+  const k = new Parts(82), O = '#e08a2c', G = '#3f5560', N = '#1b1c20', Y = '#f0bd35', R = '#b8322a', B = '#23608c', D = '#2b2d33', disc = (r: number, c: string, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1], turn = 0) => k.add(new THREE.CircleGeometry(r, 12), c, { p: [x, y, z], s, r: [0, 0, turn] }, 'solid', 0)
+  const flower = (x: number, y: number, z: number, r: number, a: string, b: string) => { for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4; disc(r * .42, i % 2 ? a : b, x + Math.cos(t) * r * .62, y + Math.sin(t) * r * .62, z, [1.25, .72, 1], t) } disc(r * .3, Y, x, y, z + .003) }
+  // frame and cab
+  for (const s of [-1, 1]) k.slab(.14, .2, 5.9, D, [s * .42, .72, .1]); k.box(2.1, .86, 1.7, O, [0, 1.08, 2.5], undefined, .1); k.box(2.1, .14, 1.72, O, [0, 2.46, 2.49], undefined, .06); k.slab(2, .92, .06, O, [0, 1.95, 1.69])
+  for (const s of [-1, 1]) {
+    k.slab(.09, .95, .1, O, [s * 1, 1.95, 3.29]); k.slab(.08, .95, .1, O, [s * 1, 1.95, 1.72]); k.slab(.03, .9, 1.42, G, [s * 1.0, 1.98, 2.5]); k.slab(.05, .9, .04, N, [s * 1.01, 1.98, 2.86]); k.slab(.05, .05, 1.5, Y, [s * 1.045, 1.53, 2.5]); k.slab(.012, .74, .02, N, [s * 1.052, 1.12, 1.98]); k.slab(.012, .74, .02, N, [s * 1.052, 1.12, 3.02]); k.slab(.03, .035, .16, '#c9c6bd', [s * 1.06, 1.36, 2.14])
+    rod(k, [s * 1.02, 2.3, 3.3], [s * 1.26, 2.2, 3.4], .014, .014, N, 5); rod(k, [s * 1.02, 1.62, 3.3], [s * 1.26, 1.72, 3.4], .014, .014, N, 5); k.box(.2, .42, .06, N, [s * 1.27, 1.96, 3.4], undefined, .025); k.slab(.16, .36, .01, '#b9c8ce', [s * 1.27, 1.96, 3.366])
+    k.cyl(.54, .54, .4, D, [s * .86, .47, 2.3], [0, 0, Math.PI / 2], 18); k.slab(.36, .05, 1.2, D, [s * .98, 1.0, -2]); for (const e of [-1, 1]) k.slab(.36, .05, .34, D, [s * .98, .9, -2 + e * .7], [e * .7, 0, 0]); k.slab(.36, .42, .02, N, [s * .95, .46, -2.72]); k.slab(.06, .05, 1.9, '#8b8f92', [s * 1.08, .62, .3]); k.slab(.06, .05, 1.9, '#8b8f92', [s * 1.08, .4, .3]); k.box(.5, .42, .9, s > 0 ? '#3b4a5a' : D, [s * .78, .55, .5], undefined, .06)
+  }
+  k.slab(1.9, .9, .04, G, [0, 1.98, 3.31]); k.slab(.05, .9, .05, O, [0, 1.98, 3.325]); for (const s of [-1, 1]) k.slab(.016, .52, .016, N, [s * .4, 1.84, 3.345], [0, 0, s * .6])
+  k.slab(1.5, .34, .03, N, [0, 1.17, 3.355]); for (let i = 0; i < 4; i++) k.slab(1.44, .03, .04, '#c9c6bd', [0, 1.05 + i * .08, 3.36]); k.box(2.2, .24, .16, Y, [0, .66, 3.36], undefined, .04); for (let i = 0; i < 6; i++) k.slab(.14, .235, .01, N, [-.92 + i * .368, .66, 3.443], [0, 0, .5]); plate(k, .66, 3.452, true)
+  k.slab(2.1, .4, .07, R, [0, 2.7, 3.2]); k.slab(1.98, .3, .02, Y, [0, 2.7, 3.24]); k.slab(1.9, .23, .02, B, [0, 2.7, 3.25]); for (let i = 0; i < 5; i++) flower(-.72 + i * .36, 2.7, 3.265, .1, '#f3e8d2', '#e0567f'); for (let i = 0; i < 17; i++) k.ball(.045, i % 2 ? '#f0a020' : '#e8662c', [-.9 + i * .1125, 1.545 - .1 * (1 - ((i - 8) / 8) ** 2), 3.38], undefined, 'solid', 5)
+  // the body: planks and posts, an open top with sacks under a sheet
+  k.slab(2.2, .12, 4.4, '#6b4a30', [0, .96, -.7]); for (const s of [-1, 1]) { for (let j = 0; j < 4; j++) k.slab(.06, .37, 4.4, [O, B, O, R][j], [s * 1.08, 1.2 + j * .385, -.7]); for (let i = 0; i < 5; i++) k.slab(.05, 1.6, .1, Y, [s * 1.125, 1.77, -2.84 + i * 1.07]); k.at([s * 1.114, 0, 0], s * Math.PI / 2, () => { for (let i = 0; i < 4; i++) flower(-s * (-2.3 + i * 1.07), 1.97, .004, .15, '#f3e8d2', '#e0567f') }) }
+  k.slab(2.2, 1.6, .07, O, [0, 1.77, 1.46]); k.box(2.06, .5, 4.2, '#7c7a58', [0, 2.52, -.7], undefined, .2); for (const z of [-2, -.7, .6]) k.slab(2.1, .03, .03, '#d8c9a0', [0, 2.775, z])
+  // the tail
+  k.at([0, 0, -2.88], Math.PI, () => {
+    k.slab(2.2, 1.66, .05, O, [0, 1.77, 0]); k.slab(2.1, .3, .012, R, [0, 2.4, .028]); words(k, 'HORN OK PLEASE', 0, 2.4, .037, .034, '#fbe9b8'); k.slab(2.04, .98, .012, Y, [0, 1.7, .026]); k.slab(1.96, .9, .012, '#1f7a78', [0, 1.7, .03]); k.slab(.04, 1.0, .02, Y, [0, 1.7, .032])
+    for (const s of [-1, 1]) { flower(s * .5, 1.68, .042, .24, '#f3e8d2', '#e0567f'); for (const e of [-1, 1]) for (const f of [-1, 1]) { const x = s * .5 + e * .34, y = 1.68 + f * .27, t = e * f > 0 ? -.8 : .8; disc(.12, '#2f9a4e', x, y, .038, [.62, 1.2, 1], t); disc(.07, Y, x, y, .041, [.8, 1.1, 1], t); disc(.042, B, x, y, .044) } }
+    for (let i = 0; i < 10; i++) k.slab(.2, .09, .01, i % 2 ? '#fbe9b8' : R, [-.95 + i * .211, 1.06, .03]); for (const s of [-1, 1]) { k.slab(.2, .12, .03, '#ff5a3c', [s * .9, .9, .045], undefined, 'glow'); k.slab(.3, .2, .03, D, [s * .9, .9, .02]); rod(k, [s * .7, 2.56, .04], [s * .7, 2.0, .07], .012, .012, '#8b8f92', 4) } plate(k, .78, .05, true); k.box(2, .14, .1, D, [0, .6, 0], undefined, .02)
+  })
+  for (const s of [-1, 1]) { wheel(k, s * .95, 2.3, .45, .28); wheel(k, s * .93, -2, .45, .36); k.cyl(.17, .17, .03, '#c9c6bd', [s * .8, .95, 3.35], [Math.PI / 2, 0, 0], 14); k.ball(.13, '#fff0c8', [s * .8, .95, 3.36], [1, 1, .4], 'glow', 8); k.slab(.1, .1, .03, '#f0912c', [s * .99, .95, 3.36]) } return k
+}
 /** The white van of the hospital. */
-export function ambulance() { const k = new Parts(83); k.box(1.9, 1.9, 4.6, '#f4f2ec', [0, 1.4, 0], undefined, .2); k.slab(1.94, .22, 4.5, '#c8322a', [0, 1.25, 0]); k.slab(1.6, .7, .05, '#2f3f48', [0, 1.85, 2.31]); for (const s of [-1, 1]) { k.slab(.05, .6, 1.1, '#2f3f48', [s * .96, 1.85, 1.2]); k.slab(.05, .6, .2, '#c8322a', [s * .97, 1.8, -.8]); k.slab(.05, .2, .6, '#c8322a', [s * .975, 1.8, -.8]); k.ball(.15, s > 0 ? '#ff4a3c' : '#6fa0ff', [s * .45, 2.42, .9], undefined, 'glow', 8); k.ball(.12, '#fff0c8', [s * .7, .85, 2.3], [1, 1, .4], 'glow', 7) } for (const z of [1.45, -1.45]) for (const s of [-1, 1]) k.cyl(.36, .36, .24, '#25262a', [s * .87, .36, z], [0, 0, Math.PI / 2], 10); return k }
+export function ambulance() {
+  const k = new Parts(83), W = '#f4f2ec', G = '#3f5560', N = '#1b1c20', R = '#c8322a'
+  k.hull([[-2.26, .42], [2.2, .42], [2.3, .6], [2.27, 1.12], [2.02, 1.36], [1.42, 2.2], [1.2, 2.33], [-2.12, 2.35], [-2.28, 2.2], [-2.3, .6]], 1.9, W, .09); k.slab(1.62, .98, .03, G, [0, 1.76, 1.745], [-.62, 0, 0]); for (const s of [-1, 1]) k.slab(.016, .6, .016, N, [s * .36, 1.6, 1.88], [-.62, 0, s * .5])
+  for (const s of [-1, 1]) {
+    k.slab(.02, .2, 4.3, R, [s * .952, 1.2, -.05]); k.slab(.02, .05, 4.3, '#2d5fa8', [s * .952, 1.04, -.05]); k.slab(.016, .52, .82, G, [s * .952, 1.8, .92]); k.slab(.018, .52, .05, W, [s * .954, 1.8, 1.1]); k.slab(.016, .5, 1.0, '#dfe6e6', [s * .952, 1.8, -1.45]); for (const z of [1.42, .42, -.7]) k.slab(.01, 1.6, .015, N, [s * .953, 1.35, z]); for (const z of [.55, -.55]) k.slab(.03, .035, .16, N, [s * .96, 1.4, z]); k.slab(.03, .03, 1.9, '#8b8f92', [s * .955, 1.5, -1.4])
+    k.at([s * .964, 0, -.14], s * Math.PI / 2, () => words(k, 'AMBULANCE', 0, 1.8, 0, .024, R)); rod(k, [s * .93, 1.5, 1.5], [s * 1.08, 1.56, 1.56], .014, .014, N, 5); k.box(.14, .24, .08, N, [s * 1.1, 1.62, 1.56], undefined, .03); k.slab(.11, .2, .01, '#b9c8ce', [s * 1.1, 1.62, 1.516])
+    for (const z of [1.45, -1.45]) { k.cyl(.43, .43, .04, N, [s * .94, .38, z], [0, 0, Math.PI / 2], 20); k.slab(.12, .26, .02, N, [s * .87, .3, z - .47]); wheel(k, s * .87, z, .36, .22) }
+    k.ball(.13, s > 0 ? '#ff4a3c' : '#6fa0ff', [s * .45, 2.46, .9], [1.7, .8, 1], 'glow', 8); k.ball(.13, '#fff0c8', [s * .7, .88, 2.27], [1.2, .9, .4], 'glow', 8); k.slab(.14, .3, .05, '#ff5a3c', [s * .75, .92, -2.31], undefined, 'glow'); k.slab(.66, .5, .02, G, [s * .38, 1.82, -2.305])
+  }
+  k.box(1.5, .06, .3, D2, [0, 2.38, .9], undefined, .02); k.slab(1.1, .16, .03, N, [0, .92, 2.3]); k.box(1.86, .24, .16, '#3a3c42', [0, .56, 2.28], undefined, .05); k.box(1.86, .2, .12, '#3a3c42', [0, .5, -2.3], undefined, .04); k.slab(.015, 1.7, .01, N, [0, 1.4, -2.303]); k.slab(.04, .2, .04, N, [.1, 1.3, -2.32]); plate(k, .56, 2.37); k.at([0, 0, 0], Math.PI, () => { plate(k, .72, 2.32); words(k, 'AMBULANCE', 0, 2.17, 2.318, .02, R) })
+  k.at([0, 1.2, 2.25], 0, () => words(k, 'AMBULANCE', 0, 0, .03, .024, R)); return k
+}
+const D2 = '#2b2d33'
 
 const at = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }, ahead = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }
 type Car = { kind: number; e: Edge | null; way: 1 | -1; s: number; v: number; max: number; len: number; x: number; z: number; y: number; turn: number; tone: number; stuck: number; lane: number }
