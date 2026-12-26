@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState } from 'react'
+import { api, get, loadMe, now, select, set, toast, useStore, world } from '../net'
+import { ago, Go, Icon, usd } from './ui'
+import { calling, JOB } from './words'
+
+function useProfile(id: string) {
+  const [p, setP] = useState<any>(null), mine = useStore(s => s.mine), me = useStore(s => s.me)
+  const load = () => api('/agents/' + id).then(x => get().sel === id && setP(x)).catch(() => {})
+  useEffect(() => { setP(null) }, [id]); useEffect(() => { const t = setTimeout(load, 120); return () => clearTimeout(t) }, [id, mine, me?.name])
+  useEffect(() => { const t = setInterval(load, 9000); return () => clearInterval(t) }, [id])
+  return [p, load] as const
+}
+/** Follows the agent's current act without asking the server. */
+function useLive(id: string) { const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 500); return () => clearInterval(t) }, []); return world.agents.get(id) }
+
+function line(h: any) {
+  const d = h.data, who = (i: string) => world.agents.get(i)?.name.split(' ')[0] ?? 'someone'
+  switch (h.type) {
+    case 'say': return <>Said to {who(d.to)}: “{d.text}”</>
+    case 'attempt': return d.ok ? <><b>Succeeded:</b> {d.name}</> : <><b>Tried and failed:</b> {d.name}. {d.reason}</>
+    case 'thing_added': return <><b>Built</b> {d.thing.name}</>
+    case 'money': return d.why ? <>{d.from === h.agent ? 'Paid' : 'Coins moved'}: {d.amount} coins, {d.why}</> : null
+    case 'ate': return <>Ate {d.item}</>
+    case 'skill_added': return <><b>Invented a skill:</b> {d.skill.name}</>
+    case 'meeting': return <><b>Announced:</b> {d.text}</>
+    case 'bond': return d.kind ? <><b>{d.kind === 'rivals' ? 'Fell out' : d.kind === 'close' ? 'Grew very close' : 'Became friends'}</b> with {d.name}</> : <><b>{d.was === 'rivals' ? 'Made peace' : 'Drifted apart'}</b> with {d.name}</>
+    case 'job': return <><b>New work:</b> {JOB[d.job]}</>
+    default: return null
+  }
+}
+
+/** A moment of the city's time as words: day 3, 18:05. */
+function clock(t: number) { const l = get().layout!, m = Math.floor(l.startHour * 60 + t / l.minute); return `day ${Math.floor(m / 1440) + 1}, ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+
+export function AgentPanel({ id }: { id: string }) {
+  const [p, load] = useProfile(id), a = useLive(id), me = useStore(s => s.me), follow = useStore(s => s.follow), [tab, setTab] = useState('life')
+  const mine = !!p?.private
+  useEffect(() => { setTab(get().me?.agents.includes(id) ? 'talk' : 'life') }, [id])
+  if (!a) return null
+  const tabs = mine ? [['talk', 'Talk'], ['mind', 'Mind'], ['life', 'Life'], ['setup', 'Setup']] : [['life', 'Life'], ['past', 'History']]
+  return (
+    <aside className="panel" aria-label={a.name}>
+      <header>
+        <div className="face" style={{ background: a.look.topColor }}><span style={{ background: a.look.skin }} /><i style={{ background: a.look.hairColor }} /></div>
+        <div className="who"><h2>{a.name}</h2><p>{calling(a)} · feeling {a.mood}</p></div>
+        <button className={'icon' + (follow ? ' on' : '')} title="Follow with the camera" aria-label="Follow with the camera" aria-pressed={follow} onClick={() => set({ follow: !follow })}><Icon n="target" /></button>
+        <button className="icon" aria-label="Close" onClick={() => select(null)}><Icon n="close" /></button>
+      </header>
+      <p className="doing"><em className={a.ai ? 'ai' : ''}>{a.ai === 'practice' ? 'Practice mind' : a.ai ? 'AI mind' : 'Free routines'}</em>{a.act.label}</p>
+      <nav role="tablist">{tabs.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</nav>
+      <div className="body">
+        {tab === 'life' && <Life a={a} p={p} mine={mine} />}
+        {tab === 'past' && <Past p={p} id={id} />}
+        {tab === 'talk' && mine && <Talk p={p} id={id} load={load} />}
+        {tab === 'mind' && mine && <Mind p={p} />}
+        {tab === 'setup' && mine && <Setup p={p} id={id} load={load} />}
+        {!mine && tab === 'life' && <p className="hint">{a.resident ? 'One of the five residents. They live by free routines, written in code.' : me ? 'Private thoughts are visible only to the owner.' : 'Private thoughts are visible only to the owner. Sign in to add an agent of your own.'}</p>}
+      </div>
+      {!mine && <footer><Report id={id} /></footer>}
+    </aside>
+  )
+}
+function Life({ a, p, mine }: any) {
+  return <>
+    <p className="sentence">{a.sentence}</p>
+    <dl><dt>Dream</dt><dd>To {a.dream.replace(/^to /i, '')}</dd><dt>Past</dt><dd>{a.backstory}</dd><dt>Nature</dt><dd>{a.traits.join(', ')}</dd>
+      {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.item && <small> sells {x.item} for {x.price}, {x.stock} left</small>}</span>)}</dd></>}
+      {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
+    <button className="soft storylink" onClick={() => { location.hash = '/life/' + a.id }}><Icon n="book" s={18} /> Read {a.name.split(' ')[0]}’s life story</button>
+    {!!p?.bonds?.length && <><h3>People</h3><ul className="folk">{p.bonds.map((b: any) => <li key={b.id}><button className="name" onClick={() => select(b.id)}>{b.name}</button><em className={b.kind}>{b.kind === 'close' ? 'closest friend' : b.kind === 'friends' ? 'friend' : 'rival'}</em></li>)}</ul></>}
+    {mine && <><h3>History</h3><Past p={p} id={a.id} /></>}
+  </>
+}
+function Past({ p, id }: any) {
+  if (!p) return <p className="hint">Looking it up…</p>
+  const rows = p.history.map((h: any) => [h, line({ ...h, agent: id })]).filter((x: any) => x[1])
+  return rows.length ? <ol className="past">{rows.map(([h, l]: any) => <li key={h.seq} className={h.type}>{l}<time>{ago(now() - h.t)}</time></li>)}</ol> : <p className="hint">Nothing worth telling yet.</p>
+}
+function Talk({ p, id, load }: any) {
+  const [text, setText] = useState(''), q = p.private, end = useRef<HTMLDivElement>(null), first = p.name.split(' ')[0]
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [q.inbox.length])
+  const send = async (t: string) => { if (!t.trim()) return; setText(''); try { await api(`/agents/${id}/tell`, 'POST', { text: t }); load() } catch (e) { setText(t); toast((e as Error).message) } }
+  return <div className="talk">
+    <div className="chat" aria-live="polite">
+      {!q.inbox.length && <p className="hint">Tell {first} what to do, or leave {first} alone. They keep their own character, so they may argue or fail.</p>}
+      {q.inbox.map((m: any, i: number) => <p key={i} className={m.who}>{m.text}</p>)}
+      {q.waiting && <p className="agent wait">…</p>}<div ref={end} />
+    </div>
+    {!q.inbox.length && <div className="chips">{(q.mind.connections.length ? ['Make a friend', 'Open a dosa stall', 'Start a newspaper'] : ['Talk to someone', 'Go to the beach', 'Eat something']).map(c => <button key={c} onClick={() => send(c)}>{c}</button>)}</div>}
+    <form onSubmit={e => { e.preventDefault(); send(text) }}><input value={text} maxLength={280} onChange={e => setText(e.target.value)} placeholder={`Say something to ${first}`} aria-label={`Say something to ${first}`} /><button className="main" aria-label="Send"><Icon n="send" /></button></form>
+  </div>
+}
+function Mind({ p }: any) {
+  const q = p.private
+  return <>
+    {q.mind.connections.length > 0 && <blockquote>{q.thought || 'No thoughts yet.'}</blockquote>}
+    <dl><dt>Wants</dt><dd>{q.goal || 'Nothing in particular'}</dd><dt>Purse</dt><dd>{q.money} coins{Object.entries(q.items).map(([k, v]) => `, ${v} ${k}`)}</dd></dl>
+    <div className="needs">{Object.entries(q.needs as Record<string, number>).map(([k, v]) => <label key={k}>{k}<meter min={0} max={100} low={30} high={60} optimum={100} value={v} /></label>)}</div>
+    {(q.promise || q.project || q.plan) && <><h3>Plans</h3><ul className="mem">{q.promise && <li>Meets {q.promise.name} at {q.promise.place}, {clock(q.promise.at)}</li>}{q.project && <li>Saves {q.project.coins} coins for {q.project.name}</li>}{q.plan && <li>{q.plan}</li>}</ul></>}
+    <h3>People</h3>{q.people.length ? <ul className="folk">{q.people.map((o: any) => <li key={o.id}><b>{o.name}</b><span className={o.score > 0 ? 'good' : o.score < 0 ? 'ill' : ''}>{o.score > 0 ? '+' : ''}{o.score}</span>{o.note && <small>{o.note}</small>}</li>)}</ul> : <p className="hint">They have not met anyone yet.</p>}
+    {q.diary.length > 0 && <><h3>Diary</h3><ul className="mem">{[...q.diary].reverse().map((d: any) => <li key={d.day}><b>Day {d.day}.</b> {d.text}</li>)}</ul></>}
+    <h3>Memories</h3>{q.memories.length ? <ul className="mem">{q.memories.map((m: string, i: number) => <li key={i}>{m}</li>)}</ul> : <p className="hint">Nothing yet.</p>}
+  </>
+}
+function Setup({ p, id, load }: any) {
+  const q = p.private, [conns, setConns] = useState<any[]>([]), [calls, setCalls] = useState(q.mind.max_calls), [money, setMoney] = useState(q.mind.max_usd), local = get().layout?.local, dialog = useStore(s => s.dialog)
+  useEffect(() => { api('/connections').then(setConns).catch(() => {}) }, [dialog])
+  const change = async (b: object) => { await api('/agents/' + id, 'PATCH', b); await load() }, [order, setOrder] = useState<string[]>(q.mind.connections)
+  const reorder = (next: string[]) => { const old = order; setOrder(next); change({ connections: next }).catch(e => { setOrder(old); toast(e.message) }) }
+  const move = (c: string, on: boolean) => reorder(on ? [...order, c] : order.filter(x => x !== c))
+  return <>
+    <h3>How much freedom</h3>
+    <div className="modes">{[['free', 'Free', 'Lives its own life'], ['guided', 'Guided', 'Takes your goal, chooses how'], ['direct', 'Direct', 'Follows your commands']].map(([k, n, t]) => <button key={k} aria-pressed={q.mode === k} onClick={() => change({ mode: k }).catch(e => toast(e.message))}><b>{n}</b><small>{t}</small></button>)}</div>
+    <h3>AI mind</h3>
+    {q.stopped && <p className="warn">{q.stopped} Free routines continue. AI returns at midnight UTC, or when you raise the limit.</p>}{q.error && !q.stopped && <p className="warn">Last call: {q.error}</p>}
+    {conns.map(c => { const n = order.indexOf(c.id); return <label className="pick" key={c.id}><input type="checkbox" checked={n >= 0} onChange={e => move(c.id, e.target.checked)} /><span>{c.label}<small>{n === 0 ? 'Used first' : n > 0 ? `Fallback ${n}` : 'Not used'}{c.per_day != null && ` · about ${usd(c.per_day)} per real day`}</small></span>{n > 0 && <button type="button" className="icon" aria-label="Use this one earlier" onClick={() => { const o = [...order]; [o[n - 1], o[n]] = [o[n], o[n - 1]]; reorder(o) }}><Icon n="up" s={16} /></button>}</label> })}
+    <button className="soft" onClick={() => set({ dialog: 'keys' })}><Icon n="key" s={17} /> {conns.length ? 'Manage AI keys' : 'Connect an AI'}</button>
+    <h3>Limits for each real day</h3>
+    <div className="pair"><label>Calls<input type="number" min={0} max={5000} value={calls} onChange={e => setCalls(+e.target.value)} /></label><label>Dollars<input type="number" min={0} max={50} step={.05} value={money} onChange={e => setMoney(+e.target.value)} /></label></div>
+    <Go className="soft" run={async () => { await change({ max_calls: Math.round(calls), max_usd: money }); toast('Limits saved.') }}>Save limits</Go>
+    <p className="hint">Today: {q.used.calls} calls, {usd(q.used.usd)}. In total: {q.calls} calls, {usd(q.cost)}.{local ? ' The practice model is free.' : ''}</p>
+    <Go className="bad" run={async () => { if (!confirm(`Send ${p.name} away? Their private memories are erased and this cannot be undone.`)) return; await api('/agents/' + id, 'DELETE'); select(null); await loadMe() }}>Send {p.name.split(' ')[0]} away</Go>
+  </>
+}
+function Report({ id }: { id: string }) {
+  const [open, setOpen] = useState(false), [why, setWhy] = useState('')
+  useEffect(() => { setOpen(false); setWhy('') }, [id])
+  return open ? <form onSubmit={async e => { e.preventDefault(); try { await api('/report', 'POST', { agent: id, reason: why }); setOpen(false); toast('Thank you. An admin will look at it.') } catch (x) { toast((x as Error).message) } }}><input autoFocus value={why} minLength={3} maxLength={300} onChange={e => setWhy(e.target.value)} placeholder="What is wrong?" aria-label="What is wrong?" /><button className="soft">Send</button></form> : <button className="quiet" onClick={() => setOpen(true)}><Icon n="flag" s={15} /> Report</button>
+}

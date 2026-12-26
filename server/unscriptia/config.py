@@ -1,0 +1,36 @@
+"""All settings, read once from the environment."""
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _num(name, default):
+    return type(default)(os.environ.get("UNSCRIPTIA_" + name, default))
+
+
+@dataclass
+class Config:
+    # "local": only this computer; allows Ollama and private addresses.
+    # "public": hosted for strangers; needs HTTPS and an explicit secret.
+    mode: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_MODE", "local"))
+    data: Path = field(default_factory=lambda: Path(os.environ.get("UNSCRIPTIA_DATA", ROOT / "data")))
+    origin: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_ORIGIN", ""))
+    secret: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_SECRET", ""))
+    town_day_hours: float = field(default_factory=lambda: _num("TOWN_DAY_HOURS", 4.0))
+    start_hour: float = field(default_factory=lambda: _num("START_HOUR", 8.0))
+    # A new city first lives this many days on its own, in a few seconds, so no visitor meets an empty world.
+    warm_days: float = field(default_factory=lambda: _num("WARM_DAYS", 3.0))
+    agents_per_user: int = field(default_factory=lambda: _num("AGENTS_PER_USER", 2))
+    max_viewers: int = field(default_factory=lambda: _num("MAX_VIEWERS", 500))
+    viewers_per_ip: int = field(default_factory=lambda: _num("VIEWERS_PER_IP", 12))
+    signups_per_ip_day: int = field(default_factory=lambda: _num("SIGNUPS_PER_IP_DAY", 3))
+    world_calls_per_minute: int = field(default_factory=lambda: _num("WORLD_CALLS_PER_MINUTE", 120))
+    world_calls_per_day: int = field(default_factory=lambda: _num("WORLD_CALLS_PER_DAY", 20000))
+    think_gap: float = field(default_factory=lambda: _num("THINK_GAP", 210.0))
+    port: int = field(default_factory=lambda: _num("PORT", 8000))
+
+    @property
+    def local(self):
+        return self.mode == "local"

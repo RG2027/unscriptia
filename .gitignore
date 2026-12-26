@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Unscriptia
+/.venv/
+/.cache/
+/data/
+node_modules/
+/web/dist/
+*.sqlite3*
+secret.key
+.env

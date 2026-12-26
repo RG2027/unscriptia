@@ -1,0 +1,206 @@
+"""Free life, made of code: what to do next and small talk. Used by everyone without an AI."""
+from ..world import layout
+
+GREET = ["Morning, {other}." , "Good to see you, {other}.", "{other}! You are out early.", "Ah, {other}. Walk slower, will you?", "Hello, {other}. Busy day?"]
+WELCOME = ["You are new here, {other}! I am {me}. Welcome to Mumbai.", "So you are {other}. I am {me}, from down the lane. Have you eaten?", "New face! I am {me}. If you need anything, {other}, ask me first.",
+           "Welcome, {other}. I am {me}. The city is loud, but it grows on you."]
+ARRIVED = ["Thank you, {other}. I only got here today.", "I came with one bag and no plan, {other}.", "Is it always this loud, {other}? I like it.", "You are the first person here who asked my name."]
+GREET_LATE = ["Evening, {other}.", "Still up, {other}?", "Quiet tonight, {other}.", "Good evening, {other}."]
+TALK = {
+    "rain": ["This rain gets into everything.", "My umbrella has given up on me.", "Trains will be late. Trains are always late in this.", "First rain smells better than any perfume."],
+    "clear": ["Look at that sea. It costs nothing.", "Come to the sea wall later. The sunset will be good.", "Too hot already, and it is not even noon."],
+    "cloudy": ["It wants to rain, I can feel it.", "Good weather for chai.", "The sea has gone the colour of steel."],
+    "chaiwala": ["Half a glass, full strength. That is cutting chai.", "Ginger first, then sugar, then gossip.", "I know who is in love by who orders two."],
+    "cook": ["Bun, butter, chai. The rest is decoration.", "That table has heard forty years of arguments.", "No outside philosophy, please. Order first."],
+    "street cook": ["Extra green chutney? You are brave.", "Office crowd eats standing, laughing, late.", "The secret is the garlic. Do not tell anyone."],
+    "bhel seller": ["Sweet, spicy or both? Both is the answer.", "Eat it fast, before it goes soft.", "The crows here are better thieves than anyone."],
+    "fruit seller": ["Squeeze with your eyes, not your fingers.", "Two coins a mango. It smells like more.", "Marigolds sell out before any festival."],
+    "carpenter": ["Teak listens. Plywood argues.", "Measure twice, then once more.", "Wood is getting scarce at the works."],
+    "hotel keeper": ["Every guest wants the sea view. I have four.", "The lift is resting today.", "Somebody left one shoe again. Always one."],
+    "bookseller": ["Someone put the poems under Cooking again.", "I sold a book and it came back with notes.", "Quiet people read the loudest books."],
+    "clerk": ["Your file is moving. Slowly, but moving.", "Everything is in order. Mostly.", "One stamp is missing. One is always missing."],
+    "gardener": ["Twelve cricket matches on one ground. My poor grass.", "Water early, talk softly. It works.", "That tree is older than the station."],
+    "fisher": ["The sea gave me two slippers today. Both left.", "The big one looked right at me.", "Patience is most of the catch."],
+    "sweeper": ["Leaves again. Always leaves.", "You learn a lot from what people drop.", "Clean road, clear head."],
+    "porter": ["Three bags, one umbrella, no thank you.", "Platform changed again. Run!", "I can tell a first visit by the eyes."],
+    "projectionist": ["Third week, and they still cry at the same scene.", "Best seat is the one behind the light.", "The hero is late today. The reel is stuck."],
+    "taxi driver": ["Meter is honest. Traffic is not.", "Left at the signal took me one whole song.", "I have driven past the sea ten thousand times. I still look."],
+    "boatman": ["Ten minutes to the island and back. The sea decides.", "Hold the rail, not your phone.", "From the water, the whole city looks calm."],
+    "dabbawala": ["Two hundred boxes, not one lost.", "Lunch does not wait, and neither do I.", "I know who is on a diet and who is lying."],
+    "street painter": ["The wall was grey. Now it is arguing.", "Rain is my strictest critic.", "I painted a door here once. People knock."],
+    "film extra": ["I walked past the hero eleven times today.", "In this one I am third man at the tea stall.", "Keep your face to the light and look busy."],
+    "teacher": ["Nobody did the homework. I did not do mine either, once.", "The smallest one asks the hardest questions.", "Under a tree, nobody falls asleep."],
+    "doctor": ["Everyone says it is only a cough.", "Walk more, worry less. That will be nothing.", "I prescribe the sea. It works on most things."],
+    "nurse": ["They thank the doctor. They remember me.", "Drink some water. Now, please.", "Twelve hours on my feet, and one good joke."],
+    "student": ["I have read this page nine times.", "The exam is soon. Do not ask how soon.", "I study best next to snacks."],
+    "programmer": ["It works on my machine.", "I fixed one thing. Two others woke up.", "Have you tried turning it off and on?"],
+    "writer": ["I wrote one good line today. I may keep it.", "Careful, or I will put you in a story.", "The first page is easy. It is the second one."],
+    "singer": ["The sea keeps time better than any drummer.", "Somebody threw a coin. Somebody else threw a slipper.", "High notes before breakfast are a crime."],
+    "tailor": ["Nobody ever has two equal shoulders.", "It will be ready on Thursday. Some Thursday.", "I can tell your mood from your collar."],
+    "traffic police": ["A horn is not a brake.", "I waved at forty taxis. One waved back.", "Everyone is late, so nobody is."],
+    "watchman": ["Nothing happened today. That means I did it well.", "The cat comes at two. We nod.", "I know every shadow on this road."],
+    "tired": ["I could sleep standing in a local train.", "One more hour and then home."], "hungry": ["I have been thinking about vada pav since noon.", "Is the café still open?"],
+    "poor": ["Coins are thin this week.", "I should take another shift."],
+    "thing": ["Have you seen {thing}? It is really there now.", "Somebody built {thing}. I walked past twice to be sure."],
+}
+FRIEND = ["Good, it is you.", "There you are, {other}. Sit with me a minute.", "{other}! I saved you the good half of the wall.", "I was hoping you would come this way."]
+RIVAL = ["Oh. You.", "I was having a good day, {other}.", "Say it quickly, {other}.", "This side of the road was quiet."]
+COLD = ["That is what you always say.", "I have nothing to add.", "Ask someone who agrees with you.", "Let us not pretend, {other}."]
+COLD_BYE = ["Fine.", "We are done here.", "Mind the kerb.", "I have better places to stand."]
+MET = ["You came! I was sure you would, {other}.", "Right on time. {place} suits you.", "So we both remembered. Good.", "I saved you a place, {other}."]
+INVITE = ["Meet me at {place} {time}?", "Come to {place} {time}. I will wait.", "{place}, {time}. Bring an appetite."]
+YES = ["I will be there.", "It is a promise.", "Done. Do not be late.", "Yes. I would like that."]
+ANSWER = ["Is that so?", "I was thinking the same.", "You always say that.", "Well, that explains a lot.", "I will believe it when I see it.", "Ha! Fair enough."]
+BYE = ["Well, back to it.", "Take care of yourself.", "See you around, {other}.", "I should get going."]
+
+
+# Questions people ask, and what the other one says to them. Every answer is true: it is read from the public state of the world.
+ASK = {
+    "work": ["How is work, {other}?", "Busy day at work, {other}?", "What is new at work?"],
+    "food": ["Have you eaten, {other}?", "You look hungry. Did you eat?"],
+    "dream": ["What do you really want, {other}?", "If you had all the coins in the city, what then?", "Are you happy with just this, {other}?"],
+    "rest": ["Did you sleep at all, {other}?", "You look tired. Are you?"],
+    "made": ["Is it true that you made {thing}?", "I saw {thing}. Was that you, {other}?"],
+    "third": ["What do you think of {third}?", "Have you met {third}, {other}?", "Between us: {third}. Yes or no?"],
+    "new": ["How do you like Mumbai so far, {other}?", "Have you got lost yet, {other}?"],
+}
+EATEN = ["Yes, and too much of it.", "I have, thank you. You?", "Yes. I could not eat another bite."]
+HUNGRY = ["Not since this morning.", "No, and now I can think of nothing else.", "Not yet. Do not say food again."]
+WANT = ["I want to {dream}. Do not laugh.", "One thing. To {dream}.", "To {dream}. There, I said it aloud.", "You will think it is silly. I want to {dream}."]
+RESTED = ["Like a stone. The first train woke me.", "Well enough. The fan did all the talking.", "Yes. I even dreamed about the sea."]
+WEARY = ["Hardly. The street had a wedding.", "No. My feet are a day behind me.", "I will sleep when the horns do."]
+MADE = ["That was me. Every nail of it.", "Yes. It looks better in the evening.", "It was me. Is it straight? Tell me it is straight."]
+GOOD = ["{third}? One of the good ones.", "I would trust {third} with my last umbrella.", "{third} and I get along. It surprises us both."]
+ILL_SAID = ["{third}? {third} {why}.", "I will say only this: {third} {why}.", "Let us talk of something nicer than {third}."]
+MEH = ["{third}? We say hello. That is all.", "I do not know {third} well enough to complain.", "{third}? Ask me again next week."]
+LOST = ["Twice before breakfast. I am proud of it.", "I love it. My ears need a day off.", "I took the train the wrong way and it was still nice."]
+
+
+def ask(r, s, a, o, new=False):
+    """A question that makes sense for this person now: its kind, the words, and whom it is about."""
+    kinds = ["work", "work", "food", "dream", "rest"]
+    made = [x["name"] for x in s["things"].values() if x["owner"] == o["id"]]
+    known = [p for p in a["opinions"] if p != o["id"] and p in s["agents"] and not s["agents"][p].get("hidden")]
+    kinds += ["made"] * 2 * bool(made) + ["third"] * 3 * bool(known)
+    if new:  # everybody wants to know who the new face is
+        kinds = ["new", "new", "dream", "food"]
+    kind, third = r.choice(kinds), None
+    if kind == "third":
+        third = r.choice(known)
+    text = r.choice(ASK[kind]).format(other=o["name"].split()[0], thing=r.choice(made) if made else "", third=s["agents"][third]["name"].split()[0] if third else "")
+    return kind, text, third
+
+
+def answer(r, s, a, kind, third, needs, why=""):
+    """The true answer of a to that question. Private thoughts and memories are never used here."""
+    if kind == "work":
+        return r.choice(TALK.get(a["job"], MEH[:0]) or EATEN)
+    if kind == "food":
+        return r.choice(HUNGRY if needs["food"] < 50 else EATEN)
+    if kind == "rest":
+        return r.choice(WEARY if needs["rest"] < 45 else RESTED)
+    if kind == "dream":
+        d = a["dream"].strip().rstrip(".")
+        return r.choice(WANT).replace("{dream}", (d[3:] if d.lower().startswith("to ") else d)[:110])
+    if kind == "made":
+        return r.choice(MADE)
+    if kind == "new":
+        return r.choice(LOST)
+    p = s["agents"].get(third)
+    if not p:
+        return r.choice(ANSWER)
+    score = a["opinions"].get(third, {}).get("score", 0)
+    return r.choice(GOOD if score >= 3 else ILL_SAID if score <= -2 else MEH).format(third=p["name"].split()[0], why=why or "and I do not agree")
+
+
+def line(r, s, a, other, turn, last, hour, needs, bond=""):
+    name = other["name"].split()[0]
+    if bond == "rivals":
+        return r.choice(COLD_BYE if last else RIVAL if turn < 2 else COLD).format(other=name)
+    if turn == 0 and bond in ("friends", "close") and r.random() < .7:
+        return r.choice(FRIEND).format(other=name)
+    if last:
+        return r.choice(BYE).format(other=name)
+    if turn == 0:
+        return r.choice(GREET if 5 <= hour < 17 else GREET_LATE).format(other=name)
+    if turn % 3 == 2 and r.random() < .5:
+        return r.choice(ANSWER)
+    keys = [s["weather"], a["job"], a["job"]]
+    keys += ["tired"] if needs["rest"] < 35 else []
+    keys += ["hungry"] if needs["food"] < 35 else []
+    keys += ["poor"] if a["money"] < 8 else []
+    made = [x["name"] for x in s["things"].values()]
+    keys += ["thing"] * 2 if made else []
+    p = a.get("project")
+    if p and r.random() < .3:
+        left = p["coins"] - a["money"]
+        text = f"I am saving for {p['name']}. {left} coins to go." if left > 0 else f"I have the coins for {p['name']}. Now I only need the courage."
+        if text not in {l["text"] for l in a["lines"][-6:]}:
+            return text
+    said = {l["text"] for l in a["lines"][-12:]}
+    options = [x for k in keys for x in TALK.get(k, [])]
+    options = [x for x in options if x not in said] or options
+    return r.choice(options).format(thing=r.choice(made) if made else "")
+
+
+def near(r, a, s, options, reach=110):
+    """Picks one place or thing. What is close comes to mind first, but the far side of the city is never ruled out."""
+    x = layout.act_x(a["act"])
+    where = lambda k: (layout.PLACES.get(k) or s["things"].get(k) or dict(x=x))["x"]
+    return r.choices(options, [1 / (1 + (abs(where(k) - x) / reach) ** 2) for k in options])[0]
+
+
+def choose(r, s, a, needs, hour, free_people, food_places, new=False):
+    """Pick an everyday action by need, hour and habit."""
+    night = (hour - a["owl"]) % 24
+    if needs["rest"] < 8 or (night >= 22.5 or night < 5) and not new:  # nobody goes to bed on their first evening in Mumbai
+        return dict(action="sleep")
+    if needs["food"] < 38 and food_places and a["money"] >= 2:
+        return dict(action="eat", target=near(r, a, s, food_places, 40))
+    if needs["rest"] < 25:
+        return dict(action="rest", target=near(r, a, s, layout.REST, 40))
+    if needs["food"] < 38 and a["money"] < 6:
+        return dict(action="work")
+    working = 8 <= (hour - a["owl"] * .4) % 24 < 17
+    odds = [("work", (5 if working else .6) * (1.5 if a.get("project") else 1)), ("walk", 2.4), ("rest", 1.6), ("talk", (1.2 + (100 - needs["company"]) / 25) if free_people else 0),
+            ("visit", 1.5 if s["things"] else 0), ("meeting", 6 if s["meetings"] else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0)]
+    pick = r.choices([o[0] for o in odds], [o[1] for o in odds])[0]
+    if pick == "talk":
+        x = layout.act_x(a["act"])  # friends first, and those who are near
+        liked = [max(1, 6 + a["opinions"].get(p, {}).get("score", 0)) / (1 + (abs(layout.act_x(s["agents"][p]["act"]) - x) / 60) ** 2) for p in free_people]
+        return dict(action="talk", target=r.choices(free_people, liked)[0])
+    if pick == "walk":
+        return dict(action="walk", target=near(r, a, s, layout.STROLL, 60))
+    if pick == "visit":
+        return dict(action="walk", target=near(r, a, s, list(s["things"]), 60))
+    if pick == "meeting":
+        return dict(action="walk", target=r.choice(list(s["meetings"].values()))["place"])
+    if pick == "rest":
+        return dict(action="rest", target=near(r, a, s, layout.SEATS, 60))
+    if pick == "buy":
+        shops = [k for k, x in s["things"].items() if x["item"] and x["stock"] > 0 and x["price"] <= a["money"] and x["owner"] != a["id"]]
+        fun = [k for k, x in s["shops"].items() if x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"]]
+        return dict(action="buy", target=near(r, a, s, shops + fun or ["books"], 60))
+    return dict(action="work")
+
+
+def obey(command, people):
+    """Without an AI, an agent understands only simple orders."""
+    c = command.lower()
+    for pid, name in people:
+        if name.lower().split()[0] in c.split() or name.lower() in c:
+            return dict(action="talk", target=pid), f"I will go and find {name.split()[0]}."
+    if "friend" in c or "talk" in c:
+        return (dict(action="talk", target=people[0][0]), "I will say hello to someone.") if people else (None, "There is nobody about.")
+    if any(w in c for w in ("eat", "food", "hungry")):
+        return dict(action="eat"), "Good idea. I will find something to eat."
+    if any(w in c for w in ("sleep", "home", "bed")):
+        return dict(action="sleep"), "Home it is."
+    if any(w in c for w in ("work", "earn", "money", "job")):
+        return dict(action="work"), "Back to work, then."
+    if any(w in c for w in ("rest", "sit", "relax")):
+        return dict(action="rest"), "I will sit down for a while."
+    for k, p in layout.PLACES.items():
+        if k in c or any(w in c for w in p["name"].lower().split() if len(w) > 4):
+            return dict(action="walk", target=k), f"I am on my way to {p['name']}."
+    return None, "I only follow simple orders until I have an AI: go somewhere, talk to someone, eat, work, rest or sleep."

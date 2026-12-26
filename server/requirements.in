@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+websockets
+litellm==1.114.2
+cryptography
+pydantic
+httpx
+psutil

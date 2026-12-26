@@ -1,0 +1,186 @@
+import type { Shot } from './camera/director'
+import { create } from 'zustand'
+
+export type Act = {
+  kind: string; path?: [number, number][]; speed?: number; t0: number; until: number; label: string; place?: string
+  x: number; z: number; face: number; pose?: string; anim?: string | null; with?: string | null
+  /** On a train: which one, and where in it. */
+  ride?: { way: number; start: number; j: number; off: number }
+}
+export type Look = Record<string, any>
+export type Agent = {
+  id: string; name: string; sentence: string; look: Look; gait: Record<string, number>; house: Record<string, any>; home: number
+  job: string; dream: string; backstory: string; traits: string[]; mood: string; act: Act; resident: boolean; ai: boolean | 'practice'; skills: string[]; born: number
+  say?: { text: string; at: number; ai: boolean; to?: string }
+}
+export type Thing = {
+  id: string; kind: string; name: string; owner: string | null; maker: string; text: string; color: string; x: number; z: number; face: number
+  item: string; price: number; stock: number; members: string[]; area?: string
+}
+export type Site = { x: number; z: number; face: number; door: [number, number]; area: string }
+export type Layout = {
+  places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string }>
+  homes: Site[]; plots: Site[]; nooks: Site[]; bridges: Site[]; benches: [number, number, number][]; tables: [number, number][]
+  areas: { id: string; name: string; x: number; platform: { x: number; z: number; face: number; name: string } }[]
+  trains: { leg: number; dwell: number; every: number; tracks: [number, number] }
+  minute: number; startHour: number; local: boolean
+}
+export type Me = { name: string; admin: boolean; limits: Limits; used: Used; agents: string[]; room: number }
+export type Limits = { max_calls: number; max_tokens: number; max_usd: number }
+export type Used = { calls: number; tokens: number; usd: number }
+export type News = { t: number; text: string; agent?: string }
+
+type Ev = { t: number; type: string; agent?: string; data: any }
+export type Tape = { start: number; end: number; at: number; who: string; base: Ev[]; events: Ev[] }
+/** The live world. It changes many times a second, so React only watches the counters in the store. */
+export const world = { agents: new Map<string, Agent>(), things: new Map<string, Thing>(), offset: 0, paused: false, pausedAt: 0 }
+
+type Store = {
+  /** True once the first streets stand, so that nobody sees the city half built. */
+  ready: boolean; status: 'loading' | 'live' | 'lost' | 'full'; layout: Layout | null; people: number; built: number; news: News[]; weather: string; viewers: number; paused: boolean
+  /** The area the camera looks at. */
+  here: string
+  /** Ids of the areas that are loaded, separated by spaces. */
+  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'admin' | 'about'
+  /** A moment of the past that is being watched instead of the live city. */
+  replay: Tape | null; still: boolean
+  /** The camera that finds by itself what is worth watching. */
+  director: Shot | null
+  quality: 'auto' | 'low' | 'medium' | 'high'; level: 'low' | 'medium' | 'high'; toast: string; sound: boolean; recording: boolean
+}
+const saved = (localStorage.getItem('quality') as Store['quality']) || 'auto'
+const phone = matchMedia('(max-width: 760px), (pointer: coarse)').matches
+/** True for the small graphics chip inside a laptop processor. Those start at medium quality. */
+function shared() {
+  const g = document.createElement('canvas').getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), name = g && x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext()
+  return /Intel|UHD|Iris|Radeon\(TM\) Graphics|Mali|Adreno|SwiftShader/i.test(name)
+}
+export const useStore = create<Store>(() => ({
+  ready: false, status: 'loading', layout: null, people: 0, built: 0, news: [], weather: 'clear', viewers: 0, paused: false, near: '', here: 'fort', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null,
+  quality: saved, level: saved === 'auto' ? (phone ? 'low' : shared() ? 'medium' : 'high') : saved, toast: '', sound: false, recording: false,
+}))
+export const set = useStore.setState
+export const get = useStore.getState
+
+export const now = () => (world.paused ? world.pausedAt : performance.now() / 1000 + world.offset)
+export const townMinutes = () => { const l = get().layout; return l ? l.startHour * 60 + now() / l.minute : 480 }
+export const hour = () => (townMinutes() / 60) % 24
+
+let toastTimer = 0
+export function toast(text: string) {
+  set({ toast: text }); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => set({ toast: '' }), 4500)
+}
+
+export async function api<T = any>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  let r: Response
+  try {
+    r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+  } catch { throw new Error('No connection to the city. Try again.') }
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) {
+    if (r.status === 401 && get().me) set({ me: null })
+    throw new Error(data.detail || 'Something went wrong.')
+  }
+  return data
+}
+export async function loadMe() { set({ me: (await api<{ user: Me | null }>('/me')).user }) }
+
+function sync(t: number) {
+  const target = t - performance.now() / 1000, diff = target - world.offset
+  world.offset = Math.abs(diff) > 2 ? target : world.offset + diff * .08
+}
+function apply(e: Ev) {
+  const a = e.agent ? world.agents.get(e.agent) : undefined, d = e.data
+  switch (e.type) {
+    case 'agent_added': world.agents.set(e.agent!, d.agent); set(s => ({ people: s.people + 1 })); break
+    case 'agent_removed': world.agents.delete(e.agent!); set(s => ({ people: s.people + 1, sel: s.sel === e.agent ? null : s.sel })); break
+    case 'walk': if (a) { const p = d.path[d.path.length - 1]; a.act = { ...d, kind: 'walk', t0: e.t, x: p[0], z: p[1], face: 0 } } break
+    case 'act': if (a) a.act = { ...d, t0: e.t }; break
+    case 'say': if (a) a.say = { text: d.text, at: e.t, ai: d.ai, to: d.to }; break
+    case 'mood': if (a) a.mood = d.mood; break
+    case 'job': if (a) a.job = d.job; break
+    case 'ai': if (a) { a.ai = d.ai; set(s => ({ people: s.people + 1 })) } break
+    case 'skill_learned': if (a && !a.skills.includes(d.id)) a.skills.push(d.id); break
+    case 'thing_added': world.things.set(d.thing.id, d.thing); set(s => ({ built: s.built + 1 })); break
+    case 'thing_changed': { const x = world.things.get(d.id); if (x) { world.things.set(d.id, { ...x, ...d.set }); set(s => ({ built: s.built + 1 })) } break }
+    case 'thing_removed': world.things.delete(d.id); set(s => ({ built: s.built + 1 })); break
+    case 'item': for (const [k, n] of [[d.from, -1], [d.to, 1]] as const) { const x = world.things.get(k); if (x) x.stock += n * (d.qty ?? 1) } break
+    case 'news': set(s => ({ news: [...s.news, { t: e.t, text: d.text, agent: e.agent }].slice(-20) })); break
+    case 'weather': set({ weather: d.weather }); break
+    case 'paused': world.pausedAt = e.t; world.paused = d.paused; if (!d.paused) world.offset = e.t - performance.now() / 1000; set({ paused: d.paused }); break
+  }
+}
+
+let socket: WebSocket | null = null, wait = 800
+export function connect() {
+  socket?.close()
+  const ws = (socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`))
+  const ping = setInterval(() => ws.readyState === 1 && ws.send('.'), 25000)
+  ws.onmessage = m => {
+    const x = JSON.parse(m.data)
+    if (get().replay) { if (x.v) set({ viewers: x.v }); if (x.hello) set({ status: 'live' }); return }
+    if (x.hello) {
+      wait = 800
+      const h = x.hello
+      world.agents = new Map(Object.entries(h.agents)); world.things = new Map(Object.entries(h.things))
+      world.offset = h.t - performance.now() / 1000; world.paused = h.paused; world.pausedAt = h.t
+      set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, news: h.news, weather: h.weather, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
+      if (moment) watch(...moment)
+    }
+    if (x.v) set({ viewers: x.v })
+    if (x.now && !world.paused) sync(x.now)
+    if (x.e) x.e.forEach(apply)
+    if (x.mine) { if (x.mine.includes(get().sel)) set(s => ({ mine: s.mine + 1 })) }
+  }
+  ws.onclose = e => {
+    clearInterval(ping)
+    if (socket !== ws) return
+    set({ status: e.code === 4008 ? 'full' : 'lost' })
+    setTimeout(() => socket === ws && connect(), wait = Math.min(wait * 1.7, 15000))
+  }
+}
+export async function begin() {
+  try { const [layout] = await Promise.all([api<Layout>('/layout'), loadMe()]); set({ layout }); connect() }
+  catch { set({ status: 'lost' }); setTimeout(begin, 3000) }
+}
+
+// --- watching the past again ---
+// The server sends one small window of its event log. While it plays, live news waits; leaving asks for the live city again.
+let next = 0, moment: [string, number] | null = null
+/** Puts everyone where they were at a moment of the tape. */
+export function seek(t: number) {
+  const r = get().replay; if (!r) return
+  for (const e of r.events) if (e.type === 'thing_added') world.things.delete(e.data.thing.id)
+  const were = new Set(r.base.map(e => e.agent)); for (const [id, a] of world.agents) { a.say = undefined; if (!were.has(id) && !r.events.some(e => e.agent === id && e.t <= t)) a.act = { kind: 'sleep', t0: 0, until: 0, label: '', x: a.act.x, z: a.act.z, face: 0 } }
+  r.base.forEach(apply); next = 0; while (next < r.events.length && r.events[next].t <= t) apply(r.events[next++])
+  world.pausedAt = t; world.offset = t - performance.now() / 1000; world.paused = get().still; set(s => ({ built: s.built + 1 }))
+}
+export function hold(still: boolean) {
+  const r = get().replay; if (!r) return
+  if (!still && now() >= r.end - .05) { set({ still }); return seek(r.start) }
+  if (still) world.pausedAt = now(); else world.offset = world.pausedAt - performance.now() / 1000
+  world.paused = still; set({ still })
+}
+setInterval(() => {
+  const r = get().replay; if (!r || world.paused) return
+  while (next < r.events.length && r.events[next].t <= now()) apply(r.events[next++])
+  if (now() >= r.end) { hold(true); world.pausedAt = r.end }
+}, 80)
+async function watch(who: string, t: number) {
+  moment = null
+  try {
+    const r = await api<Omit<Tape, 'at' | 'who'>>(`/replay?t=${t}`), known = world.agents.has(who)
+    if (location.hash !== `#/moment/${who}/${t}`) return
+    set({ replay: { ...r, at: t, who: known ? who : '' }, still: false, sel: known ? who : null, follow: known, dialog: null, director: null }); seek(Math.max(r.start, t - 12))
+  } catch (e) { toast((e as Error).message); location.hash = '' }
+}
+/** Opens a moment. It has its own link, so it can be shared. */
+export const rewind = (who: string | undefined, t: number) => { location.hash = `#/moment/${who ?? '-'}/${Math.round(t * 10) / 10}` }
+export const live = () => { location.hash = '' }
+const route = () => {
+  set({ story: location.hash.match(/^#\/life\/([a-z0-9]+)$/)?.[1] ?? null })
+  const m = location.hash.match(/^#\/moment\/([a-z0-9-]+)\/([0-9.]+)$/); moment = m ? [m[1], +m[2]] : null
+  if (moment) { if (get().status === 'live') watch(...moment) } else if (get().replay) { set({ replay: null, still: false, follow: false }); connect() }
+}
+addEventListener('hashchange', route); route()
+export const select = (id: string | null) => set({ sel: id, follow: !!id, dialog: null, director: null })

@@ -1,0 +1,887 @@
+"""The living town. Needs no browser and no network.
+
+tick(dt) moves the clock and lets every agent act. All changes leave through emit() as events.
+"""
+import asyncio
+import logging
+import math
+import random
+import time
+
+from ..api.guards import bad
+from ..mind import prompts, routines
+from ..mind.schemas import Decision, Line, Plan
+from . import characters, kit, layout, referee, social, state
+
+log = logging.getLogger("unscriptia")
+OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
+WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"]}
+
+
+class Engine(social.Social):
+    def __init__(self, store, gateway, config, seed=None):
+        self.store, self.gateway, self.config = store, gateway, config
+        self.r = random.Random(seed)
+        self.listeners = []  # called with each saved batch of events
+        self.batch = []
+        self.rt = {}  # per agent, not saved: next_think, busy, last
+        self.talks = {}  # agent id: the talk it is in
+        self.tasks = set()
+        self.minute = config.town_day_hours * 3600 / 1440  # real seconds in one town minute
+        self.nav_bridges, self.nav = None, None
+        self.weather_at = 0.0
+        self.beat = 0.0
+        if store.one("SELECT 1 FROM events LIMIT 1") and store.meta("map") != layout.MAP:
+            raise SystemExit("This saved world belongs to another map. Choose a new folder with UNSCRIPTIA_DATA.")
+        store.set_meta("map", layout.MAP)
+        self.s = state.upgrade(store.snapshot() or state.new_state())
+        for ev in store.events(self.s["seq"]):
+            state.apply(self.s, ev)
+        self.t = max(self.s["t"], float(store.meta("clock", 0)))
+        self.saved_seq = self.s["seq"]
+        if not self.s["agents"] and self.s["seq"] == 0:
+            for name, sentence, salt in characters.RESIDENTS:
+                self.add_agent(name, sentence, salt, None)
+            self.commit()
+
+    def warm_up(self):
+        """Lives the first days quickly. Only free residents exist then, so no model is ever called."""
+        if self.t == 0 and self.config.warm_days > 0 and all(a["resident"] for a in self.s["agents"].values()):
+            self.store.db.execute("PRAGMA synchronous=OFF")  # nobody is here yet: no need to wait for the disk each time
+            for _ in range(int(self.config.warm_days * 1440 * self.minute)):
+                self.tick(1.0)
+            self.store.db.execute("PRAGMA synchronous=FULL")
+            self.snapshot()
+
+    # --- time ---
+    @property
+    def town_minutes(self):
+        return self.config.start_hour * 60 + self.t / self.minute
+
+    @property
+    def hour(self):
+        return self.town_minutes / 60 % 24
+
+    def clock_text(self):
+        m = int(self.town_minutes)
+        return f"day {m // 1440 + 1}, {m // 60 % 24:02d}:{m % 60:02d}"
+
+    # --- events ---
+    def emit(self, type_, agent=None, data=None, private=None):
+        if private is None:
+            private = type_ not in state.PUBLIC_EVENTS
+        ev = dict(seq=self.s["seq"] + 1, t=round(self.t, 3), ts=time.time(), type=type_, agent=agent, data=data or {}, private=private)
+        state.apply(self.s, ev)
+        self.batch.append(ev)
+        return ev
+
+    def commit(self):
+        """Save first, then tell the viewers."""
+        if not self.batch:
+            return
+        batch, self.batch = self.batch, []
+        self.store.append(batch)
+        for f in self.listeners:
+            f(batch)
+        if self.s["seq"] - self.saved_seq > 5000:
+            self.snapshot()
+
+    def snapshot(self):
+        self.store.save_snapshot(self.s)
+        self.saved_seq = self.s["seq"]
+
+    def new_id(self, p):
+        while True:
+            i = f"{p}{self.r.getrandbits(32):08x}"
+            if i not in self.s["agents"] and i not in self.s["things"]:
+                return i
+
+    # --- people ---
+    def free_home(self):
+        used = {a["home"] for a in self.s["agents"].values()}
+        full = [layout.HOMES[i]["area"] for i in used]
+        # Marine Drive stays the busiest. The other areas fill up more slowly, but nobody lives alone for long.
+        # A place where a resident is about comes first, so that somebody can say hello.
+        lively = {layout.area_at(self.pos(a)[0])["id"] for a in self.s["agents"].values() if not a["owner"] and a["act"]["kind"] != "ride"}
+        share = lambda i: (full.count(layout.HOMES[i]["area"]) + 1) / (4 if layout.HOMES[i]["area"] == layout.AREAS[0]["id"] else 1) + (layout.HOMES[i]["area"] not in lively)
+        return min((i for i in range(layout.MAX_HOMES) if i not in used), key=lambda i: (share(i), i), default=None)
+
+    def add_agent(self, name, sentence, salt, owner, edits=None):
+        home = self.free_home()
+        if home is None:
+            return None
+        taken = {characters.signature(a) for a in self.s["agents"].values()}
+        p = characters.make_unique(name, sentence, salt, taken)
+        p.update({k: v for k, v in (edits or {}).items() if v})
+        door = layout.HOMES[home]["door"]
+        aid = self.new_id("a")
+        agent = dict(p, id=aid, name=name, sentence=sentence, owner=owner, home=home, money=40, items={}, mood="curious", mode="free",
+                     goal=p["dream"], thought="", thought_t=self.t, needs=dict(food=74.0, rest=82.0, company=60.0, purpose=55.0), needs_t=self.t,
+                     act=dict(kind="look", x=door[0], z=door[1], face=layout.HOMES[home]["face"], pose="stand", anim=None, until=self.t + 2 + self.r.random() * 5,
+                              t0=self.t, label="leaving home", place="home"),
+                     queue=[], lines=[], memories=[], opinions={}, inbox=[], command="", heard=True, skills=[], calls=0, cost=0.0, born=self.t,
+                     resident=owner is None, ai=False, hidden=False, diary=[], project=None, unpaid=0, plan="")
+        self.emit("agent_added", aid, dict(agent=agent))
+        if owner:
+            self.emit("news", aid, dict(text=f"{name} arrived in Mumbai."))
+            self.send_welcome(self.s["agents"][aid])
+        return aid
+
+    def is_new(self, a):
+        """In their first hour here, people whom somebody brought are too curious to sleep."""
+        return bool(a["owner"]) and self.t - a["born"] < 3600
+
+    def send_welcome(self, a):
+        """The nearest resident of the city comes to say hello, out of bed if need be. Never somebody else's agent."""
+        x, z, _ = self.pos(a)
+        idle = [o for o in self.s["agents"].values() if not o["owner"] and not o["hidden"] and not self.mem(o["id"])["busy"] and "welcome" not in self.mem(o["id"])
+                and (o["act"]["kind"] == "sleep" or self.approachable(o))]
+        o = min(idle, key=lambda o: self.travel_time(o, x, z), default=None)
+        if o and self.travel_time(o, x, z) < 240:
+            self.mem(o["id"]).update(welcome=a["id"], tries=4)
+            self.act(o, "look", "waking up" if o["act"]["kind"] == "sleep" else "looking who is new", 2)
+
+    def go_welcome(self, a):
+        """True while there is still somebody to say hello to."""
+        m = self.mem(a["id"])
+        o = self.s["agents"].get(m.get("welcome"))
+        if not o or m["tries"] <= 0 or o["id"] in self.talks or a["id"] in self.talks:
+            m.pop("welcome", None)
+            return False
+        m["tries"] -= 1
+        if self.approachable(o):
+            words = self.r.choice(routines.WELCOME).format(me=a["name"].split()[0], other=o["name"].split()[0])
+            self.start_talk(a, o["id"], dict(words=words))
+        else:
+            self.stand(a, 8, f"waiting to meet {o['name'].split()[0]}")
+        return True
+
+    def remove_agent(self, aid, forget=True):
+        self.end_talk(aid)
+        name = self.s["agents"][aid]["name"]
+        for x in [x for x in self.s["things"].values() if x["owner"] == aid]:
+            self.emit("thing_changed", aid, dict(id=x["id"], set=dict(owner=None)))
+        self.emit("agent_removed", aid)
+        self.emit("news", None, dict(text=f"{name} left the city."))
+        self.commit()
+        self.rt.pop(aid, None)
+        if forget:
+            self.store.erase_private(aid)
+            self.snapshot()
+
+    def mem(self, aid):
+        if aid not in self.rt:  # after a restart people think one by one, but a newcomer thinks at once
+            new = aid in self.s["agents"] and self.t - self.s["agents"][aid]["born"] < 30
+            self.rt[aid] = dict(next=self.t + (0 if new else 3 + self.r.random() * 20), busy=False, last="", filler=0)
+        return self.rt[aid]
+
+    def pos(self, a):
+        return state.pos_at(a, self.t)
+
+    # --- the loop ---
+    def tick(self, dt):
+        if self.s["paused"]:
+            return
+        self.t += dt
+        if self.t >= self.weather_at:
+            if self.weather_at:
+                self.emit("weather", None, dict(weather=self.r.choice(WEATHERS[self.s["weather"]])))
+            self.weather_at = self.t + self.r.uniform(1200, 3000)
+        self.new_day()
+        for m in list(self.s["meetings"].values()):
+            if self.t > m["at"] + 40 * self.minute:
+                self.emit("meeting_over", None, dict(id=m["id"]))
+        for aid in list(self.s["agents"]):
+            a = self.s["agents"].get(aid)
+            if a and aid not in self.talks and self.t >= a["act"]["until"]:
+                self.advance(a)
+        for talk in list({id(x): x for x in self.talks.values()}.values()):
+            self.talk_step(talk)
+        self.commit()
+        if self.t - self.beat > 5 or self.t < self.beat:
+            self.beat = self.t
+            self.store.set_meta("clock", self.t)
+
+    def advance(self, a):
+        """The current step ended: do the next one, or decide."""
+        queue = a["queue"]
+        try:
+            if queue:
+                getattr(self, "do_" + queue[0]["do"])(a, queue[0], queue[1:])
+            else:
+                self.decide(a)
+        except Exception:
+            log.exception("an agent step failed")
+            self.stand(a, 10)
+
+    # --- movement and acts ---
+    def walk(self, a, x, z, label, queue, place=None):
+        bridges = tuple(sorted(layout.BRIDGES[t["spot"]]["x"] for t in self.s["things"].values() if t["site"] == "bridge"))
+        if bridges != self.nav_bridges:
+            self.nav_bridges, self.nav = bridges, layout.Nav(bridges)
+        px, pz, _ = self.pos(a)
+        here, there = layout.area_at(px), layout.area_at(x)
+        if here is not there and abs(px - x) > 110:
+            return self.to_train(a, here, there, dict(x=x, z=z, label=label, queue=queue, place=place))
+        path = self.nav.path((round(px, 2), round(pz, 2)), (x, z))
+        slow = .8 if state.needs_at(a, self.t)["rest"] < 15 else 1
+        speed = a["gait"]["speed"] * slow
+        self.emit("walk", a["id"], dict(path=path, speed=round(speed, 3), until=round(self.t + layout.length(path) / speed, 2), label=label, place=place, queue=queue))
+
+    # --- the local train ---
+    def to_train(self, a, here, there, then):
+        """Walk to the right platform. The browser draws the same trains from the same timetable."""
+        way = 1 if there["x"] > here["x"] else -1
+        doors = [dict(x=round(here["platform"]["x"] + c * 12.6 + d, 1), z=-93.1 if way > 0 else -99.9, face=round(math.pi, 3), pose="stand") for c in (0, 1, 2) for d in (-3.6, 0, 3.6)]
+        spot = self.free_spot(doors, a) or self.r.choice(doors)
+        self.walk(a, spot["x"], spot["z"], f"going to catch the train to {there['platform']['name']}", [dict(do="board", to=there["id"], way=way, spot=spot, then=then)])
+
+    def do_board(self, a, q, rest):
+        here, there = layout.area_at(self.pos(a)[0]), next(x for x in layout.AREAS if x["id"] == q["to"])
+        j, opens = layout.next_train(here, q["way"], self.t)
+        self.act(a, "wait", f"waiting for the train to {there['platform']['name']}", max(.5, opens + 2 + self.r.random() * 5 - self.t), [dict(q, do="ride", j=j)], q["spot"], place="platform")
+
+    def do_ride(self, a, q, rest):
+        here, there = layout.area_at(self.pos(a)[0]), next(x for x in layout.AREAS if x["id"] == q["to"])
+        if layout.next_train(here, q["way"], self.t) != (q["j"], q["j"] * layout.TRAINS["leg"]) or self.t < q["j"] * layout.TRAINS["leg"]:
+            return self.do_board(a, q, rest)  # a talk took too long, and the train left
+        stops = abs(round((there["x"] - here["x"]) / layout.STEP))
+        off, then = q["spot"]["x"] - here["platform"]["x"], q["then"]
+        self.emit("act", a["id"], dict(kind="ride", x=round(there["platform"]["x"] + off, 1), z=q["spot"]["z"], face=0.0, pose="stand", anim=None,
+                                       until=round((q["j"] + stops) * layout.TRAINS["leg"] + 1.5 + self.r.random() * 3, 2), label=f"on the train to {there['platform']['name']}", place="train",
+                                       ride=dict(way=q["way"], start=round(here["x"] / layout.STEP), j=q["j"], off=round(off, 1)), queue=[dict(then, do="walk")], **{"with": None}))
+
+    def do_walk(self, a, q, rest):
+        self.walk(a, q["x"], q["z"], q["label"], q["queue"], q["place"])
+
+    def travel_time(self, a, x, z):
+        """About how many seconds it takes to get somewhere, trains included."""
+        px, pz, _ = self.pos(a)
+        speed = a["gait"]["speed"]
+        if layout.area_at(px) is layout.area_at(x) or abs(px - x) <= 110:
+            return (abs(px - x) + abs(pz - z)) / speed + 10
+        legs = abs(layout.area_at(px)["x"] - layout.area_at(x)["x"]) / layout.STEP
+        return (abs(pz + 95) + abs(z + 95) + 70) / speed + layout.TRAINS["leg"] * (legs + 1.6)
+
+    def act(self, a, kind, label, seconds, queue=(), spot=None, anim=None, place=None, with_=None, thing=None):
+        x, z, face = self.pos(a)
+        spot = spot or dict(x=round(x, 2), z=round(z, 2), face=round(face, 3), pose="stand")
+        self.emit("act", a["id"], dict(kind=kind, x=spot["x"], z=spot["z"], face=spot["face"], pose=spot["pose"], anim=anim, until=round(self.t + seconds, 2),
+                                       label=label, place=place or a["act"].get("place"), thing=thing, queue=list(queue), **{"with": with_}))
+
+    def stand(self, a, seconds, label="looking around"):
+        self.act(a, "look", label, seconds)
+
+    def free_spot(self, options, a):
+        taken = set()
+        for o in self.s["agents"].values():
+            if o["id"] != a["id"]:
+                act = o["act"]
+                taken.add(tuple(act["path"][-1]) if act["kind"] == "walk" else (act["x"], act["z"]))
+        free = [p for p in options if (p["x"], p["z"]) not in taken]
+        return self.r.choice(free) if free else None
+
+    def go(self, a, place, label, make_queue, options=None):
+        """Walk to a free spot of a place, then carry on with the queue."""
+        spot = self.free_spot(options or layout.VISIT[place], a)
+        if not spot:
+            self.fail(a, f"{layout.PLACES[place]['name'] if place in layout.PLACES else 'The taxi stand'} is full.")
+            return
+        self.walk(a, spot["x"], spot["z"], label, make_queue(spot), place)
+
+    def fail(self, a, why):
+        m = self.mem(a["id"])
+        m["last"] = why
+        if m.pop("eager", False):  # the guide asked for this: think again at once, one time, with the same wish in mind
+            m["next"], m["again"] = self.t, m.get("order", "")
+        self.stand(a, 6 + self.r.random() * 6, "changing plans")
+
+    def mood(self, a, mood):
+        if mood != a["mood"]:
+            self.emit("mood", a["id"], dict(mood=mood))
+
+    def nearby(self, a, options, reach=60):
+        """A free choice, but close places come to mind first."""
+        return routines.near(self.r, a, self.s, options, reach)
+
+    # --- actions ---
+    def start(self, a, d):
+        """Begin a chosen action. Common ones are pure code."""
+        what, target = d["action"], str(d.get("target") or "").strip()
+        getattr(self, "start_" + what)(a, target, d)
+
+    def place_id(self, target):
+        t = target.lower().strip()
+        if t in layout.PLACES:
+            return t
+        return next((k for k, p in layout.PLACES.items() if t and (t in p["name"].lower() or k in t.split())), None)
+
+    def thing(self, target):
+        t = target.lower().strip()
+        return self.s["things"].get(target) or next((x for x in self.s["things"].values() if t and x["name"].lower() == t), None)
+
+    def start_walk(self, a, target, d):
+        x = self.thing(target)
+        if x:
+            side = self.r.uniform(-.9, .9)
+            face = math.atan2(x["x"] - x["door"][0] - side, x["z"] - x["door"][1])
+            spot = dict(x=round(x["door"][0] + side, 2), z=x["door"][1], face=round(face, 3), pose="stand")
+            return self.walk(a, spot["x"], spot["z"], f"walking to {x['name']}",
+                             [dict(do="act", kind="look", label=f"looking at {x['name']}", seconds=self.r.uniform(15, 40), spot=spot, thing=x["id"])])
+        place = self.place_id(target) or self.nearby(a, layout.STROLL)
+        name = layout.PLACES[place]["name"]
+        self.go(a, place, f"walking to {name}", lambda spot: [dict(
+            do="act", kind="sit" if spot["pose"] == "sit" else "look", label=f"{'sitting' if spot['pose'] == 'sit' else 'spending time'} at {name}",
+            seconds=self.r.uniform(25, 80), spot=spot, place=place)])
+
+    def start_rest(self, a, target, d):
+        place = self.place_id(target)
+        if place not in layout.SEATS:
+            place = self.nearby(a, layout.REST)
+        name = layout.PLACES[place]["name"]
+        seats = [s for s in layout.VISIT[place] if s["pose"] == "sit"]
+        self.go(a, place, f"going to sit at {name}",
+                lambda spot: [dict(do="act", kind="sit", label=f"resting at {name}", seconds=self.r.uniform(60, 150), spot=spot, place=place)], seats)
+
+    def start_sleep(self, a, target, d):
+        x, z = layout.HOMES[a["home"]]["door"]
+        self.walk(a, x, z, "going home", [dict(do="sleep")], "home")
+
+    def do_sleep(self, a, q, rest):
+        tired = 100 - state.needs_at(a, self.t)["rest"]
+        self.close_day(a)
+        nap, night = max(240, min(4200, tired * 36)), (self.hour - a["owl"]) % 24
+        if night >= 21 or night < 5:  # the night lasts until the morning, not until the first yawn is gone
+            nap = ((6 - night) % 24 + self.r.uniform(-.6, .8)) * 60 * self.minute
+        self.act(a, "sleep", "asleep at home", nap, place="home")
+
+    def start_work(self, a, target, d):
+        mine = [x for x in self.s["things"].values() if x["owner"] == a["id"] and x["item"] and x["stock"] < 12]
+        if mine and (self.r.random() < .7 or target in [x["id"] for x in mine]):
+            x = self.r.choice(mine)
+            spot = dict(x=round(x["door"][0] + .9, 2), z=x["door"][1], face=x["face"], pose="stand")
+            return self.walk(a, spot["x"], spot["z"], f"going to work at {x['name']}", [
+                dict(do="act", kind="work", label=f"working at {x['name']}", seconds=self.r.uniform(80, 160), spot=spot, anim="serve", thing=x["id"]),
+                dict(do="restock", thing=x["id"])])
+        anim, places = layout.JOBS[a["job"]][1], layout.workplaces(a["job"], layout.HOMES[a["home"]]["x"])
+        if a["money"] < 4 and a["unpaid"] >= 2:  # broke, and the own trade does not pay: a day's help wherever there is money in the till
+            x = self.pos(a)[0]
+            paying = [(w, j) for j in layout.JOBS for w in layout.workplaces(j, x) if self.s["shops"][w[2]]["till"] >= 7 and self.free_spot(layout.WORK[w[0]], a)]
+            if paying:
+                (place, label, shop), job = min(paying, key=lambda o: abs(layout.WORK[o[0][0]][0]["x"] - x) + self.r.random() * 20)
+                places, anim = [(place, label, shop)], layout.JOBS[job][1]
+        place, label, shop = next((w for w in places if self.free_spot(layout.WORK[w[0]], a)), places[0])
+        self.go(a, place, "going to work", lambda spot: [dict(do="act", kind="work", label=label, seconds=self.r.uniform(90, 200), spot=spot, anim=anim, place=place),
+                                                        dict(do="wage", shop=shop)], layout.WORK[place])
+
+    def do_wage(self, a, q, rest):
+        shop, s = q["shop"], self.s["shops"][q["shop"]]
+        wage = min(7, max(0, s["till"]))
+        if wage:
+            self.emit("money", a["id"], {"from": shop, "to": a["id"], "amount": wage, "why": "wages"})
+        if s["item"] and s["stock"] < 30:
+            self.emit("item", a["id"], dict(to=shop, item=s["item"], qty=4))
+        if not wage:
+            self.mem(a["id"])["last"] = "You worked, but there was no money to pay you."
+            self.unpaid(a)
+        self.decide(a)
+
+    def do_restock(self, a, q, rest):
+        x = self.s["things"].get(q["thing"])
+        if x and x["stock"] < 20:
+            self.emit("item", a["id"], dict(to=x["id"], item=x["item"], qty=4))
+        self.decide(a)
+
+    def food_places(self, a):
+        out = [k for k, x in self.s["shops"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"]]
+        return out + [k for k, x in self.s["things"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and x["owner"] != a["id"]]
+
+    def start_eat(self, a, target, d):
+        carried = next((i for i in a["items"] if i in layout.FOOD), None)
+        if carried:
+            self.emit("item", a["id"], {"from": a["id"], "item": carried, "qty": 1})
+            self.emit("ate", a["id"], dict(item=carried, value=layout.FOOD[carried]))
+            return self.act(a, "sit" if a["act"].get("pose") == "sit" else "look", f"eating {carried}", 25, anim="eat")
+        x = self.thing(target)
+        target = x["id"] if x else self.place_id(target)
+        options = self.food_places(a)
+        if target not in options:
+            if not options:
+                return self.fail(a, "You could not find any food you can pay for.")
+            target = self.nearby(a, options, 40)
+        self.buy_at(a, target, True)
+
+    def start_buy(self, a, target, d):
+        x = self.thing(target)
+        target = x["id"] if x else self.place_id(target)
+        if target not in self.s["things"] and not self.s["shops"].get(target, {}).get("item"):
+            return self.fail(a, "Nothing is sold there.")
+        self.buy_at(a, target, False)
+
+    def buy_at(self, a, seller, eat):
+        step = dict(do="buy", seller=seller, eat=eat)
+        x = self.s["things"].get(seller)
+        if x:
+            return self.walk(a, round(x["door"][0] + self.r.uniform(-1, .4), 2), x["door"][1], f"going to {x['name']}", [step])
+        name = layout.PLACES[seller]["name"]
+        self.go(a, seller, f"going to {name}", lambda spot: [dict(step, spot=spot)])
+
+    def do_buy(self, a, q, rest):
+        x = self.s["things"].get(q["seller"])
+        shop = x or self.s["shops"].get(q["seller"])
+        if not shop or not shop["item"] or shop["stock"] < 1:
+            return self.fail(a, "It was sold out.")
+        if a["money"] < shop["price"]:
+            return self.fail(a, "You did not have enough coins.")
+        item, to = shop["item"], (x["owner"] or "hall") if x else q["seller"]
+        if to != a["id"]:
+            self.emit("money", a["id"], {"from": a["id"], "to": to, "amount": shop["price"], "why": f"bought {item}"})
+        self.emit("item", a["id"], {"from": q["seller"], "to": None if q["eat"] else a["id"], "item": item, "qty": 1})
+        where = x["name"] if x else layout.PLACES[q["seller"]]["name"]
+        if q["eat"] and item in layout.FOOD:
+            self.emit("ate", a["id"], dict(item=item, value=layout.FOOD[item]))
+            sit = bool(q.get("spot") and q["spot"]["pose"] == "sit")
+            return self.act(a, "sit" if sit else "look", f"eating {item} at {where}", self.r.uniform(40, 80), spot=q.get("spot"), anim="eat")
+        if item in layout.FUN:
+            self.emit("boost", a["id"], dict(need="purpose", value=layout.FUN[item]))
+        self.act(a, "look", f"buying {item} at {where}", 12, spot=q.get("spot"))
+
+    def start_wait(self, a, target, d):
+        self.stand(a, self.r.uniform(15, 35), "thinking things over")
+
+    def do_act(self, a, q, rest):
+        self.act(a, q["kind"], q["label"], q["seconds"], rest, q.get("spot"), q.get("anim"), q.get("place"), thing=q.get("thing"))
+
+    def start_job(self, a, target, d):
+        job = next((j for j in layout.JOBS if j == target.lower()), None)
+        if not job:
+            return self.fail(a, "There is no such job here.")
+        self.change_job(a, job)
+        self.start_work(a, "", d)
+
+    # --- meeting people ---
+    def approachable(self, o):
+        return (o["id"] not in self.talks and not o.get("hidden") and (o["act"]["kind"] in OPEN_TO_TALK or (
+            o["act"]["kind"] == "walk" and not any(q["do"] in ("talk", "build", "sleep") for q in o["queue"]))))
+
+    def start_talk(self, a, target, d):
+        o = referee.find_agent(self.s, target, a["id"])
+        if not o:
+            return self.fail(a, "You could not find that person.")
+        if not self.approachable(o):
+            return self.fail(a, f"{o['name']} was busy or asleep.")
+        self.approach(a, o, dict(do="talk", to=o["id"], words=d.get("words", "")))
+
+    def start_give(self, a, target, d):
+        o = referee.find_agent(self.s, target, a["id"])
+        if not o or not self.approachable(o):
+            return self.fail(a, "You could not reach that person.")
+        if not 0 < d.get("amount", 0) <= a["money"]:
+            return self.fail(a, "You do not have that many coins to give.")
+        self.approach(a, o, dict(do="give", to=o["id"], amount=d["amount"], words=d.get("words", "")))
+
+    def do_seek(self, a, q, rest):
+        """Arrived in their part of the city: are they still about?"""
+        o = self.s["agents"].get(q["step"]["to"])
+        if not o or not self.approachable(o):
+            return self.fail(a, "They were busy when you got there.")
+        if q["tries"] < 1 and self.travel_time(a, *self.pos(o)[:2]) > 100:
+            return self.fail(a, "They had already gone somewhere else.")
+        self.approach(a, o, q["step"], q["tries"] - 1)
+
+    def approach(self, a, o, step, tries=2):
+        """Walk up to someone, who stops to wait. Nobody waits for a person who still has to cross the city."""
+        ox, oz, oface = self.pos(o)
+        ax, az, _ = self.pos(a)
+        if self.travel_time(a, ox, oz) > 100 and "to" in step:
+            goal = min((s for k in layout.STROLL for s in layout.VISIT.get(k, ())), key=lambda s: math.dist((s["x"], s["z"]), (ox, oz)))
+            return self.walk(a, goal["x"], goal["z"], f"going to find {o['name'].split()[0]}", [dict(do="seek", step=step, tries=tries)])
+        if o["act"]["kind"] == "walk":
+            self.act(o, "wait", f"waiting for {a['name'].split()[0]}", 5, o["queue"][:0])
+        if o["act"].get("pose") == "sit":
+            dx, dz = math.sin(oface), math.cos(oface)
+        else:
+            n = math.dist((ax, az), (ox, oz)) or 1
+            dx, dz = (ax - ox) / n, (az - oz) / n
+            if n > 6:  # come along the path, not through a wall
+                dx, dz = (1 if ax > ox else -1), 0
+        self.walk(a, round(ox + dx * 1.35, 2), round(oz + dz * 1.35, 2), f"walking over to {o['name'].split()[0]}", [step])
+        if o["act"]["until"] < a["act"]["until"] + 3:
+            act = o["act"]
+            self.emit("act", o["id"], dict({k: act.get(k) for k in ("kind", "x", "z", "face", "pose", "anim", "label", "place", "with", "thing")},
+                                           until=round(a["act"]["until"] + 3, 2), queue=o["queue"]))
+
+    def close(self, a, o):
+        p, q = self.pos(a), self.pos(o)
+        return math.dist(p[:2], q[:2]) < 3
+
+    def do_give(self, a, q, rest):
+        o = self.s["agents"].get(q["to"])
+        if not o or not self.close(a, o) or a["money"] < q["amount"]:
+            return self.fail(a, "The moment passed and you kept your coins.")
+        self.emit("money", a["id"], {"from": a["id"], "to": o["id"], "amount": q["amount"], "why": "a gift"})
+        self.feel(o, a, 2, f"gave me {q['amount']} coins")
+        self.emit("memory", o["id"], dict(text=f"{a['name']} gave me {q['amount']} coins.", weight=3))
+        self.do_talk(a, dict(q, words=q["words"] or "This is for you."), [])
+
+    def do_talk(self, a, q, rest):
+        o = self.s["agents"].get(q["to"])
+        if not o or not self.approachable(o) or not self.close(a, o):
+            return self.fail(a, "They had already moved on.")
+        for one, other in ((a, o), (o, a)):  # whoever spoke first, they have met now
+            if self.mem(one["id"]).get("welcome") == other["id"]:
+                self.mem(one["id"]).pop("welcome")
+        ax, az, _ = self.pos(a)
+        ox, oz, _ = self.pos(o)
+        face = math.atan2(ox - ax, oz - az)
+        old = o["act"]
+        self.act(a, "talk", f"talking with {o['name'].split()[0]}", 120, spot=dict(x=round(ax, 2), z=round(az, 2), face=round(face, 3), pose="stand"), with_=o["id"])
+        sitting = old.get("pose") == "sit"
+        self.act(o, "talk", f"talking with {a['name'].split()[0]}", 120, o["queue"], spot=dict(
+            x=round(ox, 2), z=round(oz, 2), face=old["face"] if sitting else round(face + math.pi, 3), pose="sit" if sitting else "stand"), with_=a["id"])
+        talk = dict(a=a["id"], b=o["id"], lines=[], turn=0, next=self.t + .6, max=self.r.choice([4, 5, 6]), opener=q.get("words", ""), wait=False,
+                    after=dict(old) if o["queue"] else None)
+        self.talks[a["id"]] = self.talks[o["id"]] = talk
+
+    def talk_step(self, talk):
+        if talk["wait"] or self.t < talk["next"]:
+            return
+        who, other = (talk["a"], talk["b"]) if talk["turn"] % 2 == 0 else (talk["b"], talk["a"])
+        a, o = self.s["agents"].get(who), self.s["agents"].get(other)
+        if not a or not o or talk["turn"] >= talk["max"]:
+            return self.end_talk(who)
+        if talk["turn"] == 0 and talk["opener"]:
+            return self.say(talk, a, o, talk["opener"], a["ai"])
+        if a["ai"] and self.gateway.can_think(who):
+            talk["wait"] = True
+            return self.background(self.think_line(talk, a, o), lambda: self.talk_fallback(talk, a, o))
+        self.talk_fallback(talk, a, o)
+
+    def talk_fallback(self, talk, a, o):
+        if self.talks.get(a["id"]) is not talk:
+            return
+        last, text = talk["turn"] >= talk["max"] - 1, ""
+        if last and talk.get("invite"):  # the other one has just suggested to meet
+            text = self.r.choice(routines.YES)
+            self.promise(o, a, talk.pop("invite"))
+        elif talk["turn"] == 1 and self.is_new(a) and not o["owner"]:
+            text = self.r.choice(routines.ARRIVED).format(other=o["name"].split()[0])
+        elif talk.get("ask"):  # a question gets its answer
+            kind, third = talk.pop("ask")
+            traits = self.s["agents"][third]["traits"] if third in self.s["agents"] else []
+            self.hearsay(o, a, third)
+            text = routines.answer(self.r, self.s, a, kind, third, state.needs_at(a, self.t), next((social.ILL[t] for t in traits if t in social.ILL), ""))
+        elif talk["turn"] == talk["max"] - 2 and (plan := self.invite(a, o)):
+            talk["invite"] = plan
+            text = self.r.choice(routines.INVITE).format(place=layout.PLACES[plan["place"]]["name"], time=plan["words"])
+        elif 0 < talk["turn"] < talk["max"] - 2 and social.bond(self.s, a["id"], o["id"]) != "rivals" and self.r.random() < .7:
+            kind, text, third = routines.ask(self.r, self.s, a, o, self.is_new(o))
+            talk["ask"] = (kind, third)
+        self.say(talk, a, o, text or routines.line(self.r, self.s, a, o, talk["turn"], last, self.hour, state.needs_at(a, self.t), social.bond(self.s, a["id"], o["id"])), False)
+        if last or talk["turn"] == talk["max"] - 1:
+            self.after_talk(a, o)
+
+    async def think_line(self, talk, a, o):
+        res = await self.gateway.ask(a["id"], "small", prompts.system(prompts.TALK, a), prompts.talk_facts(self.s, a, o, talk["lines"], self.clock_text(), talk.get("invite") if talk.get("by") == o["id"] else None), Line, 500)
+        self.record(a, "talk", res)
+        if self.talks.get(a["id"]) is not talk or a["id"] not in self.s["agents"]:
+            return
+        x = res.data
+        if not x or not x.say:
+            return self.talk_fallback(talk, a, o)
+        self.mood(a, x.mood)
+        if x.feeling or x.remember:
+            self.feel(a, o, x.feeling, x.remember)
+        if x.remember:
+            self.emit("memory", a["id"], dict(text=x.remember, weight=1 + abs(x.feeling)))
+        if x.meet in layout.VISIT:
+            hours = (x.meet_hour - self.hour) % 24
+            plan = talk.get("invite")
+            if plan and talk.get("by") == o["id"] and plan["place"] == x.meet:
+                self.promise(o, a, plan)  # both named the same place: it is agreed
+                talk.pop("invite")
+            elif hours > .7:
+                talk.update(invite=dict(place=x.meet, at=self.t + hours * 60 * self.minute, words=f"at {x.meet_hour}:00"), by=a["id"])
+        if x.goodbye:
+            talk["max"] = min(talk["max"], talk["turn"] + 2)
+        talk.pop("ask", None)  # it has been answered in their own words
+        self.say(talk, a, o, x.say, True)
+
+    def hearsay(self, a, o, third):
+        """What a friend says about somebody rubs off. Whether it changes a friendship shows when the two next meet."""
+        if not third or a["ai"] or third not in a["opinions"] or social.bond(self.s, a["id"], o["id"]) not in ("friends", "close"):
+            return
+        said, mine = o["opinions"].get(third, {}).get("score", 0), a["opinions"][third]["score"]
+        change = 1 if said >= 3 and mine < said else -1 if said <= -2 and mine > said else 0
+        if change:
+            self.emit("opinion", a["id"], dict(about=third, change=change, note=f"{o['name'].split()[0]} speaks {'well' if change > 0 else 'badly'} of them"))
+
+    def leaks(self, a, text, n=7):
+        """True if public text repeats n words in a row from the owner's private messages."""
+        words = lambda s: "".join(c if c.isalnum() else " " for c in s.lower()).split()
+        said = words(text)
+        parts = {tuple(said[i:i + n]) for i in range(len(said) - n + 1)}
+        for m in a["inbox"]:
+            w = words(m["text"])
+            if any(tuple(w[i:i + n]) in parts for i in range(len(w) - n + 1)):
+                return True
+        return False
+
+    def say(self, talk, a, o, text, ai):
+        talk["wait"] = False
+        if bad(text) or self.leaks(a, text):
+            text, ai = "Never mind. It is nothing.", False
+        self.emit("say", a["id"], dict(to=o["id"], text=text, ai=ai))
+        talk["lines"].append(dict(who=a["id"], text=text))
+        talk["turn"] += 1
+        talk["next"] = self.t + 1.6 + min(6.5, len(text) * .055)
+
+    def end_talk(self, aid):
+        talk = self.talks.pop(aid, None)
+        if not talk:
+            return
+        for me, other in ((talk["a"], talk["b"]), (talk["b"], talk["a"])):
+            self.talks.pop(me, None)
+            a, o = self.s["agents"].get(me), self.s["agents"].get(other)
+            if not a:
+                continue
+            if o and talk["lines"]:
+                last = next((x["text"] for x in reversed(talk["lines"]) if x["who"] == other), "")
+                self.emit("memory", me, dict(text=f"I talked with {o['name']}. They said: \"{last[:90]}\"", weight=1))
+                self.mem(me)["last"] = f"You finished talking with {o['name']}."
+            old = talk["after"] if me == talk["b"] else None
+            if old and old["kind"] != "walk":  # go back to what the talk interrupted
+                self.act(a, old["kind"], old["label"], max(8, old["until"] - old["t0"]) / 2, a["queue"], old, old.get("anim"), old.get("place"), thing=old.get("thing"))
+            else:
+                self.stand(a, 1.5 + self.r.random() * 3)
+
+    # --- anything in plain words ---
+    def start_try(self, a, target, d):
+        words = d.get("words") or target
+        if not words:
+            return self.start_wait(a, "", d)
+        if bad(words) or self.leaks(a, words) and not a["command"]:
+            return self.fail(a, "You thought better of it.")
+        known = referee.find_skill(self.s, a, words)
+        if known:
+            return self.follow(a, words, known["steps"], known["name"], True)
+        self.act(a, "think", "working out a plan", 60)
+        self.mem(a["id"])["busy"] = True
+        self.background(self.ask_referee(a, words), lambda: self.free(a["id"], "Your idea did not work out."))
+
+    async def ask_referee(self, a, words):
+        res = await self.gateway.ask(a["id"], "big", prompts.REFEREE, prompts.referee_facts(self.s, a, words), Plan, 1200)
+        self.record(a, "referee", res)
+        self.mem(a["id"])["busy"] = False
+        if a["id"] not in self.s["agents"] or a["id"] in self.talks:
+            return
+        if not res.data:
+            return self.fail(a, "You could not work out how to do that.")
+        plan = res.data.model_dump()
+        self.follow(a, words, plan["steps"], plan["name"], False, plan)
+
+    def follow(self, a, words, steps, name, knows, plan=None):
+        try:
+            steps = referee.outline(plan or dict(possible=True, reason="", steps=steps))
+            coins, wood, minutes = referee.needs(steps, knows)
+            if a["money"] < coins:
+                raise referee.Refused(f"It costs {coins} coins and {a['name'].split()[0]} has {a['money']}.")
+            build = next((x for x in steps if x["op"] == "create"), None)
+            name = name or words[:48]
+            if self.leaks(a, name, 4):  # the owner's own words stay private
+                name = f"make {kit.a(build['kind'])}" if build else "do something new"
+            step = dict(do="build", steps=steps, words=words, name=name, knows=knows)
+            seconds = max(12, minutes * self.minute * .35)
+            if build:
+                i, spot = referee.free_site(self.s, kit.KIT[build["kind"]][0], self.pos(a))
+                face = math.atan2(spot["x"] - spot["door"][0], spot["z"] - spot["door"][1])
+                step["spot"] = i
+                work = dict(do="act", kind="build", label=f"building {kit.a(build['kind'])}", seconds=seconds, anim="hammer",
+                            spot=dict(x=spot["door"][0], z=spot["door"][1], face=round(face, 3), pose="stand"))
+                return self.walk(a, *spot["door"], f"off to build {kit.a(build['kind'])}", [work, step])
+            person = next((x["person"] for x in steps if x["person"] and x["op"] in ("pay", "teach", "own", "agree")), None)
+            if person:
+                o = referee.find_agent(self.s, person, a["id"])
+                if not o or not self.approachable(o):
+                    raise referee.Refused("That person is not free right now.")
+                return self.approach(a, o, step)
+            self.act(a, "think", f"trying to {(name or 'do something new').lower()}", min(seconds, 25), [step], anim="write")
+        except referee.Refused as e:
+            self.refused(a, name or words[:48], str(e))
+
+    def refused(self, a, name, why):
+        if bad(name) or self.leaks(a, name, 4):
+            name = "do something new"
+        self.emit("attempt", a["id"], dict(name=name[:60], ok=False, reason=why))
+        self.emit("memory", a["id"], dict(text=f"I tried to {name[:60].lower()}, but it failed. {why}", weight=3))
+        self.fail(a, f"You tried to {name.lower()}, but: {why}")
+
+    def do_build(self, a, q, rest):
+        try:
+            events = referee.check(self.s, a, q["steps"], self.pos(a), self.new_id, self.pos, self.minute, q.get("spot"))
+        except referee.SpotTaken:
+            return self.follow(a, q["words"], q["steps"], q["name"], q["knows"])
+        except referee.Refused as e:
+            return self.refused(a, q["name"], str(e))
+        shown = " ".join(str(v) for ev in events for v in (ev[2].get("text"), (ev[2].get("thing") or {}).get("name"), (ev[2].get("thing") or {}).get("text"),
+                                                           *(ev[2].get("set") or {}).values()) if v)
+        if bad(shown) or bad(q["name"]) or self.leaks(a, shown):
+            return self.refused(a, "something new", "The town did not allow it.")
+        for type_, who, data, private in events:
+            self.emit(type_, who, data, private)
+        self.emit("attempt", a["id"], dict(name=q["name"], ok=True, reason=""))
+        made = next((ev[2]["thing"]["name"] for ev in events if ev[0] == "thing_added"), None)
+        self.emit("memory", a["id"], dict(text=f"I built {made}. It is really there." if made else f"I managed to {q['name'].lower()}.", weight=6))
+        self.mem(a["id"])["last"] = f"It worked: {q['name']}."
+        if not q["knows"]:
+            k = referee.key(q["name"])
+            sid = next((x["id"] for x in self.s["skills"].values() if x["key"] == k), None)
+            if not sid:
+                sid = self.new_id("k")
+                # The recipe is saved without names, so others can use it their own way.
+                recipe = [dict(x, name="", person="" if x["op"] == "agree" else x["person"], target=x["target"] if x["op"] in ("schedule", "move") else "") for x in q["steps"]]
+                if all(x["op"] in ("create", "agree", "schedule", "move") for x in recipe):
+                    self.emit("skill_added", a["id"], dict(skill=dict(id=sid, name=q["name"], key=k, steps=recipe, by=a["name"])))
+                else:
+                    sid = None
+            if sid:
+                self.emit("skill_learned", a["id"], dict(id=sid))
+        self.mood(a, "proud")
+        self.act(a, "look", "admiring the result", 12, anim="cheer")
+
+    # --- deciding ---
+    def decide(self, a):
+        aid, m = a["id"], self.mem(a["id"])
+        if m["busy"]:
+            return self.stand(a, 5, "thinking")
+        offer = next((o for o in self.s["offers"].values() if o["to"] == aid and o["state"] == "open" and o["from"] in self.s["agents"]), None)
+        ai = self.gateway.kind(aid)
+        if ai != a["ai"]:
+            self.emit("ai", aid, dict(ai=ai))
+        if ai and not a["command"] and not offer and (date := self.due(a)) and self.keep(a, date):
+            return  # a promise comes before new ideas
+        if ai and (a["command"] or offer or self.t >= m["next"]):
+            m["busy"] = True
+            m["next"] = self.t + self.config.think_gap * self.r.uniform(.8, 1.3)
+            pose = a["act"] if a["act"]["kind"] == "sit" else None
+            self.act(a, "sit" if pose else "think", "thinking", 60, spot=pose)
+            return self.background(self.think(a, offer, a["command"]), lambda: self.free(aid, ""))
+        if offer:
+            yes = a["opinions"].get(offer["from"], {}).get("score", 0) + self.r.randint(-2, 4) > 0
+            self.answer(a, offer, yes)
+        if a["command"]:
+            people = [(o["id"], o["name"]) for o in self.s["agents"].values() if o["id"] != aid and self.approachable(o)]
+            here = self.pos(a)[:2]
+            people.sort(key=lambda p: math.dist(here, self.pos(self.s["agents"][p[0]])[:2]))  # the nearest first
+            d, reply = routines.obey(a["command"], people)
+            self.emit("owner_msg", aid, dict(who="agent", text=reply, ai=False))
+            self.emit("command_done", aid)
+            if d:
+                return self.start(a, d)
+        if "welcome" in m and self.go_welcome(a):
+            return
+        if (date := self.due(a)) and self.keep(a, date):
+            return
+        if self.pursue(a):
+            return
+        free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and self.approachable(o) and self.travel_time(a, *self.pos(o)[:2]) < 110]
+        d = routines.choose(self.r, self.s, a, state.needs_at(a, self.t), self.hour, free, self.food_places(a), self.is_new(a))
+        needs = state.needs_at(a, self.t)
+        low = min(needs, key=needs.get)
+        self.mood(a, {"food": "restless", "rest": "tired", "company": "lonely", "purpose": "restless"}[low] if needs[low] < 25 else ("happy" if needs["company"] > 80 else "content"))
+        self.start(a, d)
+
+    def answer(self, a, offer, yes):
+        o = self.s["agents"][offer["from"]]
+        self.emit("offer_answer", a["id"], dict(id=offer["id"], yes=yes))
+        for who, other in ((a, o), (o, a)):
+            self.emit("memory", who["id"], dict(text=f"{other['name']} and I {'agreed' if yes else 'did not agree'}: {offer['text']}", weight=4, quiet=True))
+        self.emit("news", a["id"], dict(text=f"{a['name']} {'agreed with' if yes else 'turned down'} {o['name']}."))
+
+    async def think(self, a, offer, command):
+        aid, m = a["id"], self.mem(a["id"])
+        x, z, _ = self.pos(a)
+        near = sorted((o for o in self.s["agents"].values() if o["id"] != aid and not o.get("hidden")),
+                      key=lambda o: math.dist((x, z), self.pos(o)[:2]))
+        asked = command or m.pop("again", "")
+        busy = {o["id"] for o in near if not self.approachable(o)}
+        facts = prompts.decide_facts(self.s, a, self.t, self.clock_text(), near, m["last"], offer, asked, busy)
+        big = bool(command or offer or not a["goal"] or self.r.random() < .06)
+        res = await self.gateway.ask(aid, "big" if big else "small", prompts.system(prompts.DECIDE, a), facts, Decision, 900 if big else 700)
+        self.record(a, "decide", res)
+        m["busy"] = False
+        if aid not in self.s["agents"]:
+            return
+        d = res.data
+        if not d:
+            m["last"] = ""
+            if command:
+                self.emit("owner_msg", aid, dict(who="agent", text=f"I cannot think clearly right now. ({res.error})", ai=False))
+                self.emit("command_done", aid)
+            if aid not in self.talks:
+                self.stand(a, 2)
+            return
+        m["last"] = ""
+        self.emit("mind", aid, dict(thought=d.thought, goal=d.goal, guided=bool(command) or (a.get("goal_from_guide") and d.goal == a["goal"])))
+        self.mood(a, d.mood)
+        if d.remember:
+            self.emit("memory", aid, dict(text=d.remember, weight=3, guide=bool(command)))
+        if command:
+            self.emit("owner_msg", aid, dict(who="agent", text=d.reply or d.thought or "I heard you.", ai=True))
+            m["eager"], m["order"] = True, command
+            if a["command"] == command:
+                self.emit("command_done", aid)
+        if offer and d.offer_answer != "none" and self.s["offers"].get(offer["id"], {}).get("state") == "open" and offer["from"] in self.s["agents"]:
+            self.answer(a, offer, d.offer_answer == "yes")
+        elif offer and self.s["offers"].get(offer["id"], {}).get("state") == "open":
+            self.emit("offer_answer", aid, dict(id=offer["id"], yes=False))
+        if aid in self.talks:
+            return  # someone started talking meanwhile: talk first
+        words = d.words
+        if d.action in ("talk", "give") and asked and self.leaks(a, words):
+            words = ""
+        self.start(a, dict(action=d.action, target=d.target, words=words, amount=d.amount))
+
+    def record(self, a, why, res):
+        """Save every model reply, so a replay never needs the model again."""
+        for c in res.calls:
+            self.emit("model_reply", a["id"], dict(c, why=why))
+        if res.error:
+            self.mem(a["id"])["error"] = res.error
+        elif res.calls:
+            self.mem(a["id"])["error"] = ""
+
+    def background(self, work, otherwise):
+        async def run():
+            try:
+                await work
+            except Exception as e:
+                log.error("a thought failed: %s", type(e).__name__)
+                otherwise()
+            self.commit()
+        task = asyncio.get_running_loop().create_task(run())
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    def free(self, aid, why):
+        self.mem(aid).update(busy=False, last=why)
+        if aid in self.s["agents"] and aid not in self.talks:
+            self.stand(self.s["agents"][aid], 3)
+
+    # --- owner commands ---
+    def tell(self, aid, text):
+        a = self.s["agents"][aid]
+        self.emit("owner_msg", aid, dict(who="owner", text=text))
+        busy = self.mem(aid)["busy"] or aid in self.talks or a["act"]["kind"] == "ride" or any(q["do"] == "build" for q in a["queue"])
+        if not busy:
+            if a["act"]["kind"] == "sleep":
+                self.act(a, "look", "waking up", 1, place="home")
+            else:
+                sitting = a["act"].get("pose") == "sit"
+                self.act(a, "sit" if sitting else "think", "listening", .3, spot=a["act"] if sitting else None)
+        self.commit()
+
+    async def settle(self):
+        """Wait for every running thought. For tests, headless runs and shutdown."""
+        while self.tasks:
+            await asyncio.gather(*list(self.tasks), return_exceptions=True)
