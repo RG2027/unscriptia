@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# Written by the deploy workflow: the commit this copy was made from.
+VERSION = (ROOT / "REVISION").read_text().strip() if (ROOT / "REVISION").is_file() else "dev"
 
 
 def _num(name, default):

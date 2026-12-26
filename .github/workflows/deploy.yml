@@ -1,0 +1,110 @@
+name: Unscriptia CI/CD
+
+# Push to main -> code is checked -> new version on the server, backend and frontend together -> restart.
+# Automatic deploys run only when the repo variable AUTO_DEPLOY = true. Until then a push is only checked, and only the "Run workflow" button deploys.
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Check the server scripts
+        run: |
+          for f in deploy/*.sh deploy/unscriptia-ctl; do bash -n "$f"; done
+          shellcheck -S warning deploy/*.sh deploy/unscriptia-ctl
+
+      - name: Test the backend
+        run: |
+          python -m pip install --quiet --require-hashes --only-binary :all: -r server/requirements-dev.txt
+          python -m pytest server/tests -q
+
+      - name: Build the frontend
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          test -f dist/index.html
+
+      - name: Keep the built frontend for the deploy
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend
+          path: web/dist
+          retention-days: 7
+
+      # Setup, deploy, bad versions and rollback for real, on this throwaway machine. It does not know the server.
+      - name: Rehearse the deploy
+        run: sudo --preserve-env=GITHUB_ACTIONS bash deploy/trial.sh "$GITHUB_SHA"
+
+  deploy:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # One deploy at a time; never cancel a running deploy
+    concurrency:
+      group: unscriptia-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the built frontend
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend
+          path: web/dist
+
+      - name: Install SSH Tools
+        run: |
+          for _ in 1 2 3; do
+            sudo apt-get install -y --no-install-recommends sshpass rsync && break
+            sudo apt-get update -o Acquire::Retries=3 || true
+            sleep 5
+          done
+          command -v sshpass && command -v rsync
+
+      - name: Configure SSH Host Verification
+        env:
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          [ -n "$VPS_KNOWN_HOSTS" ] || { echo "::error::Secret VPS_KNOWN_HOSTS is empty"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy Backend and Frontend to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          SSHPASS: ${{ secrets.VPS_PASSWORD }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: bash deploy/send.sh "$GITHUB_SHA"

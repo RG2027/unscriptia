@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Small root helper: the deploy user may run only these actions without a password.
+# setup_server.sh installs it as /usr/local/sbin/unscriptia-ctl. It touches only unscriptia-api.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+case "${1:-}" in
+  api-restart) systemctl enable -q unscriptia-api; systemctl restart unscriptia-api ;;
+  api-stop) systemctl disable -q unscriptia-api; systemctl stop unscriptia-api ;;
+  status) systemctl list-units --all --plain --no-legend unscriptia-api.service ;;
+  *) echo "api-restart | api-stop | status"; exit 2 ;;
+esac

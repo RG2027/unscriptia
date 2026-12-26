@@ -1,22 +1,124 @@
-# Hosting
+# Hosting Unscriptia on your own server
 
-Docker is not installed on the PC this was written on, so **these files have not been run yet**.
+Same setup as the Dynavids backend, next to it on the same server. No Docker. Address: `https://unscriptia.com`; `www.unscriptia.com` leads to it.
 
-1. A small Linux server with Docker, and a domain name that points to it.
-2. Create `deploy/.env` with `DOMAIN` and `UNSCRIPTIA_SECRET` (48 random characters). Losing the secret makes saved AI keys unreadable.
-3. `docker compose -f deploy/compose.yml up -d --build`. Caddy gets the HTTPS certificate by itself.
-4. Sign up on the page, then `docker compose -f deploy/compose.yml exec town python run.py make-admin NAME`.
+```
+push to main > GitHub checks, builds, rehearses > AUTO_DEPLOY=true or "Run workflow"? > rsync to releases/<id>
+  > tried on port 18870 with a copy of the world > world saved > backend + frontend switched > healthy? yes: done
+                                                                                               no: old version back
+```
 
-**Backups:** every 6 hours into `/data/backups`, the newest 7 are kept. Copy them to another machine. They hold encrypted keys, but not the secret.
-**Restore:** stop `town`, replace `/data/world.sqlite3` with a backup, delete `world.sqlite3-wal` and `-shm`, start.
-**Restart:** safe at any moment. Every event is on disk before anyone sees it.
+## Folders, port, names
+
+| On the server | What it is |
+|---|---|
+| `/home/rahul/apps/unscriptia/backend/releases/<id>` | the backend, one folder per version; the last 5 are kept |
+| `/home/rahul/apps/unscriptia/frontend/releases/<id>` | the built web app of the same version |
+| `.../backend/current`, `.../frontend/current` | links to the version that runs; always the same `<id>` |
+| `/home/rahul/apps/unscriptia/backend/env3.12` | its own Python environment (a link into `backend/envs`, so going back also brings the old packages back) |
+| `/home/rahul/apps/unscriptia/backend/data` | **the world**: database and backups. A deploy never erases it |
+| `/home/rahul/apps/unscriptia/backend/.env` | the secret key; never sent by a deploy |
+| `/home/rahul/apps/unscriptia/backend/logs` | one log per deploy |
+| `/etc/unscriptia-deploy.conf` | settings, written by the setup command |
+| `unscriptia-api` | the systemd service: user rahul, 1 worker, on `127.0.0.1` |
+| `/usr/local/sbin/unscriptia-ctl` | the only thing rahul may run as root without a password for this: restart, stop, status of that service |
+| nginx site `zz-unscriptia.conf` | HTTPS for the domain |
+
+**Port: 8870** if it is free, otherwise the next free one. Never 8862. Port + 10000 is used for a minute during a deploy, for the check. The setup command prints the port; it is also in `/etc/unscriptia-deploy.conf`.
+
+The backend also serves the web app, from the frontend folder of its own version. So page and backend can never be different versions, and nginx only needs one rule.
+
+## What do I put in .env?
+
+**Nothing. The setup command makes it**, with exactly one line:
+```
+UNSCRIPTIA_SECRET=<64 random characters, made for you>
+```
+**Keep a copy of this file in a safe place.** Without it, saved AI keys cannot be read. AI keys do not go here: every user adds their own on the page. More settings are possible, see the end.
+
+## Steps
+
+**1. DNS**, where you bought the domain: two `A` records, `@` and `www`, both with the IPv4 address of the server. Remove other `A` and `AAAA` records of these two names. With Cloudflare, choose "DNS only".
+
+**2. Copy the setup files to the server** (on your PC, in the project folder; your server address in place of `SERVER`; add `-P PORT` after `scp` if SSH is not on port 22):
+```powershell
+scp -r deploy rahul@SERVER:unscriptia-setup
+```
+
+**3. Run the setup command once** (on the server, as rahul):
+```
+sudo UN_EMAIL=YOUR@EMAIL bash ~/unscriptia-setup/setup_server.sh
+```
+The e-mail is for Let's Encrypt, which gives the HTTPS certificate; giving it accepts their terms. If something is missing, the command stops before changing anything and says what to do. If the DNS is not ready, it does the rest and says `NOT YET`; run the same command again later.
+
+**4. GitHub secrets**: Unscriptia repository > Settings > Secrets and variables > Actions > Secrets. The same five names **and values** as in app-dynavids. GitHub does not show saved values, so type them again.
+
+| Secret | Value |
+|---|---|
+| `VPS_HOST` | address of the server |
+| `VPS_USER` | `rahul` |
+| `VPS_PASSWORD` | the SSH password of rahul |
+| `VPS_PORT` | SSH port, usually `22` |
+| `VPS_KNOWN_HOSTS` | the known_hosts lines of the server |
+
+If you do not have the `VPS_KNOWN_HOSTS` value any more, this prints it (on your PC):
+```powershell
+ssh-keyscan -p 22 SERVER
+```
+
+**5. Send the first version**: push to main and wait until `check` is green. Then Actions > Unscriptia CI/CD > **Run workflow**. The first time takes some minutes longer, because the Python packages are installed.
+
+**6. Open https://unscriptia.com**, sign up, and make yourself admin (on the server):
+```
+bash ~/apps/unscriptia/backend/current/deploy/release.sh make-admin YOURNAME
+```
+
+**7. Automatic deploys**, when you are happy: Settings > Secrets and variables > Actions > **Variables** > `AUTO_DEPLOY` = `true`. Delete it to turn them off. While it is off, a push is only checked.
+
+## Later
+
+On the server, as rahul: `bash ~/apps/unscriptia/backend/current/deploy/release.sh` and one of
+
+| | |
+|---|---|
+| `status` | which version runs, and is it healthy |
+| `restart` | needed after a change in `.env` |
+| `rollback` | back to the version before, backend and frontend together |
+| `backup` | an extra backup now |
+| `make-admin NAME` | give a user the admin page |
+
+- **Messages of the service:** `sudo journalctl -u unscriptia-api -n 50`
+- **Another domain, port or certificate:** `sudo UN_DOMAIN=NAME bash ~/apps/unscriptia/backend/current/deploy/setup_server.sh`, or `UN_API_PORT=NUMBER`, or `UN_CERT=FOLDER`. What you do not name stays as it was. The world and `.env` are kept.
+- **Changed `setup_server.sh`, `unscriptia-ctl`, `systemd` or `nginx` files:** a deploy sends them but does not install them. After the deploy, run the setup command from `current` once.
+- **Backups:** in `backend/data/backups`: every 6 hours (the newest 7 are kept), `before-deploy.sqlite3` from just before the last deploy, and your extra ones. Copy them to another machine too.
+- **Put a backup back:** `sudo systemctl stop unscriptia-api`; in `backend/data`, delete `world.sqlite3-wal` and `world.sqlite3-shm` and copy the backup over `world.sqlite3`; `sudo systemctl start unscriptia-api`.
+- **When a new version fails:** the old one comes back with the world as it is. Only if it cannot start with that world, the copy from just before the deploy is used, and the other one is kept as `backups/after-failed-deploy.sqlite3`.
+- A deploy restarts the city. Visitors reconnect by themselves after some seconds.
+
+## Where it differs from Dynavids
+
+| | Why |
+|---|---|
+| own port, Python environment, service, nginx site | so nothing of Dynavids changes |
+| one workflow and one release number for backend and frontend | they must always be the same version |
+| no workers, always 1 process | the whole city lives in one process |
+| a changed package list gets a new environment beside the old one | a rollback also gets its old packages |
+| the world is saved before every switch | so a bad version cannot spoil it |
+| GitHub first rehearses everything on a throwaway Linux machine | problems show up before they reach the server |
+
+`VPS_PASSWORD` lets GitHub log in as rahul, who also owns Dynavids. So protect this repository as well as that one.
+
+## Other settings
+
+Add them to `backend/.env`, then `release.sh restart`. None is needed.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `UNSCRIPTIA_MODE` | `local` | `public` for hosting: HTTPS only, no Ollama, no private addresses |
 | `UNSCRIPTIA_TOWN_DAY_HOURS` | 4 | real hours in one city day |
 | `UNSCRIPTIA_AGENTS_PER_USER` | 2 | |
 | `UNSCRIPTIA_WORLD_CALLS_PER_DAY` | 20000 | hard stop for the whole city |
 | `UNSCRIPTIA_MAX_VIEWERS` | 500 | |
-| `UNSCRIPTIA_WARM_DAYS` | 3 | city days that a new, empty city lives before anyone arrives, so visitors meet people with a past. 0 turns it off |
+| `UNSCRIPTIA_WARM_DAYS` | 3 | city days that a new, empty city lives before anyone arrives. 0 turns it off |
 | `UNSCRIPTIA_SIGNUPS_PER_IP_DAY` | 3 | new accounts per address and day |
+
+The files `deploy/Dockerfile`, `compose.yml` and `Caddyfile` are from an earlier plan. They are not used here and were never run.

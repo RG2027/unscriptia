@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocketDisconnect
 
-from ..config import ROOT, Config
+from ..config import ROOT, VERSION, Config
 from ..models import llm, safenet
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
@@ -295,7 +295,7 @@ def create_app(config=None):
     # --- open to everyone ---
     @app.get("/api/health")
     async def health():
-        return dict(ok=True, seq=engine.s["seq"], viewers=hub.count(), agents=len(engine.s["agents"]))
+        return dict(ok=True, version=VERSION, seq=engine.s["seq"], viewers=hub.count(), agents=len(engine.s["agents"]))
 
     @app.get("/api/layout")
     async def get_layout():

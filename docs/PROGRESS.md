@@ -99,5 +99,9 @@ The mouse stopped working after the first drags. Cause: the page redraws on ever
 Also fixed: a drag while following somebody frees the camera at once, a drag that loses the window (Alt+Tab) lets go, and the automatic turn away from walls waits five seconds after steering by hand.
 Check: `node server/tests/controls.mjs http://localhost:8000 street` (also `person`, `tour`, `quality`, `phone`). It changes the page during every drag, which the earlier checks never did.
 
+## Own server and GitHub Actions (26 Dec)
+Same setup as the Dynavids backend, in `/home/rahul/apps/unscriptia/{backend,frontend}`: `deploy/setup_server.sh`, `release.sh`, `unscriptia-ctl`, service `unscriptia-api`, nginx site for unscriptia.com, GitHub login with the five `VPS_*` secrets. See [HOSTING.md](HOSTING.md). No Docker.
+Not run yet: anything on real Linux. `deploy/trial.sh` does that on a throwaway machine of GitHub at the first push.
+
 ## Questions
 - The city has 6 areas and still only 5 residents of its own. Do you want more? They cost nothing.

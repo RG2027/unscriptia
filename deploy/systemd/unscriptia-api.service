@@ -1,0 +1,23 @@
+[Unit]
+Description=Unscriptia API (FastAPI) and web app
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=rahul
+WorkingDirectory=/home/rahul/apps/unscriptia/backend/current
+EnvironmentFile=/etc/unscriptia-deploy.conf
+Environment=PATH=/home/rahul/apps/unscriptia/backend/env3.12/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONUNBUFFERED=1 LANG=C.UTF-8
+# The city lives in one process, so there is always 1 worker.
+ExecStart=/home/rahul/apps/unscriptia/backend/env3.12/bin/python -m uvicorn unscriptia.api.app:create_app --factory --app-dir server --env-file .env --host ${UN_API_HOST} --port ${UN_API_PORT} --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1 --timeout-graceful-shutdown 30 --no-access-log --no-server-header --ws-max-size 2048 --ws-per-message-deflate false
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=45
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
