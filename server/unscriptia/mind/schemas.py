@@ -64,6 +64,7 @@ class Decision(Answer):
     target: Text(60) = ""
     words: Text(180) = ""
     amount: Whole(0, 500) = 0
+    next: Text(90) = ""
     remember: Text(160) = ""
     reply: Text(260) = ""
     offer_answer: Pick(("none", "yes", "no"), "none") = "none"

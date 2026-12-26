@@ -1,5 +1,7 @@
 """HTTP and WebSocket. Watching is open to everyone; everything else needs an account."""
 import asyncio
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -19,7 +21,7 @@ from ..config import ROOT, VERSION, Config
 from ..models import llm, safenet
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
-from ..world import characters, layout, social, state
+from ..world import characters, layout, rules, social, state
 from ..world.engine import Engine
 from .guards import RateLimit, bad, clean
 
@@ -109,6 +111,7 @@ class NewAgent(Draft):
     dream: str = Field("", max_length=140)
     backstory: str = Field("", max_length=300)
     connections: list[str] = Field([], max_length=4)
+    area: str = Field("", max_length=20)
 
 
 class EditAgent(BaseModel):
@@ -147,8 +150,12 @@ class Report(BaseModel):
 
 
 class AdminAction(BaseModel):
-    action: str = Field(pattern="^(pause|resume|hide|show|remove|ban|remove_thing|close_report)$")
+    action: str = Field(pattern="^(pause|resume|hide|show|stop|go|block|unblock|remove|ban|unban|remove_thing|close_report)$")
     target: str = Field("", max_length=40)
+
+
+class AdminKey(BaseModel):
+    key: str = Field(min_length=1, max_length=200, repr=False)
 
 
 def text_ok(value, limit):
@@ -165,12 +172,16 @@ def create_app(config=None):
         raise SystemExit("UNSCRIPTIA_MODE must be local or public.")
     if not c.local and not c.origin.startswith("https://"):
         raise SystemExit("Public mode needs UNSCRIPTIA_ORIGIN, for example https://town.example.com")
-    store = Store(c.data, secret_for(c))
+    if c.admin_key and len(c.admin_key) < 16:
+        raise SystemExit("UNSCRIPTIA_ADMIN_KEY must have at least 16 characters.")
+    secret = secret_for(c)
+    store = Store(c.data, secret)
     gateway = Gateway(store, c)
     engine = Engine(store, gateway, c)
     hub, rate = Hub(engine), RateLimit()
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
+    admin_cookie = cookie + "-admin"
     decoy = hash_password(secrets.token_hex(8))
 
     async def run_world():
@@ -246,7 +257,7 @@ def create_app(config=None):
                                        f"connect-src 'self'{ws}; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
             "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(), geolocation=()"})
         if request.url.path.startswith("/api/"):
-            r.headers["Cache-Control"] = "no-store"
+            r.headers["Cache-Control"], r.headers["X-Robots-Tag"] = "no-store", "noindex"
         if not c.local:
             r.headers["Strict-Transport-Security"] = "max-age=31536000"
         return r
@@ -273,9 +284,20 @@ def create_app(config=None):
             raise HTTPException(401, "Sign in first.")
         return u
 
-    async def admin(u=Depends(user)):
-        if not u["admin"]:
-            raise HTTPException(404, "Not found.")
+    def pass_for(until):
+        """What the admin cookie holds: a time and a seal. It never holds the key, and a new key makes every old cookie worthless."""
+        return f"{until}." + hmac.new(secret.encode(), b"admin|" + hashlib.sha256(c.admin_key.encode()).digest() + str(until).encode(), hashlib.sha256).hexdigest()
+
+    def has_pass(conn):
+        until = (conn.cookies.get(admin_cookie) or "").split(".")[0]
+        return bool(c.admin_key and until.isdigit() and int(until) > time.time() and hmac.compare_digest(conn.cookies[admin_cookie].encode(), pass_for(int(until)).encode()))
+
+    async def admin(request: Request, u=Depends(maybe_user)):
+        """With a key in the settings, only the key opens this. Without one, an account that was made admin on the server does."""
+        if has_pass(request):
+            return dict(id="key", admin=1)
+        if c.admin_key or not u or not u["admin"]:
+            raise HTTPException(401 if c.admin_key else 404, "Enter the admin key." if c.admin_key else "Not found.")
         return u
 
     async def owned(aid: str, u=Depends(user)):
@@ -299,7 +321,7 @@ def create_app(config=None):
 
     @app.get("/api/layout")
     async def get_layout():
-        return dict(layout.for_browser(), minute=engine.minute, startHour=c.start_hour, local=c.local)
+        return dict(layout.for_browser(), minute=engine.minute, startHour=c.start_hour, local=c.local, rules=rules.RULES)
 
     def me(u):
         if not u:
@@ -321,15 +343,89 @@ def create_app(config=None):
         out = dict(state.public_agent(a), mine=mine, history=[dict(h, data=state.public_event(dict(h, agent=aid))["data"]) for h in store.history(aid, False)
                                                              if h["type"] in state.PUBLIC_EVENTS and h["type"] != "agent_added"],
                    made=[x for x in engine.s["things"].values() if x["owner"] == aid], skillNames=[engine.s["skills"][k]["name"] for k in a["skills"] if k in engine.s["skills"]], bonds=social.bonds_of(engine.s, aid))
+        out["record"] = a["record"]
+        out["next"] = plans(a, mine)
+        out["hidden_by_city"] = bool(a["hidden"] and a["stopped"])
         if mine:
             m = store.mind(aid)
             out["private"] = dict(
+                debt=a["debt"], homeless=a["homeless"], ticket=a["ticket"], spending=store.spending(aid), next=plans(a),
                 thought=a["thought"], goal=a["goal"], needs=state.needs_at(a, engine.t), money=a["money"], items=a["items"], mode=a["mode"], inbox=a["inbox"], waiting=bool(a["command"]),
                 memories=[x["text"] for x in reversed(a["memories"])][:25], people=sorted((dict(o, id=i, name=name(i)) for i, o in a["opinions"].items()), key=lambda o: -abs(o["score"]))[:12],
                 diary=a["diary"][-7:], plan=a["plan"], project=a["project"], promise=promise(aid),
                 calls=a["calls"], cost=a["cost"], used=store.used(today(), "agent:" + aid), mind={k: m[k] for k in ("connections", "ai_on", "max_calls", "max_usd")},
                 stopped=(gateway.stopped(u["id"], aid) if m["ai_on"] and m["connections"] else ""), error=engine.mem(aid).get("error", ""), hidden=a["hidden"])
         return out
+
+    def plans(a, private=True):
+        """What comes next: the steps that are decided, then what the agent itself means to do, then what its needs will ask for."""
+        out = list(a["act"].get("next") or [])
+        if private and a["intent"] and a["ai"]:
+            out.append(a["intent"])
+        if private and (d := promise(a["id"])):
+            out.append(f"meet {d['name']} at {d['place']}")
+        if a["stopped"]:
+            return []
+        if len(out) < 2 and a["act"]["kind"] not in ("sleep", "rough", "jail", "hospital"):
+            needs, hour = state.needs_at(a, engine.t), engine.hour
+            if needs["food"] < 45:
+                out.append("find something to eat" if a["money"] > 1 else "earn a few coins for food")
+            elif a["debt"]:
+                out.append(f"earn money to pay back {a['debt']} coins" if private else "earn money")
+            elif needs["rest"] < 25 or hour >= 21.5 or hour < 5:
+                out.append("go home to sleep")
+            elif a["money"] < 14:
+                out.append("work, because the money is almost gone" if private else "earn money")
+            elif a["project"]:
+                out.append(f"save coins for {a['project']['name']}")
+            elif not out:
+                out.append("look around and decide")
+        elif not out:
+            out.append("get up and start the day" if a["act"]["kind"] in ("sleep", "rough") else "walk free again")
+        doing = a["act"]["label"].lower()
+        return [x for x in dict.fromkeys(out) if x.lower() not in doing][:3]  # what already happens is not what comes next
+
+    def card(a):
+        """One agent at a glance, for its owner and for the people who run the city."""
+        m = store.mind(a["id"]) or dict(connections=[], ai_on=0)
+        area = engine.area(a)
+        place = layout.PLACES.get(a["act"].get("place"), {}).get("name") or {"home": "at home", "train": "on the train", "platform": "on the platform"}.get(a["act"].get("place"), "on the street")
+        needs = {k: round(v) for k, v in state.needs_at(a, engine.t).items()}
+        why = "stopped by the people who run the city" if a["stopped"] else gateway.stopped(a["owner"], a["id"]) if a["owner"] and m["ai_on"] and m["connections"] else ""
+        return dict(id=a["id"], name=a["name"], job=a["job"], mood=a["mood"], look=a["look"], doing=a["act"]["label"], kind=a["act"]["kind"], since=a["act"]["t0"], next=plans(a), thought=a["thought"], goal=a["goal"],
+                    place=place, area=area["name"], money=a["money"], debt=a["debt"], homeless=a["homeless"], needs=needs, offences=len(a["record"]), ai=a["ai"], brain=bool(m["ai_on"] and m["connections"]), stopped=a["stopped"], hidden=a["hidden"],
+                    why=why, calls=a["calls"], cost=round(a["cost"], 6), today=round(store.used(today(), "agent:" + a["id"])["usd"], 6), born=a["born"])
+
+    @app.get("/api/mine")
+    async def mine(u=Depends(user)):
+        """Everything the corner tab shows: my own agents and what each of them is doing now."""
+        cards = [card(a) for a in engine.s["agents"].values() if a["owner"] == u["id"]]
+        return dict(now=engine.t, room=c.agents_per_user, agents=cards, cost=round(sum(x["cost"] for x in cards), 6))
+
+    def log_of(a, before, private):
+        out = []
+        for e in store.log(a["id"], before):
+            d, k = e["data"], e["type"]
+            if d.get("erased"):
+                continue
+            keep = {"walk": ("label", "next", "by"), "act": ("label", "next", "kind"), "mind": ("thought", "goal", "next"), "money": ("from", "to", "amount", "why"), "model_reply": ("cost", "why", "model", "price_known"),
+                    "thing_added": ("thing",), "diary": ("text", "plan"), "project": ("project",)}.get(k)
+            d = {x: d[x] for x in keep if x in d} if keep else d
+            if k == "thing_added":
+                d = dict(name=d["thing"]["name"])
+            if k == "say" or k == "bond":
+                other = engine.s["agents"].get(d.get("to") or d.get("with"))
+                d = dict(text=d.get("text", ""), kind=d.get("kind"), to=other["name"] if other else "someone")
+            if k == "money":
+                d = dict(amount=d["amount"], why=d["why"], out=d["from"] == a["id"])
+            out.append(dict(seq=e["seq"], t=e["t"], ts=e["ts"], type=k, data=d))
+        return dict(agent=card(a), now=engine.t, log=out, more=len(out) > 0 and out[-1]["seq"] or None, spending=store.spending(a["id"]))
+
+    @app.get("/api/agents/{aid}/log")
+    async def agent_log(before: int | None = None, a=Depends(owned), u=Depends(user)):
+        """What my agent does, thinks and plans, newest first, and what it cost in real dollars."""
+        limit("log" + u["id"], 120, 60)
+        return log_of(a, before, True)
 
     def promise(aid):
         d = engine.date_of(aid)
@@ -344,7 +440,12 @@ def create_app(config=None):
             raise HTTPException(404, "That moment has not happened.")
         start, end = max(0.0, t - 26), min(engine.t, t + 16)
         shown = {k for k, a in engine.s["agents"].items() if not a["hidden"]}
+        moved = engine.s.get("moved", 0)  # the old town, drawn by hand, is gone: what happened in it can be told, but not shown
+        before = t < moved
+        start = start if before else max(start, moved)
         base, events = store.window(start, end, shown, REPLAY)
+        if before:
+            base, events = [], [e for e in events if e["type"] not in ("walk", "act") and e["t"] < moved]
 
         def visible(rows):
             """People and things that left or were hidden since then stay out of the past as well."""
@@ -357,7 +458,7 @@ def create_app(config=None):
                 if d.get("with") not in shown:
                     e["data"].pop("with", None)
                 yield e
-        return dict(start=start, end=end, base=list(visible(base)), events=list(visible(events)))
+        return dict(start=start, end=end, base=list(visible(base)), events=list(visible(events)), before=before)
 
     @app.get("/api/agents/{aid}/story")
     async def story(aid: str, request: Request, u=Depends(maybe_user)):
@@ -568,12 +669,14 @@ def create_app(config=None):
         if len(name) < 2:
             raise HTTPException(422, "Write a name.")
         ids = my_connections(body.connections, u)
+        if body.area and body.area not in layout.AREA:
+            raise HTTPException(422, "Choose a part of the city from the list.")
         if sum(a["owner"] == u["id"] for a in engine.s["agents"].values()) >= c.agents_per_user:
             raise HTTPException(409, f"You can have {c.agents_per_user} agents.")
         if any(a["name"].lower() == name.lower() for a in engine.s["agents"].values()):
             raise HTTPException(409, "Someone in the city already has that name. Try another one.")
         limit("new" + u["id"], 6, 86400, "That is enough new agents for today.")
-        aid = engine.add_agent(name, sentence, body.salt, u["id"], edits)
+        aid = engine.add_agent(name, sentence, body.salt, u["id"], edits, body.area or None)
         if not aid:
             raise HTTPException(409, "Every home in the city is taken. Try again later.")
         store.run("INSERT INTO minds(agent,user,connections) VALUES(?,?,?)", aid, u["id"], ids)
@@ -614,15 +717,65 @@ def create_app(config=None):
         store.run("INSERT INTO reports(ts,reporter,agent,reason) VALUES(?,?,?,?)", time.time(), u["id"] if u else "visitor", body.agent, clean(body.reason, 300))
         return dict(ok=True)
 
+    @app.get("/api/admin/door")
+    async def admin_door(request: Request, u=Depends(maybe_user)):
+        """Does this browser already have the right to come in, and is there a key at all?"""
+        return dict(open=has_pass(request) or bool(not c.admin_key and u and u["admin"]), key=bool(c.admin_key))
+
+    @app.post("/api/admin/open")
+    async def admin_open(body: AdminKey, request: Request):
+        limit("admin" + ip_of(request), 5, 900, "Too many wrong tries. Wait fifteen minutes.")
+        limit("admin-all", 40, 3600, "Too many tries. Wait an hour.")
+        ok = hmac.compare_digest(hashlib.sha256(body.key.strip().encode()).digest(), hashlib.sha256((c.admin_key or secrets.token_hex(16)).encode()).digest())
+        if not c.admin_key or not ok:
+            store.audit("-", "admin key refused", ip_of(request))
+            await asyncio.sleep(.6)
+            raise HTTPException(401, "That key does not open this door." if c.admin_key else "No admin key is set on the server. Put UNSCRIPTIA_ADMIN_KEY into .env and restart.")
+        rate.hits.pop("admin" + ip_of(request), None)
+        store.audit("key", "admin opened", ip_of(request))
+        r = JSONResponse(dict(ok=True))
+        r.set_cookie(admin_cookie, pass_for(int(time.time()) + 12 * 3600), max_age=12 * 3600, httponly=True, samesite="strict", secure=not c.local, path="/")
+        return r
+
+    @app.post("/api/admin/close")
+    async def admin_close():
+        r = JSONResponse(dict(ok=True))
+        r.delete_cookie(admin_cookie, path="/", secure=not c.local, httponly=True, samesite="strict")
+        return r
+
+    def makers():
+        return {x["id"]: x for x in store.all("SELECT id,name,banned,created FROM users")}
+
     @app.get("/api/admin")
     async def admin_page(u=Depends(admin)):
         reports = store.all("SELECT * FROM reports WHERE state='open' ORDER BY id DESC LIMIT 50")
         for r in reports:
             a = engine.s["agents"].get(r["agent"])
             r.update(name=a["name"] if a else "gone", lines=[x["text"] for x in a["lines"][-5:]] if a else [])
-        return dict(paused=engine.s["paused"], viewers=hub.count(), reports=reports, world=store.used(today(), "world"), users=store.one("SELECT count(*) n FROM users")["n"],
-                    agents=[dict(id=a["id"], name=a["name"], hidden=a["hidden"], resident=a["resident"]) for a in engine.s["agents"].values()],
-                    things=[dict(id=x["id"], name=x["name"], maker=x["maker"]) for x in engine.s["things"].values()])
+        who = makers()
+        per = {}
+        for a in engine.s["agents"].values():
+            if a["owner"]:
+                per[a["owner"]] = per.get(a["owner"], 0) + 1
+        return dict(paused=engine.s["paused"], viewers=hub.count(), reports=reports, world=store.used(today(), "world"), now=engine.t,
+                    agents=[dict(card(a), resident=a["resident"], maker=who.get(a["owner"], {}).get("name", "") if a["owner"] else "", owner=a["owner"]) for a in engine.s["agents"].values()],
+                    users=[dict(id=x["id"], name=x["name"], banned=bool(x["banned"]), created=x["created"], agents=per.get(x["id"], 0), usd=round(store.used(today(), "user:" + x["id"])["usd"], 6)) for x in who.values()],
+                    things=[dict(id=x["id"], name=x["name"], maker=x["maker"]) for x in engine.s["things"].values()],
+                    audit=store.all("SELECT ts,user,action,target FROM audit ORDER BY id DESC LIMIT 40"))
+
+    @app.get("/api/admin/agents/{aid}")
+    async def admin_agent(aid: str, before: int | None = None, u=Depends(admin)):
+        """Everything about one agent except two things: the owner's AI key, and the private messages between the owner and the agent."""
+        a = engine.s["agents"].get(aid)
+        if not a:
+            raise HTTPException(404, "Nobody here has that name.")
+        m = store.mind(aid) or dict(connections=[], ai_on=0, max_calls=0, max_usd=0)
+        models = [x for x in (store.connection(i, a["owner"]) for i in m["connections"]) if x] if a["owner"] else []
+        owner = makers().get(a["owner"])
+        return dict(log_of(a, before, False), sentence=a["sentence"], backstory=a["backstory"], dream=a["dream"], traits=a["traits"], items=a["items"], plan=a["plan"], project=a["project"], promise=promise(aid), diary=a["diary"][-5:],
+                    home=layout.AREA[layout.HOMES[a["home"]]["area"]]["name"], record=a["record"], memories=[x["text"] for x in reversed(a["memories"]) if not x.get("guide")][:20], bonds=social.bonds_of(engine.s, aid),
+                    maker=dict(id=owner["id"], name=owner["name"], banned=bool(owner["banned"]), created=owner["created"]) if owner else None, models=[dict(provider=x["provider"], model=x["model"]) for x in models],
+                    limits=dict(ai_on=bool(m["ai_on"]), max_calls=m["max_calls"], max_usd=m["max_usd"]), made=[x["name"] for x in engine.s["things"].values() if x["owner"] == aid], said=[dict(t=x["t"], text=x["text"]) for x in a["lines"][-12:]])
 
     @app.post("/api/admin")
     async def admin_do(body: AdminAction, u=Depends(admin)):
@@ -633,11 +786,20 @@ def create_app(config=None):
             store.run("UPDATE reports SET state='closed' WHERE id=?", t)
         elif body.action == "remove_thing":
             engine.emit("thing_removed", None, dict(id=t))
+        elif body.action == "unban":
+            if not store.run("UPDATE users SET banned=0 WHERE id=?", t):
+                raise HTTPException(404, "Nobody has that account.")
         elif not a:
             raise HTTPException(404, "Nobody here has that name.")
         elif body.action in ("hide", "show"):
             engine.end_talk(t)
             engine.emit("agent_edited", t, dict(hidden=body.action == "hide"))
+        elif body.action in ("stop", "go"):
+            engine.stop_agent(t, body.action == "stop")
+        elif body.action in ("block", "unblock"):  # blocked: stopped, thinks nothing, and nobody can see it
+            engine.stop_agent(t, body.action == "block")
+            if a["hidden"] != (body.action == "block"):
+                engine.emit("agent_edited", t, dict(hidden=body.action == "block"))
         elif body.action in ("remove", "ban"):
             who = a["owner"]
             gone = [x["id"] for x in engine.s["agents"].values() if who and x["owner"] == who] if body.action == "ban" else [t]
@@ -694,6 +856,29 @@ def create_app(config=None):
             hub.viewers.pop(q, None)
             rate.hits.pop("ping" + str(id(q)), None)
 
+    # --- the real map: small files that were packed when the map was made ---
+    tiles, tile_name = ROOT / "web" / "public" / "city", re.compile(r"-?\d{1,4}_-?\d{1,4}\.bin|(lines|find)\.json")
+    if not tiles.exists():
+        tiles = ROOT / "web" / "dist" / "city"
+
+    @app.get("/city/{version}/{name}")
+    async def city(version: str, name: str):
+        f = tiles / layout.CITY["v"] / name
+        if version != layout.CITY["v"] or not tile_name.fullmatch(name) or not f.is_file():
+            return JSONResponse(dict(detail="Not found."), 404)
+        return FileResponse(f, media_type="application/json" if name.endswith("json") else "application/octet-stream", headers={"Content-Encoding": "gzip", "Cache-Control": "public, max-age=31536000, immutable"})
+
+    # --- photo textures of walls and roads (CC0, listed in docs/ASSETS.md) ---
+    photos, photo_name = ROOT / "web" / "public" / "tex", re.compile(r"[a-z]{1,12}(-[ns])?\.webp")
+    if not photos.exists():
+        photos = ROOT / "web" / "dist" / "tex"
+
+    @app.get("/tex/{name}")
+    async def photo(name: str):
+        if not photo_name.fullmatch(name) or not (photos / name).is_file():
+            return JSONResponse(dict(detail="Not found."), 404)
+        return FileResponse(photos / name, media_type="image/webp", headers={"Cache-Control": "public, max-age=604800"})
+
     # --- the web page ---
     dist = ROOT / "web" / "dist"
     if (dist / "assets").exists():
@@ -706,12 +891,18 @@ def create_app(config=None):
         app.add_middleware(GZipMiddleware, minimum_size=1000)
         app.mount("/assets", Assets(directory=dist / "assets"))
 
-        @app.get("/{path:path}")
+        # What search engines, AI assistants, phones and link previews ask for by name.
+        plain = {"robots.txt": "text/plain; charset=utf-8", "llms.txt": "text/plain; charset=utf-8", "sitemap.xml": "application/xml", "manifest.webmanifest": "application/manifest+json", "share.jpg": "image/jpeg",
+                 "icon.svg": "image/svg+xml", "icon-192.png": "image/png", "icon-512.png": "image/png", "icon-maskable.png": "image/png", "apple-touch-icon.png": "image/png"}
+
+        @app.api_route("/{path:path}", methods=["GET", "HEAD"])
         async def page(path: str):
             if path.startswith("api/"):
                 raise HTTPException(404, "Not found.")
-            f = dist / path
-            if path in ("icon.svg", "manifest.webmanifest") and f.is_file():
-                return FileResponse(f)
-            return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
+            name = "icon-192.png" if path == "favicon.ico" else path
+            if name in plain and (dist / name).is_file():
+                return FileResponse(dist / name, media_type=plain[name], headers={"Cache-Control": f"public, max-age={3600 if name.endswith(('txt', 'xml', 'webmanifest')) else 86400}"})
+            if re.search(r"\.[a-z0-9]{2,5}$", path, re.I):  # a file that is not there, and not the page under another name
+                raise HTTPException(404, "Not found.")
+            return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache", **({"X-Robots-Tag": "noindex"} if path else {})})
     return app

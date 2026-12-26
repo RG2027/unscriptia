@@ -30,7 +30,7 @@ export function Turn({ who }: { who: any }) {
   return <group ref={ref} position-y={-.76} scale={who.look.height > 1.04 || who.look.hat !== 'none' ? .88 : .96}><primitive object={fig.root} /></group>
 }
 export function AddAgent() {
-  const [name, setName] = useState(''), [sentence, setSentence] = useState(''), [salt, setSalt] = useState(0), [who, setWho] = useState<any>(null), [conns, setConns] = useState<any[]>([]), [pick, setPick] = useState(''), [err, setErr] = useState('')
+  const [name, setName] = useState(''), [sentence, setSentence] = useState(''), [salt, setSalt] = useState(0), [who, setWho] = useState<any>(null), [conns, setConns] = useState<any[]>([]), [pick, setPick] = useState(''), [area, setArea] = useState(''), l = useStore(s => s.layout), [err, setErr] = useState('')
   const me = useStore(s => s.me)!
   useEffect(() => { api('/connections').then(c => { setConns(c); setPick(c[0]?.id ?? '') }).catch(() => {}) }, [])
   const make = async (s: number) => { setErr(''); try { setWho(await api('/agents/preview', 'POST', { name, sentence, salt: s })); setSalt(s) } catch (x) { setErr((x as Error).message) } }
@@ -45,10 +45,11 @@ export function AddAgent() {
         {who && <>
           <label>Dream<input value={who.dream} maxLength={140} onChange={e => setWho({ ...who, dream: e.target.value })} /></label>
           <label>Backstory<textarea rows={2} value={who.backstory} maxLength={300} onChange={e => setWho({ ...who, backstory: e.target.value })} /></label>
+          <label>Home<select value={area} onChange={e => setArea(e.target.value)}><option value="">Anywhere with a free room</option>{[...(l?.areas ?? [])].sort((a, b) => b.x - a.x).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           <label>Mind<select value={pick} onChange={e => e.target.value === '+' ? set({ dialog: 'keys' }) : setPick(e.target.value)}><option value="">Free routines, no AI</option>{conns.map(c => <option key={c.id} value={c.id}>{c.label}{c.per_day != null ? `, about ${usd(c.per_day)} per real day` : ''}</option>)}<option value="+">Connect an AI first…</option></select><small>{pick ? 'The calls use your key and stop at your daily limits.' : 'You can connect an AI at any time.'}</small></label>
         </>}
         {err && <p className="warn" role="alert">{err}</p>}
-        {who && <Go run={async () => { setErr(''); let r; try { r = await api('/agents', 'POST', { name, sentence, salt, dream: who.dream, backstory: who.backstory, connections: pick ? [pick] : [] }) } catch (x) { return setErr((x as Error).message) } await loadMe(); set({ dialog: null }); setTimeout(() => select(r.id), 500); toast(`${name.split(' ')[0]} is stepping out of their new home.`) }}>Open the door</Go>}
+        {who && <Go run={async () => { setErr(''); let r; try { r = await api('/agents', 'POST', { name, sentence, salt, dream: who.dream, backstory: who.backstory, area, connections: pick ? [pick] : [] }) } catch (x) { return setErr((x as Error).message) } await loadMe(); set({ dialog: null }); setTimeout(() => select(r.id), 500); toast(`${name.split(' ')[0]} is stepping out of their new home.`) }}>Open the door</Go>}
       </form>
     </div>
   </Sheet>
@@ -87,20 +88,11 @@ export function Settings() {
   const { quality, level, sound, me } = useStore()
   return <Sheet title="Settings">
     <h3>Picture quality</h3><div className="modes four">{(['auto', 'low', 'medium', 'high'] as const).map(q => <button key={q} aria-pressed={quality === q} onClick={() => { localStorage.setItem('quality', q); set({ quality: q, level: q === 'auto' ? level : q }) }}><b>{q[0].toUpperCase() + q.slice(1)}</b>{q === 'auto' && <small>now {level}</small>}</button>)}</div>
-    <h3>Sound</h3><label className="pick"><input type="checkbox" checked={sound} onChange={e => { setSound(e.target.checked); set({ sound: e.target.checked }) }} /><span>Streets, trains, birds, water and rain</span></label>
+    <h3>Sound</h3><label className="pick"><input type="checkbox" checked={sound} onChange={e => { setSound(e.target.checked); set({ sound: e.target.checked }) }} /><span>Engines, horns, trains, station announcements, people, animals and weather, heard from where they are</span></label>
+    <h3>The city</h3><div className="row"><button className="soft" onClick={() => set({ dialog: 'rules' })}><Icon n="rules" s={17} /> City rules</button><button className="soft" onClick={() => set({ dialog: 'about' })}><Icon n="eye" s={17} /> About the map</button></div>
     <h3>Moving around</h3><p className="keys"><b>Drag</b> to move, <b>right-drag</b> or <b>Shift + drag</b> to turn, <b>scroll</b> to zoom. <b>W A S D</b> to fly, <b>Q E</b> for down and up. On a phone: one finger moves, two fingers turn and zoom.</p>
-    {me && <><h3>Account</h3><div className="row"><button className="soft" onClick={() => set({ dialog: 'keys' })}><Icon n="key" s={17} /> AI keys and limits</button>{me.admin && <button className="soft" onClick={() => set({ dialog: 'admin' })}><Icon n="shield" s={17} /> Admin</button>}<Go className="soft" run={async () => { await api('/logout', 'POST', {}); set({ me: null, dialog: null }) }}>Sign out</Go></div>
+    {me && <><h3>Account</h3><div className="row"><button className="soft" onClick={() => set({ dialog: 'keys' })}><Icon n="key" s={17} /> AI keys and limits</button><Go className="soft" run={async () => { await api('/logout', 'POST', {}); set({ me: null, dialog: null }) }}>Sign out</Go></div>
       <Go className="bad" run={async () => { if (confirm('Delete your account, your keys and your agents? This cannot be undone.')) { await api('/me', 'DELETE'); set({ me: null, dialog: null, sel: null }) } }}>Delete my account</Go></>}
   </Sheet>
-}
-export function Admin() {
-  const [d, setD] = useState<any>(null), load = () => api('/admin').then(setD); useEffect(() => { load().catch(e => toast(e.message)) }, [])
-  const act = (action: string, target = '') => async () => { if (['remove', 'ban', 'remove_thing'].includes(action) && !confirm('This cannot be undone. Continue?')) return; await api('/admin', 'POST', { action, target }); await load() }
-  return <Sheet title="Admin" wide>{d && <>
-    <div className="row"><Go className={d.paused ? 'main' : 'bad'} run={act(d.paused ? 'resume' : 'pause')}>{d.paused ? 'Resume the city' : 'Pause the city'}</Go><span className="hint">{d.viewers} watching, {d.users} accounts, {d.world.calls} AI calls today</span></div>
-    <h3>Reports</h3>{d.reports.length ? d.reports.map((r: any) => <div className="conn" key={r.id}><div><b>{r.name}</b><small>“{r.reason}”</small>{r.lines.map((l: string, i: number) => <small key={i}>said: {l}</small>)}</div><Go className="soft" run={act('hide', r.agent)}>Hide</Go><Go className="bad" run={act('ban', r.agent)}>Ban owner</Go><Go className="soft" run={act('close_report', String(r.id))}>Done</Go></div>) : <p className="hint">No open reports.</p>}
-    <h3>People</h3>{d.agents.map((a: any) => <div className="conn" key={a.id}><div><b>{a.name}</b><small>{a.hidden ? 'hidden' : a.resident ? 'resident' : 'visible'}</small></div><Go className="soft" run={act(a.hidden ? 'show' : 'hide', a.id)}>{a.hidden ? 'Show' : 'Hide'}</Go>{!a.resident && <Go className="bad" run={act('remove', a.id)}>Remove</Go>}</div>)}
-    <h3>Things</h3>{d.things.map((x: any) => <div className="conn" key={x.id}><div><b>{x.name}</b><small>by {x.maker}</small></div><Go className="bad" run={act('remove_thing', x.id)}>Remove</Go></div>)}
-  </>}</Sheet>
 }
 export const openAdd = () => set({ dialog: get().me ? 'add' : 'signin' })

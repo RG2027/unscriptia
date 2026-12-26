@@ -93,21 +93,6 @@ function shopBase(k: Parts, w: number, d: number, h: number, wall: string, roof:
   k.box(w + .24, .5, d + .24, STONE, [0, .25, 0], undefined, .08); k.box(w, h, d, wall, [0, h / 2, 0], undefined, .08); timber(k, w, h - .5, d / 2 + .03, .5); gable(k, w, d, h, rise, roof, wall)
 }
 
-/** Height of a skywalk deck at a distance from its middle. */
-export const SKY = 3.4, SPAN = 9.6
-export const deckHeight = (dz: number) => { const a = Math.abs(dz); return a > SPAN + .4 ? 0 : a < 6.6 ? SKY + .06 : SKY * (1 - (a - 6.6) / (SPAN - 6.2)) }
-/** A footbridge over Marine Drive with stairs at both ends. */
-export function skywalk(k: Parts, color: string) {
-  k.box(3, .2, 13.4, '#c9bda6', [0, SKY - .06, 0]); k.box(3.3, .3, 13.4, color, [0, SKY - .28, 0], undefined, .08)
-  for (const s of [-1, 1]) {
-    k.box(.1, .1, 13.2, color, [s * 1.55, SKY + 1.05, 0], undefined, .03); for (let i = 0; i < 12; i++) k.slab(.06, 1, .06, '#f3e8d2', [s * 1.55, SKY + .5, -6.5 + i * 1.18])
-    for (const z of [-5.9, 0, 5.9]) k.cyl(.17, .22, SKY - .3, '#8d8478', [s * 1.15, SKY / 2 - .15, z], undefined, 10)
-    const n = 11; for (let i = 0; i < n; i++) k.slab(3, .16, .36, '#c9bda6', [0, SKY * (1 - (i + .6) / n), s * (6.8 + i * .285)])
-    const len = Math.hypot(3.2, SKY); for (const x of [-1.55, 1.55]) k.box(.1, .1, len, color, [x, SKY / 2 + 1, s * 8.3], [s * Math.atan2(SKY, 3.2), 0, 0], .03)
-  }
-  k.box(3.9, .12, 13.8, color, [0, SKY + 2.5, 0], undefined, .05); for (const s of [-1, 1]) for (const z of [-6.5, -2.2, 2.2, 6.5]) k.slab(.08, 2.5, .08, '#f3e8d2', [s * 1.6, SKY + 1.25, z]); k.box(1.6, .06, .16, '#ffe2ae', [0, SKY + 2.42, 0], undefined, .02, 'glow')
-}
-
 /** Everything agents can add. Each kind has a decent look before anyone thinks of building it. */
 export function thingParts(t: Pick<Thing, 'id' | 'kind' | 'color' | 'item'>) {
   let seed = 7; for (const ch of t.id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0
@@ -119,7 +104,6 @@ export function thingParts(t: Pick<Thing, 'id' | 'kind' | 'color' | 'item'>) {
     case 'stage': k.box(5, .6, 3.4, '#b98a57', [0, .3, 0]); for (const a of [-2.3, 2.3]) k.box(.16, 3.4, .16, WOOD, [a, 2.2, -1.3]); k.box(4.9, .3, .3, WOOD, [0, 3.9, -1.3]); for (let i = 0; i < 10; i++) k.cyl(.24, .28, 3, c, [-2.05 + i * .455, 2.2, -1.35], undefined, 7); for (const a of [-1.8, 0, 1.8]) k.ball(.13, '#ffd58a', [a, .72, 1.6], undefined, 'glow'); k.box(1.4, .3, .5, '#a8744a', [0, .15, 1.95]); break
     case 'garden': for (const a of [-1.5, 0, 1.5]) { k.box(1.2, .22, 3, WOOD, [a, .11, 0]); k.box(1.05, .1, 2.85, '#5a3f2c', [a, .2, 0]); k.at([a, .2, 0], Math.PI / 2, () => flowers(k, 0, 0, 22, .75, [c, ...BLOOM])) } for (let i = 0; i < 15; i++) for (const z of [-2, 2]) if (z < 0 || Math.abs(i - 7) > 1) k.box(.1, .7, .05, CREAM, [-2.45 + i * .35, .35, z], undefined, .02); tree(k, 2.2, -1.4, .55, '#91a552'); break
     case 'pavilion': k.cyl(2.3, 2.4, .3, STONE, [0, .15, 0], undefined, 8); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + .5; k.cyl(.09, .11, 2.6, CREAM, [Math.cos(a) * 1.9, 1.6, Math.sin(a) * 1.9]) } k.add(new THREE.ConeGeometry(2.7, 1.5, 8), c, { p: [0, 3.65, 0] }); k.ball(.18, '#e0b050', [0, 4.5, 0]); bench(k, 0, -.9, 0); break
-    case 'bridge': skywalk(k, c); break
     case 'bench': bench(k, 0, 0, 0, c); break
     case 'sign': for (const a of [-.7, .7]) k.box(.1, 1.5, .1, WOOD, [a, .75, 0], undefined, .02); k.box(1.8, .75, .1, c, [0, 1.35, .02]); break
     case 'statue': { k.box(1.1, .7, 1.1, STONE, [0, .35, 0]); k.box(1.3, .14, 1.3, STONE, [0, .07, 0]); const g = '#a08a5c', v = Math.floor(r() * 3); if (t.item === 'fish' || v === 0) { k.ball(.5, g, [0, 1.4, 0], [1.5, .8, .45]); k.add(new THREE.ConeGeometry(.35, .5, 4), g, { p: [-.85, 1.45, 0], r: [0, 0, -1.57], s: [1, 1, .4] }); k.ball(.06, c, [.45, 1.5, .2]) } else { k.cyl(.22, .4, 1, g, [0, 1.2, 0]); k.ball(.25, g, [0, 1.95, 0]); k.box(.12, .8, .12, g, [v === 1 ? .35 : .4, 1.9, 0], [0, 0, -.6]); k.ball(.14, c, [v === 1 ? .6 : .64, 2.3, 0]) } break }
@@ -136,5 +120,5 @@ export function thingParts(t: Pick<Thing, 'id' | 'kind' | 'color' | 'item'>) {
 /** Where the name goes: height, distance to the front, width. */
 export const NAMEPLATE: Record<string, [number, number, number]> = {
   shop: [3.05, 2.32, 3.2], workshop: [3.05, 2.32, 3.2], gallery: [3.05, 2.32, 3.2], school: [2.75, 2.05, 3], stall: [2.95, 1.25, 2.6], stage: [3.9, -1.1, 3.4], garden: [.75, 2.1, 1.8], pavilion: [2.75, 2.15, 2.2],
-  sign: [1.35, .09, 1.7], noticeboard: [1.98, .92, 1.8], newsstand: [1.98, .92, 1.8], club: [.95, .17, 1.12], bridge: [3.3, -9.75, 2.6], statue: [.4, .57, .95],
+  sign: [1.35, .09, 1.7], noticeboard: [1.98, .92, 1.8], newsstand: [1.98, .92, 1.8], club: [.95, .17, 1.12], statue: [.4, .57, .95],
 }

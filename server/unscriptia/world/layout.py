@@ -1,22 +1,17 @@
 """The city map. The server walks on it and the browser draws it, from this one source.
 
-Units are metres. The city is a chain of areas along the coast. Each area is written in its own
-coordinates (see world/areas) and moved to its place here. A face of 0 looks to the sea (+z).
+Units are metres: -x is north, +z is west, a face of 0 looks west, to the sea. Everything stands where it stands in Mumbai.
+tools/city makes suburbs.json (stations, lanes, homes) and extra.json (the famous places that no station has beside it).
 """
-import heapq
+import functools
+import json
 import math
+from pathlib import Path
 
-from .areas import bandra, borivali, colaba, dadar, fort, juhu
+from . import railway, streets
 
-PI = math.pi
 MAP = "mumbai"  # a saved world belongs to one map
-
-# area, place along the coast. Only ever add to the end: saved worlds keep the numbers of homes and plots.
-CHAIN = [(fort.AREA, 0), (colaba.AREA, 160), (dadar.AREA, -160), (bandra.AREA, -320), (juhu.AREA, -480), (borivali.AREA, -640)]
-STEP = 160
-# The timetable: seconds from station to station, seconds at the platform, and one train for every so many areas.
-TRAINS = dict(leg=50, dwell=20, every=3)
-TRACK = {1: -95.6, -1: -102.0}  # southbound, northbound
+MAIN = "churchgate"  # where a new world begins, and the first choice of whoever arrives
 
 FOOD = {"vada pav": 45, "bun maska": 40, "chai": 14, "thali": 70, "bhel": 38, "mango": 28, "platform tea": 14, "fish": 45, "bread": 42, "soup": 55, "fruit": 26,
         "cake": 45, "pie": 48, "tea": 18, "coffee": 18, "dosa": 50, "idli": 40, "biryani": 65, "samosa": 34, "kulfi": 26, "lassi": 26, "juice": 20,
@@ -35,15 +30,15 @@ JOBS = {  # job: place, animation, label, shop that pays and is restocked
     "clerk": ("hall", "write", "writing in very thick files", "hall"),
     "gardener": ("maidan", "water", "watering the Maidan", "hall"),
     "fisher": ("promenade", "fish", "fishing from the sea wall", "market"),
-    "sweeper": ("hall", "sweep", "sweeping Station Road", "hall"),
-    "porter": ("station", "serve", "helping travellers with their bags", "station"),
+    "sweeper": ("hall", "sweep", "sweeping the street of the Ward Office", "hall"),
+    "porter": ("churchgate_station", "serve", "helping travellers with their bags", "churchgate_station"),
     "projectionist": ("cinema", "write", "getting the next film ready", "cinema"),
-    "taxi driver": ("road", "wave", "calling for taxi passengers", "station"),
+    "taxi driver": ("churchgate_station", "wave", "calling for passengers", "churchgate_station"),
     "boatman": ("gateway", "wave", "calling for boat passengers", "gateway"),
-    "dabbawala": ("dadar_station", "serve", "sorting two hundred lunch boxes", "dadar_station"),
+    "dabbawala": ("churchgate_street", "serve", "sorting two hundred lunch boxes", "churchgate_station"),
     "street painter": ("walls", "write", "painting a wall", "walls"),
     "film extra": ("studio", "wave", "waiting to walk past the hero", "studio"),
-    "teacher": ("maidan", "serve", "teaching a class under the big tree", "hall"),
+    "teacher": ("maidan", "serve", "teaching a class on the grass", "hall"),
     "doctor": ("hall", "write", "seeing patients at the free clinic", "hall"),
     "nurse": ("hall", "serve", "helping at the free clinic", "hall"),
     "student": ("books", "write", "reading for an exam", "hall"),
@@ -51,10 +46,10 @@ JOBS = {  # job: place, animation, label, shop that pays and is restocked
     "writer": ("promenade", "write", "writing by the sea", "books"),
     "singer": ("promenade", "wave", "singing by the sea wall", "cinema"),
     "tailor": ("market", "write", "sewing a shirt", "market"),
-    "traffic police": ("road", "wave", "directing the traffic", "hall"),
+    "traffic police": ("churchgate_street", "wave", "directing the traffic", "hall"),
     "watchman": ("hotel", None, "watching the hotel gate", "hotel"),
 }
-# The same trade in other areas: place, label, shop that pays. People work nearest to their home.
+# The same trade elsewhere: place, label, shop that pays. People work nearest to their home.
 ALSO = {
     "cook": [("albatross", "serving at Café Albatross", "albatross"), ("kettle", "serving at the Blue Kettle", "kettle")],
     "street cook": [("misal", "ladling out misal", "misal"), ("pavbhaji", "mashing pav bhaji", "pavbhaji"), ("poha", "tossing poha in a wide pan", "poha"), ("bazaar", "frying samosas", "bazaar")],
@@ -62,154 +57,256 @@ ALSO = {
     "bhel seller": [("juhu", "selling kulfi on Juhu Beach", "juhu")],
     "fruit seller": [("phool", "stringing marigolds", "phool"), ("causeway", "selling bangles on the Causeway", "causeway")],
     "hotel keeper": [("samrat", "looking after guests at the Samrat", "samrat")],
-    "gardener": [("cooperage", "watering the garden", "hall"), ("park", "rolling the cricket pitch", "hall"), ("grove", "looking after the palms", "grove"), ("lake", "looking after the lotus lake", "lake")],
-    "fisher": [("dock", "mending nets on the dock", "dock"), ("mangroves", "catching crabs in the creek", "poha")],
-    "boatman": [("lake", "pushing out the swan boats", "lake")],
-    "porter": [("colaba_station", "helping travellers with their bags", "station"), ("bandra_station", "helping travellers with their bags", "station"), ("juhu_station", "helping travellers with their bags", "station"), ("borivali_station", "helping travellers with their bags", "station")],
-    "teacher": [("cooperage", "teaching a class in the garden", "hall"), ("park", "teaching a class in the park", "hall"), ("steps", "teaching on the church steps", "hall"), ("caves", "teaching a class at the Old Caves", "hall")],
-    "doctor": [("dadar_station", "seeing patients at the station clinic", "hall"), ("bandra_station", "seeing patients at the station clinic", "hall")],
-    "nurse": [("dadar_station", "helping at the station clinic", "hall"), ("bandra_station", "helping at the station clinic", "hall")],
+    "gardener": [("cooperage", "watering the garden", "hall"), ("park", "rolling the cricket pitch", "hall"), ("forest", "looking after the trees at the National Park", "forest")],
+    "fisher": [("dock", "mending nets on the dock", "dock")],
+    "boatman": [("forest", "calling for passengers of the toy train", "forest")],
+    "teacher": [("cooperage", "teaching a class in the garden", "hall"), ("park", "teaching a class in the park", "hall"), ("steps", "teaching on the church steps", "hall")],
     "student": [("cooperage", "reading for an exam", "hall"), ("park", "reading for an exam", "hall"), ("steps", "reading for an exam", "hall")],
     "programmer": [("kettle", "writing code at the Blue Kettle", "kettle"), ("albatross", "writing code at Café Albatross", "albatross")],
-    "writer": [("cooperage", "writing in the garden", "books"), ("steps", "writing on the church steps", "books"), ("juhu", "writing on the beach", "books"), ("lake", "writing beside the lake", "books")],
+    "writer": [("cooperage", "writing in the garden", "books"), ("steps", "writing on the church steps", "books"), ("juhu", "writing on the beach", "books"), ("carter", "writing by the sea on Carter Road", "books")],
     "singer": [("bandstand", "singing on the Bandstand", "bandstand"), ("theatre", "practising for tonight's show", "theatre")],
     "tailor": [("causeway", "sewing a shirt", "causeway"), ("bazaar", "sewing a wedding blouse", "bazaar")],
-    "watchman": [("samrat", "watching the Samrat's gate", "samrat"), ("studio", "watching the studio gate", "studio"), ("caves", "keeping an eye out for the leopard", "lake")],
+    "watchman": [("samrat", "watching the Samrat's gate", "samrat"), ("studio", "watching the studio gate", "studio"), ("forest", "keeping an eye out for the leopard", "forest")],
     "projectionist": [("theatre", "setting the lights for tonight's play", "theatre")],
 }
-STROLL = ["promenade", "promenade", "beach", "maidan", "market", "station", "books", "cinema",
-          "gateway", "gateway", "causeway", "dock", "cooperage", "park", "park", "phool", "theatre", "dadar_beach", "mill", "bandstand", "bandstand", "walls", "bazaar", "steps", "juhu", "juhu", "mehfil", "studio", "grove", "mangroves", "mangroves", "pagoda", "caves", "caves", "lake"]
-REST = ["promenade", "maidan", "station", "cooperage", "park", "dadar_beach", "bandstand", "steps", "grove", "lake"]
+STROLL = ["promenade", "promenade", "beach", "maidan", "market", "books", "cinema", "gateway", "gateway", "causeway", "dock", "cooperage", "park", "park", "phool", "theatre", "dadar_beach",
+          "bandstand", "bandstand", "carter", "walls", "bazaar", "steps", "juhu", "juhu", "studio", "forest", "forest"]
+REST = ["promenade", "maidan", "cooperage", "park", "dadar_beach", "bandstand", "carter", "steps", "forest"]
 SEATS = REST + ["cafe", "hotel", "albatross", "misal", "kettle", "pavbhaji", "poha"]
 
-PLACES, SHOPS, VISIT, WORK, HOMES, PLOTS, NOOKS, BRIDGES, BENCHES, TABLES, AREAS, _LINES = {}, {}, {}, {}, [], [], [], [], [], [], [], []
+PLACES, SHOPS, VISIT, WORK, HOMES, PLOTS, NOOKS, BENCHES, AREAS = {}, {}, {}, {}, [], [], [], [], []
+
+# --- the real map, both sides of the line, from OpenStreetMap ---
+_load = lambda name: json.loads((Path(__file__).parent / name).read_text(encoding="utf8"))
+_REAL, _EXTRA = _load("suburbs.json"), _load("extra.json")
+CITY = _REAL["city"]
+STREETS = {}
+# What people do there for a living: kind of place, trade, words, and who pays (the office pays for schools and clinics).
+_TRADES = [("chai", "chaiwala", "pouring chai at {}", "chai"), ("food", "street cook", "cooking at {}", "food"), ("food", "cook", "serving at {}", "food"), ("office", "programmer", "fixing a program at {}", "office"),
+           ("office", "clerk", "working through the files at {}", "office"), ("office", "watchman", "watching the gate of {}", "office"), ("mall", "tailor", "taking measurements at {}", "office"),
+           ("mall", "fruit seller", "selling mangoes near {}", "food"), ("school", "teacher", "teaching at {}", "office"), ("school", "student", "studying at {}", "office"), ("clinic", "doctor", "seeing patients at {}", "office"),
+           ("clinic", "nurse", "helping patients at {}", "office"), ("park", "gardener", "watering the trees of {}", "office"), ("park", "writer", "writing in {}", "chai"), ("park", "singer", "singing in {}", "chai"),
+           ("temple", "street painter", "painting a wall near {}", "office"), ("temple", "bookseller", "selling books near {}", "food"), ("street", "sweeper", "sweeping {}", "office"), ("street", "traffic police", "directing the traffic on {}", "office"),
+           ("police", "traffic police", "on duty at the {}", "office"), ("station", "porter", "helping travellers at {}", "station"), ("station", "taxi driver", "calling for rickshaw passengers at {}", "station"), ("street", "bhel seller", "mixing bhel on {}", "food"),
+           ("mall", "fisher", "selling the night's catch near {}", "food"), ("street", "boatman", "mending a boat engine beside {}", "office"), ("station", "dabbawala", "sorting two hundred lunch boxes at {}", "station"), ("park", "film extra", "waiting for the film crew in {}", "office"),
+           ("office", "projectionist", "setting up the screen at {}", "office"), ("office", "hotel keeper", "looking after guests near {}", "office"), ("street", "carpenter", "sawing planks beside {}", "office")]
+CLINIC, POLICE = {}, {}
 
 
-def _add(area, ox):
-    move = lambda p: dict(p, x=p["x"] + ox, **({"door": [p["door"][0] + ox, p["door"][1]]} if "door" in p else {}))
-    PLACES.update({k: dict(move(p), area=area["id"]) for k, p in area["places"].items()})
-    SHOPS.update(area["shops"])
-    VISIT.update({k: [move(p) for p in v] for k, v in area["visit"].items()})
-    WORK.update({k: [move(p) for p in v] for k, v in area["work"].items()})
-    for name, out in (("homes", HOMES), ("plots", PLOTS), ("nooks", NOOKS), ("bridges", BRIDGES)):
-        out += [dict(move(p), area=area["id"], **(dict(ends=area["bridge_ends"]) if name == "bridges" else {})) for p in area[name]]
-    BENCHES.extend((x + ox, z, f) for x, z, f in area["benches"])
-    TABLES.extend((x + ox, z) for x, z in area["tables"])
-    _LINES.extend(((a[0] + ox, a[1]), (b[0] + ox, b[1])) for a, b in area["lines"])
-    AREAS.append(dict(id=area["id"], name=area["name"], x=ox, platform=move(area["platform"]), bands=area["bands"]))
+def cab(x, z):
+    """What one hires here: auto-rickshaws may not drive in the old city, south of Mahim and Sion. The same line as in web/src/net.ts."""
+    return "taxi" if x > -19300 and z > -7500 else "rickshaw"
 
 
-for _area, _ox in CHAIN:
-    _add(_area, _ox)
-# The footpaths go on from one area into the next.
-for _a, _b in zip(sorted(a["x"] for a in AREAS), sorted(a["x"] for a in AREAS)[1:]):
-    _LINES.extend(((_a + 76, z), (_b - 76, z)) for z in (26, 4, -44, -60))
+def _neat(name):
+    """Some names stand on the map in capitals only, or without any. In a sentence they read better like the others."""
+    return name.title().replace("'S", "'s") if (name.isupper() and len(name) > 9) or name[:1].islower() else name
+
+
+def _add_real(a):
+    sid = a["id"]
+    PLACES.update({k: dict(p, area=sid, name=_neat(p["name"])) for k, p in a["places"].items()})
+    SHOPS.update({k: tuple(v) for k, v in a["shops"].items()})
+    pays = f"{sid}_office" if f"{sid}_office" in a["places"] else f"{sid}_station"
+    SHOPS.setdefault(pays, ("", 0, 0, 140))
+    VISIT.update(a["visit"])
+    WORK.update(a["work"])
+    for name, out in (("homes", HOMES), ("plots", PLOTS), ("nooks", NOOKS)):
+        out += [dict(p, area=sid) for p in a[name]]
+    BENCHES.extend(tuple(b) for b in a["benches"])
+    for kind, job, words, shop in _TRADES:
+        k = f"{sid}_{kind}"
+        if k in PLACES:
+            till = pays if shop == "office" else f"{sid}_{shop}" if f"{sid}_{shop}" in SHOPS else pays
+            ALSO.setdefault(job, []).append((k, (words.replace("rickshaw ", "") if cab(a["x"], a["z"]) == "taxi" else words).format(PLACES[k]["name"]), till))
+    STROLL.extend(k for k in a["places"] if not k.endswith(("_police", "_clinic")))
+    seats = [k for k in a["places"] if any(s["pose"] == "sit" for s in VISIT[k])]
+    REST.extend(k for k in seats if k.endswith(("_station", "_park", "_street")))
+    SEATS.extend(seats)
+    AREAS.append(dict(id=sid, name=a["name"], x=a["x"], corr=a.get("corr", "W"), ang=a.get("ang", 0.0), s=a.get("s"), platform=dict(x=a["x"], z=a["z"], name=a["name"]), real=True, tickets=a["tickets"], doors={int(k) if k.isdigit() else k: v for k, v in a["doors"].items() if v}))
+    STREETS[sid] = streets.Streets(a)
+    CLINIC[sid] = f"{sid}_clinic" if f"{sid}_clinic" in PLACES else f"{sid}_station"
+    POLICE[sid] = f"{sid}_police" if f"{sid}_police" in PLACES else f"{sid}_station"
+
+
+def _add_famous(k, q):
+    PLACES[k] = q["place"]
+    VISIT[k], WORK[k] = q["visit"], q["work"]
+    BENCHES.extend(tuple(b) for b in q["benches"])
+    if q["shop"]:
+        SHOPS[k] = tuple(q["shop"])
+
+
+def _join(g, more):
+    """New lanes for the walking graph of an area. A point that is there already is the same corner."""
+    pts = list(zip(g["n"][::2], g["n"][1::2]))
+    n, at, known = {p: i for i, p in enumerate(pts) if i >= g["road"]}, [], set(g["j"][::2])
+    for p in zip(more["n"][::2], more["n"][1::2]):
+        if p not in n:
+            n[p] = len(pts)
+            pts.append(p)
+        at.append(n[p])
+    return dict(g, n=[v for p in pts for v in p], e=g["e"] + [v for a, b, w in zip(*[iter(more["e"])] * 3) for v in (at[a], at[b], w)],
+                j=g["j"] + [v for i, w in zip(more["j"][::2], more["j"][1::2]) if at[i] not in known for v in (at[i], w)])
+
+
+for _area in _REAL["areas"]:
+    _add_real(dict(_area, graph=_join(_area["graph"], _EXTRA["lanes"][_area["id"]]) if _area["id"] in _EXTRA["lanes"] else _area["graph"]))
+for _k, _q in _EXTRA["places"].items():
+    _add_famous(_k, _q)
 MAX_HOMES = len(HOMES)
-SITES = {"plot": PLOTS, "nook": NOOKS, "bridge": BRIDGES}
+SITES = {"plot": PLOTS, "nook": NOOKS}
+AREA = {a["id"]: a for a in AREAS}
+
+# --- which part of the city a point belongs to ---
+_CELL = 6
+_SPOTS = {}  # every point that belongs to one part, in cells: stations of two lines stand so close that the distance alone would mix them up
 
 
-def workplaces(job, x):
-    """Every (place, label, shop) of a trade, nearest to x first."""
-    place, _, label, shop = JOBS[job]
-    return sorted([(place, label, shop), *ALSO.get(job, [])], key=lambda w: abs(WORK[w[0]][0]["x"] - x))
+def _mine(area, *points):
+    for x, z in points:
+        _SPOTS.setdefault((int(x // _CELL), int(z // _CELL)), []).append((x, z, area))
 
 
-def next_train(area, way, t):
-    """The number of the next train that can be caught, and when it opens its doors."""
-    i, j = round(area["x"] / STEP), int(t // TRAINS["leg"])
-    while (i - way * j) % TRAINS["every"] or t > j * TRAINS["leg"] + TRAINS["dwell"] - 4:
-        j += 1
-    return j, j * TRAINS["leg"]
+for _k, _p in PLACES.items():
+    _mine(AREA[_p["area"]], *((_s["x"], _s["z"]) for _s in (*VISIT[_k], *WORK[_k], _p)))
+for _h in (*HOMES, *PLOTS, *NOOKS):
+    _mine(AREA[_h["area"]], tuple(_h["door"]), (_h["x"], _h["z"]))
+for _a in AREAS:
+    _g = STREETS[_a["id"]]
+    _mine(_a, *((_s["x"], _s["z"]) for _s in (*_a["tickets"], *(s for v in _a["doors"].values() for s in v))), *_g.p[:_g.rail])  # booths, doors of the trains, platforms and footbridge
 
 
-def act_x(act):
-    """Where on the coast somebody is, or is walking to."""
-    return act["path"][-1][0] if act.get("path") else act["x"]
+@functools.lru_cache(maxsize=60000)
+def _spot(x, z):
+    """The parts of the city that have something within 3 m of here, the closest first. A mall between two stations belongs to both."""
+    i, j = int(x // _CELL), int(z // _CELL)
+    near = [(d, a["id"]) for p in (i - 1, i, i + 1) for q in (j - 1, j, j + 1) for u, v, a in _SPOTS.get((p, q), ()) if (d := math.hypot(u - x, v - z)) < 3]
+    return tuple(AREA[k] for k in dict.fromkeys(k for _, k in sorted(near)))
 
 
-def area_at(x):
-    """The area nearest to a point on the coast."""
-    return min(AREAS, key=lambda a: abs(a["x"] - x))
+@functools.lru_cache(maxsize=60000)
+def _lane(area, x, z):
+    """Metres to the next lane of an area."""
+    d = STREETS[area].nearest((x, z), rings=2)
+    return d[0] if d else 999
 
 
-class Nav:
-    """A small walking graph with A*."""
+def covers(area, x, z):
+    """True if the lanes of this part of the city lead to the point."""
+    return _lane(area["id"], x, z) < 12 or area in _spot(x, z)[:2]
 
-    def __init__(self, bridges=()):
-        self.adj = {}
-        lines = _LINES + [((b["x"], b["ends"][0]), (b["x"], b["ends"][1])) for b in BRIDGES if b["x"] in bridges]
-        for a, b in lines:
-            horizontal = a[1] == b[1]
-            k, fixed = (0, a[1]) if horizontal else (1, a[0])
-            lo, hi = sorted((a[k], b[k]))
-            cuts = {lo, hi}
-            for c, d in lines:
-                if (c[1] == d[1]) != horizontal:
-                    at, o0, o1 = c[k], *sorted((c[1 - k], d[1 - k]))
-                    if lo <= at <= hi and o0 <= fixed <= o1:
-                        cuts.add(at)
-            n = max(1, round((hi - lo) / 3))
-            pts = sorted(cuts | {round(lo + (hi - lo) * i / n, 2) for i in range(n + 1)})
-            nodes = [((p, fixed) if horizontal else (fixed, p)) for p in pts]
-            for p, q in zip(nodes, nodes[1:]):
-                self._link(p, q)
 
-    def _link(self, p, q):
-        p, q = (float(p[0]), float(p[1])), (float(q[0]), float(q[1]))
-        d = math.dist(p, q)
-        self.adj.setdefault(p, {})[q] = d
-        self.adj.setdefault(q, {})[p] = d
+@functools.lru_cache(maxsize=60000)
+def _around(x, z):
+    near = sorted(AREAS, key=lambda a: math.hypot(a["x"] - x, a["platform"]["z"] - z))[:5]
+    return next((a for a in near if covers(a, x, z)), near[0])
 
-    def path(self, start, goal):
-        """Points from start to goal, both included."""
-        start, goal = (float(start[0]), float(start[1])), (float(goal[0]), float(goal[1]))
-        if math.dist(start, goal) < 5 and self._same_side(start, goal):
-            return [list(start), list(goal)]
-        near = lambda p: heapq.nsmallest(3, self.adj, key=lambda n: math.dist(n, p))
-        ends = {n: math.dist(n, goal) * 1.6 for n in near(goal)}
-        heap, best, prev = [], {}, {}
-        for n in near(start):
-            g = math.dist(n, start) * 1.6  # prefer the closest way on and off the path
-            best[n] = g
-            heapq.heappush(heap, (g + math.dist(n, goal), g, n, False))
-        while heap:
-            _, g, n, done = heapq.heappop(heap)
-            if done:
-                out = [n]
-                while n in prev:
-                    n = prev[n]
-                    out.append(n)
-                return self._tidy([start, *reversed(out), goal])
-            if g > best.get(n, 1e9):
-                continue
-            if n in ends:
-                heapq.heappush(heap, (g + ends[n], g + ends[n], n, True))
-            for m, d in self.adj[n].items():
-                if g + d < best.get(m, 1e9):
-                    best[m], prev[m] = g + d, n
-                    heapq.heappush(heap, (g + d + math.dist(m, goal), g + d, m, False))
-        return [list(start), list(goal)]
 
-    @staticmethod
-    def _same_side(p, q):
-        # Never cut across a building row, a road or the water.
-        bands = area_at(p[0])["bands"]
-        band = lambda z: sum(z > b for b in bands)
-        return band(p[1]) == band(q[1])
+def area_at(x, z):
+    """The part of the city that a point belongs to: that of the spot there, else of the nearest station whose lanes lead there."""
+    return next(iter(_spot(x, z)), None) or _around(x, z)
 
-    @staticmethod
-    def _tidy(pts):
-        out = []
-        for p in pts:
-            if out and math.dist(out[-1], p) < .05:
-                continue
-            if len(out) > 1:
-                (ax, az), (bx, bz) = out[-2], out[-1]
-                if (abs((bx - ax) * (p[1] - bz) - (bz - az) * (p[0] - bx)) < 1e-6
-                        and (bx - ax) * (p[0] - bx) + (bz - az) * (p[1] - bz) > 0):
-                    out.pop()  # straight on: drop the middle point
-            out.append(p)
-        return [[round(x, 2), round(z, 2)] for x, z in out]
+
+def between(p, q):
+    """The parts of the city of two points. They are the same one when its lanes lead to both, as at the edge of two stations: then nobody needs a train."""
+    a, b = area_at(*p), area_at(*q)
+    both = a is not b and _both(a["id"], b["id"], tuple(p), tuple(q))
+    return (AREA[both], AREA[both]) if both else (a, b)
+
+
+@functools.lru_cache(maxsize=20000)
+def _both(a, b, p, q):
+    """Which of two parts leads to both points, and the shorter way if both do."""
+    ok = [c for c in (a, b) if covers(AREA[c], *p) and covers(AREA[c], *q)]
+    return min(ok, key=lambda c: streets.timeline(STREETS[c].path(p, q)[0], (), 1)) if len(ok) > 1 else ok[0] if ok else None
+
+
+def _on_foot(a, b):
+    """The corner where the lanes of two stations meet best, on the way from one to the other, and the metres between their platforms."""
+    p, q = STREETS[a], STREETS[b]
+    s, g = ((AREA[k]["platform"]["x"], AREA[k]["platform"]["z"]) for k in (a, b))
+    both = {n for i, n in enumerate(p.p) if i >= p.rail} & {n for i, n in enumerate(q.p) if i >= q.rail}
+    best = min(((streets.timeline(p.path(s, n)[0], (), 1) + streets.timeline(q.path(n, g)[0], (), 1), n) for n in sorted(both, key=lambda n: math.dist(n, s) + math.dist(n, g))[:24]), default=None)
+    return best and (best[1], best[0])
+
+
+# Where two lines meet in two stations, people change on foot, through the street between them.
+MEET = {k: v for k in (("dadar2", "dadarc"), ("prabhadevi", "parel"), ("sandhurst", "sandhursth")) if (v := _on_foot(*k))}
+RAIL = railway.Railway([(a["id"], a["platform"]["x"]) for a in sorted(AREAS, key=lambda a: -a["x"]) if a["corr"] == "W"], [(a["id"], a["s"]) for a in AREAS if a["corr"] != "W"],
+                       [(a, b, round(m / 1.25 + 20)) for (a, b), (_, m) in MEET.items()], {a["id"] for a in AREAS if a["doors"].get(2) and a["doors"].get(3)})
+
+
+@functools.lru_cache(maxsize=300)
+def _corners(a, b):
+    """The corners that the lanes of two stations share."""
+    p, q = (STREETS[k] for k in (a, b))
+    return sorted(set(p.p[p.rail:]) & set(q.p[q.rail:]))
+
+
+@functools.lru_cache(maxsize=20000)
+def _next_door(a, b, p, q):
+    way = lambda n: streets.timeline(STREETS[a].path(p, n)[0], (), 1) + streets.timeline(STREETS[b].path(n, q)[0], (), 1)
+    d, n = min(((way(n), n) for n in sorted(_corners(a, b), key=lambda n: math.dist(p, n) + math.dist(n, q))[:6]), default=(9e9, None))
+    return n if d < 900 else None
+
+
+def meet(a, b, p, q):
+    """The corner where people go over from one part of the city to another on foot: between two stations that belong together, or when the way is short. Else None: take the train."""
+    near = _next_door(a["id"], b["id"], tuple(p), tuple(q)) if math.dist(p, q) < 400 else None
+    return near or (MEET.get((a["id"], b["id"])) or MEET.get((b["id"], a["id"])) or (None,))[0]
+
+
+def workplaces(job, at):
+    """Every (place, label, shop) of a trade: first those in the same part of the city, the nearest first."""
+    (place, _, label, shop), here = JOBS[job], area_at(*at)["id"]
+    return sorted([(place, label, shop), *ALSO.get(job, [])], key=lambda w: (PLACES[w[0]]["area"] != here) * 1e6 + math.dist((WORK[w[0]][0]["x"], WORK[w[0]][0]["z"]), at))
+
+
+# --- trains at a station ---
+def track_of(area, line):
+    """The name of the track of a train at a station: a second line has its letter before the number. Beyond Kalyan the fast trains use the only two tracks."""
+    if line.corr == area["corr"] and line.track > 1 and line.track not in area["doors"] and area["corr"] != "W":
+        return line.track - 2
+    return line.track if line.corr == area["corr"] else f"{line.corr}{line.track}"
+
+
+def doors(area, line):
+    """Where people wait for a train of this line. Never empty: the loop below looks at every stop of every train."""
+    return area["doors"][track_of(area, line)]
+
+
+for _l in RAIL.lines:
+    for _s in _l.stops:
+        assert track_of(AREA[_s["area"]], _l) in AREA[_s["area"]]["doors"], f"{_l.name} stops at {_s['area']}, where no platform lies beside its track"
+
+
+def in_train(area, spot):
+    """How far along the platform a spot is, towards Churchgate or CSMT."""
+    dx, dz = spot["x"] - area["platform"]["x"], spot["z"] - area["platform"]["z"]
+    return dx * math.cos(area["ang"]) - dz * math.sin(area["ang"])
+
+
+def around(at, most=44):
+    """The places that somebody at a point would think of: their own part of the city, its neighbours, and every station."""
+    far = lambda p: math.dist(at, (p["x"], p["z"]))
+    near = {a["id"] for a in sorted(AREAS, key=lambda a: far(a["platform"]))[:3]}
+    return sorted((k for k, p in PLACES.items() if p["area"] in near or p["style"] == "station"), key=lambda k: far(PLACES[k]))[:most]
+
+
+def act_at(act):
+    """Where somebody is, or is walking to."""
+    return tuple(act["path"][-1][:2]) if act.get("path") else (act["x"], act["z"])
+
+
+def path_between(start, goal, t=0.0, speed=1.3, ride=False, area=None):
+    """The way inside one part of the city, or over to the station of the other line, and the waits at red lights: points, [[metres, seconds], ...]."""
+    here, there = (area, area) if area else between(start, goal)
+    if here is not there and not ride and (corner := meet(here, there, start, goal)):
+        one, w1 = STREETS[here["id"]].path(start, corner, t, speed)
+        two, w2 = STREETS[there["id"]].path(corner, goal, t + streets.timeline(one, w1, speed), speed)
+        return one + two[1:], w1 + [[round(length(one) + m, 2), s] for m, s in w2]
+    return STREETS[here["id"]].path(start, goal, t, speed, ride)
 
 
 def length(path):
@@ -231,5 +328,4 @@ def along(path, dist):
 
 
 def for_browser():
-    return dict(places=PLACES, homes=HOMES, plots=PLOTS, nooks=NOOKS, bridges=BRIDGES, benches=BENCHES, tables=TABLES,
-                areas=[{k: a[k] for k in ("id", "name", "x", "platform")} for a in AREAS], trains=dict(TRAINS, tracks=[TRACK[1], TRACK[-1]]))
+    return dict(places=PLACES, homes=HOMES, plots=PLOTS, nooks=NOOKS, seats=BENCHES, areas=[{k: a[k] for k in ("id", "name", "x", "platform", "real", "corr", "ang")} for a in AREAS], trains=RAIL.for_browser(), city=CITY)

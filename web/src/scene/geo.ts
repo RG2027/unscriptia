@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { bend } from './bend'
 
 export type V3 = [number, number, number]
 type Place = { p?: V3; r?: V3; s?: V3 | number }
@@ -18,6 +17,18 @@ export function place(g: THREE.BufferGeometry, { p = [0, 0, 0], r = [0, 0, 0], s
   return g.applyMatrix4(m4.compose(new THREE.Vector3(...p), q.setFromEuler(e.set(...r)), new THREE.Vector3(...k)))
 }
 
+/** All figures were first drawn with large heads. This gives any point of them the measures of a grown-up: a small head, long legs, narrow shoulders. */
+export const NECK = 1.24, TALL = 1.16, SLIM = .84
+const HX = .4, HY = .5, HZ = .455
+export function adult(p: V3, head: boolean): V3 { return head ? [p[0] * HX, NECK * TALL + .012 + (p[1] - NECK) * HY, p[2] * HZ] : [p[0] * SLIM, p[1] * TALL, p[2] * SLIM] }
+/** `trunk`: the part belongs to the upper body, which is wider at the shoulders than a turned shape can be. */
+export function grownUp(g: THREE.BufferGeometry, head: boolean, trunk = false) {
+  const p = g.attributes.position, n = g.attributes.normal, s = head ? [HX, HY, HZ] : [SLIM, TALL, SLIM]
+  if (trunk) for (let i = 0; i < p.count; i++) { const y = p.getY(i), up = Math.min(1, Math.max(0, (y - .95) / .17)), off = Math.min(1, Math.max(0, (y - 1.17) / .065)); p.setX(i, p.getX(i) * (1 + .2 * up * up * (3 - 2 * up) * (1 - off))) }
+  for (let i = 0; i < p.count; i++) { p.setXYZ(i, ...adult([p.getX(i), p.getY(i), p.getZ(i)], head)); const x = n.getX(i) / s[0], y = n.getY(i) / s[1], z = n.getZ(i) / s[2], l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l) }
+}
+const CUBE = (() => { const g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(); return { p: g.attributes.position.array, n: g.attributes.normal.array } })(), tone = new THREE.Color(), inks = new Map<string, THREE.Color>(), ink = (s: string) => { let k = inks.get(s); if (!k) inks.set(s, k = new THREE.Color(s)); return k }
+const at4 = new THREE.Vector3(), one4 = new THREE.Vector3(1, 1, 1), place4 = (p: V3, r?: V3) => m4.compose(at4.set(...p), q.setFromEuler(r ? e.set(...r) : e.set(0, 0, 0)), one4)
 /** Collects many small painted parts and turns them into one mesh, so a whole street is one draw call. */
 export class Parts {
   solid: THREE.BufferGeometry[] = []; glow: THREE.BufferGeometry[] = []; leaf: THREE.BufferGeometry[] = []
@@ -25,14 +36,11 @@ export class Parts {
   lamps: { p: V3; size: number; bare?: boolean }[] = []
   private rnd: () => number
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()]
-  /** With an origin, everything placed at the top level follows the curve of the coast. */
-  constructor(seed = 1, private ox?: number) { this.rnd = seeded(seed) }
-  private bent(p: V3) { const b = bend(p[0] + this.ox!, p[2]); return new THREE.Matrix4().makeRotationY(b.turn).setPosition(b.x, p[1], b.z).multiply(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])) }
+  constructor(seed = 1) { this.rnd = seeded(seed) }
 
   /** Everything added inside fn is moved and turned together. */
   at(p: V3, turn: number, fn: () => void, s = 1) {
-    const top = this.stack.length === 1 && this.ox !== undefined ? this.bent(p) : this.stack[this.stack.length - 1]
-    this.stack.push(top.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), new THREE.Vector3(s, s, s))))
+    this.stack.push(this.stack[this.stack.length - 1].clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), new THREE.Vector3(s, s, s))))
     fn(); this.stack.pop()
   }
   add(g: THREE.BufferGeometry, color: string, pl: Place = {}, to: 'solid' | 'glow' | 'leaf' = 'solid', shade = .22) {
@@ -49,34 +57,41 @@ export class Parts {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     place(geo, pl)
     if (this.stack.length > 1) geo.applyMatrix4(this.stack[this.stack.length - 1])
-    else if (this.ox !== undefined) geo.applyMatrix4(this.bent(pl.p ?? [0, 0, 0]))
     this[to].push(geo)
   }
   /** Everything painted inside fn stands in floodlight after dark: a landmark. The mark travels in the colour and is read back in solidMat. */
   flood(fn: () => void) {
     const n = this.solid.length; fn(); for (const g of this.solid.slice(n)) { const a = g.attributes.color.array as Float32Array; for (let i = 0; i < a.length; i++) a[i] += 4 }
   }
-  /** A flat painted strip on the ground that follows the curve. */
+  /** A flat painted strip on the ground. */
   paint(x0: number, x1: number, z0: number, z1: number, color: string, y = .05) {
-    const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / 5)), pos: number[] = [], col: number[] = [], nor: number[] = []; c.set(color)
-    for (let i = 0; i < n; i++) {
-      const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n
-      for (const [x, z] of [[a, z0], [a, z1], [b, z1], [a, z0], [b, z1], [b, z0]]) { const o = this.ox ?? 0, q = this.ox === undefined ? { x, z } : bend(x + o, z); pos.push(q.x, y, q.z); col.push(c.r, c.g, c.b); nor.push(0, 1, 0) }
-    }
+    const pos: number[] = [], col: number[] = [], nor: number[] = []; c.set(color); for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) { pos.push(x, y, z); col.push(c.r, c.g, c.b); nor.push(0, 1, 0) }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); this.solid.push(g)
   }
   /** Light on the ground from many small lights or a big window: a pool without a lamp head. */
   pool(p: V3, size: number) { this.lamp(p, size, true) }
   /** A lamp: a pool of light on the ground and a halo at its head. */
   lamp(p: V3, size = 7, bare = false) {
-    const v = new THREE.Vector3(...p); if (this.stack.length > 1) v.applyMatrix4(this.stack[this.stack.length - 1]); else if (this.ox !== undefined) v.applyMatrix4(this.bent(p))
+    const v = new THREE.Vector3(...p).applyMatrix4(this.stack[this.stack.length - 1])
     this.lamps.push({ p: [v.x, v.y, v.z], size, bare })
   }
   box(w: number, h: number, d: number, color: string, p: V3, r?: V3, round = .05, to?: 'solid' | 'glow') {
     this.add(round ? new RoundedBoxGeometry(w, h, d, 1, Math.min(round, w / 2.1, h / 2.1, d / 2.1)) : new THREE.BoxGeometry(w, h, d), color, { p, r }, to)
   }
   /** A plain sharp box: 12 triangles, for the thousands of small parts on big buildings. */
-  slab(w: number, h: number, d: number, color: string, p: V3, r?: V3, to?: 'solid' | 'glow') { this.add(new THREE.BoxGeometry(w, h, d), color, { p, r }, to) }
+  slab(w: number, h: number, d: number, color: string, p: V3, r?: V3, to?: 'solid' | 'glow') {
+    // The same as add(), without the detours: a station has thousands of them.
+    const pos = new Float32Array(108), nor = new Float32Array(108), col = new Float32Array(108), shade = to === 'glow' ? 0 : .22, m = place4(p, r); tone.copy(ink(color)); const j = (this.rnd() - .5) * .07; tone.offsetHSL((this.rnd() - .5) * .012, 0, j * .6); if (this.stack.length > 1) m.premultiply(this.stack[this.stack.length - 1]); const e = m.elements, size = Math.hypot(e[0], e[1], e[2])
+    for (let i = 0; i < 108; i += 3) {
+      const x = CUBE.p[i] * w, y = CUBE.p[i + 1] * h, z = CUBE.p[i + 2] * d, a = CUBE.n[i], b = CUBE.n[i + 1], c = CUBE.n[i + 2], k = 1 - shade * (.5 - CUBE.p[i + 1])
+      pos[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; nor[i] = (e[0] * a + e[4] * b + e[8] * c) / size; nor[i + 1] = (e[1] * a + e[5] * b + e[9] * c) / size; nor[i + 2] = (e[2] * a + e[6] * b + e[10] * c) / size; col[i] = tone.r * k; col[i + 1] = tone.g * k; col[i + 2] = tone.b * k
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); this[to ?? 'solid'].push(g)
+  }
+  /** A body seen from the side: points of (length, height), as wide as `w`, with soft edges. */
+  hull(pts: [number, number][], w: number, color: string, soft = .05, to?: 'solid' | 'glow') {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(q[0], q[1]))), { depth: w - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelSegments: 2, bevelOffset: -soft, steps: 1 }); g.translate(0, 0, -(w / 2 - soft)); g.rotateY(-Math.PI / 2); this.add(g, color, {}, to)
+  }
   cyl(top: number, bottom: number, h: number, color: string, p: V3, r?: V3, seg = 12) { this.add(new THREE.CylinderGeometry(top, bottom, h, seg), color, { p, r }) }
   /** As glow, a ball is a bulb or lantern: it keeps its colour by day, while flat panes turn into glass. */
   ball(rad: number, color: string, p: V3, s?: V3, to?: 'solid' | 'glow' | 'leaf', seg = 10) {
@@ -135,6 +150,13 @@ solidMat.onBeforeCompile = s => {
     .replace('#include <emissivemap_fragment>', `if (flood > .5) { vec3 up = (vec4(normal, 0.) * viewMatrix).xyz;
       totalEmissiveRadiance += paint * vec3(1., .8, .52) * uNight * mix(.62, .26, smoothstep(1., 46., vHigh)) * (.45 + .55 * clamp(dot(up, vec3(.5, -.4, .77)), 0., 1.)) * (1. - .6 * max(up.y, 0.)); }`)
 }
+/** Vehicles: lacquer and glass that mirror the sky, but dull rubber. */
+export const lacquerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: 0 })
+// The coarse shapes of vehicles have their panes in the paint, marked by a colour above 8: dark glass by day, lamplight after dark.
+lacquerMat.onBeforeCompile = s => { s.uniforms.uNight = uNight; s.vertexShader = 'varying float vPane;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vPane = step(8., color.b); if (vPane > .5) vColor.rgb = color.rgb - 10.;')
+  s.fragmentShader = 'uniform float uNight; varying float vPane;\n' + s.fragmentShader.replace('#include <color_fragment>', `float pane = step(.5, vPane); vec3 paint = vColor.rgb; diffuseColor.rgb *= mix(paint, mix(vec3(.2, .3, .36), paint, .06 + .94 * uNight), pane);`)
+  .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += paint * pane * uNight * 1.3;').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  float dim = dot(diffuseColor.rgb, vec3(.33)); roughnessFactor = dim < .021 ? .85 : distance(diffuseColor.rgb, vec3(.047, .085, .11)) < .05 ? .07 : roughness;`) }
 /** 0 by day, 1 at night: panes are cool glass by day and lamplight after dark. */
 export const uNight = { value: 0 }
 // By day a pane is dark glass that mirrors the sky, more so at a flat angle. After dark it is lamplight, never quite even, like a real room.
@@ -150,18 +172,55 @@ glowMat.onBeforeCompile = s => {
       diffuseColor.rgb *= mix(mix(glass, tint, bulb), tint, uNight);`)
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= tint * (1. - (1. - bulb) * .3 * soft(vPane));')
 }
+/** What makes cloth, skin and hair look different close by: small heights that bend the light, not the shape. `vKind.x` tells them apart; `vKind.y` is the weave of cloth (0 plain, 1 knitted, 2 silk, 3 denim) or counts the strands of hair (see Body.mat in character.ts). */
+const FOLDS = `{ vec3 r = vRest; float far = vViewPosition.z, tall = 0.;
+  if (vKind.x < .5) { float cloth = 1. - smoothstep(6., 18., far), a = atan(r.x, r.z);
+    if (cloth > 0.) {
+      vec3 p = r * vec3(10., 5.5, 10.); p += .55 * sin(p.yzx * 1.6 + vec3(.3, 1.7, 4.)); p += .3 * sin(p.zxy * 2.9 + 2.);
+      float ridge = 1. - abs(sin(p.x + p.y * .8 + sin(p.z * 1.3) * .8)), run = 1. - abs(sin(p.y * 2.1 - p.x * .7 + sin(p.z * 1.7 + p.x) * 1.1));
+      float arm = smoothstep(.19, .27, abs(r.x)) * smoothstep(.8, .95, r.y), bend = exp(-pow((r.y - 1.02) * 9., 2.)) + exp(-pow((r.y - .475) * 9., 2.)) + exp(-pow((r.y - .1) * 14., 2.)) + arm * .5;
+      tall = cloth * (.0055 * smoothstep(.1, 1., ridge) + .0045 * smoothstep(.15, 1., run) * (.2 + min(bend, 1.2)) + .0012 * sin(p.x * 2.3 + p.z * 1.9)) * (vKind.y > .5 && vKind.y < 1.5 ? .45 : 1.);
+      if (vKind.y > .5 && vKind.y < 1.5) tall += .0011 * sin(a * 150.) * (1. - smoothstep(.4, 1.4, fwidth(r.x * 900.) + fwidth(r.z * 900.))); } }
+  else if (vKind.x > 1.5 && vKind.x < 2.5) tall = .0011 * strands(vKind.y) * (1. - smoothstep(3., 9., far));
+  else if (vKind.x > 2.5 && vKind.x < 3.5) tall = .0022 * curls(r) * (1. - smoothstep(3., 9., far));
+  if (tall != 0.) { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), R1 = cross(py, normal), R2 = cross(normal, px); float det = dot(px, R1); vec3 g = sign(det) * (dFdx(tall) * R1 + dFdy(tall) * R2); normal = normalize(abs(det) * normal - g + 1e-9 * normal); } }`
+const FUZZ = `uniform float uNight, uFill; varying vec3 vRest; varying vec2 vKind;
+  float dice(float n) { return fract(sin(n * 91.7) * 437.58); }
+  float thread(float x) { float i = floor(x), t = x - i; t = t * t * (3. - 2. * t); return mix(dice(i), dice(i + 1.), t) * (1. - smoothstep(.5, 1.6, fwidth(x))); }
+  float strands(float s) { return .5 * thread(s * 260. + 400.) + .35 * thread(s * 700. + 900.) + .2 * thread(s * 1500. + 2000.); }
+  float curls(vec3 p) { return sin(p.x * 330. + sin(p.y * 210.) * 2.) * sin(p.y * 350. + sin(p.z * 190.) * 2.) * sin(p.z * 310. + sin(p.x * 230.) * 2.); }\n`
+const TONE = `#include <color_fragment>
+  if (vKind.x < .5) { vec2 q = vec2(atan(vRest.x, vRest.z) * .16, vRest.y) * 2400.; float near = 1. - smoothstep(.8, 2.4, max(fwidth(q.x), fwidth(q.y))); diffuseColor.rgb *= 1. - .1 * near * (.5 + .5 * sin(q.x) * sin(q.y));
+    if (vKind.y > 2.5) diffuseColor.rgb *= .9 + .2 * sin(vRest.x * 21. + sin(vRest.y * 13.) * 2.) * sin(vRest.y * 9. + vRest.z * 17.) + .1 * smoothstep(.09, .0, abs(vRest.y - .68)); }
+  else if (vKind.x > 1.5 && vKind.x < 2.5) diffuseColor.rgb *= .72 + .62 * strands(vKind.y);
+  else if (vKind.x > 2.5 && vKind.x < 3.5) diffuseColor.rgb *= .95 + .35 * curls(vRest);`
+// Skin lets a little red light through where the shadow begins; cloth catches light at its edge.
+const GLOW = `#include <lights_fragment_end>
+  #if NUM_DIR_LIGHTS > 0
+  if (vKind.x > .5 && vKind.x < 1.5) { float d = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(.085, .026, .012) * smoothstep(-.4, .02, d) * (1. - smoothstep(.05, .5, d)); }
+  #endif
+  if (vKind.x < .5) { float rim = 1. - max(0., dot(normal, normalize(vViewPosition))); reflectedLight.indirectDiffuse *= 1. + .35 * rim * rim * rim; }`
 /** People keep a soft warm light of their own after dark, as if the photographer brought a lamp. It costs no real light. */
-const lit = (k: number) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 }), uFill = { value: k }; m.onBeforeCompile = s => { s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.fragmentShader = 'uniform float uNight, uFill;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vec3(1., .85, .7) * uNight * uFill * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition))));') }; return m }
+const lit = (k: number) => {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), uFill = { value: k }
+  m.onBeforeCompile = s => {
+    s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.vertexShader = 'attribute vec2 kind; varying vec3 vRest; varying vec2 vKind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vKind = kind;')
+    s.fragmentShader = FUZZ + s.fragmentShader.replace('#include <color_fragment>', TONE).replace('#include <normal_fragment_maps>', FOLDS).replace('#include <lights_fragment_end>', GLOW)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vKind.x < .5 ? (vKind.y > 1.5 && vKind.y < 2.5 ? .55 : .92) : vKind.x < 1.5 ? .56 : vKind.x < 2.5 ? .5 : vKind.x < 3.5 ? .75 : .34;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vec3(1., .85, .7) * uNight * uFill * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition))));')
+  }; return m
+}
 export const personMat = lit(.16), chosenMat = lit(.36)
 export const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
 leafMat.onBeforeCompile = s => {
   s.uniforms.uTime = uTime
-  s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-    float sway = clamp(position.y * .12, 0., .6);
+  s.vertexShader = 'uniform float uTime; varying vec3 vLeaf;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    vLeaf = position; float sway = clamp(position.y * .12, 0., .6);
     transformed.x += sin(uTime * 1.1 + position.x * .35 + position.z * .2) * .09 * sway + sin(uTime * 3.7 + position.y * 3.) * .012 * sway;
     transformed.z += cos(uTime * .9 + position.x * .3) * .07 * sway;`)
   // Both sides of a leaf are lit from outside, and leaves close to the camera dissolve instead of hiding people.
-  s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+  s.fragmentShader = 'varying vec3 vLeaf; float bit(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.54); }\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\n { float far = smoothstep(.08, .5, length(fwidth(vLeaf))), a = bit(vLeaf * 7. + sin(vLeaf.zxy * 9.) * .8), b = bit(vLeaf * 2.6 + sin(vLeaf.yzx * 4.) * .7); diffuseColor.rgb *= mix(.5 + .55 * a, .77, far) * (.72 + .5 * b) * vec3(.92 + .16 * b, 1., .9); }') // light and dark leaves
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
     { float near = smoothstep(5., 11., length(vViewPosition)); vec2 q = floor(mod(gl_FragCoord.xy, 4.)); float d = fract(52.98 * fract(dot(q + .5, vec2(.0671, .5837)))); if (near < .999 && d > near) discard; }`)
 }
@@ -179,44 +238,9 @@ export function signTexture(text: string, bg: string, ink: string, w = 512, h = 
   return t
 }
 
-/** Painted ground: cobbles, grass and planks drawn once in the browser. */
-export type Ground = 'cobble' | 'grass' | 'gravel' | 'path' | 'road' | 'sand' | 'tile'
-export function groundTexture(kind: Ground) {
-  const n = 512, cv = document.createElement('canvas'); cv.width = cv.height = n
-  const g = cv.getContext('2d')!, r = seeded(kind.length * 77)
-  if (kind === 'grass') {
-    g.fillStyle = '#8c9f5c'; g.fillRect(0, 0, n, n)
-    for (let i = 0; i < 5200; i++) {
-      g.strokeStyle = `hsla(${66 + r() * 24},${26 + r() * 18}%,${36 + r() * 22}%,.5)`; g.lineWidth = 1 + r() * 1.6
-      const x = r() * n, y = r() * n; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 6, y - 3 - r() * 8); g.stroke()
-    }
-  } else if (kind === 'gravel') {
-    // Broken stone under the rails: small grey and rust-brown chips with a shadow below each.
-    g.fillStyle = '#5b514a'; g.fillRect(0, 0, n, n)
-    for (let i = 0; i < 5200; i++) {
-      const x = r() * n, y = r() * n, R = 4 + r() * 5, a0 = r() * 6, warm = r() < .4, l = 40 + r() * 26
-      for (const [d, c] of [[2, 'rgba(38,32,30,.55)'], [0, `hsl(${warm ? 22 : 34},${warm ? 20 : 8}%,${l}%)`]] as const) { g.fillStyle = c; g.beginPath(); for (let k = 0; k < 5; k++) { const q = a0 + k * 1.257, e = R * (.75 + .25 * Math.sin(i + k * 2.3)); g.lineTo(x + Math.cos(q) * e, y + d + Math.sin(q) * e * .8) } g.fill() }
-    }
-  } else if (kind === 'road' || kind === 'sand') {
-    const road = kind === 'road'; g.fillStyle = road ? '#6d6a69' : '#dcc18d'; g.fillRect(0, 0, n, n)
-    for (let i = 0; i < 9000; i++) { const l = road ? 34 + r() * 22 : 62 + r() * 20; g.fillStyle = `hsla(${road ? 24 : 36 + r() * 8},${road ? 4 : 42}%,${l}%,.4)`; g.fillRect(r() * n, r() * n, 1 + r() * 2.4, 1 + r() * 2.4) }
-    for (let i = 0; i < 16; i++) { const x = r() * n, y = r() * n, R = 30 + r() * 70, d = g.createRadialGradient(x, y, 2, x, y, R); d.addColorStop(0, road ? 'rgba(60,55,58,.16)' : 'rgba(196,160,108,.13)'); d.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = d; for (const a of [-n, 0, n]) for (const b of [-n, 0, n]) { g.setTransform(1, 0, 0, 1, a, b); g.fillRect(x - R, y - R, R * 2, R * 2) } g.setTransform(1, 0, 0, 1, 0, 0) }
-  } else if (kind === 'tile') {
-    // Promenade paving: warm squares with a darker diamond, laid by hand.
-    const m = 8, z = n / m; g.fillStyle = '#b3a189'; g.fillRect(0, 0, n, n)
-    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const odd = (x + y) % 2; g.fillStyle = `hsl(${30 + r() * 8},${odd ? 22 : 30}%,${(odd ? 66 : 76) + r() * 6}%)`; g.beginPath(); g.roundRect(x * z + 2, y * z + 2, z - 4, z - 4, 5); g.fill(); if (odd) { g.fillStyle = `hsl(14,24%,${50 + r() * 6}%)`; g.beginPath(); g.moveTo(x * z + z / 2, y * z + 14); g.lineTo(x * z + z - 14, y * z + z / 2); g.lineTo(x * z + z / 2, y * z + z - 14); g.lineTo(x * z + 14, y * z + z / 2); g.fill() } }
-  } else {
-    const path = kind === 'path', rows = path ? 7 : 12, size = n / rows
-    g.fillStyle = path ? '#a58c6c' : '#85725f'; g.fillRect(0, 0, n, n)
-    for (let y = 0; y < rows; y++) for (let x = -1; x <= rows; x++) {
-      const w = size * (.86 + (r() - .5) * .08), h = size * (.84 + (r() - .5) * .08), px = (x + (y % 2) * .5) * size + size * .07, py = y * size + size * .08
-      const hue = 26 + r() * 14, l = (path ? 70 : 60) + r() * 11, seedL = `hsl(${hue},${17 + r() * 9}%,`
-      for (const dx of [0]) {
-        g.fillStyle = seedL + (l - 12) + '%)'; g.beginPath(); g.roundRect(px + dx, py + 2, w, h, size * .27); g.fill()
-        g.fillStyle = seedL + l + '%)'; g.beginPath(); g.roundRect(px + dx + 1, py, w - 2, h - 3, size * .25); g.fill()
-      }
-    }
-  }
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
-  return t
-}
+let spotMap: THREE.CanvasTexture | null = null
+/** A pool of warm light. One copy for the whole page. */
+export const spot = () => spotMap ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,196,110,.95)'); r.addColorStop(.4, 'rgba(255,176,90,.38)'); r.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c) })()
+let coneMap: THREE.CanvasTexture | null = null
+/** The light of two headlights on the road, seen from above: bright near the car (the lower edge), wider and weaker ahead, and nothing left at the borders. One copy for the whole page. */
+export const cone = () => coneMap ??= (() => { const c = document.createElement('canvas'), W = 64, H = 128; c.width = W; c.height = H; const g = c.getContext('2d')!, im = g.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + .5) / W * 2 - 1, v = 1 - (y + .5) / H, w = .2 + .3 * v, lamp = (o: number) => Math.exp(-(((u - o) / w) ** 2)), a = .62 * (lamp(-.26) + lamp(.26)) * Math.min(1, v / .1) * (1 - v) ** 1.4 * Math.min(1, (1 - Math.abs(u)) / .35) ** 2; im.data.set([255, 224, 166, Math.round(Math.min(1, a) * 235)], (y * W + x) * 4) } g.putImageData(im, 0, 0); return new THREE.CanvasTexture(c) })()

@@ -3,6 +3,7 @@
 tick(dt) moves the clock and lets every agent act. All changes leave through emit() as events.
 """
 import asyncio
+import itertools
 import logging
 import math
 import random
@@ -11,14 +12,14 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import characters, kit, layout, referee, social, state
+from . import characters, kit, layout, move, referee, rules, social, state, streets
 
 log = logging.getLogger("unscriptia")
 OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"]}
 
 
-class Engine(social.Social):
+class Engine(social.Social, rules.Law):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -28,21 +29,44 @@ class Engine(social.Social):
         self.talks = {}  # agent id: the talk it is in
         self.tasks = set()
         self.minute = config.town_day_hours * 3600 / 1440  # real seconds in one town minute
-        self.nav_bridges, self.nav = None, None
         self.weather_at = 0.0
         self.beat = 0.0
         if store.one("SELECT 1 FROM events LIMIT 1") and store.meta("map") != layout.MAP:
             raise SystemExit("This saved world belongs to another map. Choose a new folder with UNSCRIPTIA_DATA.")
         store.set_meta("map", layout.MAP)
-        self.s = state.upgrade(store.snapshot() or state.new_state())
+        if not store.one("SELECT 1 FROM events LIMIT 1"):
+            store.set_meta("born", "real")
+        older = store.meta("born") != "real"  # it began when a part of the city was still drawn by hand
+        self.s = state.upgrade(store.snapshot() or state.new_state(older))
         for ev in store.events(self.s["seq"]):
             state.apply(self.s, ev)
         self.t = max(self.s["t"], float(store.meta("clock", 0)))
         self.saved_seq = self.s["seq"]
+        if older and "moved" not in self.s:
+            self.move_to_the_real_map()
         if not self.s["agents"] and self.s["seq"] == 0:
             for name, sentence, salt in characters.RESIDENTS:
-                self.add_agent(name, sentence, salt, None)
-            self.commit()
+                self.add_agent(name, sentence, salt, None, area=layout.MAIN)
+        # One person for every station. A world that was saved before a part of the city was built gets its people now.
+        done = str(len(characters.SUBURBANITES))  # grows with every part of the city that is added later
+        if store.meta("suburbs") != done:
+            names = {a["name"] for a in self.s["agents"].values()}
+            for area, name, sentence, salt in characters.SUBURBANITES:
+                if name not in names:
+                    self.add_agent(name, sentence, salt, None, area=area)
+            store.set_meta("suburbs", done)
+        self.commit()
+
+    def move_to_the_real_map(self):
+        """Once in the life of an older world. First a copy of the file, then everything in one event: it is in the log completely or not at all."""
+        copy = self.store.backup(name="before-the-move")
+        data = move.plan(self.s, self.t)
+        lost = [x["name"] for k, x in self.s["things"].items() if k not in data["things"]]
+        self.emit("moved", None, data)
+        self.emit("news", None, dict(text="The old town has moved: every place now stands where it really is in Mumbai."))
+        self.commit()
+        self.snapshot()
+        log.warning("moved %d people, %d things and %d tills to the real map%s; the world as it was is in %s", len(data["agents"]), len(data["things"]), len(data["shops"]), f"; no room for {', '.join(lost)}" if lost else "", copy)
 
     def warm_up(self):
         """Lives the first days quickly. Only free residents exist then, so no model is ever called."""
@@ -70,10 +94,36 @@ class Engine(social.Social):
     def emit(self, type_, agent=None, data=None, private=None):
         if private is None:
             private = type_ not in state.PUBLIC_EVENTS
+        if type_ in ("walk", "act"):
+            data = dict(data, next=self.whats_next(data.get("queue") or ()))
         ev = dict(seq=self.s["seq"] + 1, t=round(self.t, 3), ts=time.time(), type=type_, agent=agent, data=data or {}, private=private)
         state.apply(self.s, ev)
         self.batch.append(ev)
         return ev
+
+    def whats_next(self, queue):
+        """The steps that are already decided, in plain words. Everyone may see them."""
+        out = []
+        name = lambda aid: self.s["agents"].get(aid, {}).get("name", "someone").split()[0]
+        place = lambda k: self.s["things"].get(k, {}).get("name") or layout.PLACES.get(k, {}).get("name", "a shop")
+        for q in queue:
+            while q:
+                do, then = q["do"], q.get("then") if isinstance(q.get("then"), dict) else None
+                text = {"walk": lambda: q["label"], "act": lambda: q["label"], "sleep": lambda: "sleep at home", "wage": lambda: "collect the wages", "restock": lambda: "fill the shelves",
+                        "buy": lambda: f"{'eat' if q.get('eat') else 'buy something'} at {place(q['seller'])}", "talk": lambda: f"talk with {name(q['to'])}", "give": lambda: f"give {name(q['to'])} some coins",
+                        "seek": lambda: f"find {name(q['step']['to'])}", "meet": lambda: "meet a friend, as promised", "build": lambda: f"finish: {q['name'].lower()}", "discharge": lambda: "leave the hospital",
+                        "khichdi": lambda: "eat a free plate", "ambulance": lambda: "go to hospital", "freed": lambda: "walk free again", "ticket": lambda: f"buy a ticket to {layout.AREA[q['to']]['platform']['name']}",
+                        "platform": lambda: "go to the platform", "board": lambda: f"take the train to {layout.AREA[q['to']]['platform']['name']}", "ride": lambda: f"get on the train to {layout.AREA[q['to']]['platform']['name']}",
+                        "arrive": lambda: f"get off at {layout.AREA[q['to']]['platform']['name']}", "fined": lambda: "pay the fine", "rough": lambda: "sleep on a bench"}.get(do, lambda: "")()
+                if text and text not in out:
+                    out.append(text)
+                if then:
+                    q = dict(then, do="walk")
+                elif do == "walk" and q.get("queue"):
+                    q = q["queue"][0]
+                else:
+                    q = None
+        return out[:3]
 
     def commit(self):
         """Save first, then tell the viewers."""
@@ -97,17 +147,25 @@ class Engine(social.Social):
                 return i
 
     # --- people ---
-    def free_home(self):
+    def free_home(self, area=None):
         used = {a["home"] for a in self.s["agents"].values()}
+        if area:  # somebody chose their part of the city
+            home = next((i for i, h in enumerate(layout.HOMES) if h["area"] == area and i not in used), None)
+            if home is not None:
+                return home
         full = [layout.HOMES[i]["area"] for i in used]
-        # Marine Drive stays the busiest. The other areas fill up more slowly, but nobody lives alone for long.
+        # Churchgate and Marine Drive stay the busiest. The other areas fill up more slowly, but nobody lives alone for long.
         # A place where a resident is about comes first, so that somebody can say hello.
-        lively = {layout.area_at(self.pos(a)[0])["id"] for a in self.s["agents"].values() if not a["owner"] and a["act"]["kind"] != "ride"}
-        share = lambda i: (full.count(layout.HOMES[i]["area"]) + 1) / (4 if layout.HOMES[i]["area"] == layout.AREAS[0]["id"] else 1) + (layout.HOMES[i]["area"] not in lively)
-        return min((i for i in range(layout.MAX_HOMES) if i not in used), key=lambda i: (share(i), i), default=None)
+        about = [(self.pos(a)[:2], self.area(a)["id"]) for a in self.greeters()]
+        settled = {layout.HOMES[a["home"]]["area"] for a in self.s["agents"].values() if not a["owner"]}  # not where somebody only passes by: many stations have no resident
+        about = [q for q in about if q[1] in settled] or about
+        lively = {k for _, k in about}
+        far = lambda i: min((round(math.dist(layout.HOMES[i]["door"], p) / 50) for p, _ in about), default=0)
+        share = lambda i: (full.count(layout.HOMES[i]["area"]) + 1) / (4 if layout.HOMES[i]["area"] == layout.MAIN else 1) + (layout.HOMES[i]["area"] not in lively)
+        return min((i for i in range(layout.MAX_HOMES) if i not in used), key=lambda i: (share(i) + min(12, far(i)) / 3, i), default=None)
 
-    def add_agent(self, name, sentence, salt, owner, edits=None):
-        home = self.free_home()
+    def add_agent(self, name, sentence, salt, owner, edits=None, area=None):
+        home = self.free_home(area)
         if home is None:
             return None
         taken = {characters.signature(a) for a in self.s["agents"].values()}
@@ -120,7 +178,8 @@ class Engine(social.Social):
                      act=dict(kind="look", x=door[0], z=door[1], face=layout.HOMES[home]["face"], pose="stand", anim=None, until=self.t + 2 + self.r.random() * 5,
                               t0=self.t, label="leaving home", place="home"),
                      queue=[], lines=[], memories=[], opinions={}, inbox=[], command="", heard=True, skills=[], calls=0, cost=0.0, born=self.t,
-                     resident=owner is None, ai=False, hidden=False, diary=[], project=None, unpaid=0, plan="")
+                     resident=owner is None, ai=False, hidden=False, diary=[], project=None, unpaid=0, plan="",
+                     debt=0, homeless=False, record=[], ticket=None, kitchen_t=None, empty_since=None, intent="", stopped=False)
         self.emit("agent_added", aid, dict(agent=agent))
         if owner:
             self.emit("news", aid, dict(text=f"{name} arrived in Mumbai."))
@@ -131,13 +190,16 @@ class Engine(social.Social):
         """In their first hour here, people whom somebody brought are too curious to sleep."""
         return bool(a["owner"]) and self.t - a["born"] < 3600
 
-    def send_welcome(self, a):
-        """The nearest resident of the city comes to say hello, out of bed if need be. Never somebody else's agent."""
-        x, z, _ = self.pos(a)
-        idle = [o for o in self.s["agents"].values() if not o["owner"] and not o["hidden"] and not self.mem(o["id"])["busy"] and "welcome" not in self.mem(o["id"])
+    def greeters(self):
+        """Residents who could go and say hello now, out of bed if need be. Never somebody else's agent."""
+        return [o for o in self.s["agents"].values() if not o["owner"] and not o["hidden"] and not self.mem(o["id"])["busy"] and "welcome" not in self.mem(o["id"])
                 and (o["act"]["kind"] == "sleep" or self.approachable(o))]
-        o = min(idle, key=lambda o: self.travel_time(o, x, z), default=None)
-        if o and self.travel_time(o, x, z) < 240:
+
+    def send_welcome(self, a):
+        """The nearest resident comes to say hello."""
+        x, z, _ = self.pos(a)
+        o = min(self.greeters(), key=lambda o: self.travel_time(o, x, z), default=None)
+        if o and self.travel_time(o, x, z) < 300:
             self.mem(o["id"]).update(welcome=a["id"], tries=4)
             self.act(o, "look", "waking up" if o["act"]["kind"] == "sleep" else "looking who is new", 2)
 
@@ -193,7 +255,7 @@ class Engine(social.Social):
                 self.emit("meeting_over", None, dict(id=m["id"]))
         for aid in list(self.s["agents"]):
             a = self.s["agents"].get(aid)
-            if a and aid not in self.talks and self.t >= a["act"]["until"]:
+            if a and aid not in self.talks and self.t >= a["act"]["until"] and not a["stopped"]:
                 self.advance(a)
         for talk in list({id(x): x for x in self.talks.values()}.values()):
             self.talk_step(talk)
@@ -206,7 +268,9 @@ class Engine(social.Social):
         """The current step ended: do the next one, or decide."""
         queue = a["queue"]
         try:
-            if queue:
+            if self.faint(a):
+                return
+            if queue and not (a["command"] and not self.bound(queue) and not self.mem(a["id"])["busy"]):  # a word from the owner comes before a plan to rest or look around
                 getattr(self, "do_" + queue[0]["do"])(a, queue[0], queue[1:])
             else:
                 self.decide(a)
@@ -214,54 +278,92 @@ class Engine(social.Social):
             log.exception("an agent step failed")
             self.stand(a, 10)
 
+    @staticmethod
+    def bound(queue):
+        """True if something in the plan must be finished first: a thing being built, or business with the police or the clinic."""
+        return any(q["do"] in ("build", "caught", "freed", "discharge", "fined") or Engine.bound(q.get("queue") or []) for q in queue)
+
     # --- movement and acts ---
-    def walk(self, a, x, z, label, queue, place=None):
-        bridges = tuple(sorted(layout.BRIDGES[t["spot"]]["x"] for t in self.s["things"].values() if t["site"] == "bridge"))
-        if bridges != self.nav_bridges:
-            self.nav_bridges, self.nav = bridges, layout.Nav(bridges)
+    def walk(self, a, x, z, label, queue, place=None, by=None, law=False):
+        """Go somewhere: on foot, by rickshaw when it is far, and by train to another part of the city. Never across a red light, or hardly ever."""
         px, pz, _ = self.pos(a)
-        here, there = layout.area_at(px), layout.area_at(x)
-        if here is not there and abs(px - x) > 110:
-            return self.to_train(a, here, there, dict(x=x, z=z, label=label, queue=queue, place=place))
-        path = self.nav.path((round(px, 2), round(pz, 2)), (x, z))
+        here, there = layout.between((px, pz), (x, z))
+        if here is not there and not layout.meet(here, there, (px, pz), (x, z)):
+            return self.to_train(a, here, there, dict(x=x, z=z, label=label, queue=queue, place=place, home=place == "home"))
         slow = .8 if state.needs_at(a, self.t)["rest"] < 15 else 1
-        speed = a["gait"]["speed"] * slow
-        self.emit("walk", a["id"], dict(path=path, speed=round(speed, 3), until=round(self.t + layout.length(path) / speed, 2), label=label, place=place, queue=queue))
+        if state.needs_at(a, self.t)["food"] < 8:
+            slow *= .75
+        speed, start = round(a["gait"]["speed"] * slow, 3), (round(px, 2), round(pz, 2))
+        path, waits = layout.path_between(start, (x, z), self.t, speed, area=here if here is there else None)
+        if by == "ambulance":
+            speed = 9.0
+            path, waits = layout.path_between(start, (x, z), self.t, speed, True, there)[0], []
+        elif not law and here is there and (fare := self.rickshaw(a, here, layout.length(path))) and (out := (lane := layout.STREETS[here["id"]]).alight(path)) and lane.drive_length(start, out) > 300:
+            if lane.nearest(start, True)[0] > 15:  # on a platform or deep in a yard no vehicle comes: walk the usual way and hire one at the first street
+                stop = lane.boarding(path, out)
+                if stop:
+                    path, far = path[:stop + 1], layout.length(path[:stop + 1])
+                    waits = [w for w in waits if w[0] < far]
+                    label, queue, place = f"walking to a {layout.cab(px, pz)}, {label}", [dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)], None
+                return self.set_off(a, path, waits, speed, label, queue, place)
+            till = f"{here['id']}_station"
+            self.emit("money", a["id"], {"from": a["id"], "to": till, "amount": fare, "why": "a taxi" if layout.cab(px, pz) == "taxi" else "an auto-rickshaw"})
+            speed, by = 7.0, "auto"
+            path, waits = layout.path_between(start, out, self.t, speed, True, here)
+            ends = [dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)]
+            label, queue, place = f"in a {layout.cab(px, pz)}, {label}", ends, None
+        elif waits and not by and not law and queue and self.tempted(a, .02):
+            waits, queue = [], [dict(do="caught", what="crossing", then=queue)]
+        self.set_off(a, path, waits, speed, label, queue, place, by)
 
-    # --- the local train ---
-    def to_train(self, a, here, there, then):
-        """Walk to the right platform. The browser draws the same trains from the same timetable."""
-        way = 1 if there["x"] > here["x"] else -1
-        doors = [dict(x=round(here["platform"]["x"] + c * 12.6 + d, 1), z=-93.1 if way > 0 else -99.9, face=round(math.pi, 3), pose="stand") for c in (0, 1, 2) for d in (-3.6, 0, 3.6)]
-        spot = self.free_spot(doors, a) or self.r.choice(doors)
-        self.walk(a, spot["x"], spot["z"], f"going to catch the train to {there['platform']['name']}", [dict(do="board", to=there["id"], way=way, spot=spot, then=then)])
+    def set_off(self, a, path, waits, speed, label, queue, place, by=None):
+        """On the way, on foot or with a driver."""
+        self.emit("walk", a["id"], dict(path=path, speed=speed, until=round(self.t + streets.timeline(path, waits, speed), 2), label=label, place=place, queue=queue,
+                                        **(dict(waits=waits) if waits else {}), **(dict(by=by) if by else {})))
 
-    def do_board(self, a, q, rest):
-        here, there = layout.area_at(self.pos(a)[0]), next(x for x in layout.AREAS if x["id"] == q["to"])
-        j, opens = layout.next_train(here, q["way"], self.t)
-        self.act(a, "wait", f"waiting for the train to {there['platform']['name']}", max(.5, opens + 2 + self.r.random() * 5 - self.t), [dict(q, do="ride", j=j)], q["spot"], place="platform")
+    def pull_over(self, a):
+        """The owner has something to say: the rickshaw stops at the kerb a little further on, away from the corners."""
+        act, here = a["act"], self.area(a)
+        path, speed, waits = act["path"], act["speed"], act.get("waits") or []
+        gone = self.t - act["t0"]
+        done = streets.distance(waits, speed, gone)
+        lane, at = layout.STREETS[here["id"]], 0.0
+        for p, q in zip(path, path[1:]):
+            d = math.dist(p, q)
+            k = max(done + 8, at + 5)
+            if k <= at + d - 5:
+                ux, uz = (q[0] - p[0]) / d, (q[1] - p[1]) / d
+                sx, sz = p[0] + ux * (k - at), p[1] + uz * (k - at)
+                out = lane.kerb((sx, sz))
+                turns = [v for v, s in zip(path, itertools.accumulate((math.dist(u, v) for u, v in zip(path, path[1:])), initial=0.0)) if done < s < k - 3]
+                left, before = [], 0.0
+                for w_at, w in waits:
+                    rest = min(w, w - (gone - w_at / speed - before)) if w_at <= done + .01 else w  # a red light that is half over
+                    before += w
+                    if w_at < k - 3 and rest > 0:
+                        left.append([round(max(0.0, w_at - done), 2), round(rest, 2)])
+                new = [[round(v, 2) for v in self.pos(a)[:2]], *turns, [round(sx - ux * 3, 2), round(sz - uz * 3, 2)], [round(sx + uz * out, 2), round(sz - ux * out, 2)]]
+                return self.emit("walk", a["id"], dict(path=new, speed=speed, until=round(self.t + streets.timeline(new, left, speed), 2), label="asking the driver to stop", place=None, queue=[], by="auto", **(dict(waits=left) if left else {})))
+            at += d
 
-    def do_ride(self, a, q, rest):
-        here, there = layout.area_at(self.pos(a)[0]), next(x for x in layout.AREAS if x["id"] == q["to"])
-        if layout.next_train(here, q["way"], self.t) != (q["j"], q["j"] * layout.TRAINS["leg"]) or self.t < q["j"] * layout.TRAINS["leg"]:
-            return self.do_board(a, q, rest)  # a talk took too long, and the train left
-        stops = abs(round((there["x"] - here["x"]) / layout.STEP))
-        off, then = q["spot"]["x"] - here["platform"]["x"], q["then"]
-        self.emit("act", a["id"], dict(kind="ride", x=round(there["platform"]["x"] + off, 1), z=q["spot"]["z"], face=0.0, pose="stand", anim=None,
-                                       until=round((q["j"] + stops) * layout.TRAINS["leg"] + 1.5 + self.r.random() * 3, 2), label=f"on the train to {there['platform']['name']}", place="train",
-                                       ride=dict(way=q["way"], start=round(here["x"] / layout.STEP), j=q["j"], off=round(off, 1)), queue=[dict(then, do="walk")], **{"with": None}))
+    def do_caught(self, a, q, rest):
+        self.catch(a, q["what"], q["then"])
 
     def do_walk(self, a, q, rest):
         self.walk(a, q["x"], q["z"], q["label"], q["queue"], q["place"])
 
     def travel_time(self, a, x, z):
-        """About how many seconds it takes to get somewhere, trains included."""
+        """About how many seconds it takes to get somewhere, trains and rickshaws included."""
         px, pz, _ = self.pos(a)
-        speed = a["gait"]["speed"]
-        if layout.area_at(px) is layout.area_at(x) or abs(px - x) <= 110:
-            return (abs(px - x) + abs(pz - z)) / speed + 10
-        legs = abs(layout.area_at(px)["x"] - layout.area_at(x)["x"]) / layout.STEP
-        return (abs(pz + 95) + abs(z + 95) + 70) / speed + layout.TRAINS["leg"] * (legs + 1.6)
+        speed, (here, there) = a["gait"]["speed"], layout.between((px, pz), (x, z))
+
+        def local(p, q):
+            d = math.dist(p, q) * 1.45
+            return d / speed + 10 if d < 420 or a["money"] < 20 else d / 7 + 25
+        if here is there or layout.meet(here, there, (px, pz), (x, z)):
+            return local((px, pz), (x, z))
+        stop = lambda area: (area["platform"]["x"], area["platform"]["z"])
+        return local((px, pz), stop(here)) + local(stop(there), (x, z)) + layout.RAIL.ride_time(here["id"], there["id"]) + 100
 
     def act(self, a, kind, label, seconds, queue=(), spot=None, anim=None, place=None, with_=None, thing=None):
         x, z, face = self.pos(a)
@@ -316,6 +418,12 @@ class Engine(social.Social):
             return t
         return next((k for k, p in layout.PLACES.items() if t and (t in p["name"].lower() or k in t.split())), None)
 
+    def near_place(self, a, target):
+        """The place with that id or name, and of several with one name the closest."""
+        t, at = target.lower().strip(), self.pos(a)[:2]
+        found = [k for k, p in layout.PLACES.items() if t and (k == t or t in p["name"].lower() or k in t.split())]
+        return t if t in layout.PLACES else min(found, key=lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at), default=None)
+
     def thing(self, target):
         t = target.lower().strip()
         return self.s["things"].get(target) or next((x for x in self.s["things"].values() if t and x["name"].lower() == t), None)
@@ -328,14 +436,14 @@ class Engine(social.Social):
             spot = dict(x=round(x["door"][0] + side, 2), z=x["door"][1], face=round(face, 3), pose="stand")
             return self.walk(a, spot["x"], spot["z"], f"walking to {x['name']}",
                              [dict(do="act", kind="look", label=f"looking at {x['name']}", seconds=self.r.uniform(15, 40), spot=spot, thing=x["id"])])
-        place = self.place_id(target) or self.nearby(a, layout.STROLL)
+        place = self.near_place(a, target) or self.nearby(a, layout.STROLL)
         name = layout.PLACES[place]["name"]
         self.go(a, place, f"walking to {name}", lambda spot: [dict(
             do="act", kind="sit" if spot["pose"] == "sit" else "look", label=f"{'sitting' if spot['pose'] == 'sit' else 'spending time'} at {name}",
             seconds=self.r.uniform(25, 80), spot=spot, place=place)])
 
     def start_rest(self, a, target, d):
-        place = self.place_id(target)
+        place = self.near_place(a, target)
         if place not in layout.SEATS:
             place = self.nearby(a, layout.REST)
         name = layout.PLACES[place]["name"]
@@ -344,8 +452,19 @@ class Engine(social.Social):
                 lambda spot: [dict(do="act", kind="sit", label=f"resting at {name}", seconds=self.r.uniform(60, 150), spot=spot, place=place)], seats)
 
     def start_sleep(self, a, target, d):
+        if a["homeless"]:
+            place = f"{self.area(a)['id']}_station"
+            seats = [s for s in layout.VISIT[place] if s["pose"] == "sit"]
+            spot = self.free_spot(seats, a) or seats[0]
+            return self.walk(a, spot["x"], spot["z"], "looking for a bench for the night", [dict(do="rough", spot=spot, place=place)], place)
         x, z = layout.HOMES[a["home"]]["door"]
         self.walk(a, x, z, "going home", [dict(do="sleep")], "home")
+
+    def do_rough(self, a, q, rest):
+        self.close_day(a)
+        night = (self.hour - a["owl"]) % 24
+        nap = ((6 - night) % 24 + self.r.uniform(-.6, .4)) * 60 * self.minute if night >= 21 or night < 5 else 900
+        self.act(a, "rough", "sleeping on a station bench", self.until_hungry(a, nap), spot=q["spot"], place=q["place"])
 
     def do_sleep(self, a, q, rest):
         tired = 100 - state.needs_at(a, self.t)["rest"]
@@ -353,7 +472,12 @@ class Engine(social.Social):
         nap, night = max(240, min(4200, tired * 36)), (self.hour - a["owl"]) % 24
         if night >= 21 or night < 5:  # the night lasts until the morning, not until the first yawn is gone
             nap = ((6 - night) % 24 + self.r.uniform(-.6, .8)) * 60 * self.minute
-        self.act(a, "sleep", "asleep at home", nap, place="home")
+        self.act(a, "sleep", "asleep at home", self.until_hungry(a, nap), place="home")
+
+    def until_hungry(self, a, nap):
+        """An empty stomach wakes people up, long before they faint."""
+        left = state.needs_at(a, self.t)["food"] / (state.DRAIN["food"] * .35) + (rules.STARVE / 2 - self.starving(a)) * self.minute
+        return max(120, min(nap, left))
 
     def start_work(self, a, target, d):
         mine = [x for x in self.s["things"].values() if x["owner"] == a["id"] and x["item"] and x["stock"] < 12]
@@ -363,12 +487,22 @@ class Engine(social.Social):
             return self.walk(a, spot["x"], spot["z"], f"going to work at {x['name']}", [
                 dict(do="act", kind="work", label=f"working at {x['name']}", seconds=self.r.uniform(80, 160), spot=spot, anim="serve", thing=x["id"]),
                 dict(do="restock", thing=x["id"])])
-        anim, places = layout.JOBS[a["job"]][1], layout.workplaces(a["job"], layout.HOMES[a["home"]]["x"])
-        if a["money"] < 4 and a["unpaid"] >= 2:  # broke, and the own trade does not pay: a day's help wherever there is money in the till
-            x = self.pos(a)[0]
-            paying = [(w, j) for j in layout.JOBS for w in layout.workplaces(j, x) if self.s["shops"][w[2]]["till"] >= 7 and self.free_spot(layout.WORK[w[0]], a)]
+        home, here = layout.HOMES[a["home"]], self.pos(a)[:2]
+        base = (home["x"], home["z"])
+        if layout.AREA[home["area"]] is not layout.area_at(*here) and a["money"] < 20:
+            base = here  # no money for the way home yet: earn some where you are
+        anim, places = layout.JOBS[a["job"]][1], layout.workplaces(a["job"], base)
+        area = layout.area_at(*here)
+        far = lambda w: layout.PLACES.get(w[0], {}).get("area", area["id"]) != area["id"]
+        if a["money"] < 20 and far(places[0]):  # two tickets would eat the wage: stay in this suburb
+            places = [w for w in places if not far(w)]
+        if not places or a["money"] < 4 and a["unpaid"] >= 2:  # broke, and the own trade does not pay: a day's help wherever there is money in the till
+            paying = [(w, j) for j in layout.JOBS for w in layout.workplaces(j, here) if not far(w) and self.s["shops"][w[2]]["till"] >= 3 and self.free_spot(layout.WORK[w[0]], a)]
+            if not paying and not places and state.needs_at(a, self.t)["food"] < 30 and self.kitchen(a):
+                return
+            places = places or layout.workplaces(a["job"], base)
             if paying:
-                (place, label, shop), job = min(paying, key=lambda o: abs(layout.WORK[o[0][0]][0]["x"] - x) + self.r.random() * 20)
+                (place, label, shop), job = min(paying, key=lambda o: math.dist((layout.WORK[o[0][0]][0]["x"], layout.WORK[o[0][0]][0]["z"]), here) + self.r.random() * 20)
                 places, anim = [(place, label, shop)], layout.JOBS[job][1]
         place, label, shop = next((w for w in places if self.free_spot(layout.WORK[w[0]], a)), places[0])
         self.go(a, place, "going to work", lambda spot: [dict(do="act", kind="work", label=label, seconds=self.r.uniform(90, 200), spot=spot, anim=anim, place=place),
@@ -384,6 +518,8 @@ class Engine(social.Social):
         if not wage:
             self.mem(a["id"])["last"] = "You worked, but there was no money to pay you."
             self.unpaid(a)
+        if a["debt"]:
+            self.pay_back(a, 3)
         self.decide(a)
 
     def do_restock(self, a, q, rest):
@@ -392,9 +528,11 @@ class Engine(social.Social):
             self.emit("item", a["id"], dict(to=x["id"], item=x["item"], qty=4))
         self.decide(a)
 
-    def food_places(self, a):
-        out = [k for k, x in self.s["shops"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"]]
-        return out + [k for k, x in self.s["things"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and x["owner"] != a["id"]]
+    def food_places(self, a, anywhere=False):
+        """Where they can eat now: in this part of the city, because a ticket costs more than a meal."""
+        here = self.area(a)["id"]
+        out = [k for k, x in self.s["shops"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or layout.PLACES[k]["area"] == here) and self.open_now(k)]
+        return out + [k for k, x in self.s["things"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or x["area"] == here) and x["owner"] != a["id"]]
 
     def start_eat(self, a, target, d):
         carried = next((i for i in a["items"] if i in layout.FOOD), None)
@@ -403,19 +541,27 @@ class Engine(social.Social):
             self.emit("ate", a["id"], dict(item=carried, value=layout.FOOD[carried]))
             return self.act(a, "sit" if a["act"].get("pose") == "sit" else "look", f"eating {carried}", 25, anim="eat")
         x = self.thing(target)
-        target = x["id"] if x else self.place_id(target)
+        target = x["id"] if x else self.near_place(a, target)
         options = self.food_places(a)
-        if target not in options:
+        if target not in options and target not in self.food_places(a, True):
             if not options:
-                return self.fail(a, "You could not find any food you can pay for.")
+                here = self.area(a)["id"]
+                broke = not any(x["item"] in layout.FOOD and x["price"] <= a["money"] for k, x in self.s["shops"].items() if layout.PLACES[k]["area"] == here)
+                if broke and self.tempted(a, .1):
+                    return self.commit_crime(a, "theft")
+                if broke and self.kitchen(a):
+                    return
+                return self.fail(a, "You have no money for food, and the community kitchen serves one plate a day." if broke else "Every food shop is closed at this hour.")
             target = self.nearby(a, options, 40)
         self.buy_at(a, target, True)
 
     def start_buy(self, a, target, d):
         x = self.thing(target)
-        target = x["id"] if x else self.place_id(target)
+        target = x["id"] if x else self.near_place(a, target)
         if target not in self.s["things"] and not self.s["shops"].get(target, {}).get("item"):
             return self.fail(a, "Nothing is sold there.")
+        if target not in self.s["things"] and not self.open_now(target):
+            return self.fail(a, "The shop is closed. Shops open at six in the morning.")
         self.buy_at(a, target, False)
 
     def buy_at(self, a, seller, eat):
@@ -462,7 +608,7 @@ class Engine(social.Social):
     # --- meeting people ---
     def approachable(self, o):
         return (o["id"] not in self.talks and not o.get("hidden") and (o["act"]["kind"] in OPEN_TO_TALK or (
-            o["act"]["kind"] == "walk" and not any(q["do"] in ("talk", "build", "sleep") for q in o["queue"]))))
+            o["act"]["kind"] == "walk" and not o["act"].get("by") and not any(q["do"] in ("talk", "build", "sleep", "caught", "freed") for q in o["queue"]))) and not o["stopped"])
 
     def start_talk(self, a, target, d):
         o = referee.find_agent(self.s, target, a["id"])
@@ -511,9 +657,9 @@ class Engine(social.Social):
             self.emit("act", o["id"], dict({k: act.get(k) for k in ("kind", "x", "z", "face", "pose", "anim", "label", "place", "with", "thing")},
                                            until=round(a["act"]["until"] + 3, 2), queue=o["queue"]))
 
-    def close(self, a, o):
+    def close(self, a, o, reach=3):
         p, q = self.pos(a), self.pos(o)
-        return math.dist(p[:2], q[:2]) < 3
+        return math.dist(p[:2], q[:2]) < reach
 
     def do_give(self, a, q, rest):
         o = self.s["agents"].get(q["to"])
@@ -662,6 +808,8 @@ class Engine(social.Social):
             return self.start_wait(a, "", d)
         if bad(words) or self.leaks(a, words) and not a["command"]:
             return self.fail(a, "You thought better of it.")
+        if wrong := rules.crime(words):
+            return self.commit_crime(a, wrong, words)
         known = referee.find_skill(self.s, a, words)
         if known:
             return self.follow(a, words, known["steps"], known["name"], True)
@@ -687,6 +835,8 @@ class Engine(social.Social):
             if a["money"] < coins:
                 raise referee.Refused(f"It costs {coins} coins and {a['name'].split()[0]} has {a['money']}.")
             build = next((x for x in steps if x["op"] == "create"), None)
+            if build and self.quiet_hours():
+                raise referee.Refused("Building work is not allowed between ten at night and six in the morning.")
             name = name or words[:48]
             if self.leaks(a, name, 4):  # the owner's own words stay private
                 name = f"make {kit.a(build['kind'])}" if build else "do something new"
@@ -785,7 +935,7 @@ class Engine(social.Social):
         if self.pursue(a):
             return
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and self.approachable(o) and self.travel_time(a, *self.pos(o)[:2]) < 110]
-        d = routines.choose(self.r, self.s, a, state.needs_at(a, self.t), self.hour, free, self.food_places(a), self.is_new(a))
+        d = routines.choose(self.r, self.s, a, state.needs_at(a, self.t), self.hour, free, self.food_places(a), self.is_new(a), self.plate_due(a))
         needs = state.needs_at(a, self.t)
         low = min(needs, key=needs.get)
         self.mood(a, {"food": "restless", "rest": "tired", "company": "lonely", "purpose": "restless"}[low] if needs[low] < 25 else ("happy" if needs["company"] > 80 else "content"))
@@ -822,7 +972,7 @@ class Engine(social.Social):
                 self.stand(a, 2)
             return
         m["last"] = ""
-        self.emit("mind", aid, dict(thought=d.thought, goal=d.goal, guided=bool(command) or (a.get("goal_from_guide") and d.goal == a["goal"])))
+        self.emit("mind", aid, dict(thought=d.thought, goal=d.goal, next=d.next, guided=bool(command) or (a.get("goal_from_guide") and d.goal == a["goal"])))
         self.mood(a, d.mood)
         if d.remember:
             self.emit("memory", aid, dict(text=d.remember, weight=3, guide=bool(command)))
@@ -868,14 +1018,30 @@ class Engine(social.Social):
         if aid in self.s["agents"] and aid not in self.talks:
             self.stand(self.s["agents"][aid], 3)
 
+    # --- the people who run the city ---
+    def stop_agent(self, aid, stop=True):
+        """Stands still, thinks nothing and costs nothing until it is let go again."""
+        a = self.s["agents"][aid]
+        if a["stopped"] == stop:
+            return
+        self.end_talk(aid)
+        self.emit("stopped", aid, dict(stopped=stop))
+        if stop:
+            self.act(a, "stopped", "stopped by the people who run the city", 1e9)
+        else:
+            self.act(a, "look", "looking around", 2)
+        self.commit()
+
     # --- owner commands ---
     def tell(self, aid, text):
         a = self.s["agents"][aid]
         self.emit("owner_msg", aid, dict(who="owner", text=text))
-        busy = self.mem(aid)["busy"] or aid in self.talks or a["act"]["kind"] == "ride" or any(q["do"] == "build" for q in a["queue"])
+        busy = self.mem(aid)["busy"] or aid in self.talks or a["stopped"] or a["act"].get("by") or a["act"]["kind"] in ("ride", "jail", "hospital", "faint", "caught") or self.bound(a["queue"])
+        if a["act"].get("by") == "auto" and not a["stopped"] and not self.bound(a["queue"]):
+            self.pull_over(a)
         if not busy:
-            if a["act"]["kind"] == "sleep":
-                self.act(a, "look", "waking up", 1, place="home")
+            if a["act"]["kind"] in ("sleep", "rough"):
+                self.act(a, "look", "waking up", 1, place="home" if a["act"]["kind"] == "sleep" else "station", spot=dict(a["act"], pose="stand"))
             else:
                 sitting = a["act"].get("pose") == "sit"
                 self.act(a, "sit" if sitting else "think", "listening", .3, spot=a["act"] if sitting else None)

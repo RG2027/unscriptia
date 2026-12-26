@@ -1,0 +1,137 @@
+import * as THREE from 'three'
+import type { Layout } from '../../net'
+import type { Built, Shape } from './tile.worker'
+import { uNight } from '../geo'
+import { cuts, rise } from './landmarks'
+import { HOLY } from './spots'
+import { layers, NAMED } from './photos'
+import { deckMat, houseMat, landMat, pathMat, roadMat, stoneMat, waterMat } from './materials'
+
+// The tiles of the real map around the viewer: asked for, unpacked in a worker, put on the graphics chip a little at a time, and thrown away again.
+export type Edge = { c: number; one: boolean; lift: boolean; w: number; L: number; za: number; zb: number; p: Float32Array; y: Float32Array | null; s: Float32Array; a: Node; b: Node; tile: string }
+export type Node = { key: string; x: number; z: number; e: Edge[] }
+export type Post = { x: number; z: number; face: number; nx: number; nz: number; cx: number; cz: number; w: number }
+export type Board = { x: number; y: number; z: number; face: number; w: number; kind: number; name: string }
+type House = { h: number; x0: number; z0: number; x1: number; z1: number; r: Float32Array }
+export type Tile = { key: string; x: number; z: number; group: THREE.Group; edges: Edge[]; posts: Post[]; boards: Board[]; houses: House[]; grid: Map<number, House[]>; points: Float32Array[]; tanks: Float32Array; rooms: Float32Array; yard?: THREE.Mesh }
+
+/** Concrete, bricks, nets, tin sheets and steel of buildings that are not finished. The kinds are in sites.ts. Openings are cut out, so a net is two triangles. */
+const siteMat = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
+siteMat.onBeforeCompile = (s, r) => {
+  s.uniforms.uNight = uNight; s.uniforms.tWall = layers(r, 'wall'); s.vertexShader = 'attribute vec2 aU; attribute vec4 aK; varying vec2 vU; varying vec4 vK; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vK = aK; vP = position;')
+  s.fragmentShader = NAMED + `uniform float uNight; uniform sampler2DArray tWall; varying vec2 vU; varying vec4 vK; varying vec3 vP; float gLamp = 0.; vec3 gGlow = vec3(0.);
+    float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float mild(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y); }
+    float bar(float x, float step_, float w) { float d = abs(fract(x / step_ + .5) - .5) * step_, a = fwidth(x) * .7; return 1. - smoothstep(w, w + a, d); }\n` + s.fragmentShader.replace('#include <color_fragment>', `vec3 c = vK.rgb / 255.; int f = int(vK.w + .5); float wide = max(fwidth(vU.x), fwidth(vU.y)), n = mild(vP.xz * .6 + vP.y * .9); vec2 pg = vU / (f == 1 ? 2.6 : 2.4); vec3 pic = texture(tWall, vec3(pg, f == 1 ? W_BRICK : f == 3 ? W_SHEET : W_CONCRETE)).rgb * 2.; float fine = 1. - smoothstep(.02, .12, wide);
+    if (f == 0) { c *= (.84 + .28 * n) * mix(vec3(1.), pic, .9); }
+    else if (f == 1) { c *= pic * (.86 + .2 * n);
+      vec2 w = vec2(abs(vU.x - 2.), vU.y); if (w.x < .8 && w.y > .95 && w.y < 2.25) discard; if (w.x < .95 && w.y > .8 && w.y < 2.4) c = vec3(.66, .63, .57); }
+    else if (f == 2) { float fold = mild(vec2(vU.x * .5 + sin(vU.y * .3) * .6, vU.y * .22)), seam = max(bar(vU.x, 3.2, .04), bar(vU.y, 4., .05)); if (dice(floor(vU * vec2(9., 9.))) > .82 && wide < .16) discard; if (mild(vU * .34 + 5.) > .83) discard; c *= .66 + .62 * fold; c = mix(c, c * .6, seam); }
+    else if (f == 3) { c *= pic; c = mix(c, vec3(.45, .3, .2), smoothstep(.72, .9, mild(vU * vec2(.9, 1.6) + vP.xz * .1)) * .5); c *= mix(.82, 1.06, dice(vec2(floor(vU.x / 1.05), vK.x + floor(vP.x * .17)))); }
+    else if (f == 4) { vec2 q = vec2(fract(vU.x / 1.7) , fract(vU.y / 1.7)); float x = min(abs(q.x - q.y), abs(q.x + q.y - 1.)) , e = min(min(q.x, 1. - q.x), min(q.y, 1. - q.y)); if (wide < .7) { if (min(x * .7, e) > .06 + wide * .3) discard; } else c *= .8; }
+    else if (f == 5) { float p = max(bar(vU.x, 1.7, .05), max(bar(vU.y, 1.75, .045), bar(vU.x + vU.y, 10., .05) )); if (p < .5) { if (wide < .5 || dice(gl_FragCoord.xy) > .12) discard; } c *= .8 + .4 * mild(vU * 3.); }
+    else if (f == 6) gLamp = 1.;
+    else if (f == 7) { if (bar(vU.x + .1, .13, .016 + wide * .25) < .5) discard; }
+    else if (f == 9) { vec2 q = vU / vec2(1.6, 2.1), i = floor(q); float line = max(bar(vU.x, 1.6, .045), max(bar(vU.y, 2.1, .06), bar(vU.y, 4.2, .16))), up = clamp(vP.y / 26., 0., 1.); vec3 sky = mix(c * .62, vec3(.66, .77, .84), up * .5 + .22 * mild(vec2(vP.x + vP.z, vP.y) * .13)); sky *= .84 + .3 * dice(i) * fine; c = mix(sky, vec3(.74, .75, .74), line * .7); float on = step(.24, dice(floor(vec2(vU.x / 4.8, vU.y / 4.2)) + 3.)); gGlow = mix(vec3(1., .82, .56), vec3(.8, .92, 1.), step(.8, dice(floor(vU / 9.)))) * on * (1. - line) * (.3 + .32 * dice(i + 7.)); }
+    else if (f == 10) { vec2 q = vec2((fract(vU.x / 3.1) - .5) * 3.1, mod(vU.y, 4.3) - 1.); float hw = .62, top = 1.7, d = q.y < top ? abs(q.x) - hw : length(vec2(q.x, (q.y - top) * .8)) - hw, a = max(wide * .7, .01); c *= .88 + .16 * n; float frame = 1. - smoothstep(.16 - a, .16 + a, abs(d - .08) + .08), hole = (1. - smoothstep(-a, a, d)) * step(0., q.y) * step(q.y, top + .85); float low = step(-.1, q.y); c = mix(c, c * .72 + .1, frame * low * .8); float on = step(.35, dice(floor(vec2(vU.x / 3.1, vU.y / 4.3)) + 2.)); c = mix(c, vec3(.2, .22, .24), hole * .92); gGlow = vec3(1., .72, .38) * hole * on * .55 + c * .16 * (1. - hole); }
+    else if (f == 11) { vec2 e = vU; vec3 a2 = c.gbr, b2 = vec3(1.) - c * .7; float w1 = sin(e.x * .9 + 2. * sin(e.y * .5 + c.r * 9.)) , w2 = length(e - vec2(4.5 + 1.6 * sin(c.g * 20.), 3.6)) - 1.9; vec3 pic = mix(c * 1.1, a2, smoothstep(-.1, .1, w1 + (e.y - 3.4) * .5)); pic = mix(pic, b2, 1. - smoothstep(0., .12, w2)); float rim = min(min(e.x, 9. - e.x), e.y); pic = mix(vec3(.9), pic, smoothstep(.16, .22, rim)); c = pic; gGlow = pic * .55; }
+    else if (f == 12) { float j = max(bar(vU.x, 3.2, .025), bar(vU.y, 1.5, .025)); c *= .93 + .1 * dice(floor(vU / vec2(3.2, 1.5))) * fine + .05 * n; c *= 1. - .3 * j * fine; gGlow = c * .05; }
+    else if (f == 13) { float s1 = mild(vP.xz * 3.1 + vP.y * 2.), s2 = dice(floor(vP.xz * 7. + vP.y * 5.)); bool bed = c.r > c.g * 1.02 || c.b > .7; vec3 leaf = vec3(.24, .36, .17); c = bed ? mix(leaf, c, step(.42, mix(.6, s2, 1. - smoothstep(.05, .3, wide)))) : c; c *= .62 + .6 * s1; }
+    else if (f == 14) { c *= .9 + .12 * n; gGlow = c * .34; }
+    else if (f == 15) { float g = bar(vU.y, .9, .06) * fine; c *= (.88 + .14 * n) * (1. - .3 * g); gGlow = c * .3; }
+    else if (f == 8) { vec2 q = vU / vec2(.24, .09); vec2 e = fract(q); c *= .7 + .5 * dice(floor(q)) * fine; c *= 1. - fine * .5 * (1. - smoothstep(0., .12, min(min(e.x, 1. - e.x), min(e.y, 1. - e.y)))); }
+    diffuseColor.rgb = c * c * 1.1;`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (gLamp * vK.rgb / 255. * 2.2 + gGlow * gGlow * 2.6) * uNight;')
+}
+/** How near the fences, cranes and heaps of a tile must be to be drawn. */
+const YARD = 420
+
+export const tiles = new Map<string, Tile>(), nodes = new Map<string, Node>()
+/** Goes up whenever tiles come or go, so that whoever uses them knows when to look again. */
+export const state = { version: 0, waiting: 0 }
+const root = new THREE.Group(); root.matrixAutoUpdate = false; export const tileRoot = root
+let worker: Worker | null = null, have: Set<string> | null = null
+const asked = new Map<string, number>(), ready: { key: string; tile: Built }[] = [], failed = new Map<string, number>()
+let queue: (() => void)[] = []
+
+function geometry(s: Shape, uv: number, box?: [number, number]) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.n, 4, true)); g.setAttribute('aU', new THREE.BufferAttribute(s.u, uv)); g.setAttribute('aK', new THREE.BufferAttribute(s.k, 4)); g.setIndex(new THREE.BufferAttribute(s.i, 1))
+  void box; g.computeBoundingSphere(); return g
+}
+/** The walls are drawn twice: first only how far away they are, which costs next to nothing, then their paint. So the costly paint of walls, roads and fields is worked out only where it is seen. */
+const veil = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })
+function mesh(t: Tile, s: Shape, uv: number, m: THREE.Material, order: number, cast = false) {
+  if (!s.i.length) return
+  const g = geometry(s, uv), o = new THREE.Mesh(g, m); if (m === houseMat) { const v = new THREE.Mesh(g, veil); v.renderOrder = -20; v.matrixAutoUpdate = false; v.matrixWorldNeedsUpdate = true; t.group.add(v) } o.renderOrder = order; o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; o.matrixWorldNeedsUpdate = true; t.group.add(o)
+}
+/** The places of worship in one tile, seen from its middle. */
+const holy = (tx: number, tz: number) => HOLY.filter(q => Math.abs(q[1] - tx) < 262 && Math.abs(q[2] - tz) < 262).map(q => [q[0], q[1] - tx, q[2] - tz])
+const node = (x: number, z: number) => { const key = Math.round(x * 20) + ',' + Math.round(z * 20); let n = nodes.get(key); if (!n) nodes.set(key, n = { key, x, z, e: [] }); return n }
+const CELL = 25
+/** Makes one tile part of the world. The heavy meshes follow one by one in the next frames. */
+function add(key: string, b: Built) {
+  const [ix, iz] = key.split('_').map(Number), X = ix * 500 + 250, Z = iz * 500 + 250, t: Tile = { key, x: X, z: Z, group: new THREE.Group(), edges: [], posts: [], boards: [], houses: [], grid: new Map(), points: b.points, tanks: b.tanks, rooms: b.rooms }
+  t.group.position.set(X, 0, Z); t.group.updateMatrix(); t.group.matrixAutoUpdate = false; root.add(t.group); t.group.updateMatrixWorld(true); tiles.set(key, t)
+  for (let i = 0, d = b.edges; i < d.length;) {
+    const [c, f, w, L, za, zb, n, up] = d.subarray(i, i + 8); i += 8; const p = new Float32Array(n * 2), s = new Float32Array(n); for (let k = 0; k < n; k++) { p[k * 2] = d[i++]; p[k * 2 + 1] = d[i++]; if (k) s[k] = s[k - 1] + Math.hypot(p[k * 2] - p[k * 2 - 2], p[k * 2 + 1] - p[k * 2 - 1]) }
+    const y = up ? d.slice(i, i + n) : null; if (up) i += n
+    const e: Edge = { c, one: !!(f & 1), lift: !!up, w, L, za, zb, p, y, s, a: node(X + p[0], Z + p[1]), b: node(X + p[n * 2 - 2], Z + p[n * 2 - 1]), tile: key }; t.edges.push(e); e.a.e.push(e); if (e.b !== e.a) e.b.e.push(e)
+  }
+  for (let i = 0, d = b.posts; i < d.length; i += 8) t.posts.push({ x: X + d[i], z: Z + d[i + 1], face: d[i + 2], nx: X + d[i + 3], nz: Z + d[i + 4], cx: X + d[i + 5], cz: Z + d[i + 6], w: d[i + 7] })
+  for (const q of b.boards) t.boards.push({ x: X + q[0], y: q[1], z: Z + q[2], face: q[3], w: q[4], kind: q[5], name: q[6] })
+  for (let i = 0, d = b.solid; i < d.length;) { const n = d[i + 1], h: House = { h: d[i], x0: d[i + 2], z0: d[i + 3], x1: d[i + 4], z1: d[i + 5], r: d.subarray(i + 6, i + 6 + n * 2) }; i += 6 + n * 2; t.houses.push(h); for (let a = Math.floor(h.x0 / CELL); a <= Math.floor(h.x1 / CELL); a++) for (let c = Math.floor(h.z0 / CELL); c <= Math.floor(h.z1 / CELL); c++) { const k = a * 1000 + c, l = t.grid.get(k); if (l) l.push(h); else t.grid.set(k, [h]) } }
+  const live = (f: () => void) => queue.push(() => { if (tiles.get(key) === t) f() })
+  live(() => { mesh(t, b.land, 2, landMat, -9); mesh(t, b.water, 2, waterMat, -8); mesh(t, b.walk, 4, pathMat, -7); mesh(t, b.tar, 4, roadMat, -6) }); live(() => { mesh(t, b.deck, 4, deckMat, 0, true); mesh(t, b.extra, 2, stoneMat, 0, true) }); for (const w of b.walls) live(() => mesh(t, w, 2, houseMat, 0, true))
+  live(() => { mesh(t, b.raw, 2, siteMat, 0, true); if (b.yards.i.length) { mesh(t, b.yards, 2, siteMat, 0, true); t.yard = t.group.children[t.group.children.length - 1] as THREE.Mesh; t.yard.visible = false } }); live(() => { state.version++ }); state.version++
+}
+function drop(t: Tile) {
+  tiles.delete(t.key); root.remove(t.group); t.group.children.forEach(o => (o as THREE.Mesh).geometry.dispose())
+  for (const e of t.edges) for (const n of [e.a, e.b]) { n.e = n.e.filter(q => q !== e); if (!n.e.length) nodes.delete(n.key) }
+  state.version++
+}
+/** Called every frame. reach: how far around the viewer the city is loaded. */
+export function stream(l: Layout, x: number, z: number, reach: number) {
+  if (!worker) { worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = e => { asked.delete(e.data.key); if (e.data.error) failed.set(e.data.key, performance.now() + 6000); else ready.push(e.data) } }
+  have ??= new Set(l.city.has.split(' '))
+  const far = (k: string) => { const [a, b] = k.split('_').map(Number); return Math.hypot(Math.max(0, Math.abs(a * 500 + 250 - x) - 250), Math.max(0, Math.abs(b * 500 + 250 - z) - 250)) }
+  for (const t of [...tiles.values()]) if (far(t.key) > reach + 260) drop(t); else if (t.yard) t.yard.visible = far(t.key) < Math.min(YARD, reach * .7)
+  const want: [number, string][] = []; for (let a = Math.floor((x - reach) / 500); a <= Math.floor((x + reach) / 500); a++) for (let b = Math.floor((z - reach) / 500); b <= Math.floor((z + reach) / 500); b++) { const k = a + '_' + b; if (have.has(k) && !tiles.has(k) && !asked.has(k) && !ready.some(r => r.key === k) && (failed.get(k) ?? 0) < performance.now()) { const d = far(k); if (d < reach) want.push([d, k]) } }
+  want.sort((p, q) => p[0] - q[0]); for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
+  state.waiting = want.length + asked.size + ready.length + (queue.length ? 1 : 0)
+  // Never more than a few milliseconds of work in one frame.
+  const t0 = performance.now(); while (performance.now() - t0 < 4 && (queue.length || ready.length)) { if (queue.length) queue.shift()!(); else { const r = ready.shift()!; if (!tiles.has(r.key) && far(r.key) < reach + 260) add(r.key, r.tile) } }
+}
+export function clear() { for (const t of [...tiles.values()]) drop(t); queue = []; ready.length = 0 }
+/** How many of the nearest tiles stand already: the place is shown when these do. */
+export const stands = (l: Layout, x: number, z: number) => { have ??= new Set(l.city.has.split(' ')); const k = Math.floor(x / 500) + '_' + Math.floor(z / 500); return !have.has(k) || (tiles.has(k) && !queue.length) }
+
+const near = (x: number, z: number) => tiles.get(Math.floor(x / 500) + '_' + Math.floor(z / 500))
+/** How far one can see from a point towards another before a house is in the way. */
+export function sight(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
+  const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0), done = new Set<House>(); let best = len
+  for (let i = 0, n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 8) + 1; i <= n; i++) {
+    const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k
+    for (const t of new Set([near(x, z), near(x + 60, z), near(x - 60, z), near(x, z + 60), near(x, z - 60)])) {
+      if (!t) continue; const cx = Math.floor((x - t.x) / CELL), cz = Math.floor((z - t.z) / CELL)
+      for (const h of t.grid.get(cx * 1000 + cz) ?? []) {
+        if (done.has(h)) continue; done.add(h); const ax = x0 - t.x, az = z0 - t.z, dx = x1 - x0, dz = z1 - z0, r = h.r, m = r.length
+        for (let j = 0; j < m; j += 2) { const ex = r[(j + 2) % m] - r[j], ez = r[(j + 3) % m] - r[j + 1], D = dx * ez - dz * ex; if (Math.abs(D) < 1e-9) continue; const u = ((r[j] - ax) * ez - (r[j + 1] - az) * ex) / D, w = ((r[j] - ax) * dz - (r[j + 1] - az) * dx) / D; if (u > 0 && u < 1 && w >= 0 && w <= 1 && y0 + (y1 - y0) * u < h.h + .2) best = Math.min(best, u * len) }
+      }
+    }
+  }
+  return best
+}
+/** The roof above a point, or 0 in the open. */
+export function roofAt(x: number, z: number) {
+  const t = near(x, z), hill = rise(x, z); if (!t) return hill; const a = x - t.x, b = z - t.z; let top = hill
+  for (const h of t.grid.get(Math.floor(a / CELL) * 1000 + Math.floor(b / CELL)) ?? []) { if (a < h.x0 || a > h.x1 || b < h.z0 || b > h.z1) continue; let on = false; const r = h.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > b !== r[j + 1] > b && a < (r[j] - r[i]) * (b - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) on = !on; if (on) top = Math.max(top, h.h) }
+  return top
+}
+/** A point on a road: x, z, height and direction from a to b. */
+export function along(e: Edge, d: number, out: { x: number; z: number; y: number; dx: number; dz: number }) {
+  const t = tiles.get(e.tile), s = e.s; let i = 1; while (i < s.length - 1 && s[i] < d) i++
+  const L = s[i] - s[i - 1] || 1, k = Math.max(0, Math.min(1, (d - s[i - 1]) / L)), p = e.p, dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1]
+  out.x = (t?.x ?? 0) + p[i * 2 - 2] + dx * k; out.z = (t?.z ?? 0) + p[i * 2 - 1] + dz * k; out.y = e.y ? e.y[i - 1] + (e.y[i] - e.y[i - 1]) * k : 0; out.dx = dx / L; out.dz = dz / L; return out
+}
+export const WALK = 24
+/** Seconds since the traffic at this corner had to stop, 0 to 60: the same rule as on the server. People cross below WALK. */
+export const signal = (x: number, z: number, t: number) => (((t + x * .37 + z * .61) % 60) + 60) % 60

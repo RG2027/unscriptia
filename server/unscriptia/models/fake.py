@@ -16,7 +16,7 @@ IDEAS = {
     "street cook": ["open a snack shop called Extra Chutney", "hold a vada pav evening on the beach"],
     "bhel seller": ["open a kulfi stall called Slow Melt", "build a bench for tired people"],
     "fruit seller": ["open a juice stall on the Maidan", "plant a tree by the sea wall"],
-    "carpenter": ["build a bridge over Marine Drive", "build a bench for tired people"],
+    "carpenter": ["build a stall by Marine Drive", "build a bench for tired people"],
     "hotel keeper": ["build a stage for music", "hold a song evening on the promenade"],
     "bookseller": ["start a newspaper", "open a small school"], "clerk": ["form a union of workers", "put up a notice board"],
     "gardener": ["plant a garden on the Maidan", "plant flowers near the sea"], "fisher": ["put up a statue of a giant fish", "form a fishing club"],
@@ -103,7 +103,7 @@ def _night(f, r):
 
 def _plan(f, r):
     w = f["attempt"].lower()
-    kinds = [("bridge", "bridge"), ("bakery", "shop"), ("shop", "shop"), ("stall", "stall"), ("newspaper", "newsstand"), ("school", "school"),
+    kinds = [("bakery", "shop"), ("shop", "shop"), ("stall", "stall"), ("newspaper", "newsstand"), ("school", "school"),
              ("stage", "stage"), ("garden", "garden"), ("statue", "statue"), ("bench", "bench"), ("tree", "tree"), ("flower", "flowers"), ("lamp", "lamp"),
              ("notice", "noticeboard"), ("sign", "sign"), ("pavilion", "pavilion"), ("union", "club"), ("club", "club"), ("café", "shop"), ("cafe", "shop")]
     step = dict(op="create", kind="", name="", person="", text="", amount=0, item="", color=r.choice(["red", "yellow", "green", "blue", "teal"]), minutes=0, target="")

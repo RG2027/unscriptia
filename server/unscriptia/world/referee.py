@@ -2,6 +2,8 @@
 
 A plan is applied completely or not at all.
 """
+import math
+
 from . import kit, layout
 
 PLACE_WORDS = set(layout.PLACES)
@@ -50,8 +52,9 @@ def free_site(s, site, near, wanted=None):
             raise SpotTaken("Someone else built there first.")
         return wanted, layout.SITES[site][wanted]
     if site == "plot":  # fill the plots of the nearest area in order
-        home = layout.area_at(near[0])["x"]
-        return min(free, key=lambda ip: (abs(layout.area_at(ip[1]["x"])["x"] - home), ip[0]))
+        at = lambda k: (layout.AREA[k]["x"], layout.AREA[k]["platform"]["z"])
+        home = at(layout.area_at(*near[:2])["id"])
+        return min(free, key=lambda ip: (math.dist(at(ip[1]["area"]), home), ip[0]))
     return min(free, key=lambda ip: (ip[1]["x"] - near[0]) ** 2 + (ip[1]["z"] - near[1]) ** 2)
 
 

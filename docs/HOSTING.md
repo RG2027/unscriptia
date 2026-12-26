@@ -30,7 +30,7 @@ The backend also serves the web app, from the frontend folder of its own version
 
 ## What do I put in .env?
 
-**Nothing. The setup command makes it**, with exactly one line:
+**Nothing. The setup command makes it**, with one line (you add the admin key yourself in step 6):
 ```
 UNSCRIPTIA_SECRET=<64 random characters, made for you>
 ```
@@ -68,10 +68,15 @@ ssh-keyscan -p 22 SERVER
 
 **5. Send the first version**: push to main and wait until `check` is green. Then Actions > Unscriptia CI/CD > **Run workflow**. The first time takes some minutes longer, because the Python packages are installed.
 
-**6. Open https://unscriptia.com**, sign up, and make yourself admin (on the server):
+**6. The admin page.** Choose a key of 16 characters or more. On the server, add this line to `~/apps/unscriptia/backend/.env`:
 ```
-bash ~/apps/unscriptia/backend/current/deploy/release.sh make-admin YOURNAME
+UNSCRIPTIA_ADMIN_KEY=your own key
 ```
+Then restart, open https://unscriptia.com/admin and type the key:
+```
+bash ~/apps/unscriptia/backend/current/deploy/release.sh restart
+```
+On your own PC the same line goes into `.env` in the project folder. Never into the code or the repository.
 
 **7. Automatic deploys**, when you are happy: Settings > Secrets and variables > Actions > **Variables** > `AUTO_DEPLOY` = `true`. Delete it to turn them off. While it is off, a push is only checked.
 
@@ -95,6 +100,27 @@ On the server, as rahul: `bash ~/apps/unscriptia/backend/current/deploy/release.
 - **When a new version fails:** the old one comes back with the world as it is. Only if it cannot start with that world, the copy from just before the deploy is used, and the other one is kept as `backups/after-failed-deploy.sqlite3`.
 - A deploy restarts the city. Visitors reconnect by themselves after some seconds.
 
+## Found by search engines and AI assistants
+
+These files are part of the web app and go out with every deploy (`web/public`, `web/index.html`):
+
+| File | For |
+|---|---|
+| `/robots.txt` | lets every search engine and AI crawler in; `/admin` and `/api/` stay out |
+| `/sitemap.xml` | the list of pages: one, plus `llms.txt` |
+| `/llms.txt` | what Unscriptia is, in plain words, for AI assistants. Change it when the city changes |
+| `/share.jpg` | the picture in WhatsApp, X, LinkedIn, Telegram. New one: `python tools/share.py picture.png` |
+| `/manifest.webmanifest`, icons | "Add to home screen" on phones |
+
+After the first deploy, once:
+1. [Google Search Console](https://search.google.com/search-console): add the domain `unscriptia.com`, prove it with the TXT record that Google shows, then Sitemaps > `https://unscriptia.com/sitemap.xml`, and URL inspection > `https://unscriptia.com/` > Request indexing.
+2. [Bing Webmaster Tools](https://www.bing.com/webmasters): "Import from Google Search Console". Some AI assistants search with Bing.
+3. Send the link to yourself in WhatsApp and look at the preview. LinkedIn keeps old previews: [Post Inspector](https://www.linkedin.com/post-inspector/) reads them again.
+
+With Cloudflare in front, look at Security > Bots: "Block AI bots" must be off, or `robots.txt` is of no use.
+
+On another domain, replace `https://unscriptia.com` in `web/index.html`, `robots.txt`, `sitemap.xml` and `llms.txt`. Links to one person's life (`/#/life/...`) show the preview of the whole site: the part after `#` never reaches the server.
+
 ## Where it differs from Dynavids
 
 | | Why |
@@ -114,6 +140,7 @@ Add them to `backend/.env`, then `release.sh restart`. None is needed.
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `UNSCRIPTIA_ADMIN_KEY` | none | opens /admin. Without it the admin page stays shut |
 | `UNSCRIPTIA_TOWN_DAY_HOURS` | 4 | real hours in one city day |
 | `UNSCRIPTIA_AGENTS_PER_USER` | 2 | |
 | `UNSCRIPTIA_WORLD_CALLS_PER_DAY` | 20000 | hard stop for the whole city |

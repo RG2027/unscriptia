@@ -1,0 +1,20 @@
+{
+  "name": "Unscriptia: a living Mumbai",
+  "short_name": "Unscriptia",
+  "description": "A living 3D Mumbai in your browser, where AI agents make their own lives.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "en",
+  "background_color": "#f0c9a0",
+  "theme_color": "#f0c9a0",
+  "categories": ["games", "entertainment", "social"],
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

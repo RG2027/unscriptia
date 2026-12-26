@@ -20,6 +20,8 @@ class Config:
     data: Path = field(default_factory=lambda: Path(os.environ.get("UNSCRIPTIA_DATA", ROOT / "data")))
     origin: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_ORIGIN", ""))
     secret: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_SECRET", ""))
+    # The key that opens the admin page. The owner of the site chooses it and keeps it in .env, never in the code.
+    admin_key: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_ADMIN_KEY", "").strip(), repr=False)
     town_day_hours: float = field(default_factory=lambda: _num("TOWN_DAY_HOURS", 4.0))
     start_hour: float = field(default_factory=lambda: _num("START_HOUR", 8.0))
     # A new city first lives this many days on its own, in a few seconds, so no visitor meets an empty world.

@@ -1,29 +1,75 @@
-import type { Layout } from '../net'
+import { now, type Act, type Layout, type Line } from '../net'
+import { halts, tidy, type Halt } from './metros'
+import { COACH, corridors, DECK, inside, LONG, PLAT, platform, setLines, STAIR, stationsNear, type Corridor, type Frame, type Lines, type Ref } from './tracks'
+export * from './tracks'
 
-// The railway: the same timetable as on the server (layout.trains), and the shape of the footbridge at every station.
-export const COACHES = 5, DECK = 6.5
-const ease = (k: number) => k * k * (3 - 2 * k)
-export const stopX = (l: Layout, i: number) => l.areas.find(a => a.x === i * 160)?.platform.x ?? i * 160 + 20
-/** A train that left station i during leg j: its middle at time t, and whether it moves. */
-export function trainAt(l: Layout, i: number, j: number, dir: number, t: number) {
-  const { leg, dwell } = l.trains, n = Math.max(0, Math.floor(t / leg) - j), k = ease(Math.max(0, (t / leg - j - n) * leg - dwell) / (leg - dwell)), at = i + dir * n, a = stopX(l, at)
-  return { x: a + (stopX(l, at + dir) - a) * k, moving: k > 0 && k < 1 ? 1 : 0 }
+// The railway: the same timetable as on the server (layout.trains).
+let asked: Promise<Lines> | null = null
+/** The stations of the metro. */
+export let metroHalts: Halt[] = []
+export function useLines(d: Lines) { d.metro = tidy(d.metro); metroHalts = halts(d, d.metro); return setLines(d) }
+export const loadLines = (l: Layout) => asked ??= fetch(`/city/${l.city.v}/lines.json`).then(r => { if (!r.ok) throw new Error('no lines'); return r.json() }).then(useLines).catch(e => { asked = null; throw e })
+/** Metres done after `at` of the t seconds that a run of d metres takes. */
+function moved(d: number, t: number, pull: number, at: number) {
+  const top = (pull * t - Math.sqrt(Math.max(0, (pull * t) ** 2 - 4 * pull * d))) / 2, up = top / pull
+  return at <= up ? pull * at * at / 2 : at >= t - up ? d - pull * (t - at) ** 2 / 2 : pull * up * up / 2 + top * (at - up)
 }
-/** Every train of one direction between two points of the coast. */
-export function trainsAt(l: Layout, t: number, dir: 1 | -1, from: number, to: number) {
-  const j = Math.floor(t / l.trains.leg), every = l.trains.every, out: { x: number; moving: number }[] = []
-  for (let i = Math.floor(from / 160) - 2; i <= Math.ceil(to / 160) + 2; i++) if ((((i - dir * j) % every) + every) % every === 0) out.push(trainAt(l, i, j, dir, t))
+const RUN = 50, ROOM = .275 * RUN * RUN + LONG * COACH / 2
+/** At the last station the rails end: a train leaves it the way it came. */
+const turns = (c: Corridor | undefined, v: number, way: number) => !!c && (way > 0 ? v + ROOM > c.hi : v - ROOM < c.lo)
+/** The middle of train k of a line at time t: v on its line and its speed, or null if it is not on its way. */
+export function trainAt(l: Layout, line: Line, k: number, t: number) {
+  const s = t - line.off - k * l.trains.period, S = line.stops, end = S[S.length - 1], c = corridors.get(line.corr ?? 'W')
+  let v: number, moving = 0
+  if (s < 0) { if (s < -RUN) return null; v = S[0][1] - line.way * (turns(c, S[0][1], -line.way) ? -1 : 1) * .275 * s * s; moving = -.55 * s }
+  else if (s > end[3]) { const q = s - end[3]; if (q > RUN) return null; v = end[1] + line.way * (turns(c, end[1], line.way) ? -1 : 1) * .275 * q * q; moving = .55 * q }
+  else { let i = 0; while (i < S.length - 1 && S[i + 1][2] <= s) i++; const p = S[i]; if (s <= p[3] || i === S.length - 1) v = p[1]; else { const d = Math.abs(S[i + 1][1] - p[1]), at = (q: number) => moved(d, p[4], p[5], Math.min(p[4], q)); v = p[1] + line.way * at(s - p[3]); moving = (at(s - p[3] + .1) - at(s - p[3])) * 10 } }
+  return { v, moving }
+}
+/** x: the middle of the train on the map. v: the same on its line. */
+export type Running = { line: Line; k: number; v: number; x: number; z: number; moving: number; on: Corridor }
+function* running(l: Layout, t: number, line: Line) { const T = line.stops[line.stops.length - 1][3] + RUN, P = l.trains.period; for (let k = Math.ceil((t - line.off - T) / P); k <= Math.floor((t - line.off + RUN) / P); k++) { const q = trainAt(l, line, k, t); if (q) yield { line, k, ...q } } }
+/** Every train of all lines with a coach less than r metres from a point of the map. */
+export function trainsNear(l: Layout, t: number, x: number, z: number, r: number) {
+  const out: Running[] = [], R = r + LONG * COACH / 2, close = new Map<string, Corridor>(); for (const c of corridors.values()) if (c.near(x, z).d < r + 30) close.set(c.id, c)
+  for (const line of l.trains.lines) { const c = close.get(line.corr ?? 'W'); if (c) for (const q of running(l, t, line)) { const p = c.at(q.v, line.track); if (Math.hypot(p.x - x, p.z - z) < R) out.push({ ...q, x: p.x, z: p.z, on: c }) } }
   return out
 }
-/** Height of the station footbridge and its two stairs. x is in area coordinates. */
-export function bridgeHeight(x: number, z: number) {
-  if (z > -90.8 || z < -100 || x > -1.5 || x < -11.8) return 0
-  if (x < -9.4) return DECK
-  return Math.abs(z + 92) < 1.1 || Math.abs(z + 98.8) < 1.1 ? DECK * (-1.5 - x) / 7.9 : 0
+/** The coach whose middle is d metres ahead of the middle of a train, on its two bogies: so a train bends with the track. */
+export function coachAt(tr: Running, d: number) {
+  const c = tr.on, w = tr.line.way, a = c.at(c.go(tr.v, (d + 7.2) * w), tr.line.track), b = c.at(c.go(tr.v, (d - 7.2) * w), tr.line.track), L = Math.hypot(a.x - b.x, a.z - b.z)
+  return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: (a.y + b.y) / 2, turn: Math.atan2(a.x - b.x, a.z - b.z), pitch: -(a.y - b.y) / 14.4, long: L / 14.4 }
 }
-/** True inside the stairs, the footbridge or a platform roof: no place to look through. x is in area coordinates. */
-export function stationBlocks(x: number, y: number, z: number) {
-  const up = bridgeHeight(x, z); if (up && Math.abs(y - up) < 1) return true
-  if (x < -1 || x > 53) return false
-  return (Math.abs(z + 98.8) < 1.9 && y > 3.2 && y < 4.2) || (y > 5 && Math.abs(Math.hypot((z + 88.4) / 4.6, (y - 5.3) / 2.45) - 1) < .16)
+/** The next trains that stop at a station on one track. */
+export function nextTrains(l: Layout, area: string, { c, t: track }: Ref, n: number, t = now()) {
+  const out: { line: Line; at: number }[] = [], P = l.trains.period
+  for (const line of l.trains.lines) if (line.track === track && (line.corr ?? 'W') === c.id) { const s = line.stops.find(q => q[0] === area); if (s) { let k = Math.ceil((t - line.off - s[3]) / P); for (let i = 0; i < n; i++, k++) out.push({ line, at: line.off + k * P + s[2] }) } }
+  return out.sort((a, b) => a.at - b.at).slice(0, n)
 }
+/** Seconds since the last train left each track of a station. */
+export function lastLeft(l: Layout, f: Frame, t = now()) {
+  const out = new Map<string, number>(), P = l.trains.period; for (const line of l.trains.lines) { const s = line.stops.find(q => q[0] === f.area), key = platform(f.area, line.corr ?? 'W', line.track); if (s) { const q = (((t - line.off - s[3]) % P) + P) % P; out.set(key, Math.min(out.get(key) ?? 1e9, q)) } } return out
+}
+const DOOR = 6.9, soft = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k) }
+/** Somebody in the doorway of a coach, looking out. dx, dz: the way the train goes. */
+export function onTrain(l: Layout, act: Act, t: number) {
+  const r = act.ride!, line = l.trains.lines.find(q => q.id === r.line), T = Math.min(t, act.until), q = line && trainAt(l, line, r.k, T); if (!line || !q) return null
+  const c = corridors.get(line.corr ?? 'W'), f = act.face
+  if (!c) return null
+  // The door closest to the mark on the platform: one steps over to it, and at the end back to the mark there.
+  const from = trainAt(l, line, r.k, act.t0)?.v ?? q.v, a = c.between(from, from + r.off), d = Math.max(-18, Math.min(17, Math.round(a / DOOR - .5))) * DOOR + DOOR / 2, left = act.until - T, b = left < 1.3 ? c.between(q.v, c.near(act.x, act.z).v) : d
+  const m = d + (a - d) * (1 - soft((T - act.t0) / 1.4)) + (Math.abs(b - d) < 9 ? (b - d) * (1 - soft(left / 1.3)) : 0), at = c.at(c.go(q.v, m), line.track), st = c.at(from, line.track), side = Math.sin(f) * st.dz - Math.cos(f) * st.dx > 0 ? -1 : 1, ox = at.dz * side, oz = -at.dx * side
+  return { x: at.x + ox * 1.72, z: at.z + oz * 1.72, y: at.y, face: Math.atan2(ox, oz), dx: at.dx * line.way, dz: at.dz * line.way, moving: q.moving }
+}
+/** The floor under somebody at a real station: the platform, the footbridge or one of its stairs. */
+export function stationFloor(x: number, z: number) {
+  let top = 0; for (const f of stationsNear(x, z, 2)) top = Math.max(top, floorIn(f, ...f.in(x, z))); return top
+}
+function floorIn({ s, y }: Frame, x: number, z: number) {
+  const top = DECK + y, b = s.bridge, lo = Math.min(...b.z), hi = Math.max(...b.z), plat = s.plats.some(p => inside(p, x, z)) ? PLAT + y : 0
+  if (x < b.x + 1.7 && x > b.x - 1.4 && z > lo - 1.7 && z < hi + 1.7) return top
+  if (x < b.x && x > b.x - STAIR - .6) for (const f of [...b.z, ...b.feet]) if (Math.abs(z - f) < 1.3) { const low = b.z.includes(f) ? 0 : PLAT + y, k = Math.max(0, Math.min(1, (x - b.x + STAIR - .8) / (STAIR - 2.2))); return low + (top - low) * k }
+  return plat
+}
+/** Some lanes of the map pass below a station. Who is under a platform is not seen, instead of sticking out of its floor. */
+export const below = (x: number, z: number) => stationsNear(x, z, 0).some(f => { const [a, b] = f.in(x, z); return !f.y && f.s.plats.some(p => inside(p, a, b)) })

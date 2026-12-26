@@ -4,13 +4,19 @@ import { create } from 'zustand'
 export type Act = {
   kind: string; path?: [number, number][]; speed?: number; t0: number; until: number; label: string; place?: string
   x: number; z: number; face: number; pose?: string; anim?: string | null; with?: string | null
-  /** On a train: which one, and where in it. */
-  ride?: { way: number; start: number; j: number; off: number }
+  /** On a train: the line, which run of it, and the place in the train. */
+  ride?: { line: string; k: number; off: number }
+  /** What comes after this, in plain words. */
+  next?: string[]
+  /** Stops at red lights on the way: [metres from the start, seconds]. */
+  waits?: [number, number][]
+  /** Not on foot: in a rickshaw or an ambulance. */
+  by?: 'auto' | 'ambulance'
 }
 export type Look = Record<string, any>
 export type Agent = {
   id: string; name: string; sentence: string; look: Look; gait: Record<string, number>; house: Record<string, any>; home: number
-  job: string; dream: string; backstory: string; traits: string[]; mood: string; act: Act; resident: boolean; ai: boolean | 'practice'; skills: string[]; born: number
+  job: string; dream: string; backstory: string; traits: string[]; mood: string; act: Act; resident: boolean; ai: boolean | 'practice'; skills: string[]; born: number; homeless?: boolean; stopped?: boolean
   say?: { text: string; at: number; ai: boolean; to?: string }
 }
 export type Thing = {
@@ -18,20 +24,31 @@ export type Thing = {
   item: string; price: number; stock: number; members: string[]; area?: string
 }
 export type Site = { x: number; z: number; face: number; door: [number, number]; area: string }
+/** corr: the railway it runs on, W Western, C Central or H Harbour. */
+export type Line = { id: string; name: string; corr?: string; way: 1 | -1; track: number; off: number; stops: [string, number, number, number, number, number][] }
+export type Area = { id: string; name: string; x: number; corr?: string; ang?: number; platform: { x: number; z: number; name: string } }
 export type Layout = {
-  places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string }>
-  homes: Site[]; plots: Site[]; nooks: Site[]; bridges: Site[]; benches: [number, number, number][]; tables: [number, number][]
-  areas: { id: string; name: string; x: number; platform: { x: number; z: number; face: number; name: string } }[]
-  trains: { leg: number; dwell: number; every: number; tracks: [number, number] }
+  places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string; board?: [number, number, number]; cart?: [number, number, number] }>
+  homes: Site[]; plots: Site[]; nooks: Site[]
+  areas: Area[]; seats: [number, number, number][]; rules: [string, string][]
+  trains: { period: number; lines: Line[]; changes?: [string, string, number][] }
+  /** The real map: its version, and which tiles there are. */
+  city: { v: string; tile: number; x0: number; x1: number; z0: number; z1: number; has: string }
   minute: number; startHour: number; local: boolean
 }
+/** Where somebody is, or is going to if they are on the way. */
+export const spotOf = (a: Agent): [number, number] => a.act.path?.[a.act.path.length - 1] ?? [a.act.x, a.act.z]
+/** Auto-rickshaws may not drive in the old city, south of Mahim and Sion: there are only taxis. */
+export const onlyTaxis = (x: number, z: number) => x > -19300 && z > -7500
+/** The area whose station is the closest one to a point. */
+export const areaAt = (l: Layout, x: number, z: number) => l.areas.reduce((p, q) => (Math.hypot(q.x - x, q.platform.z - z) < Math.hypot(p.x - x, p.platform.z - z) ? q : p))
 export type Me = { name: string; admin: boolean; limits: Limits; used: Used; agents: string[]; room: number }
 export type Limits = { max_calls: number; max_tokens: number; max_usd: number }
 export type Used = { calls: number; tokens: number; usd: number }
 export type News = { t: number; text: string; agent?: string }
 
 type Ev = { t: number; type: string; agent?: string; data: any }
-export type Tape = { start: number; end: number; at: number; who: string; base: Ev[]; events: Ev[] }
+export type Tape = { start: number; end: number; before?: boolean; at: number; who: string; base: Ev[]; events: Ev[] }
 /** The live world. It changes many times a second, so React only watches the counters in the store. */
 export const world = { agents: new Map<string, Agent>(), things: new Map<string, Thing>(), offset: 0, paused: false, pausedAt: 0 }
 
@@ -40,8 +57,10 @@ type Store = {
   ready: boolean; status: 'loading' | 'live' | 'lost' | 'full'; layout: Layout | null; people: number; built: number; news: News[]; weather: string; viewers: number; paused: boolean
   /** The area the camera looks at. */
   here: string
+  /** Counts the cuts of the camera to another part of the city. */
+  cuts: number
   /** Ids of the areas that are loaded, separated by spaces. */
-  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'admin' | 'about'
+  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line'; mineOpen: boolean; tab: string
   /** A moment of the past that is being watched instead of the live city. */
   replay: Tape | null; still: boolean
   /** The camera that finds by itself what is worth watching. */
@@ -49,15 +68,14 @@ type Store = {
   quality: 'auto' | 'low' | 'medium' | 'high'; level: 'low' | 'medium' | 'high'; toast: string; sound: boolean; recording: boolean
 }
 const saved = (localStorage.getItem('quality') as Store['quality']) || 'auto'
-const phone = matchMedia('(max-width: 760px), (pointer: coarse)').matches
-/** True for the small graphics chip inside a laptop processor. Those start at medium quality. */
-function shared() {
-  const g = document.createElement('canvas').getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), name = g && x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext()
-  return /Intel|UHD|Iris|Radeon\(TM\) Graphics|Mali|Adreno|SwiftShader/i.test(name)
-}
+export const phone = matchMedia('(max-width: 760px), (pointer: coarse)').matches
+/** The name of the graphics chip, if the browser tells it. */
+export const chip = (() => { const g = document.createElement('canvas').getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), name = g && x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext(); return name })()
+/** Where automatic quality begins: phones and old or missing chips low, the small chip inside a laptop processor medium. From there the picture finds its own level (scene/Pace.tsx). */
+const begins = () => phone || /SwiftShader|llvmpipe|Basic Render|Mali-|Adreno|PowerVR|[^U]HD Graphics|GMA/i.test(chip) ? 'low' : /Intel|UHD|Iris|Radeon\(TM\) Graphics/i.test(chip) ? 'medium' : 'high'
 export const useStore = create<Store>(() => ({
-  ready: false, status: 'loading', layout: null, people: 0, built: 0, news: [], weather: 'clear', viewers: 0, paused: false, near: '', here: 'fort', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null,
-  quality: saved, level: saved === 'auto' ? (phone ? 'low' : shared() ? 'medium' : 'high') : saved, toast: '', sound: false, recording: false,
+  ready: false, status: 'loading', layout: null, people: 0, built: 0, news: [], weather: 'clear', viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null,
+  quality: saved, level: saved === 'auto' ? begins() : saved, toast: '', sound: false, recording: false,
 }))
 export const set = useStore.setState
 export const get = useStore.getState
@@ -99,6 +117,8 @@ function apply(e: Ev) {
     case 'say': if (a) a.say = { text: d.text, at: e.t, ai: d.ai, to: d.to }; break
     case 'mood': if (a) a.mood = d.mood; break
     case 'job': if (a) a.job = d.job; break
+    case 'room': if (a) { a.homeless = d.homeless; set(s => ({ people: s.people + 1 })) } break
+    case 'stopped': if (a) { a.stopped = d.stopped; set(s => ({ people: s.people + 1 })) } break
     case 'ai': if (a) { a.ai = d.ai; set(s => ({ people: s.people + 1 })) } break
     case 'skill_learned': if (a && !a.skills.includes(d.id)) a.skills.push(d.id); break
     case 'thing_added': world.things.set(d.thing.id, d.thing); set(s => ({ built: s.built + 1 })); break
@@ -171,6 +191,7 @@ async function watch(who: string, t: number) {
   try {
     const r = await api<Omit<Tape, 'at' | 'who'>>(`/replay?t=${t}`), known = world.agents.has(who)
     if (location.hash !== `#/moment/${who}/${t}`) return
+    if (r.before) { const said = r.events.find(e => e.type === 'say' && e.agent === who); toast(`That was before the city moved to the real map, so it cannot be shown any more.${said ? ` The words are still known: “${said.data.text}”` : ''}`); location.hash = ''; return }
     set({ replay: { ...r, at: t, who: known ? who : '' }, still: false, sel: known ? who : null, follow: known, dialog: null, director: null }); seek(Math.max(r.start, t - 12))
   } catch (e) { toast((e as Error).message); location.hash = '' }
 }
@@ -183,4 +204,4 @@ const route = () => {
   if (moment) { if (get().status === 'live') watch(...moment) } else if (get().replay) { set({ replay: null, still: false, follow: false }); connect() }
 }
 addEventListener('hashchange', route); route()
-export const select = (id: string | null) => set({ sel: id, follow: !!id, dialog: null, director: null })
+export const select = (id: string | null) => set(s => ({ sel: id, follow: !!id, dialog: null, director: null, tab: '', mineOpen: s.mineOpen && !(phone && id) }))

@@ -1,0 +1,91 @@
+import * as THREE from 'three'
+import type { Layout } from '../../net'
+import type { SignAt } from './shapes'
+import { farTree, foliage } from '../foliage'
+import { glowMat, leafMat, Parts, signTexture, solidMat } from '../geo'
+
+// Famous places of the real city, each at its true position (OpenStreetMap or Overture outline, checked against public coordinates). The builders are in marks.ts, which is loaded when the first one comes near.
+/** lat, lon: the middle. turn: where the front looks, 0 west, PI / 2 south, PI east. radius: how far it reaches. cut: circles [x, z, r] from the middle where the plain houses of the map are left out; without it one circle of `radius`. */
+export type Mark = { id: string; name: string; lat: number; lon: number; turn: number; radius: number; cut?: [number, number, number][]; arg?: number; more?: boolean }
+const m = (id: string, name: string, lat: number, lon: number, turn: number, radius: number, cut?: [number, number, number][], arg?: number): Mark => ({ id, name, lat, lon, turn, radius, cut, arg })
+/** The runways of the airport and of Juhu as the map draws them, in world metres: x, z, x, z. */
+export const RUNWAYS: number[][] = [[-24688, -1014, -25350, -740], [-25250, -1289, -25050, -180], [-23188, -5309, -25187, -3252], [-24121, -5717, -24070, -2253]]
+/** No houses, trees or lamps on them: the footprints from satellite pictures have some there. Seen from the middle of the airport. */
+const STRIPS = RUNWAYS.slice(2).flatMap(([a, b, c, d]) => { const L = Math.hypot(c - a, d - b), n = Math.ceil(L / 55); return Array.from({ length: n + 1 }, (_, i): [number, number, number] => [a + (c - a) * i / n + 24190.555, b + (d - b) * i / n + 4175.68, 62]) })
+/** The track is kept free of trees: circles along its middle line. */
+export const TRACK = [-398, -350, -68, 108, -6, 151, 25, 161, 76, 164, 121, 158, 138, 152, 161, 137, 181, 117, 202, 85, 211, 47, 206, 4, 67, -576, 51, -613, 18, -646, -6, -664, -36, -678, -74, -688, -120, -690, -169, -676, -309, -607, -342, -585, -369, -540, -398, -440]
+const COURSE = TRACK.flatMap((x, i) => { if (i % 2) return []; const z = TRACK[i + 1], a = TRACK[(i + 2) % TRACK.length], b = TRACK[(i + 3) % TRACK.length], L = Math.hypot(a - x, b - z), n = Math.max(1, Math.round(L / 22)), nx = (b - z) / L * -13, nz = (a - x) / L * 13; return Array.from({ length: n }, (_, j): [number, number, number] => { const X = x + (a - x) * j / n, Z = z + (b - z) * j / n, s = Math.hypot(X + nx + 90, Z + nz + 262) < Math.hypot(X + 90, Z + 262) ? 1 : -1; return [X + nx * s, Z + nz * s, 16] }) })
+const n = (...q: Parameters<typeof m>): Mark => ({ ...m(...q), more: true })
+export const MARKS: Mark[] = [
+  // --- north ---
+  m('pagoda', 'Global Vipassana Pagoda', 19.22819, 72.80596, 0, 150, [[0, 0, 30], [-70, -27, 9], [78, 36, 9], [-47, 88, 7], [-16, 101, 7], [-95, 76, 9]]),
+  m('waterpark', 'Water Kingdom', 19.23207, 72.80739, 0, 130, []), m('waterpark_gate', 'Water Kingdom Gate', 19.23304, 72.80499, -.4, 12, []),
+  m('gandhi', 'Gandhi Tekdi', 19.22590, 72.87175, 0, 90, [[0, 0, 60]]), m('park_gate', 'Sanjay Gandhi National Park Gate', 19.23151, 72.86419, 0, 16, []), m('kanheri', 'Kanheri Caves', 19.20647, 72.90614, 0, 60, [[0, 0, 40]]),
+  m('iskcon', 'ISKCON Temple Juhu', 19.11304, 72.82681, 0, 90, [[0, 0, 30]]), m('jogeshwari', 'Jogeshwari Caves', 19.13889, 72.85727, 0, 46, [[0, 0, 27]]), m('nesco', 'NESCO Goregaon', 19.15205, 72.85620, Math.PI, 14, []),
+  m('aarey', 'Aarey Milk Colony Gate', 19.16971, 72.85949, -.14, 14, []), m('filmcity', 'Film City Gate', 19.16350, 72.88456, -.14, 16, []), m('madh', 'Madh Fort', 19.13246, 72.79476, 0, 90, [[0, 0, 40]]), m('versova', 'Versova Beach', 19.13025, 72.81322, 0, 60, []),
+  m('vasai', 'Vasai Fort', 19.32900, 72.81446, 0, 560, [[-165, -119, 30], [-102, -57, 24]]), m('arnala', 'Arnala Fort', 19.46577, 72.73247, 0, 140), m('jivdani', 'Jivdani Temple', 19.46635, 72.82749, 0, 470, [[0, 0, 335], [-60, -110, 380]]),
+  // --- south ---
+  m('gateway', 'Gateway of India', 18.92196, 72.83456, 2.234, 32, [[0, 0, 14]]), m('taj', 'Taj Mahal Palace', 18.92190, 72.83305, 2.723, 90, [[0, 0, 40]]), m('csmt', 'Chhatrapati Shivaji Maharaj Terminus', 18.93986, 72.83540, .097, 70, [[-28, -10, 30], [28, -10, 30], [-37, 22, 20], [37, 22, 20]]), m('bmc', 'Municipal Corporation Building', 18.94068, 72.83422, 0, 60, [[0, -7, 25]]),
+  m('rajabai', 'Rajabai Clock Tower', 18.92967, 72.83003, 0, 44, [[0, 0, 8], [-7, -16, 14]]), m('wankhede', 'Wankhede Stadium', 18.93892, 72.82581, 0, 115, [[0, 0, 60]]), m('mumbaicentral', 'Mumbai Central Terminus', 18.96958, 72.81940, Math.PI, 60, [[0, 0, 30]]), m('siddhivinayak', 'Siddhivinayak Temple', 19.01688, 72.83040, .607, 24, [[0, 0, 10]]),
+  m('hajiali', 'Haji Ali Dargah', 18.98280, 72.80890, 0, 60, [[0, 0, 45]]), m('mahalaxmi', 'Mahalaxmi Temple', 18.97737, 72.80604, .26, 28, [[0, 0, 12]]), m('racecourse', 'Mahalaxmi Racecourse Stand', 18.98146, 72.81912, -1.345, 130, [[0, 0, 60], [29, 72, 14], [28, -52, 30], [-15, -226, 26]]), m('planetarium', 'Nehru Planetarium', 18.99009, 72.81477, 0, 46, [[0, 0, 14]]), m('nehrucentre', 'Nehru Centre', 18.98832, 72.81546, .29, 40, [[0, 0, 16]]),
+  m('tallhouse', 'Altamount Road Tower', 18.96809, 72.80959, -1.08, 40, [[0, 0, 16]]), m('worldone', 'World One', 19.00235, 72.82644, 0, 45, [[4, -2, 24]]), m('shivajipark', 'Shivaji Park', 19.02782, 72.83726, 0, 12, []), m('worlifort', 'Worli Fort', 19.02374, 72.81684, 0, 26, [[0, 0, 28]]), m('bandrafort', 'Bandra Fort', 19.04188, 72.81851, 0, 50, [[0, 0, 24]]), m('mountmary', 'Mount Mary Church', 19.04657, 72.82264, -.07, 40, [[0, 0, 14]]),
+  m('sealink', 'Bandra-Worli Sea Link', 19.03645, 72.81730, -.2425, 330, []), m('sealink_worli', 'Bandra-Worli Sea Link', 19.02050, 72.81322, -.2425, 140, []),
+  // --- more of the city: marks2.ts ---
+  n('airfield', 'Airport', 19.0895, 72.8660, 0, 2300, STRIPS), n('terminal_two', 'Airport Terminal 2', 19.09776, 72.87437, 0, 330, [[0, 0, 60], [112, 24, 26], [-297, -7, 60]]), n('terminal_one', 'Airport Terminal 1', 19.09262, 72.85576, 0, 230, [[0, 0, 60], [14, 118, 12], [-19, 66, 16]]),
+  n('film_village', 'Film City: The Village', 19.15779, 72.89187, .3, 62, [[0, 0, 60]]), n('film_temple', 'Film City: The Great Temple', 19.15459, 72.89361, 1.2, 40), n('film_town', 'Film City: The Street', 19.15615, 72.89129, .9, 52, [[0, 0, 44]]), n('film_helipad', 'Film City Helipad', 19.15718, 72.88833, 0, 22),
+  n('aarey_unit0', 'Aarey Unit 9', 19.16451, 72.86095, 0, 34, []), n('aarey_unit1', 'Aarey Unit 19', 19.13068, 72.87863, 0, 34, []), n('aarey_dairy', 'Aarey Central Dairy', 19.15486, 72.87814, 0, 24, []), n('aarey_lake', 'Chhota Kashmir', 19.161503, 72.872032, .65, 40, []),
+  n('crawford', 'Crawford Market', 18.9474, 72.8345, 0, 90, [[4, 30, 9], [8, 4, 5]]), n('dhobighat', 'Dhobi Ghat', 18.98287, 72.82525, 0, 40, [[2, 0, 31]]), n('sassoon', 'Sassoon Dock', 18.9112, 72.82673, 0, 40, []), n('kumbharwada', 'Kumbharwada', 19.04425, 72.8540, 0, 14, []),
+  n('shoe', 'Kamala Nehru Park', 18.95502, 72.80488, 0, 12, [[0, 0, 11]]), n('hanging', 'Hanging Gardens', 18.95661, 72.80482, 0, 20, [[0, 0, 19]]), n('chaitya', 'Chaitya Bhoomi', 19.0250, 72.8339, 0, 40, [[0, 0, 24]]), n('museum', 'Chhatrapati Shivaji Maharaj Vastu Sangrahalaya', 18.92688, 72.83266, 0, 50, [[0, 0, 22]]), n('townhall', 'Asiatic Society Town Hall', 18.93183, 72.83614, 0, 50, [[0, 0, 14]]), n('flora', 'Flora Fountain', 18.93249, 72.8315, 0, 12, [[0, 0, 12]]), n('bse', 'Stock Exchange', 18.92986, 72.8333, 0, 26, [[0, 0, 14]]), n('nmacc', 'Arts Centre', 19.0640, 72.8670, 0, 200, [[-146, 0, 22]]),
+  n('beach0', 'Juhu Beach', 19.0978, 72.8262, 0, 60, [], 14), n('beach1', 'Girgaon Chowpatty', 18.9546, 72.81285, 0, 60, [], 12), n('beach2', 'Aksa Beach', 19.1757, 72.7955, 0, 50, [], 6), n('beach3', 'Versova Beach', 19.1318, 72.8128, 0, 40, [], 5), n('racetrack', 'Mahalaxmi Racecourse', 18.9835, 72.8175, 0, 700, COURSE),
+  // Marine Drive, piece by piece along the sea wall.
+  ...[[18.93315, 72.82323, -.3], [18.93645, 72.8239, -.09], [18.93981, 72.82385, .13], [18.94307, 72.82298, .34], [18.94612, 72.8215, .55], [18.94888, 72.81943, .64], [18.9515, 72.81715, .71]].map(([a, b, t], i) => m('marinedrive' + i, 'Marine Drive', a, b, t, 200, [], i)),
+]
+const LAT0 = 18.88, LON0 = 72.85, MY = 110690, MX = 111320 * Math.cos(19.28 * Math.PI / 180)
+/** From degrees to metres in the world: the same rule as in tools/city/regions.py. */
+export const spotOf = (lat: number, lon: number): [number, number] => [-1000 - (lat - LAT0) * MY, -2494.4 - (lon - LON0) * MX]
+const placed = MARKS.map(q => { const [x, z] = spotOf(q.lat, q.lon); return { ...q, x, z } })
+/** The pieces of Marine Drive, from south to north. */
+export const DRIVE = placed.filter(q => /^marinedrive/.test(q.id))
+/** The map has the footpath there a little too far out: who would walk among the stones in the sea walks on the town side of the wall instead. */
+export function ashore(x: number, z: number): [number, number] {
+  if (z > -300 && z < 1200 && x > -9200 && x < -6700) for (const q of DRIVE) { const a = x - q.x, b = z - q.z, c = Math.cos(q.turn), s = Math.sin(q.turn), u = a * c - b * s, w = a * s + b * c; if (Math.abs(u) < 190 && w > .8 && w < 16) { const k = -1 - w * .5 - w; return [x + k * s, z + k * c] } }
+  return [x, z]
+}
+/** The middle of the cricket pitches on Azad Maidan and in Shivaji Park: no trees there. */
+export const PITCHES = [[-7600, -540], [-17290, -1254]]
+/** The circles without plain houses that touch this tile, seen from its middle: x, z, r, x, z, r ... */
+export function cuts(tx: number, tz: number) {
+  const out: number[] = []; for (const [x, z] of PITCHES) if (Math.abs(x - tx) < 288 && Math.abs(z - tz) < 288) out.push(x - tx, z - tz, 38)
+  for (const q of placed) for (const [x, z, r] of q.cut ?? [[0, 0, q.radius]]) { const a = q.x + x - tx, b = q.z + z - tz; if (Math.abs(a) < 250 + r && Math.abs(b) < 250 + r) out.push(a, b, r) } return out
+}
+/** Does a landmark stand here? Nothing is parked in it. */
+export const taken = (x: number, z: number) => placed.some(q => Math.abs(q.x - x) < 640 && (q.cut ?? [[0, 0, q.radius]]).some(([a, b, r]) => Math.hypot(q.x + a - x, q.z + b - z) < r + 2))
+/** Hills under landmarks, the only ground that is not flat: x, z, height, and how far they reach to each eighth of the compass (from south, by west). */
+export const HILLS: { x: number; z: number; h: number; top: number; r: number[] }[] = [{ id: 'jivdani', h: 212, top: 46, r: [335, 300, 390, 440, 460, 450, 440, 400] }, { id: 'gandhi', h: 24, top: 15, r: [70, 72, 66, 70, 78, 84, 80, 74] }].map(q => { const p = placed.find(o => o.id === q.id)!; return { x: p.x, z: p.z, h: q.h, top: q.top, r: q.r } })
+export function rise(x: number, z: number) {
+  let y = 0; for (const q of HILLS) { const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d > 480) continue; const a = ((Math.atan2(dz, dx) / Math.PI * 4) + 8) % 8, i = Math.floor(a), f = a - i, s = f * f * (3 - 2 * f), R = q.r[i % 8] * (1 - s) + q.r[(i + 1) % 8] * s; if (d >= R) continue
+    const t = Math.max(0, (d - q.top) / (R - q.top)), k = 1 - t, w = a * Math.PI / 4, rough = (Math.sin(w * 7 + d * .02) * .05 + Math.sin(w * 3 + 1 - d * .009) * .04) * Math.sin(Math.min(1, t) * Math.PI); y = Math.max(y, q.h * Math.max(0, k * k * (1.9 - .9 * k) + rough)) } return y
+}
+/** The trees on a hill, left here by its builder: x, y, z and size. */
+export const woods: [number, number, number, number][] = []
+type Up = { g: THREE.Group; dead: (() => void)[] }
+/** Puts up what is near the viewer and takes down what is far. One a frame at most. */
+export class Landmarks {
+  group = new THREE.Group(); private up = new Map<string, Up>(); private make: Record<string, (k: Parts, s: SignAt[], arg?: number) => void>[] = []; private asked = [false, false]; private list: typeof placed; private last = 0
+  constructor(l: Layout) { const have = new Set(l.city.has.split(' ')); this.list = placed.filter(q => [0, 1, -1].some(a => [0, 1, -1].some(b => have.has(Math.floor((q.x + a * q.radius * .7) / 500) + '_' + Math.floor((q.z + b * q.radius * .7) / 500))))) }
+  update(x: number, z: number, reach: number) {
+    const t = performance.now(); if (t - this.last < 120) return; this.last = t
+    const far = (q: typeof placed[number]) => Math.hypot(q.x - x, q.z - z) - q.radius; for (const [id, u] of this.up) if (far(this.list.find(q => q.id === id)!) > reach + 180) { this.group.remove(u.g); u.dead.forEach(f => f()); this.up.delete(id) }
+    let best: typeof placed[number] | null = null, d = reach + 60; for (const q of this.list) if (!this.up.has(q.id) && far(q) < d) { best = q; d = far(q) } if (!best) return
+    const w = best.more ? 1 : 0; if (!this.make[w]) { if (!this.asked[w]) { this.asked[w] = true; (w ? import('./marks2') : import('./marks')).then(o => { this.make[w] = o.make }, () => { this.asked[w] = false; this.last += 4000 }) } return }
+    this.raise(best)
+  }
+  private raise(q: typeof placed[number]) {
+    const k = new Parts([...q.id].reduce((s, c) => s * 31 + c.charCodeAt(0) >>> 0, 7)), signs: SignAt[] = [], g = new THREE.Group(), dead: (() => void)[] = []; woods.length = 0; this.make[q.more ? 1 : 0][q.id.replace(/\d+$/, '')]?.(k, signs, q.arg)
+    if (woods.length) { const geo = farTree('#8fa663'), o = new THREE.InstancedMesh(geo, foliage(), woods.length), m = new THREE.Matrix4(), e = new THREE.Euler(), r = new THREE.Quaternion(), c = new THREE.Vector3(), s = new THREE.Vector3(); woods.forEach(([x, y, z, h], i) => o.setMatrixAt(i, m.compose(c.set(x, y - .35 * h, z), r.setFromEuler(e.set(0, x * 7 + z, 0)), s.set(h, h * .85, h)))); o.receiveShadow = true; o.computeBoundingSphere(); g.add(o); dead.push(() => { geo.dispose(); o.dispose() }) }
+    for (const [part, mat] of [['solid', solidMat], ['glow', glowMat], ['leaf', leafMat]] as const) { const geo = k.merged(part); if (geo) { k[part].forEach(o => o.dispose()); const o = new THREE.Mesh(geo, mat); o.castShadow = part !== 'glow'; o.receiveShadow = true; g.add(o); dead.push(() => geo.dispose()) } }
+    for (const s of signs) { const map = signTexture(s.text, s.bg, s.ink, 512, Math.max(32, Math.round(512 * s.h / s.w))), mt = new THREE.MeshStandardMaterial({ map, roughness: .85, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .28 }), geo = new THREE.PlaneGeometry(s.w, s.h), o = new THREE.Mesh(geo, mt); o.position.set(...s.p); o.rotation.y = s.face; g.add(o); dead.push(() => { map.dispose(); mt.dispose(); geo.dispose() }) }
+    g.position.set(q.x, 0, q.z); g.rotation.y = q.turn; g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.group.add(g); g.updateMatrixWorld(true); this.up.set(q.id, { g, dead })
+  }
+  dispose() { for (const u of this.up.values()) u.dead.forEach(f => f()); this.up.clear(); this.group.clear() }
+}

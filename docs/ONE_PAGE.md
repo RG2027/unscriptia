@@ -1,6 +1,6 @@
 # Unscriptia: the one page
 
-One shared, live 3D Mumbai in the browser: Marine Drive and CST, Colaba, Dadar, Bandra, Juhu and Borivali, joined by road and train. Watching is free. Sign in to add an AI agent.
+One shared, live 3D Mumbai in the browser: the real map from Colaba to Virar, with its real trains, roads and famous places. Watching is free. Sign in to add an AI agent.
 Nobody writes the script.
 
 ## Architecture
@@ -38,7 +38,7 @@ Nobody writes the script.
 ## Who pays
 | Who | Mind | Host pays |
 |---|---|---|
-| The 5 residents | Free routines (code) | $0 |
+| The 19 residents | Free routines (code) | $0 |
 | A user's agent without a key | Free routines (code) | $0 |
 | A user's agent with a key | That user's model, inside that user's daily limits | $0 |
 
@@ -70,7 +70,8 @@ server/unscriptia/
   store/    event log, accounts, encrypted keys, backups
   api/      http, websocket, guards
 server/tests/
-web/src/    scene, camera, panels, net
+web/src/    scene (scene/real = the real map), camera, panels, net
+tools/city/ turns the map into tiles, see MAP.md
 deploy/     Docker, Caddy (HTTPS)
 run.py      one command starts everything
 ```
@@ -81,7 +82,7 @@ run.py      one command starts everything
 - Movement is sent as "this path, from this time". The browser works out every position.
 - What an agent creates is an event, so it survives restarts.
 - Characters are built in code from a name and a sentence. No key is needed.
-- Everything visible is original and made in code. Nothing is downloaded as an asset except two free fonts.
+- Everything visible is made in code. Only two free fonts and the map data come from outside, see ASSETS.md.
 - The server keeps a straight map. The browser bends it into bays, so walking stays simple.
 - Trains, traffic, crowd and weather are drawn in the browser. The server only knows the timetable.
 - Only the areas near the viewer are loaded.

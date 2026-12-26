@@ -6,7 +6,7 @@ KIT = {
     "workshop": ("plot", 45, 4, 35, True), "school": ("plot", 50, 5, 40, False),
     "gallery": ("plot", 45, 4, 35, True), "stage": ("plot", 30, 3, 25, False),
     "garden": ("plot", 15, 1, 20, True), "pavilion": ("plot", 30, 3, 25, False),
-    "bridge": ("bridge", 40, 5, 45, False), "bench": ("nook", 6, 1, 8, False),
+    "bench": ("nook", 6, 1, 8, False),
     "sign": ("nook", 4, 1, 5, False), "statue": ("nook", 18, 1, 25, False),
     "lamp": ("nook", 8, 1, 8, False), "flowers": ("nook", 5, 0, 8, False),
     "tree": ("nook", 5, 0, 8, False), "noticeboard": ("nook", 10, 1, 10, False),

@@ -13,7 +13,6 @@ from . import characters, kit, layout, referee, state
 FRIENDS, CLOSE, RIVALS = 4, 8, -4
 LATE = 22  # town minutes someone waits before giving up
 SLOTS = [(8.5, "at half past eight"), (13.0, "at one"), (17.9, "at sunset"), (20.0, "at eight tonight")]
-MEET_AT = ["promenade", "promenade", "beach", "maidan", "station", "books", "cinema", "market", "gateway", "gateway", "cooperage", "park", "theatre", "dadar_beach", "bandstand", "bandstand", "steps", "juhu", "juhu", "grove", "mangroves", "caves", "lake"]
 SUITS = {"warm": {"gentle", "honest", "dreamy", "wary"}, "witty": {"curious", "warm", "blunt", "restless"}, "patient": {"stubborn", "restless", "dreamy"},
          "honest": {"blunt", "patient", "curious"}, "curious": {"dreamy", "curious"}, "gentle": {"wary", "patient"}, "proud": {"honest"}, "stubborn": {"gentle"}}
 CLASH = {"proud": {"proud", "blunt", "witty"}, "stubborn": {"stubborn", "restless", "blunt"}, "wary": {"witty", "restless"}, "blunt": {"dreamy", "gentle"}}
@@ -28,7 +27,7 @@ WISHES = {
     "street cook": [("stall", "Extra Chutney", "samosa", "Green, red, or both"), ("bench", "The Eating Bench", "", "")],
     "bhel seller": [("stall", "Slow Melt Kulfi", "kulfi", "Worth the queue"), ("bench", "Tired Feet Bench", "", "")],
     "fruit seller": [("stall", "The Juice Corner", "juice", "Squeezed while you wait"), ("tree", "The Mango Promise", "", "")],
-    "carpenter": [("bench", "The Good Teak Bench", "", ""), ("bridge", "The Long Way Over", "", ""), ("pavilion", "The Shade", "", "")],
+    "carpenter": [("bench", "The Good Teak Bench", "", ""), ("stall", "Spare Parts & Tea", "chai", "Things that still work"), ("pavilion", "The Shade", "", "")],
     "hotel keeper": [("stage", "The Lobby Stage", "", "Songs after eight"), ("lamp", "The Landing Lamp", "", "")],
     "bookseller": [("newsstand", "The Lane Letter", "newspaper", "All of it true, most of it kind"), ("school", "The Open Page School", "", "Everyone welcome")],
     "clerk": [("noticeboard", "Notices, In Order", "", "Please write clearly"), ("newsstand", "The Third Copy", "newspaper", "Stamped and approved")],
@@ -149,8 +148,8 @@ class Social:
             return None
         ahead = [(((h - self.hour) % 24) * 60, words) for h, words in SLOTS]
         minutes, words = self.r.choice(sorted(x for x in ahead if x[0] > 90)[:3])
-        near = [p for p in MEET_AT if p in layout.VISIT and abs(layout.PLACES[p]["x"] - self.pos(a)[0]) < 240]
-        place = self.nearby(a, near or ["promenade"], 70)
+        area = self.area(a)["id"]
+        place = self.nearby(a, [k for k in layout.VISIT if layout.PLACES[k]["area"] == area and not k.endswith(("_police", "_clinic"))], 700)
         return dict(place=place, at=self.t + minutes * self.minute, words=words)
 
     def promise(self, a, o, plan):
@@ -175,6 +174,11 @@ class Social:
         if not o:
             return self.emit("date_over", None, dict(id=d["id"], how="gone"))
         where = layout.PLACES[d["place"]]["name"]
+        here, there = self.area(a), layout.AREA[layout.PLACES[d["place"]]["area"]]
+        if here is not there and a["money"] < 2 * layout.RAIL.fare(here["id"], there["id"]):
+            self.emit("date_over", None, dict(id=d["id"], how="no money"))
+            self.emit("memory", a["id"], dict(text=f"I could not pay the train to meet {o['name']} at {where}.", weight=3))
+            return False
         self.go(a, d["place"], f"going to meet {first(o)} at {where}", lambda spot: [
             dict(do="act", kind="sit" if spot["pose"] == "sit" else "wait", label=f"waiting for {first(o)} at {where}", seconds=8, spot=spot, place=d["place"]), dict(do="meet", date=d["id"])], self.beside(o, d["place"]))
         return True
@@ -196,7 +200,7 @@ class Social:
             return self.decide(a)
         where = layout.PLACES[d["place"]]["name"]
         away = math.dist(self.pos(a)[:2], self.pos(o)[:2])
-        near = away < 200 and o["act"].get("place") == d["place"] or away < 14
+        near = away < 230 and o["act"].get("place") == d["place"] or away < 14
         if near and self.approachable(o) and o["act"]["kind"] != "walk":
             self.emit("date_over", None, dict(id=d["id"], how="kept"))
             for p, r in ((a, o), (o, a)):
@@ -284,17 +288,12 @@ class Social:
             if k != "hall" and x["till"] > 120:
                 self.emit("money", None, {"from": k, "to": "hall", "amount": (x["till"] - 100) // 2, "why": "city dues"})
         spare = self.s["shops"]["hall"]["till"] - 90
-        poor = sorted((k for k in self.s["shops"] if k != "hall" and self.s["shops"][k]["till"] < 70), key=lambda k: self.s["shops"][k]["till"])
-        for k in poor:
-            n = min(spare // max(1, len(poor)), 70 - self.s["shops"][k]["till"])
+        till = lambda k: self.s["shops"][k]["till"]
+        for k in sorted((k for k in self.s["shops"] if k != "hall" and till(k) < 60), key=till):  # the emptiest first: somebody there waits for wages
+            n = min(spare, 60 - till(k))
+            spare -= n
             if n > 0:
                 self.emit("money", None, {"from": "hall", "to": k, "amount": n, "why": "the city's orders"})
-
-    def dues(self, a):
-        """Rent and dues at bedtime: a little from everyone, more from those who have more."""
-        n = min(a["money"], 2 + max(0, a["money"] - 45) // 4)
-        if n > 0 and a["money"] > 12:
-            self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": n, "why": "rent and dues"})
 
     def drift(self, a):
         """People who no longer meet slowly matter less to each other, for good and for bad."""
@@ -308,7 +307,7 @@ class Social:
         day = self.day()
         if a["diary"] and a["diary"][-1]["day"] >= day or self.t - a["born"] < 200 * self.minute:
             return
-        self.dues(a)
+        self.rent(a)
         self.drift(a)
         ai, aid = self.gateway.can_think(a["id"]), a["id"]
         if not ai:

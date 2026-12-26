@@ -1,4 +1,6 @@
 """Free life, made of code: what to do next and small talk. Used by everyone without an AI."""
+import math
+
 from ..world import layout
 
 GREET = ["Morning, {other}." , "Good to see you, {other}.", "{other}! You are out early.", "Ah, {other}. Walk slower, will you?", "Hello, {other}. Busy day?"]
@@ -144,15 +146,26 @@ def line(r, s, a, other, turn, last, hour, needs, bond=""):
 
 
 def near(r, a, s, options, reach=110):
-    """Picks one place or thing. What is close comes to mind first, but the far side of the city is never ruled out."""
-    x = layout.act_x(a["act"])
-    where = lambda k: (layout.PLACES.get(k) or s["things"].get(k) or dict(x=x))["x"]
-    return r.choices(options, [1 / (1 + (abs(where(k) - x) / reach) ** 2) for k in options])[0]
+    """Picks one place or thing. What is close comes to mind first."""
+    at = layout.act_at(a["act"])
+    where = lambda k: (q["x"], q["z"]) if (q := layout.PLACES.get(k) or s["things"].get(k)) else at
+    # The next suburb is a train ride away. That is a decision of its own, not an accident.
+    here = layout.area_at(*at)["id"]
+    options = [k for k in options if (layout.PLACES.get(k) or s["things"].get(k) or {}).get("area", here) == here] or options
+    return r.choices(options, [1 / (1 + (math.dist(where(k), at) / (reach * 7)) ** 2) for k in options])[0]
 
 
-def choose(r, s, a, needs, hour, free_people, food_places, new=False):
+def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_plate=False):
     """Pick an everyday action by need, hour and habit."""
     night = (hour - a["owl"]) % 24
+    here, home = layout.area_at(*layout.act_at(a["act"])), layout.AREA[layout.HOMES[a["home"]]["area"]]
+    # The way home takes time: an hour on foot through a real suburb, two with a train ride. Nobody starts it at midnight.
+    night += 2 if here is not home else 1
+    late = hour >= 19 or hour < 6  # the shops close soon, or only the tea at the station is left: nobody goes to bed on an empty stomach
+    if food_places and a["money"] >= 2 and (needs["food"] < 12 or late and needs["food"] < 45 and needs["rest"] >= 8):
+        return dict(action="eat", target=near(r, a, s, food_places, 40))
+    if needs["food"] < 15 and not food_places and a["money"] < 6 and hungry_plate:
+        return dict(action="eat")  # the community kitchen
     if needs["rest"] < 8 or (night >= 22.5 or night < 5) and not new:  # nobody goes to bed on their first evening in Mumbai
         return dict(action="sleep")
     if needs["food"] < 38 and food_places and a["money"] >= 2:
@@ -162,25 +175,37 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False):
     if needs["food"] < 38 and a["money"] < 6:
         return dict(action="work")
     working = 8 <= (hour - a["owl"] * .4) % 24 < 17
+    poor = a["money"] < 14 or a["debt"] > 0  # first the rent and the next meal, then everything else
+    if poor and 6 <= hour < 22 and r.random() < .75:
+        return dict(action="work")
+    # What is in another suburb costs two tickets and half a day. Whoever cannot pay, is hungry or would come back in the night does not think of it.
+    away = needs["food"] > 55 and 6 <= hour < 15 and a["money"] > 18
+    can = lambda area: away or area == here["id"]
     odds = [("work", (5 if working else .6) * (1.5 if a.get("project") else 1)), ("walk", 2.4), ("rest", 1.6), ("talk", (1.2 + (100 - needs["company"]) / 25) if free_people else 0),
-            ("visit", 1.5 if s["things"] else 0), ("meeting", 6 if s["meetings"] else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0)]
+            ("outing", .5 if away and a["money"] > 30 else 0), ("visit", 1.5 if s["things"] else 0), ("meeting", 6 if s["meetings"] else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0)]
+    meetings, things = [m for m in s["meetings"].values() if can(layout.PLACES[m["place"]]["area"])], [k for k, x in s["things"].items() if can(x["area"])]
+    odds = [o for o in odds if (o[0] != "visit" or things) and (o[0] != "meeting" or meetings)]
     pick = r.choices([o[0] for o in odds], [o[1] for o in odds])[0]
     if pick == "talk":
-        x = layout.act_x(a["act"])  # friends first, and those who are near
-        liked = [max(1, 6 + a["opinions"].get(p, {}).get("score", 0)) / (1 + (abs(layout.act_x(s["agents"][p]["act"]) - x) / 60) ** 2) for p in free_people]
+        at = layout.act_at(a["act"])  # friends first, and those who are near
+        liked = [max(1, 6 + a["opinions"].get(p, {}).get("score", 0)) / (1 + (math.dist(layout.act_at(s["agents"][p]["act"]), at) / 400) ** 2) for p in free_people]
         return dict(action="talk", target=r.choices(free_people, liked)[0])
     if pick == "walk":
         return dict(action="walk", target=near(r, a, s, layout.STROLL, 60))
+    if pick == "outing":  # by train to another part of the city, more often to a near one
+        far = layout.RAIL.hops(here["id"])
+        goal = r.choices([x for x in far if x != here["id"]], [1 / max(1, d) ** 1.5 for x, d in far.items() if x != here["id"]])[0]
+        return dict(action="walk", target=r.choice([k for k in layout.STROLL if layout.PLACES[k]["area"] == goal] or [layout.CLINIC[goal]]))
     if pick == "visit":
-        return dict(action="walk", target=near(r, a, s, list(s["things"]), 60))
+        return dict(action="walk", target=near(r, a, s, things, 60))
     if pick == "meeting":
-        return dict(action="walk", target=r.choice(list(s["meetings"].values()))["place"])
+        return dict(action="walk", target=r.choice(meetings)["place"])
     if pick == "rest":
         return dict(action="rest", target=near(r, a, s, layout.SEATS, 60))
     if pick == "buy":
-        shops = [k for k, x in s["things"].items() if x["item"] and x["stock"] > 0 and x["price"] <= a["money"] and x["owner"] != a["id"]]
-        fun = [k for k, x in s["shops"].items() if x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"]]
-        return dict(action="buy", target=near(r, a, s, shops + fun or ["books"], 60))
+        shops = [k for k, x in s["things"].items() if k in things and x["item"] and x["stock"] > 0 and x["price"] <= a["money"] and x["owner"] != a["id"]]
+        fun = [k for k, x in s["shops"].items() if x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"] and can(layout.PLACES[k]["area"])]
+        return dict(action="buy", target=near(r, a, s, shops + fun, 60)) if shops or fun else dict(action="work")
     return dict(action="work")
 
 

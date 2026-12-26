@@ -1,11 +1,12 @@
-"""Proof under load: 20 agents and 50 viewers on the practice model, then a hard kill and a restart.
+"""Proof under load: 20 agents beside the people of the suburbs and 50 viewers on the practice model, then a hard kill and a restart.
 
-Run: .venv/Scripts/python server/tests/load.py [seconds]
+Run: python server/tests/load.py [seconds]
 """
 import asyncio
 import json
 import os
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -35,7 +36,15 @@ def start():
     raise SystemExit("the server did not start")
 
 
+def kill(pid):
+    """Like a power cut."""
+    os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+
+
 def usage(pid):
+    if os.name != "nt":
+        f, tick = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split(), os.sysconf("SC_CLK_TCK")
+        return (int(f[11]) + int(f[12])) / tick, int(f[21]) * os.sysconf("SC_PAGE_SIZE") / 1e6
     out = subprocess.run(["powershell", "-NoProfile", "-Command", f"$p=Get-Process -Id {pid};\"$($p.CPU) $($p.WorkingSet64)\""], capture_output=True, text=True).stdout.split()
     return float(out[0]), int(out[1]) / 1e6
 
@@ -64,12 +73,13 @@ async def main(seconds):
                 if u * 2 + k < 15:
                     c.post("/api/agents", json=dict(name=f"Wren{'abcdefghij'[u]} Vell{'ab'[k]}", sentence="A brave builder who loves music.", connections=[con])).raise_for_status()
     # A few agents are told to build, so that the restart has something to lose.
-    print("agents", httpx.get(BASE + "/api/health").json()["agents"])
+    there = httpx.get(BASE + "/api/health").json()["agents"]
+    print("agents", there)
     await asyncio.sleep(12)  # LiteLLM loads in the background once
     c0, _ = usage(pid)
     await asyncio.sleep(seconds / 2)
     c1, m1 = usage(pid)
-    print(f"20 agents, no viewer: CPU {(c1 - c0) / (seconds / 2) * 100:.1f}% of one core, memory {m1:.0f} MB")
+    print(f"{there} agents, no viewer: CPU {(c1 - c0) / (seconds / 2) * 100:.1f}% of one core, memory {m1:.0f} MB")
     stats, stop = dict(bytes=0, messages=0, hello=0), asyncio.Event()
     jobs = [asyncio.create_task(watch(stats, stop)) for _ in range(50)]
     await asyncio.sleep(3)
@@ -77,11 +87,11 @@ async def main(seconds):
     print("viewers", httpx.get(BASE + "/api/health").json()["viewers"])
     await asyncio.sleep(seconds)
     (c3, m3), took = usage(pid), time.time() - t0
-    print(f"20 agents, 50 viewers: CPU {(c3 - c2) / took * 100:.1f}% of one core, memory {m3:.0f} MB")
+    print(f"{there} agents, 50 viewers: CPU {(c3 - c2) / took * 100:.1f}% of one core, memory {m3:.0f} MB")
     print(f"each viewer: {stats['hello'] / 1000:.0f} kB at the start, then {(stats['bytes'] - b0) / 50 / took:.0f} bytes per second before compression")
     stop.set()
     await asyncio.gather(*jobs, return_exceptions=True)
-    subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)  # like a power cut
+    kill(pid)
     p.wait()
     db = sqlite3.connect(DATA / "world.sqlite3")
     last, things = db.execute("SELECT max(seq) FROM events").fetchone()[0], db.execute("SELECT count(*) FROM events WHERE type='thing_added'").fetchone()[0]
@@ -90,8 +100,8 @@ async def main(seconds):
     async with websockets.connect(f"ws://127.0.0.1:{PORT}/ws", max_size=None) as ws:
         s = json.loads(await ws.recv())["hello"]
     print(f"after a hard kill: {last} events were saved, the town continues at {s['seq']}, {len(s['agents'])} agents, {len(s['things'])} of {things} built things")
-    ok = s["seq"] >= last and len(s["agents"]) == 20 and len(s["things"]) == things
-    subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
+    ok = s["seq"] >= last and len(s["agents"]) == there and len(s["things"]) == things
+    kill(pid)
     p.wait()
     print("OK" if ok else "LOST SOMETHING")
 
