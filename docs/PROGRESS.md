@@ -170,3 +170,24 @@ Weak: still a drawn city, not a photograph. There are no real photos on walls or
 Weak: pictures were checked with a software renderer, so frames per second on a real graphics card and a real phone are not measured (open `/?speed` to see them). Only about 5% of the buildings have a real height; the others are estimated. House fronts are drawn, not photographed, and repeat. In crowded settlements one outline can hold several homes. Panvel is thin in the map data (21,000 of about 47,000 buildings); Bhiwandi, Badlapur, the Karjat and Trans-Harbour lines, Elephanta and Atal Setu are not built. Nobody has listened to the sounds yet.
 
 The scripts in `tools/look` were written on a Windows PC: change their paths and browser channel before use.
+
+## Level 14: light enough for a weak PC (26 Dec)
+Why it was slow: "Automatic" started on high whenever the browser hides the graphics chip (Brave does). Every house was painted in full detail even far away, the ground was painted up to five times over, and stations and landmarks were built in one frame, which stopped the picture.
+
+New:
+- The page looks at the graphics chip, the cores and the memory. Weak, unknown and hidden chips start on low, built-in ones on medium, strong cards on high. It steps down after about 2 seconds of slow frames and can jump straight to low, and goes back up when there is room.
+- Houses far away are plain boxes with windows in their own colours: beyond 260 m on high, 130 m on medium, 70 m on low.
+- Less is loaded at once: 800 m on high (was 900), 520 m on medium (was 700), 320 m on low (was 430).
+- The ground is painted once per dot. Stations are built a few milliseconds a frame, and new shapes go to the graphics chip a few at a time.
+- A light version without 3D: a live map of the whole city with everybody on it. It opens by itself without WebGL 2, at `/?light`, from the settings, or from the question that a very slow device gets. `/?3d` goes back.
+
+| Measured with a software renderer, 1280x720 | Before | Now |
+|---|---|---|
+| Time per frame, the first level for a hidden chip | 660 to 701 ms (high) | 142 to 181 ms (low) |
+| Time per frame on high | 660 to 701 ms | 589 to 687 ms |
+| Time per frame on low | 189 to 200 ms | 142 to 181 ms |
+| Longest stop on arrival, six stations, high | 133 to 264 ms | 41 to 151 ms |
+| Light version, script and pixels | | 3 to 6 ms per frame |
+| Light version, download of code | | about 125 kB compressed, no 3D code |
+
+Weak: not measured on a real graphics card yet (`/?speed` shows it). A landmark is still built in one frame. The light version shows and follows people, but adding a person and the settings need the 3D version. A strong PC in a browser that hides its chip starts on low and climbs.

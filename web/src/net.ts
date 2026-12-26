@@ -66,16 +66,23 @@ type Store = {
   /** The camera that finds by itself what is worth watching. */
   director: Shot | null
   quality: 'auto' | 'low' | 'medium' | 'high'; level: 'low' | 'medium' | 'high'; toast: string; sound: boolean; recording: boolean
+  /** The picture is slow even at its lightest: the flat map is offered. */
+  slow: boolean
 }
 const saved = (localStorage.getItem('quality') as Store['quality']) || 'auto'
 export const phone = matchMedia('(max-width: 760px), (pointer: coarse)').matches
 /** The name of the graphics chip, if the browser tells it. */
 export const chip = (() => { const g = document.createElement('canvas').getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), name = g && x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext(); return name })()
-/** Where automatic quality begins: phones and old or missing chips low, the small chip inside a laptop processor medium. From there the picture finds its own level (scene/Pace.tsx). */
-const begins = () => phone || /SwiftShader|llvmpipe|Basic Render|Mali-|Adreno|PowerVR|[^U]HD Graphics|GMA/i.test(chip) ? 'low' : /Intel|UHD|Iris|Radeon\(TM\) Graphics/i.test(chip) ? 'medium' : 'high'
+/** Where automatic quality begins. Only a chip that is known to be strong starts high. The small chip inside a processor starts at medium, and whatever is weak, old or not told (Brave gives a false name) starts low. From there the picture finds its own level within seconds (scene/Pace.tsx). */
+export function begins(name: string, small: boolean, cores = 8, memory = 8): 'low' | 'medium' | 'high' {
+  if (small || cores < 4 || memory < 4 || /SwiftShader|llvmpipe|Basic Render|Mali|Adreno|PowerVR|[^U]HD Graphics|GMA|GeForce (GT |MX|[6-9]\d0|GTX [4-9]\d\d)/i.test(name)) return 'low'
+  if (/RTX|GTX 1[0-9]\d\d|Radeon (RX|Pro)|Arc\(?.*[AB]\d{3}|Apple M\d/i.test(name)) return 'high'
+  return /Intel.*(UHD|Iris|Arc|Graphics)|Radeon|Apple GPU/i.test(name) ? 'medium' : 'low'
+}
+const start = () => begins(chip, phone, navigator.hardwareConcurrency, (navigator as { deviceMemory?: number }).deviceMemory)
 export const useStore = create<Store>(() => ({
   ready: false, status: 'loading', layout: null, people: 0, built: 0, news: [], weather: 'clear', viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null,
-  quality: saved, level: saved === 'auto' ? begins() : saved, toast: '', sound: false, recording: false,
+  quality: saved, level: saved === 'auto' ? start() : saved, toast: '', sound: false, recording: false, slow: false,
 }))
 export const set = useStore.setState
 export const get = useStore.getState

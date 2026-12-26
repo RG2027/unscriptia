@@ -5,9 +5,11 @@ import { frame, inside, yard, type Work } from './sites'
 // Turns one packed tile of the real map into shapes for the graphics chip, away from the page, so that nothing stutters.
 // The format is written by tools/city/build.py.
 const FOOT = 1.4
-type Out = { p: number[]; n: number[]; u: number[]; i: number[]; k: number[] }
-const shape = (): Out => ({ p: [], n: [], u: [], i: [], k: [] })
-const pack = (o: Out) => ({ p: new Float32Array(o.p), n: new Int8Array(o.n), u: new Float32Array(o.u), k: new Uint8Array(o.k), i: o.p.length / 3 > 65535 ? new Uint32Array(o.i) : new Uint16Array(o.i) })
+type Out = { p: number[]; n: number[]; u: number[]; i: number[]; k: number[]; /** Of the house that a corner belongs to: its middle and its half size, in steps of 2 m. */ c: number[] }
+const shape = (): Out => ({ p: [], n: [], u: [], i: [], k: [], c: [] })
+const pack = (o: Out) => ({ p: new Float32Array(o.p), n: new Int8Array(o.n), u: new Float32Array(o.u), k: new Uint8Array(o.k), c: new Int8Array(o.c), i: o.p.length / 3 > 65535 ? new Uint32Array(o.i) : new Uint16Array(o.i) })
+/** The ground is painted from the top down (materials.ts), so what lies on top, which was added last, must be drawn first. */
+const flat = (o: Out) => { const i = o.i, r: number[] = []; for (let k = i.length - 3; k >= 0; k -= 3) r.push(i[k], i[k + 1], i[k + 2]); o.i = r; return pack(o) }
 const area = (r: number[]) => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) s += r[j] * r[i + 1] - r[i] * r[j + 1]; return s }
 
 const GOD: [string, RegExp][] = [['M', /masjid|mosque|dargah|jamat ?khana|jamaat|madrasa|musjid|imambara|idgah/i], ['G', /gurud?wara/i], ['A', /agiary|atash|fire temple|dadgah|adaran/i], ['S', /synagogue/i], ['B', /buddh?a |vihar\b|bauddh|stupa|pagoda/i], ['J', /\bjain\b|derasar|jinalay|digamb/i], ['D', /balaji|murug|ayyapp|mariamm|venkate|subram|guruvay|kovil/i], ['C', /church|chapel|cathedral|basilica|\bst\.? |saint|our lady|infant jesus|christ|sacred heart|holy (family|name|spirit)/i], ['T', /mandir|temple|devalay|ganesh|ganpati|hanuman|maruti|\bshiv|mahadev|devi\b|mata\b/i]]
@@ -66,6 +68,7 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
       const R = Math.min(3.4, Math.sqrt(size) * .32), H = R * 2.6; for (let i = 0; i < 8; i++) { const t0 = i / 8 * 6.2832, t1 = (i + 1) / 8 * 6.2832; for (const [r0, y0, r1, y1] of [[R, h, R * .82, h + H * .45], [R * .82, h + H * .45, .05, h + H]]) { const e = q.p.length / 3; q.p.push(cx + Math.cos(t0) * r0, y0, cz + Math.sin(t0) * r0, cx + Math.cos(t1) * r0, y0, cz + Math.sin(t1) * r0, cx + Math.cos(t1) * r1, y1, cz + Math.sin(t1) * r1, cx + Math.cos(t0) * r1, y1, cz + Math.sin(t0) * r1); for (let c = 0; c < 4; c++) { q.n.push(Math.cos((t0 + t1) / 2) * 116, 50, Math.sin((t0 + t1) / 2) * 116, 0); q.u.push(0, 0); q.k.push(38, seed, 9, 1) } q.i.push(e, e + 2, e + 1, e, e + 3, e + 2) } }
     } else if (flat && size > 40 && h > 6) { let bx = Infinity, on = false; for (let i = 0, j = n * 2 - 2; i < n * 2; j = i, i += 2) { const r = rings[0]; if (r[i + 1] > cz !== r[j + 1] > cz && cx < (r[j] - r[i]) * (cz - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) on = !on; bx = Math.min(bx, Math.hypot(r[i] - cx, r[i + 1] - cz)) } if (on && bx > 2.4) { tanks.push(cx + 1.1, top, cz); if (h > 14) rooms.push(cx - 1.2, top, cz + .4, Math.atan2(rings[0][2] - rings[0][0], rings[0][3] - rings[0][1])) } }
     const xs = rings[0].filter((_, i) => !(i % 2)), zs = rings[0].filter((_, i) => i % 2); solid.push(h, n, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), ...rings[0])
+    const near = (v: number) => Math.max(-127, Math.min(127, Math.round(v / 2))), mid = [near(cx), near(cz), near(Math.max(...xs.map((x, i) => Math.hypot(x - cx, zs[i] - cz)))), 0]; while (q.c.length < q.k.length) q.c.push(...mid)
   }
 
   // --- roads ---
@@ -136,7 +139,7 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
   if ([[-250, -250], [250, -250], [250, 250], [-250, 250], [0, 0]].some(q => inside(AAREY, q[0] + X, q[1] + Z))) { // woods where the map has only one green field
     const houses = solidBoxes(solid), wet: number[][] = waters, near = roads.filter(q => !q.y); for (let i = 0; i < 21; i++) for (let j = 0; j < 21; j++) { const s = Math.sin(i * 12.9898 + j * 78.233 + X * .37 + Z * .71) * 43758.5453, a = s - Math.floor(s), b = (a * 97.13) % 1, c = (a * 31.7) % 1, x = -245 + i * 23.8 + a * 20, z = -245 + j * 23.8 + b * 20; if (Math.abs(x) > 249 || Math.abs(z) > 249 || !inside(AAREY, x + X, z + Z) || Math.sin((x + X) * .013) + Math.cos((z + Z) * .017) + c * 1.7 < -.35) continue; if (houses.some(q => x > q.a - 3 && x < q.c + 3 && z > q.b - 3 && z < q.d + 3) || wet.some(r => inside(r, x, z)) || near.some(q => { for (let i = 2; i < q.r.length; i += 2) { const ax = q.r[i - 2], az = q.r[i - 1], bx = q.r[i] - ax, bz = q.r[i + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))); if (Math.hypot(x - ax - bx * t, z - az - bz * t) < q.w + 2.6) return true } return false })) continue; let on = true; for (let c = 0; c < cut.length; c += 3) if (Math.hypot(x - cut[c], z - cut[c + 1]) < cut[c + 2]) on = false; if (on) points[c < .1 ? 1 : 0].push(x, z, Math.floor(c * 251)) }
   }
-  return { walls: quarters.map(pack), walk: pack(walk), tar: pack(tar), deck: pack(deck), extra: pack(extra), land: pack(land), water: pack(water), raw: pack(raw), yards: pack(yards), solid: new Float32Array(solid), edges: new Float32Array(edges), points: points.map(p => new Float32Array(p)), tanks: new Float32Array(tanks), rooms: new Float32Array(rooms), posts: new Float32Array(posts), boards }
+  return { walls: quarters.map(pack), walk: flat(walk), tar: flat(tar), deck: pack(deck), extra: pack(extra), land: flat(land), water: flat(water), raw: pack(raw), yards: pack(yards), solid: new Float32Array(solid), edges: new Float32Array(edges), points: points.map(p => new Float32Array(p)), tanks: new Float32Array(tanks), rooms: new Float32Array(rooms), posts: new Float32Array(posts), boards }
 }
 export type Shape = ReturnType<typeof pack>
 export type Built = ReturnType<typeof build>

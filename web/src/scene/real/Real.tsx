@@ -13,7 +13,8 @@ import { night, wet } from '../weather'
 import { ambulance, Crowd, Fleet, MetroTrains, Traffic, Trains } from './moving'
 import { Landmarks } from './landmarks'
 import type { Scenes } from './scenes'
-import { baseMat, uWet } from './materials'
+import { baseMat, earthVeil, uPlain, uWet } from './materials'
+import { arrive, show } from './arrive'
 import { look } from './far'
 import { Parked } from './parked'
 import { Props } from './props'
@@ -22,7 +23,9 @@ import { rickshaw, taxi } from '../vehicles'
 import { signal, stands, state, stream, tileRoot, tiles, WALK, type Board } from './tiles'
 
 /** How far the city is drawn around the viewer. */
-export const REACH = { high: 900, medium: 700, low: 430 }
+export const REACH = { high: 800, medium: 520, low: 320 }
+/** From here on a house is a plain box with painted windows: nobody sees more of it. */
+const PLAIN = { high: 260, medium: 130, low: 70 }
 const M = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3()
 /** While the camera follows somebody, nothing of the scenery passes right in front of the lens. */
 function inWay(cam: THREE.Camera, x: number, z: number, wide: number) {
@@ -53,11 +56,12 @@ const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0
 
 /** The whole real map: what is near the viewer, and everything that moves there. */
 class City {
-  root = new THREE.Group(); private base = new THREE.Vector3(1e9, 0, 0); private moving = new THREE.Group(); private ground: THREE.Mesh; private props: Props; private parked: Parked; private boards: Boards; private marks: Landmarks; private stations = new Map<string, StationView>(); private beds = new Map<string, Bed>(); private metros: Metro[] = []; private halts = new Map<number, MetroStop>(); private pieces: { key: string; c: string; n: number; x: number; z: number }[] = []
+  root = new THREE.Group(); private base = new THREE.Vector3(1e9, 0, 0); private moving = new THREE.Group(); private ground: THREE.Mesh; private props: Props; private parked: Parked; private boards: Boards; private marks: Landmarks; private stations = new Map<string, StationView>(); private making: StationView | null = null; /** Milliseconds a frame for building: a slow device draws few frames, so each may take a little more. */ private room = 3; private beds = new Map<string, Bed>(); private metros: Metro[] = []; private halts = new Map<number, MetroStop>(); private pieces: { key: string; c: string; n: number; x: number; z: number }[] = []
   private trains: Trains; private metro: MetroTrains; private traffic: Traffic; private crowd: Crowd; private autos: Fleet; private vans: Fleet; private cabs: Fleet; private pools: THREE.InstancedMesh; private beams: THREE.InstancedMesh; private lights: THREE.InstancedMesh; private halo: THREE.Points; private poolAt = 0; private local = new Map<string, { g: THREE.Group; key: string; dead: (() => void)[] }>(); private slow = 0; private asked = 0; private scenes: Scenes | null = null; private gone = false
   constructor(private l: Layout, private level: 'low' | 'medium' | 'high') {
     for (const g of [this.root, this.moving]) { g.matrixAutoUpdate = false; g.matrixWorldNeedsUpdate = true } const b = this.base, many = { high: 1, medium: .75, low: .5 }[level]
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200, 8, 8).rotateX(-Math.PI / 2), baseMat); this.ground.renderOrder = -10; this.ground.receiveShadow = true; this.ground.position.y = -.02
+    const earth = new THREE.PlaneGeometry(5200, 5200, 8, 8).rotateX(-Math.PI / 2), veil = new THREE.Mesh(earth, earthVeil); this.ground = new THREE.Mesh(earth, baseMat); this.ground.renderOrder = -9; this.ground.receiveShadow = true; this.ground.position.y = -.02; this.ground.add(veil); veil.renderOrder = -19
+    veil.onBeforeRender = gl => { gl.state.buffers.stencil.setMask(255); const g = gl.getContext(); g.clear(g.STENCIL_BUFFER_BIT) } // no dot of the ground is painted yet
     this.trains = new Trains(b); this.metro = new MetroTrains(b); this.traffic = new Traffic(b, Math.round(78 * many)); this.crowd = new Crowd(b, Math.round(230 * many)); this.autos = new Fleet(rickshaw(), 40, b, undefined, 2); this.cabs = new Fleet(taxi(), 40, b, undefined, 2.5); this.vans = new Fleet(ambulance(), 8, b, undefined, 3); this.props = new Props(level); this.parked = new Parked(l, level); this.marks = new Landmarks(l); this.boards = new Boards({ high: 46, medium: 34, low: 20 }[level])
     const add = (map: THREE.Texture | null, n: number, g: THREE.BufferGeometry) => { const o = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map, transparent: !!map, depthWrite: !map, blending: map ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, fog: false }), n); o.frustumCulled = false; o.renderOrder = map ? 2 : 0; o.count = 0; return o }
     this.pools = add(spot(), 900, new THREE.PlaneGeometry(1, 1)); this.beams = add(cone(), 130, new THREE.PlaneGeometry(1, 1)); this.lights = add(null, 460, new THREE.SphereGeometry(.12, 8, 6)); this.lights.setColorAt(0, new THREE.Color())
@@ -68,15 +72,22 @@ class City {
   }
   private anchor(x: number, z: number) { if (Math.hypot(x - this.base.x, z - this.base.z) < 600) return; this.base.set(Math.round(x / 100) * 100, 0, Math.round(z / 100) * 100); this.moving.position.copy(this.base); this.moving.updateMatrix(); this.moving.updateMatrixWorld(true) }
   /** Adds what never moves of itself: its place is worked out once. */
-  private place(g: THREE.Object3D) { g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.root.add(g); g.updateMatrixWorld(true) }
+  private place(g: THREE.Object3D) { g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.root.add(g); g.updateMatrixWorld(true); arrive(g) }
   /** One new thing a frame: the nearest station, piece of track or metro line that is not there yet. */
   private things(x: number, z: number) {
     const L = lines!, R = REACH[this.level] + 100, near = stationsNear(x, z, R + 100), keys = new Set(near.map(f => f.key)); for (const [id, v] of this.stations) if (!keys.has(id)) { this.root.remove(v.group); v.dispose(); this.stations.delete(id) }
-    const s = near.find(f => !this.stations.has(f.key)); if (s) { const v = new StationView(this.l, s.s); v.group.name = 'station'; this.stations.set(s.key, v); this.place(v.group); this.poolAt = 0; return }
+    if (this.making && !keys.has(this.making.f.key)) { this.making.dispose(); this.making = null }
+    const off = (f: typeof near[number]) => { const b = f.s.bridge, [a, c] = f.out(b.x, (b.z[0] + b.z[1]) / 2); return Math.hypot(a - x, c - z) }
+    const next = (reach: number) => { // the next station within reach, some milliseconds a frame
+      if (!this.making) { const s = near.find(f => !this.stations.has(f.key) && off(f) < reach); if (!s) return false; this.making = new StationView(this.l, s.s) }
+      const v = this.making; if (!v.step(this.room)) return true; this.making = null; v.group.name = 'station'; this.stations.set(v.f.key, v); this.place(v.group); this.poolAt = 0; return true
+    }
+    if (next(this.stations.size ? 450 : 1e9)) return
     if (!this.pieces.length) for (const c of corridors.values()) for (let n = Math.floor((c.lo - 149) / 250); n * 250 < c.hi + 25; n++) { const p = c.at(n * 250 + 125, 1); this.pieces.push({ key: c.id + n, c: c.id, n, x: p.x, z: p.z }) }
     for (const [k, v] of this.beds) if (Math.hypot(v.x - x, v.z - z) > R + 430) { this.root.remove(v.group); v.dispose(); this.beds.delete(k) }
     let want = null, d = R + 125; for (const p of this.pieces) { const q = Math.hypot(p.x - x, p.z - z); if (q >= d) continue; const old = this.beds.get(p.key); if (!old || (!old.sure && stands(this.l, p.x, p.z))) { d = old ? Math.max(q, R) : q; want = p } }
     if (want) { const old = this.beds.get(want.key), v = new Bed(corridors.get(want.c)!, want.n, stands(this.l, want.x, want.z)); if (old) { this.root.remove(old.group); old.dispose() } v.group.name = 'bed'; this.beds.set(want.key, v); this.place(v.group); return }
+    if (next(1e9)) return
     if (!this.metros.length) for (const p of L.metro) { const m = metroLine(p); m.group.name = 'viaduct'; this.metros.push(m); this.place(m.group); this.root.remove(m.group) } for (const m of this.metros) { const on = m.box[0] < x + 1500 && m.box[1] > x - 1500 && m.box[2] < z + 1500 && m.box[3] > z - 1500; if (on !== !!m.group.parent) { if (on) { this.root.add(m.group); m.group.updateMatrixWorld(true) } else this.root.remove(m.group) } if (on) m.show(x, z, R) }
     for (const [i, v] of this.halts) if (Math.hypot(v.h.x - x, v.h.z - z) > R + 250) { this.root.remove(v.group); v.dispose(); this.halts.delete(i) }
     const h = metroHalts.findIndex((q, i) => q.way >= 0 && !this.halts.has(i) && Math.hypot(q.x - x, q.z - z) < R + 60); if (h >= 0) { const v = new MetroStop(metroHalts[h]); v.group.name = 'halt'; this.halts.set(h, v); this.place(v.group); this.poolAt = 0; return }
@@ -107,8 +118,8 @@ class City {
     this.halo.geometry.dispose(); this.halo.geometry = new THREE.BufferGeometry(); this.halo.geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.props.lamps.flatMap(p => [p[0] - b.x, p[1], p[2] - b.z]), 3))
   }
   update(dt: number, cam: THREE.Camera) {
-    const x = aim.x, z = aim.z, t = now(), n = night(), l = this.l, R = REACH[this.level]; uWet.value = wet.value; look(cam, aim, this.level); this.anchor(x, z); this.ground.position.x = x; this.ground.position.z = z; stream(l, x, z, R * (.55 + .45 * Math.min(1, lens.far / 90))); if (!lines) return
-    this.things(x, z); this.boards.update(x, z); this.marks.update(x, z, R); const clean = (a: number, b: number) => stationsNear(a, b, 12).every(f => { const [p, q] = f.in(a, b), s = f.s; return !s.booths.some(o => Math.hypot(o[0] - p, o[1] - q) < 3.4) && !s.bridge.z.some(o => Math.abs(q - o) < 2.6 && p < s.bridge.x + 2.5 && p > s.bridge.x - 17) }); this.props.update(x, z, state.version, clean); this.parked.update(x, z, clean); for (const s of this.stations.values()) if (s.f.far(x, z) < 200) s.update()
+    const x = aim.x, z = aim.z, t = now(), n = night(), l = this.l, R = REACH[this.level]; uWet.value = wet.value; uPlain.value = PLAIN[this.level]; look(cam, aim, this.level); this.anchor(x, z); this.ground.position.x = x; this.ground.position.z = z; stream(l, x, z, R * (.55 + .45 * Math.min(1, lens.far / 90))); if (!lines) return
+    this.room = get().ready ? Math.max(3, Math.min(14, dt * 120)) : 14; const free = show(this.room / 3) && !state.busy, t0 = performance.now(); if (free) this.things(x, z); if (free && performance.now() - t0 < 4) this.marks.update(x, z, R); if (free && performance.now() - t0 < 4) this.boards.update(x, z); const clean = (a: number, b: number) => stationsNear(a, b, 12).every(f => { const [p, q] = f.in(a, b), s = f.s; return !s.booths.some(o => Math.hypot(o[0] - p, o[1] - q) < 3.4) && !s.bridge.z.some(o => Math.abs(q - o) < 2.6 && p < s.bridge.x + 2.5 && p > s.bridge.x - 17) }); this.props.update(x, z, state.version, clean); this.parked.update(x, z, clean); for (const s of this.stations.values()) if (s.f.far(x, z) < 200) s.update()
     if (get().paused) dt = 0
     this.trains.update(l, t, x, z, R, cam); this.metro.update(this.metros, t, x, z, R); const people: { x: number; z: number }[] = []; for (const p of flatSeen.values()) if (Math.abs(p.x - x) < 260 && Math.abs(p.z - z) < 260) people.push(p)
     const hush = (a: number, b: number, w: number) => inWay(cam, a, b, w); this.traffic.update(l, t, dt, x, z, people, cam, n, hush)
@@ -122,7 +133,7 @@ class City {
     if (performance.now() - this.poolAt > 1500) { this.poolAt = performance.now(); this.lamplight(x, z); this.boards.light(n) } (this.pools.material as THREE.MeshBasicMaterial).opacity = n * (.6 + wet.value * .25); this.pools.visible = this.halo.visible = n > .02; (this.halo.material as THREE.PointsMaterial).opacity = n * .8
     if ((this.slow += dt) > .3 || !get().ready) { this.slow = 0; if (!get().ready && stands(l, x, z) && this.stations.size) set({ ready: true }) }
   }
-  dispose() { this.gone = true; this.scenes?.dispose(); for (const v of this.stations.values()) v.dispose(); for (const v of this.beds.values()) v.dispose(); for (const v of this.metros) v.dispose(); for (const v of this.halts.values()) v.dispose(); for (const v of this.local.values()) v.dead.forEach(f => f()); this.props.dispose(); this.parked.dispose(); this.boards.dispose(); this.marks.dispose(); this.trains.dispose(); this.metro.dispose(); this.traffic.dispose(); this.crowd.dispose(); this.autos.dispose(); this.cabs.dispose(); this.vans.dispose(); for (const o of [this.pools, this.beams, this.lights]) { o.geometry.dispose(); o.dispose() } this.halo.geometry.dispose(); for (const o of [this.pools, this.beams, this.lights, this.halo]) (o.material as THREE.Material).dispose() }
+  dispose() { this.gone = true; this.scenes?.dispose(); this.making?.dispose(); for (const v of this.stations.values()) v.dispose(); for (const v of this.beds.values()) v.dispose(); for (const v of this.metros) v.dispose(); for (const v of this.halts.values()) v.dispose(); for (const v of this.local.values()) v.dead.forEach(f => f()); this.props.dispose(); this.parked.dispose(); this.boards.dispose(); this.marks.dispose(); this.trains.dispose(); this.metro.dispose(); this.traffic.dispose(); this.crowd.dispose(); this.autos.dispose(); this.cabs.dispose(); this.vans.dispose(); for (const o of [this.pools, this.beams, this.lights]) { o.geometry.dispose(); o.dispose() } this.halo.geometry.dispose(); for (const o of [this.pools, this.beams, this.lights, this.halo]) (o.material as THREE.Material).dispose() }
 }
 export function Real({ l }: { l: Layout }) {
   const level = useStore(s => s.level), camera = useThree(s => s.camera), city = useMemo(() => new City(l, level), [l, level])

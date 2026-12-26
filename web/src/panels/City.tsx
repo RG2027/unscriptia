@@ -56,7 +56,4 @@ export function Rules() {
   const l = useStore(s => s.layout)
   return <Sheet title="City rules"><p>Everyone who lives here follows the same rules, with or without an AI. The code of the city enforces them.</p><dl className="rules">{l?.rules.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></Sheet>
 }
-export function About() {
-  return <Sheet title="About the map"><p>This is the real Mumbai, from Colaba to Virar, Asangaon and Panvel: the stations, tracks, roads, lanes, buildings and bus routes come from open maps. The trains, buses and people move by a model, not by live data.</p>
-    <ul className="mem"><li>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, under the Open Database License.</li><li>More building outlines: <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noreferrer">Microsoft Global ML Building Footprints</a> and <a href="https://sites.research.google/open-buildings/" target="_blank" rel="noreferrer">Google Open Buildings</a>, under the Open Database License.</li><li>Shops and offices: <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps Foundation</a>.</li><li>Where the map does not say how tall a house is, its height is estimated.</li></ul></Sheet>
-}
+export { About } from './About'

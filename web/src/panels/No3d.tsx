@@ -1,7 +1,9 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
+import { openLight, works } from '../view'
 
 // The city needs WebGL 2. Where a browser has none, or loses it on the way, visitors read why, and never see an empty page.
-const works = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g } catch { return false } }
+/** What to do where a browser could show 3D but does not. */
+export const SWITCH_ON = 'Already in a current Chrome, Edge, Firefox or Safari? Then 3D may be switched off: turn on “graphics acceleration” or “hardware acceleration” in the settings of the browser, and start it again.'
 
 function Message({ lost }: { lost: boolean }) {
   const [copied, setCopied] = useState(false)
@@ -11,9 +13,10 @@ function Message({ lost }: { lost: boolean }) {
     <h2>{lost ? 'The 3D picture stopped' : 'This browser cannot show 3D'}</h2>
     {lost ? <p>The graphics part of this device was needed elsewhere or took too long. The city itself goes on. Load the page again to come back.</p>
       : <p>Unscriptia is a live 3D Mumbai, and it needs a browser with WebGL 2. Please open it in a current Chrome, Edge, Firefox or Safari on a phone or computer.</p>}
-    {!lost && <p>Already there? Then 3D may be switched off: turn on “graphics acceleration” or “hardware acceleration” in the settings of the browser, and start it again.</p>}
+    {!lost && <p>{SWITCH_ON}</p>}
+    <p>The light version shows the same living city as a flat map, and works on every device.</p>
     <img src="/share.jpg" width="1200" height="630" alt="A railway station in the 3D Mumbai of Unscriptia at sunset, with two local trains and people on the square" />
-    <p className="row"><button className="main" onClick={() => location.reload()}>{lost ? 'Load the city again' : 'Try again'}</button>{!lost && <button className="soft" onClick={copy}>{copied ? 'Address copied' : 'Copy the address'}</button>}</p>
+    <p className="row"><button className="main" onClick={() => location.reload()}>{lost ? 'Load the city again' : 'Try again'}</button><button className="soft" onClick={openLight}>Open the light version</button>{!lost && <button className="soft" onClick={copy}>{copied ? 'Address copied' : 'Copy the address'}</button>}</p>
   </div></main>
 }
 class Catch extends Component<{ children: ReactNode; failed: () => void }, { bad: boolean }> {

@@ -44,10 +44,10 @@ export function Scene() {
   const plain = level === 'low', post = !plain || !smooth
   return (
     <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={dots(level, scale)} camera={{ fov: 38, near: .3, far: 900, position: [-6905, 34, 420] }}
-      gl={{ antialias: smooth, powerPreference: 'high-performance', preserveDrawingBuffer: false }} aria-label="Live 3D view of the city">
+      gl={{ stencil: true, antialias: smooth, powerPreference: 'high-performance', preserveDrawingBuffer: false }} aria-label="Live 3D view of the city">
       <Pace composer={composer} rescale={rescale} /><Tone post={post} />
       <Frame><Where l={l} /><Sky /><Things /><Birds /><People /><Effects l={l} /><Way /><Rig />{/* After the camera has moved: these leave out what it does not see. */}<Real l={l} /><Cricket /></Frame>
-      {post && <EffectComposer multisampling={0} key={level} ref={composer}>
+      {post && <EffectComposer stencilBuffer multisampling={0} key={level} ref={composer}>
         {plain ? <ToneMapping mode={ToneMappingMode.NEUTRAL} /> : <></>}{level === 'high' ? <N8AO halfRes aoRadius={1.1} intensity={2.1} distanceFalloff={.9} color="#3a2430" /> : <></>}
         {plain ? <></> : <><Bloom intensity={.5} luminanceThreshold={1.05} luminanceSmoothing={.25} mipmapBlur /><ToneMapping mode={ToneMappingMode.NEUTRAL} /><HueSaturation saturation={-.05} /><Vignette offset={.28} darkness={.42} /></>}<SMAA />
       </EffectComposer>}

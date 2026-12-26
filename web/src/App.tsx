@@ -15,6 +15,7 @@ import { Icon } from './panels/ui'
 import { Needs3d } from './panels/No3d'
 import { Scene } from './scene/Scene'
 import { setSound } from './sound'
+import { openLight } from './view'
 
 /** Only at unscriptia.com/?speed */
 const Speed = /[?&]speed\b/.test(location.search) ? lazy(() => import('./panels/Speed').then(o => ({ default: o.Speed }))) : null
@@ -30,7 +31,7 @@ function News() {
 export function App() { return <Needs3d><City /></Needs3d> }
 function City() {
   const [late, setLate] = useState(false); useEffect(() => { const i = setTimeout(() => setLate(true), 12000); return () => clearTimeout(i) }, []) // never hide a city that has trouble with one street
-  const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording } = useStore(); useStore(s => s.people); const find = useFind(s => s.open)
+  const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording, slow } = useStore(); useStore(s => s.people); const find = useFind(s => s.open)
   useEffect(() => { begin() }, [])
   // Nobody has touched anything for a while: the Director takes over, like a window on the city.
   useEffect(() => {
@@ -57,6 +58,7 @@ function City() {
         {!me && <button className="soft show" onClick={start}>Show me around</button>}
       </div></>}
       {paused && <p className="banner">The city is paused by an admin.</p>}
+      {slow && !paused && <p className="banner ask" role="status">This device draws the 3D city slowly. <button className="main" onClick={openLight}>Open the light version</button> <button className="soft" onClick={() => set({ slow: false })}>Stay here</button></p>}
       {status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
     </div>
     <div className={'loading' + (ready || late || status === 'lost' || status === 'full' ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>

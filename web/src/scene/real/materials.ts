@@ -10,6 +10,8 @@ export const uWet = { value: 0 }
 /** What the drawn world lacks to the real map, without whole 4 km, so that numbers stay small. With it a pattern lies still when the zero point moves, and runs on from tile to tile. */
 const HERE = new THREE.Vector2(), uBase = { get value() { return HERE.set(origin.x - Math.round(origin.x / 4000) * 4000, origin.z - Math.round(origin.z / 4000) * 4000) } }
 /** How far along the coast the drawn world lies: south of Mahalaxmi the houses are older, many of them of stone. A tile has one answer. */
+/** Metres from the eye to where a house becomes a plain box. */
+export const uPlain = { value: 200 }
 const uSpot = { get value() { return origin.x } }
 const NOISE = NAMED + `
   float hash(vec2 p) { vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -38,13 +40,13 @@ let kinds = 0
 function paint(m: THREE.MeshStandardMaterial, k: Kind) {
   const V = k.uv === 4 ? 'vec4' : 'vec2', maps = [...k.walls ? ['tWall', 'tWallN'] : [], ...k.grounds ? ['tGround', 'tGroundN'] : []], id = 'real' + kinds++
   m.onBeforeCompile = (s, r) => {
-    s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet; s.uniforms.uBase = uBase; if (k.signs) s.uniforms.uSigns = { value: signMap() }; if (k.walls) { s.uniforms.tWall = layers(r, 'wall'); s.uniforms.tWallN = layers(r, 'wall', true); s.uniforms.uSpot = uSpot } if (k.grounds) { s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true) }
-    s.vertexShader = `uniform vec2 uBase;${k.walls ? ' uniform float uSpot; varying float vOld;' : ''} attribute ${V} aU; attribute vec4 aK; varying ${V} vU; varying vec4 vKi; varying vec3 vP;\n` + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vKi = aK; vP = position + vec3(modelMatrix[3].x + uBase.x, 0., modelMatrix[3].z + uBase.y);' + (k.walls ? ' vOld = smoothstep(-13600., -9000., modelMatrix[3].x + uSpot);' : ''))
-    s.fragmentShader = `uniform float uNight, uTime, uWet;${k.walls ? ' varying float vOld;' : ''} varying ${V} vU; varying vec4 vKi; varying vec3 vP; vec4 vK; float gLit = 0., gRough = 0.; vec3 gGlow = vec3(0.), gBend = vec3(0.);${k.signs ? ' uniform sampler2D uSigns;' : ''}${maps.map(n => ` uniform sampler2DArray ${n};`).join('')}\n` + NOISE + (k.grounds ? STONES : '') + s.fragmentShader
+    s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet; s.uniforms.uBase = uBase; if (k.signs) s.uniforms.uSigns = { value: signMap() }; if (k.walls) { s.uniforms.tWall = layers(r, 'wall'); s.uniforms.tWallN = layers(r, 'wall', true); s.uniforms.uSpot = uSpot; s.uniforms.uPlain = uPlain } if (k.grounds) { s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true) }
+    s.vertexShader = `uniform vec2 uBase;${k.walls ? ' uniform float uSpot, uPlain; varying float vOld; flat varying float vFar; attribute vec4 aC;' : ''} attribute ${V} aU; attribute vec4 aK; varying ${V} vU; varying vec4 vKi; varying vec3 vP;\n` + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vKi = aK; vP = position + vec3(modelMatrix[3].x + uBase.x, 0., modelMatrix[3].z + uBase.y);' + (k.walls ? ' vOld = smoothstep(-13600., -9000., modelMatrix[3].x + uSpot); vec4 mid = modelMatrix * vec4(aC.x * 2., aK.z, aC.y * 2., 1.); vFar = step(uPlain, length(vec2(length(mid.xz - cameraPosition.xz) - aC.z * 2., max(cameraPosition.y - mid.y, 0.))));' : ''))
+    s.fragmentShader = `uniform float uNight, uTime, uWet;${k.walls ? ' varying float vOld; flat varying float vFar;' : ''} varying ${V} vU; varying vec4 vKi; varying vec3 vP; vec4 vK; float gLit = 0., gRough = 0.; vec3 gGlow = vec3(0.), gBend = vec3(0.);${k.signs ? ' uniform sampler2D uSigns;' : ''}${maps.map(n => ` uniform sampler2DArray ${n};`).join('')}\n` + NOISE + (k.grounds ? STONES : '') + s.fragmentShader
       .replace('#include <color_fragment>', 'vK = floor(vKi + .5);\n' + k.color) // the numbers of a house are whole: a trace of blending between corners would be blown up to noise by hash()
       .replace('#include <alphatest_fragment>', EYE + '#include <alphatest_fragment>')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor - gRough, .08, 1.);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clamp(gGlow, vec3(0.), vec3(30.));')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (k.normal ?? ''))
   }
   m.customProgramCacheKey = () => id
@@ -52,7 +54,19 @@ function paint(m: THREE.MeshStandardMaterial, k: Kind) {
 }
 const HOUSE = `
   int kind = int(mod(vK.x + .5, 32.)); bool roof = vK.x > 31.5; float s1 = fract(vK.y * .6180339), s2 = fract(vK.y * .7548776), s3 = fract(vK.y * .5698402), s4 = fract(vK.y * .4142135 + .2), s5 = fract(vK.y * .7320508 + .4), H = vK.z; vec3 c;
-  if (roof) {
+  if (vFar > .5) { // far away: a box in its colour, with dark windows by day and lamps after dark
+    if (roof) c = kind == 6 ? vec3(.84, .72, .55) : kind == 0 || kind == 4 ? (s1 < .5 ? vec3(.47, .4, .36) : vec3(.55, .54, .52)) : (s3 < .7 ? vec3(.5, .46, .41) : vec3(.58, .56, .52)) * (.94 + .12 * s2);
+    else {
+      vec3 P[8]; P[0] = vec3(.93, .85, .67); P[1] = vec3(.92, .75, .6); P[2] = vec3(.73, .84, .72); P[3] = vec3(.93, .9, .84); P[4] = vec3(.9, .69, .66); P[5] = vec3(.66, .79, .88); P[6] = vec3(.93, .78, .48); P[7] = vec3(.87, .86, .83);
+      vec2 U = max(vU, 0.); float fh = kind == 3 ? 3.7 : kind == 0 ? 2.9 : kind == 4 ? 4.2 : 3.1; vec2 q = fract(vec2(U.x, U.y / fh)), id = vec2(floor(U.x) + vK.w * 3.1, floor(U.y / fh) + vK.y), w = vec2(fwidth(U.x), fwidth(U.y) / fh) + .0001; float r = hash(id); bool glassy = kind == 3 && (s4 < .4 + .22 * (1. - vOld) || H > 26.);
+      c = P[int(s1 * 7.99)]; c = mix(vec3(light(c)), c, .65 + .4 * s3) * (.76 + .14 * s2); if (kind == 0 && s4 < .52) c = s4 < .24 ? vec3(.54, .39, .32) : s4 < .38 ? vec3(.53, .51, .47) : vec3(.5, .48, .46); vec3 rock = s5 < .34 ? vec3(.5, .49, .47) : s5 < .72 ? vec3(.74, .64, .48) : vec3(.7, .6, .5); if (kind == 0 && s4 >= .7) c = s3 < .3 ? vec3(.38, .58, .66) : s3 < .5 ? vec3(.52, .68, .5) : s3 < .7 ? vec3(.8, .56, .56) : c;
+      if (kind == 1 || kind == 5) { float st = vOld * (kind == 5 ? .75 : .42), v = (s4 - st) / (1. - st); if (s4 < st) c = rock * .9; else if (v >= .7 && v < .76) c = mix(vec3(.6, .53, .47), c, .5); else if (kind == 1 && v >= .76 && v < .88) c = s3 < .4 ? vec3(.7, .63, .54) : s3 < .7 ? vec3(.52, .45, .39) : vec3(.57, .61, .6); }
+      if (kind == 2 && s4 > .82 && s4 <= .9) c = vec3(.62, .6, .56); if (kind == 3) c = s4 > 1. - .55 * vOld ? rock * .9 : s4 > .86 ? vec3(.6, .58, .54) : s5 < .5 ? vec3(.68, .62, .54) : vec3(.55, .52, .49); if (kind == 4 && s4 >= .7) c = s4 < .88 ? vec3(.54, .38, .31) : vec3(.54, .52, .48); if (kind == 6) c = vec3(.86, .76, .62); if (glassy) c = mix(vec3(.72, .73, .72), vec3(.45, .48, .5), s1);
+      vec2 lo = glassy ? vec2(.03, .13) : kind == 0 ? vec2(.32, .42) : kind == 4 ? vec2(.12, .66) : kind == 3 ? vec2(.08, .3) : vec2(.22, .28), hi = glassy ? vec2(.97, .97) : kind == 0 ? vec2(.68, .75) : kind == 4 ? vec2(.88, .84) : kind == 3 ? vec2(.92, .78) : vec2(.8, .75);
+      float win = U.x > 0. && U.y < H - .8 ? box(q, lo, hi, w) * (kind == 0 ? step(.38, r) : 1.) : 0.; vec3 pane = glassy ? (s2 < .4 ? vec3(.19, .31, .37) : s2 < .7 ? vec3(.22, .29, .27) : vec3(.17, .22, .33)) : mix(vec3(.22, .23, .23), c * .5, .35); c *= 1. - .16 * smoothstep(.9, .95, q.y) - .12 * smoothstep(H - 7., H, U.y) * s2; c = mix(c, pane, win); c *= .8 + .2 * smoothstep(0., 1.6, U.y);
+      gGlow += win * step(.46, hash(id + 9.)) * (hash(id + 1.) < .3 ? vec3(.72, .86, 1.) : vec3(1., .74, .42)) * uNight * (.25 + .3 * r) + c * c * fogColor * .1; gRough = win * .4;
+    }
+  } else if (roof) {
     float n = soft(vU * .35) * .6 + soft(vU * 1.7) * .4, a = kind == 0 ? s2 * 3.14 : s2 * 6.; vec2 sh = vec2(dot(vU, vec2(cos(a), sin(a))), dot(vU, vec2(-sin(a), cos(a)))), hx = dFdx(sh), hy = dFdy(sh); // the direction of the sheets
     int top = 0; if (kind == 0) top = s1 < .24 ? 1 : s1 < .5 ? 2 : s1 < .74 ? 3 : s1 < .86 ? 4 : 0; else if (kind == 4) top = s1 < .7 ? 2 : s1 < .86 ? 3 : 4; else if (kind == 1 || kind == 5) top = s4 < .13 + .1 * vOld ? 2 : s4 > .9 - .14 * vOld && H < 16. ? 4 : 0; // concrete, blue plastic, sheets, rusty sheets, clay tiles
     if (kind == 6) c = vK.w > .5 ? mix(vec3(.93, .55, .2), vec3(.93, .87, .74), step(.45, s1)) : vec3(.8, .74, .63) * (.8 + .3 * n);
@@ -218,7 +232,9 @@ const LIE = (map: string, at: string, k: string) => `
 #ifdef USE_ENVMAP
  { vec2 b = texture(${map}, ${at}).xy * 2. - 1.; normal = normalize(normal + (viewMatrix * vec4(b.x, 0., b.y, 0.)).xyz * ${k}); }
 #endif` // the bumps of a photo that lies on the ground
-const layer = (n: number, m: THREE.MeshStandardMaterial) => { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -n; m.polygonOffsetUnits = -n * 4; return m }
+/** The ground lies in layers: earth, fields, footpaths, roads, tracks. They are painted from the top down, and where one has painted, those below leave the spot alone: so the costly paint is worked out once for every dot, not five times. */
+const once = <T extends THREE.Material>(m: T) => { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.NotEqualStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; return m }
+const layer = (n: number, m: THREE.MeshStandardMaterial) => { once(m); m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -n; m.polygonOffsetUnits = -n * 4; return m }
 const ROADS = { grounds: true, normal: LIE('tGroundN', 'vec3(vP.xz / 1.7, G_GRAIN)', '(1. - uWet * .7)') }
 export const roadMat = layer(4, paint(new THREE.MeshStandardMaterial({ roughness: .95 }), { uv: 4, color: ROAD, ...ROADS }))
 /** The same road on a bridge. It hides what is below it. */
@@ -254,7 +270,9 @@ export const waterMat = layer(2.5, paint(new THREE.MeshStandardMaterial({ roughn
   normal: 'float wa = sin(vP.x * .9 + uTime * .9 + sin(vP.z * .7 + uTime * .5)), wb = sin(vP.z * 1.3 - uTime * 1.2 + sin(vP.x * .6)), wc = sin(vP.x * 2.7 + vP.z * 2.1 + uTime * 1.7); normal = normalize(normal + (viewMatrix * vec4(wa * .05 + wc * .03, 0., wb * .06 - wc * .03, 0.)).xyz / (1. + length(vViewPosition) * .02));' }))
 /** Concrete: flyovers, pillars and parapets. The tone comes with the shape. */
 export const stoneMat = paint(new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide }), { uv: 2, walls: true, color: 'vec2 at = vec2(vP.x + vP.z * .6, vP.y + vP.z * .8); vec3 c = vK.rgb / 255. * (.86 + .2 * soft(at * .5)) * light(twice(tWall, at / 3.3, W_CONCRETE)); c *= 1. - .3 * soft(vec2(vP.x + vP.z, vP.y * .3) * 1.7) * .6; diffuseColor.rgb = c * c * 1.1;' })
-export const baseMat = new THREE.MeshStandardMaterial({ color: '#a8977c', roughness: 1 })
+export const baseMat = once(new THREE.MeshStandardMaterial({ color: '#a8977c', roughness: 1, depthWrite: false }))
+/** How far away the earth is, drawn before its paint, which comes last. */
+export const earthVeil = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })
 baseMat.onBeforeCompile = (s, r) => {
   s.uniforms.uWet = uWet; s.uniforms.uBase = uBase; s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true)
   s.vertexShader = 'uniform vec2 uBase; varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vG = position.xz + modelMatrix[3].xz + uBase;')

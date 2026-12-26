@@ -1,3 +1,4 @@
+import { arrive } from './arrive'
 import * as THREE from 'three'
 import type { Layout } from '../../net'
 import type { SignAt } from './shapes'
@@ -85,7 +86,7 @@ export class Landmarks {
     if (woods.length) { const geo = farTree('#8fa663'), o = new THREE.InstancedMesh(geo, foliage(), woods.length), m = new THREE.Matrix4(), e = new THREE.Euler(), r = new THREE.Quaternion(), c = new THREE.Vector3(), s = new THREE.Vector3(); woods.forEach(([x, y, z, h], i) => o.setMatrixAt(i, m.compose(c.set(x, y - .35 * h, z), r.setFromEuler(e.set(0, x * 7 + z, 0)), s.set(h, h * .85, h)))); o.receiveShadow = true; o.computeBoundingSphere(); g.add(o); dead.push(() => { geo.dispose(); o.dispose() }) }
     for (const [part, mat] of [['solid', solidMat], ['glow', glowMat], ['leaf', leafMat]] as const) { const geo = k.merged(part); if (geo) { k[part].forEach(o => o.dispose()); const o = new THREE.Mesh(geo, mat); o.castShadow = part !== 'glow'; o.receiveShadow = true; g.add(o); dead.push(() => geo.dispose()) } }
     for (const s of signs) { const map = signTexture(s.text, s.bg, s.ink, 512, Math.max(32, Math.round(512 * s.h / s.w))), mt = new THREE.MeshStandardMaterial({ map, roughness: .85, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .28 }), geo = new THREE.PlaneGeometry(s.w, s.h), o = new THREE.Mesh(geo, mt); o.position.set(...s.p); o.rotation.y = s.face; g.add(o); dead.push(() => { map.dispose(); mt.dispose(); geo.dispose() }) }
-    g.position.set(q.x, 0, q.z); g.rotation.y = q.turn; g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.group.add(g); g.updateMatrixWorld(true); this.up.set(q.id, { g, dead })
+    g.position.set(q.x, 0, q.z); g.rotation.y = q.turn; g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.group.add(g); g.updateMatrixWorld(true); arrive(g); this.up.set(q.id, { g, dead })
   }
   dispose() { for (const u of this.up.values()) u.dead.forEach(f => f()); this.up.clear(); this.group.clear() }
 }

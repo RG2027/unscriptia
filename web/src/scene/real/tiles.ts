@@ -47,21 +47,23 @@ const YARD = 420
 
 export const tiles = new Map<string, Tile>(), nodes = new Map<string, Node>()
 /** Goes up whenever tiles come or go, so that whoever uses them knows when to look again. */
-export const state = { version: 0, waiting: 0 }
+export const state = { version: 0, waiting: 0, /** This frame has had its share of new tiles. */ busy: false }
 const root = new THREE.Group(); root.matrixAutoUpdate = false; export const tileRoot = root
 let worker: Worker | null = null, have: Set<string> | null = null
 const asked = new Map<string, number>(), ready: { key: string; tile: Built }[] = [], failed = new Map<string, number>()
 let queue: (() => void)[] = []
 
 function geometry(s: Shape, uv: number, box?: [number, number]) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.n, 4, true)); g.setAttribute('aU', new THREE.BufferAttribute(s.u, uv)); g.setAttribute('aK', new THREE.BufferAttribute(s.k, 4)); g.setIndex(new THREE.BufferAttribute(s.i, 1))
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.n, 4, true)); g.setAttribute('aU', new THREE.BufferAttribute(s.u, uv)); g.setAttribute('aK', new THREE.BufferAttribute(s.k, 4)); if (s.c.length) g.setAttribute('aC', new THREE.BufferAttribute(s.c, 4)); g.setIndex(new THREE.BufferAttribute(s.i, 1))
   void box; g.computeBoundingSphere(); return g
 }
 /** The walls are drawn twice: first only how far away they are, which costs next to nothing, then their paint. So the costly paint of walls, roads and fields is worked out only where it is seen. */
+/** Bytes that go to the graphics chip in this frame. */
+let sent = 0
 const veil = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })
 function mesh(t: Tile, s: Shape, uv: number, m: THREE.Material, order: number, cast = false) {
   if (!s.i.length) return
-  const g = geometry(s, uv), o = new THREE.Mesh(g, m); if (m === houseMat) { const v = new THREE.Mesh(g, veil); v.renderOrder = -20; v.matrixAutoUpdate = false; v.matrixWorldNeedsUpdate = true; t.group.add(v) } o.renderOrder = order; o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; o.matrixWorldNeedsUpdate = true; t.group.add(o)
+  const g = geometry(s, uv), o = new THREE.Mesh(g, m); sent += s.p.byteLength * 2; if (m === houseMat) { const v = new THREE.Mesh(g, veil); v.renderOrder = -20; v.matrixAutoUpdate = false; v.matrixWorldNeedsUpdate = true; t.group.add(v) } o.renderOrder = order; o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; o.matrixWorldNeedsUpdate = true; t.group.add(o)
 }
 /** The places of worship in one tile, seen from its middle. */
 const holy = (tx: number, tz: number) => HOLY.filter(q => Math.abs(q[1] - tx) < 262 && Math.abs(q[2] - tz) < 262).map(q => [q[0], q[1] - tx, q[2] - tz])
@@ -80,7 +82,7 @@ function add(key: string, b: Built) {
   for (const q of b.boards) t.boards.push({ x: X + q[0], y: q[1], z: Z + q[2], face: q[3], w: q[4], kind: q[5], name: q[6] })
   for (let i = 0, d = b.solid; i < d.length;) { const n = d[i + 1], h: House = { h: d[i], x0: d[i + 2], z0: d[i + 3], x1: d[i + 4], z1: d[i + 5], r: d.subarray(i + 6, i + 6 + n * 2) }; i += 6 + n * 2; t.houses.push(h); for (let a = Math.floor(h.x0 / CELL); a <= Math.floor(h.x1 / CELL); a++) for (let c = Math.floor(h.z0 / CELL); c <= Math.floor(h.z1 / CELL); c++) { const k = a * 1000 + c, l = t.grid.get(k); if (l) l.push(h); else t.grid.set(k, [h]) } }
   const live = (f: () => void) => queue.push(() => { if (tiles.get(key) === t) f() })
-  live(() => { mesh(t, b.land, 2, landMat, -9); mesh(t, b.water, 2, waterMat, -8); mesh(t, b.walk, 4, pathMat, -7); mesh(t, b.tar, 4, roadMat, -6) }); live(() => { mesh(t, b.deck, 4, deckMat, 0, true); mesh(t, b.extra, 2, stoneMat, 0, true) }); for (const w of b.walls) live(() => mesh(t, w, 2, houseMat, 0, true))
+  live(() => { mesh(t, b.tar, 4, roadMat, -13); mesh(t, b.walk, 4, pathMat, -12); mesh(t, b.water, 2, waterMat, -11); mesh(t, b.land, 2, landMat, -10) }); live(() => { mesh(t, b.deck, 4, deckMat, 0, true); mesh(t, b.extra, 2, stoneMat, 0, true) }); for (const w of b.walls) live(() => mesh(t, w, 2, houseMat, 0, true))
   live(() => { mesh(t, b.raw, 2, siteMat, 0, true); if (b.yards.i.length) { mesh(t, b.yards, 2, siteMat, 0, true); t.yard = t.group.children[t.group.children.length - 1] as THREE.Mesh; t.yard.visible = false } }); live(() => { state.version++ }); state.version++
 }
 function drop(t: Tile) {
@@ -98,7 +100,8 @@ export function stream(l: Layout, x: number, z: number, reach: number) {
   want.sort((p, q) => p[0] - q[0]); for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
   state.waiting = want.length + asked.size + ready.length + (queue.length ? 1 : 0)
   // Never more than a few milliseconds of work in one frame.
-  const t0 = performance.now(); while (performance.now() - t0 < 4 && (queue.length || ready.length)) { if (queue.length) queue.shift()!(); else { const r = ready.shift()!; if (!tiles.has(r.key) && far(r.key) < reach + 260) add(r.key, r.tile) } }
+  const t0 = performance.now(); sent = 0; while (performance.now() - t0 < 3 && sent < 1e6 && (queue.length || ready.length)) { if (queue.length) queue.shift()!(); else { const r = ready.shift()!; if (!tiles.has(r.key) && far(r.key) < reach + 260) add(r.key, r.tile) } }
+  state.busy = performance.now() - t0 > 2 || sent > 3e5
 }
 export function clear() { for (const t of [...tiles.values()]) drop(t); queue = []; ready.length = 0 }
 /** How many of the nearest tiles stand already: the place is shown when these do. */

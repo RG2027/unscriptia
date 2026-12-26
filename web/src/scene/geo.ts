@@ -127,12 +127,16 @@ export class Parts {
   merged(kind: 'solid' | 'glow' | 'leaf') { return this[kind].length ? mergeGeometries(this[kind]) : null }
   /** The same, cut into cells along the coast, so that what is out of view or out of the sun's reach costs nothing. */
   private done: Partial<Record<'solid' | 'glow' | 'leaf', THREE.BufferGeometry[]>> = {}
-  cells(kind: 'solid' | 'glow' | 'leaf', size = 40) {
-    const was = this.done[kind]; if (was) return was
-    const by = new Map<number, THREE.BufferGeometry[]>()
-    for (const g of this[kind]) { g.computeBoundingBox(); const b = g.boundingBox!, wide = b.max.x - b.min.x > size * 1.5, n = wide ? 1e6 : Math.floor((b.min.x + b.max.x) / 2 / size); by.set(n, [...(by.get(n) ?? []), g]) }
-    this[kind] = [] // the small parts are not needed any more: this frees most of the memory of an area
-    return this.done[kind] = [...by.values()].map(l => mergeGeometries(l)!)
+  cells(kind: 'solid' | 'glow' | 'leaf', size = 40) { return this.done[kind] ??= [...this.cellsOf(kind, size)].filter(g => !!g) }
+  /** The cells one after the other, with a stop (null) after every few hundred parts: the caller may go on in the next frame. */
+  *cellsOf(kind: 'solid' | 'glow' | 'leaf', size = 40): Generator<THREE.BufferGeometry | null> {
+    const by = new Map<number, THREE.BufferGeometry[]>(), all = this[kind]; this[kind] = [] // the small parts are not needed any more: this frees most of the memory of an area
+    for (let i = 0; i < all.length; i++) { const g = all[i]; g.computeBoundingBox(); const b = g.boundingBox!, n = b.max.x - b.min.x > size * 1.5 ? 1e6 : Math.floor((b.min.x + b.max.x) / 2 / size), l = by.get(n); if (l) l.push(g); else by.set(n, [g]); if (i % 500 === 499) yield null }
+    for (const l of by.values()) {
+      const n = l.reduce((s, g) => s + g.attributes.position.count, 0) * 3, out = new THREE.BufferGeometry(), to = (['position', 'normal', 'color'] as const).map(k => { const a = new Float32Array(n); out.setAttribute(k, new THREE.BufferAttribute(a, 3)); return [k, a] as const })
+      for (let i = 0, at = 0; i < l.length; i++) { for (const [k, a] of to) a.set(l[i].attributes[k].array as Float32Array, at); at += l[i].attributes.position.count * 3; if (i % 500 === 499) yield null }
+      yield out
+    }
   }
 }
 

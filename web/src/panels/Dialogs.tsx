@@ -5,6 +5,7 @@ import { api, connect, get, loadMe, select, set, toast, useStore, world } from '
 import { Figure } from '../scene/character'
 import { setSound } from '../sound'
 import { Go, Icon, Sheet, usd } from './ui'
+import { openLight } from '../view'
 
 export function SignIn() {
   const [name, setName] = useState(''), [password, setPassword] = useState(''), [fresh, setFresh] = useState(true), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
@@ -88,6 +89,7 @@ export function Settings() {
   const { quality, level, sound, me } = useStore()
   return <Sheet title="Settings">
     <h3>Picture quality</h3><div className="modes four">{(['auto', 'low', 'medium', 'high'] as const).map(q => <button key={q} aria-pressed={quality === q} onClick={() => { localStorage.setItem('quality', q); set({ quality: q, level: q === 'auto' ? level : q }) }}><b>{q[0].toUpperCase() + q.slice(1)}</b>{q === 'auto' && <small>now {level}</small>}</button>)}</div>
+    <div className="row"><button className="soft" onClick={openLight}><Icon n="pin" s={17} /> Light version without 3D</button></div>
     <h3>Sound</h3><label className="pick"><input type="checkbox" checked={sound} onChange={e => { setSound(e.target.checked); set({ sound: e.target.checked }) }} /><span>Engines, horns, trains, station announcements, people, animals and weather, heard from where they are</span></label>
     <h3>The city</h3><div className="row"><button className="soft" onClick={() => set({ dialog: 'rules' })}><Icon n="rules" s={17} /> City rules</button><button className="soft" onClick={() => set({ dialog: 'about' })}><Icon n="eye" s={17} /> About the map</button></div>
     <h3>Moving around</h3><p className="keys"><b>Drag</b> to move, <b>right-drag</b> or <b>Shift + drag</b> to turn, <b>scroll</b> to zoom. <b>W A S D</b> to fly, <b>Q E</b> for down and up. On a phone: one finger moves, two fingers turn and zoom.</p>
