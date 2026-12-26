@@ -18,6 +18,16 @@ export function place(g: THREE.BufferGeometry, { p = [0, 0, 0], r = [0, 0, 0], s
   return g.applyMatrix4(m4.compose(new THREE.Vector3(...p), q.setFromEuler(e.set(...r)), new THREE.Vector3(...k)))
 }
 
+/** All figures were first drawn with large heads. This gives any point of them the measures of a grown-up: a small head, long legs, narrow shoulders. */
+export const NECK = 1.24, TALL = 1.16, SLIM = .84
+const HX = .4, HY = .5, HZ = .455
+export function adult(p: V3, head: boolean): V3 { return head ? [p[0] * HX, NECK * TALL + .012 + (p[1] - NECK) * HY, p[2] * HZ] : [p[0] * SLIM, p[1] * TALL, p[2] * SLIM] }
+/** `trunk`: the part belongs to the upper body, which is wider at the shoulders than a turned shape can be. */
+export function grownUp(g: THREE.BufferGeometry, head: boolean, trunk = false) {
+  const p = g.attributes.position, n = g.attributes.normal, s = head ? [HX, HY, HZ] : [SLIM, TALL, SLIM]
+  if (trunk) for (let i = 0; i < p.count; i++) { const y = p.getY(i), up = Math.min(1, Math.max(0, (y - .95) / .17)), off = Math.min(1, Math.max(0, (y - 1.17) / .065)); p.setX(i, p.getX(i) * (1 + .2 * up * up * (3 - 2 * up) * (1 - off))) }
+  for (let i = 0; i < p.count; i++) { p.setXYZ(i, ...adult([p.getX(i), p.getY(i), p.getZ(i)], head)); const x = n.getX(i) / s[0], y = n.getY(i) / s[1], z = n.getZ(i) / s[2], l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l) }
+}
 /** Collects many small painted parts and turns them into one mesh, so a whole street is one draw call. */
 export class Parts {
   solid: THREE.BufferGeometry[] = []; glow: THREE.BufferGeometry[] = []; leaf: THREE.BufferGeometry[] = []
@@ -77,6 +87,10 @@ export class Parts {
   }
   /** A plain sharp box: 12 triangles, for the thousands of small parts on big buildings. */
   slab(w: number, h: number, d: number, color: string, p: V3, r?: V3, to?: 'solid' | 'glow') { this.add(new THREE.BoxGeometry(w, h, d), color, { p, r }, to) }
+  /** A body seen from the side: points of (length, height), as wide as `w`, with soft edges. */
+  hull(pts: [number, number][], w: number, color: string, soft = .05, to?: 'solid' | 'glow') {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(q[0], q[1]))), { depth: w - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelSegments: 2, bevelOffset: -soft, steps: 1 }); g.translate(0, 0, -(w / 2 - soft)); g.rotateY(-Math.PI / 2); this.add(g, color, {}, to)
+  }
   cyl(top: number, bottom: number, h: number, color: string, p: V3, r?: V3, seg = 12) { this.add(new THREE.CylinderGeometry(top, bottom, h, seg), color, { p, r }) }
   /** As glow, a ball is a bulb or lantern: it keeps its colour by day, while flat panes turn into glass. */
   ball(rad: number, color: string, p: V3, s?: V3, to?: 'solid' | 'glow' | 'leaf', seg = 10) {
@@ -135,6 +149,10 @@ solidMat.onBeforeCompile = s => {
     .replace('#include <emissivemap_fragment>', `if (flood > .5) { vec3 up = (vec4(normal, 0.) * viewMatrix).xyz;
       totalEmissiveRadiance += paint * vec3(1., .8, .52) * uNight * mix(.62, .26, smoothstep(1., 46., vHigh)) * (.45 + .55 * clamp(dot(up, vec3(.5, -.4, .77)), 0., 1.)) * (1. - .6 * max(up.y, 0.)); }`)
 }
+/** Vehicles: lacquer and glass that mirror the sky, but dull rubber. */
+export const lacquerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: 0 })
+lacquerMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  float dim = dot(diffuseColor.rgb, vec3(.33)); roughnessFactor = dim < .021 ? .85 : distance(diffuseColor.rgb, vec3(.047, .085, .11)) < .05 ? .07 : roughness;`) }
 /** 0 by day, 1 at night: panes are cool glass by day and lamplight after dark. */
 export const uNight = { value: 0 }
 // By day a pane is dark glass that mirrors the sky, more so at a flat angle. After dark it is lamplight, never quite even, like a real room.
@@ -150,8 +168,12 @@ glowMat.onBeforeCompile = s => {
       diffuseColor.rgb *= mix(mix(glass, tint, bulb), tint, uNight);`)
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= tint * (1. - (1. - bulb) * .3 * soft(vPane));')
 }
+/** Folds in the cloth, below the neck and only close by: they bend the light, not the shape. */
+const FOLDS = `{ vec3 r = vRest; float cloth = (1. - smoothstep(1.36, 1.42, r.y)) * smoothstep(.1, .16, r.y) * (1. - smoothstep(5., 14., vViewPosition.z));
+  if (cloth > 0.) { float a = atan(r.x, r.z), waist = exp(-pow((r.y - .92) * 5., 2.)), fold = .0035 * sin(a * 9. + sin(r.y * 8.) * 1.5) * (1. - .6 * smoothstep(.9, 1.2, r.y)) + .003 * waist * sin(r.y * 62. + a * 3.) + .0022 * sin(r.y * 31. + r.x * 40. + sin(a * 5.) * 2.);
+    vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec3 R1 = cross(py, normal), R2 = cross(normal, px); float det = dot(px, R1); vec3 g = sign(det) * (dFdx(fold) * R1 + dFdy(fold) * R2); normal = normalize(abs(det) * normal - cloth * g + 1e-9 * normal); } }`
 /** People keep a soft warm light of their own after dark, as if the photographer brought a lamp. It costs no real light. */
-const lit = (k: number) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 }), uFill = { value: k }; m.onBeforeCompile = s => { s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.fragmentShader = 'uniform float uNight, uFill;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vec3(1., .85, .7) * uNight * uFill * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition))));') }; return m }
+const lit = (k: number) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 }), uFill = { value: k }; m.onBeforeCompile = s => { s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;'); s.fragmentShader = 'uniform float uNight, uFill; varying vec3 vRest;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', FOLDS).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vec3(1., .85, .7) * uNight * uFill * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition))));') }; return m }
 export const personMat = lit(.16), chosenMat = lit(.36)
 export const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
 leafMat.onBeforeCompile = s => {
@@ -220,3 +242,9 @@ export function groundTexture(kind: Ground) {
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
+let spotMap: THREE.CanvasTexture | null = null
+/** A pool of warm light. One copy for the whole page. */
+export const spot = () => spotMap ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,196,110,.95)'); r.addColorStop(.4, 'rgba(255,176,90,.38)'); r.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c) })()
+let coneMap: THREE.CanvasTexture | null = null
+/** The beam of a headlight. One copy for the whole page. */
+export const cone = () => coneMap ??= (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 128, 4, 32, 100, 74); r.addColorStop(0, 'rgba(255,226,170,.9)'); r.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 128); return new THREE.CanvasTexture(c) })()

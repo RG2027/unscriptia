@@ -1,7 +1,7 @@
 """Start Unscriptia with one command:  python run.py
 
 Other commands:  python run.py make-admin NAME   |   python run.py backup
-Settings are environment variables; see README.md.
+Settings are environment variables, or lines in a file called .env beside this one; see README.md.
 """
 import os
 import shutil
@@ -29,7 +29,17 @@ def prepare():
             subprocess.check_call([npm, *cmd], cwd=ROOT / "web")
 
 
+def read_env():
+    """Settings from .env. What is already set in the real environment wins."""
+    f = ROOT / ".env"
+    for line in f.read_text(encoding="utf8").splitlines() if f.is_file() else ():
+        name, sep, value = line.strip().partition("=")
+        if sep and name.strip().startswith("UNSCRIPTIA_"):
+            os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
+
+
 def main():
+    read_env()
     in_docker = os.environ.get("UNSCRIPTIA_DOCKER") == "1"
     if not in_docker:
         prepare()

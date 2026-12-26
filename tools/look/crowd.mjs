@@ -1,0 +1,7 @@
+import { createRequire } from 'node:module'
+const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright-core')
+const b = await chromium.launch({ channel: 'msedge', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: 900, height: 600 } })).newPage()
+await p.goto(process.env.URL ?? 'http://localhost:8015/'); await p.waitForFunction(() => window.town?.get().status === 'live'); await p.addStyleTag({ content: '#root > *:not(:has(canvas)) { opacity: 0 }' })
+await p.evaluate(() => { const T = window.town; setInterval(() => { T.time(10.5); T.set({ weather: 'clear' }) }, 250); const s = T.get().layout.areas.find(q => q.id === 'andheri'), o = s.platform.z; T.set({ follow: false, sel: null }); T.look(s.x + 40, 14, o + 95, s.x + 20, 1, o + 60) }); await p.waitForTimeout(6000)
+await p.evaluate(() => { const T = window.town, c = T.camera.position, s0 = T.get().layout.areas.find(q => q.id === 'andheri'), m = [...T.heard.movers.values()].filter(q => q.kind === 'bus').sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]; T.look(m.x + 7, 1.9, m.z + 7, m.x, 1.3, m.z) }); await p.waitForTimeout(1200); await p.screenshot({ path: '.cache/look2/c-1.png' })
+await p.evaluate(() => { const T = window.town, s = T.get().layout.areas.find(q => q.id === 'andheri'); T.look(s.x - 4, 2.7, s.platform.z + 3, s.x - 20, 1.9, s.platform.z) }); await p.waitForTimeout(1500); await p.screenshot({ path: '.cache/look2/c-2.png' }); await b.close()

@@ -130,6 +130,23 @@ RESIDENTS = [
     ("Dinkar Koli", "A proud fisherman with a moustache and a story for every scar.", 7),
 ]
 
+# One person in every suburb of the real map, so that nobody arrives in an empty place.
+SUBURBANITES = [
+    ("andheri", "Farida Qureshi", "A quick-tongued tailor in a red kurta who sews film costumes and knows every actor's true size.", 11),
+    ("jogeshwari", "Baban Gaikwad", "A strong porter with a moustache who can carry six bags and one bad mood.", 4),
+    ("rammandir", "Lata Shetty", "A calm nurse with a long braid who works nights and feeds the station cats.", 6),
+    ("goregaon", "Kabir Anand", "A restless programmer with round glasses who works beside the exhibition halls and dreams of a quiet village.", 9),
+    ("malad", "Meher Daruwala", "A witty bookseller in a green saree who lends more books than she sells.", 2),
+    ("kandivali", "Suresh Thakkar", "A cheerful chaiwala in a white shirt who remembers what everybody drinks.", 8),
+    ("borivali2", "Aarti Joshi", "A strict but kind teacher who takes her class to the forest every monsoon.", 3),
+    ("dahisar", "Imtiaz Shaikh", "A talkative rickshaw driver in a khaki shirt with an opinion on every road.", 12),
+    ("miraroad", "Nazneen Khan", "A street cook with gold bangles who wants her kebab rolls to be famous in Colaba.", 5),
+    ("bhayandar", "Pandurang Bhoir", "An old man in a white dhoti who worked on the salt pans and sells bhel now.", 7),
+    ("naigaon", "Agnes D'Mello", "A gardener in a straw hat who grows jasmine on the island and hums hymns.", 1),
+    ("vasai", "Xavier Rodrigues", "A proud carpenter with grey hair who repairs the boats of three villages.", 10),
+    ("nallasopara", "Rekha Yadav", "A brave young student with a satchel who takes the first train every morning.", 13),
+    ("virar", "Ganpat Vartak", "A patient watchman with a whistle who has seen every last train arrive.", 14),
+]
 
 WISH = re.compile(r"\b(?:(?:wants?|hopes?|longs?|plans?|dreams?|wishes|aims?|tries|trying) (?:of |to )(?:one day )?)([^.,;!?]{4,90})", re.I)
 

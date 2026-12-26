@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, get, loadMe, now, select, set, toast, useStore, world } from '../net'
 import { ago, Go, Icon, usd } from './ui'
+import { clock, Cost, Flags, lasting, Log } from './Log'
 import { calling, JOB } from './words'
 
 function useProfile(id: string) {
@@ -29,15 +30,14 @@ function line(h: any) {
   }
 }
 
-/** A moment of the city's time as words: day 3, 18:05. */
-function clock(t: number) { const l = get().layout!, m = Math.floor(l.startHour * 60 + t / l.minute); return `day ${Math.floor(m / 1440) + 1}, ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
-
 export function AgentPanel({ id }: { id: string }) {
-  const [p, load] = useProfile(id), a = useLive(id), me = useStore(s => s.me), follow = useStore(s => s.follow), [tab, setTab] = useState('life')
+  const [p, load] = useProfile(id), a = useLive(id), me = useStore(s => s.me), follow = useStore(s => s.follow), want = useStore(s => s.tab), l = useStore(s => s.layout), [tab, setTab] = useState('life')
   const mine = !!p?.private
-  useEffect(() => { setTab(get().me?.agents.includes(id) ? 'talk' : 'life') }, [id])
+  useEffect(() => { setTab(want || (get().me?.agents.includes(id) ? 'talk' : 'life')) }, [id, want])
   if (!a) return null
-  const tabs = mine ? [['talk', 'Talk'], ['mind', 'Mind'], ['life', 'Life'], ['setup', 'Setup']] : [['life', 'Life'], ['past', 'History']]
+  // What comes next is known the moment somebody is chosen: the steps travel with what the agent does now. The server adds the plans behind them.
+  const next: string[] = p?.next?.length && p.id === id ? [...new Set([...(a.act.next ?? []), ...p.next])].filter(x => !a.act.label.toLowerCase().includes(x.toLowerCase())).slice(0, 3) : (a.act.next ?? []).filter(x => !a.act.label.toLowerCase().includes(x.toLowerCase())), where = l?.areas.reduce((q, w) => Math.abs(w.x - a.act.x) < Math.abs(q.x - a.act.x) ? w : q).name
+  const tabs = mine ? [['talk', 'Talk'], ['log', 'Log'], ['mind', 'Mind'], ['life', 'Life'], ['setup', 'Setup']] : [['life', 'Life'], ['past', 'History']]
   return (
     <aside className="panel" aria-label={a.name}>
       <header>
@@ -46,12 +46,16 @@ export function AgentPanel({ id }: { id: string }) {
         <button className={'icon' + (follow ? ' on' : '')} title="Follow with the camera" aria-label="Follow with the camera" aria-pressed={follow} onClick={() => set({ follow: !follow })}><Icon n="target" /></button>
         <button className="icon" aria-label="Close" onClick={() => select(null)}><Icon n="close" /></button>
       </header>
-      <p className="doing"><em className={a.ai ? 'ai' : ''}>{a.ai === 'practice' ? 'Practice mind' : a.ai ? 'AI mind' : 'Free routines'}</em>{a.act.label}</p>
+      <div className="top"><dl className="nownext"><dt>Now</dt><dd><b>{a.act.label}</b><small>{lasting(a.act.t0)}, {where}</small></dd>
+        {mine && p.private.thought && <><dt>Thinks</dt><dd className="clip" title={p.private.thought}>“{p.private.thought}”</dd></>}
+        <dt>Next</dt><dd>{a.stopped ? 'Nothing: stopped by the people who run the city' : next.length ? next.join(', then ') : 'Decides in a moment'}</dd></dl>
+        <p className="tags"><em className={a.ai ? 'ai' : ''}>{a.ai === 'practice' ? 'Practice mind' : a.ai ? 'AI mind' : 'Free routines'}</em>{mine && <em title="Real dollars of your AI key that this agent has used">{usd(p.private.cost)} used</em>}<Flags c={{ stopped: !!a.stopped, hidden: !!p?.private?.hidden, homeless: !!a.homeless, debt: p?.private?.debt ?? 0 }} /></p></div>
       <nav role="tablist">{tabs.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</nav>
       <div className="body">
         {tab === 'life' && <Life a={a} p={p} mine={mine} />}
         {tab === 'past' && <Past p={p} id={id} />}
         {tab === 'talk' && mine && <Talk p={p} id={id} load={load} />}
+        {tab === 'log' && mine && <Log path={`/agents/${id}/log`} />}
         {tab === 'mind' && mine && <Mind p={p} />}
         {tab === 'setup' && mine && <Setup p={p} id={id} load={load} />}
         {!mine && tab === 'life' && <p className="hint">{a.resident ? 'One of the five residents. They live by free routines, written in code.' : me ? 'Private thoughts are visible only to the owner.' : 'Private thoughts are visible only to the owner. Sign in to add an agent of your own.'}</p>}
@@ -68,6 +72,7 @@ function Life({ a, p, mine }: any) {
       {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
     <button className="soft storylink" onClick={() => { location.hash = '/life/' + a.id }}><Icon n="book" s={18} /> Read {a.name.split(' ')[0]}’s life story</button>
     {!!p?.bonds?.length && <><h3>People</h3><ul className="folk">{p.bonds.map((b: any) => <li key={b.id}><button className="name" onClick={() => select(b.id)}>{b.name}</button><em className={b.kind}>{b.kind === 'close' ? 'closest friend' : b.kind === 'friends' ? 'friend' : 'rival'}</em></li>)}</ul></>}
+    {!!p?.record?.length && <><h3>Police record</h3><ul className="mem">{[...p.record].reverse().slice(0, 6).map((r: any, i: number) => <li key={i}>{r.text ?? r.what}, {clock(r.t, true)}</li>)}</ul></>}
     {mine && <><h3>History</h3><Past p={p} id={a.id} /></>}
   </>
 }
@@ -96,7 +101,7 @@ function Mind({ p }: any) {
     {q.mind.connections.length > 0 && <blockquote>{q.thought || 'No thoughts yet.'}</blockquote>}
     <dl><dt>Wants</dt><dd>{q.goal || 'Nothing in particular'}</dd><dt>Purse</dt><dd>{q.money} coins{Object.entries(q.items).map(([k, v]) => `, ${v} ${k}`)}</dd></dl>
     <div className="needs">{Object.entries(q.needs as Record<string, number>).map(([k, v]) => <label key={k}>{k}<meter min={0} max={100} low={30} high={60} optimum={100} value={v} /></label>)}</div>
-    {(q.promise || q.project || q.plan) && <><h3>Plans</h3><ul className="mem">{q.promise && <li>Meets {q.promise.name} at {q.promise.place}, {clock(q.promise.at)}</li>}{q.project && <li>Saves {q.project.coins} coins for {q.project.name}</li>}{q.plan && <li>{q.plan}</li>}</ul></>}
+    {(q.promise || q.project || q.plan) && <><h3>Plans</h3><ul className="mem">{q.promise && <li>Meets {q.promise.name} at {q.promise.place}, {clock(q.promise.at, true)}</li>}{q.project && <li>Saves {q.project.coins} coins for {q.project.name}</li>}{q.plan && <li>{q.plan}</li>}</ul></>}
     <h3>People</h3>{q.people.length ? <ul className="folk">{q.people.map((o: any) => <li key={o.id}><b>{o.name}</b><span className={o.score > 0 ? 'good' : o.score < 0 ? 'ill' : ''}>{o.score > 0 ? '+' : ''}{o.score}</span>{o.note && <small>{o.note}</small>}</li>)}</ul> : <p className="hint">They have not met anyone yet.</p>}
     {q.diary.length > 0 && <><h3>Diary</h3><ul className="mem">{[...q.diary].reverse().map((d: any) => <li key={d.day}><b>Day {d.day}.</b> {d.text}</li>)}</ul></>}
     <h3>Memories</h3>{q.memories.length ? <ul className="mem">{q.memories.map((m: string, i: number) => <li key={i}>{m}</li>)}</ul> : <p className="hint">Nothing yet.</p>}
@@ -118,7 +123,7 @@ function Setup({ p, id, load }: any) {
     <h3>Limits for each real day</h3>
     <div className="pair"><label>Calls<input type="number" min={0} max={5000} value={calls} onChange={e => setCalls(+e.target.value)} /></label><label>Dollars<input type="number" min={0} max={50} step={.05} value={money} onChange={e => setMoney(+e.target.value)} /></label></div>
     <Go className="soft" run={async () => { await change({ max_calls: Math.round(calls), max_usd: money }); toast('Limits saved.') }}>Save limits</Go>
-    <p className="hint">Today: {q.used.calls} calls, {usd(q.used.usd)}. In total: {q.calls} calls, {usd(q.cost)}.{local ? ' The practice model is free.' : ''}</p>
+    <Cost c={{ cost: q.cost, today: q.used.usd, calls: q.calls, brain: q.mind.connections.length > 0 } as any} spending={q.spending} />{local && <p className="hint">The practice model is free.</p>}
     <Go className="bad" run={async () => { if (!confirm(`Send ${p.name} away? Their private memories are erased and this cannot be undone.`)) return; await api('/agents/' + id, 'DELETE'); select(null); await loadMe() }}>Send {p.name.split(' ')[0]} away</Go>
   </>
 }

@@ -1,0 +1,6 @@
+import { createRequire } from 'node:module'
+const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright-core')
+const b = await chromium.launch({ channel: 'msedge', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] }), p = await (await b.newContext({ viewport: { width: 1000, height: 620 } })).newPage(), errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text().slice(0, 200)))
+await p.goto('http://localhost:8015/'); await p.waitForFunction(() => window.town?.get().status === 'live'); await p.waitForTimeout(2500); await p.getByRole('button', { name: 'Turn sound on' }).first().click(); await p.evaluate(() => { let n = 0; setInterval(() => window.town.set({ weather: (n++ & 31) < 16 ? 'rain' : 'clear' }), 500) })
+for (let r = 0; r < 2; r++) for (const id of ['andheri', 'borivali2', 'virar', 'fort']) { await p.evaluate(x => { const T = window.town; T.fly(x, T.get().layout.areas.find(a => a.id === x).x) }, id); await p.waitForTimeout(6000); console.log(r, id, await p.evaluate(() => { globalThis.gc?.(); const m = window.town.gl.info.memory; return `${m.geometries} geo ${m.textures} tex ${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` })) }
+console.log(errs.slice(0, 5)); await b.close()

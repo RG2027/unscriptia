@@ -4,8 +4,11 @@ Units are metres. The city is a chain of areas along the coast. Each area is wri
 coordinates (see world/areas) and moved to its place here. A face of 0 looks to the sea (+z).
 """
 import heapq
+import json
 import math
+from pathlib import Path
 
+from . import railway, streets
 from .areas import bandra, borivali, colaba, dadar, fort, juhu
 
 PI = math.pi
@@ -14,9 +17,7 @@ MAP = "mumbai"  # a saved world belongs to one map
 # area, place along the coast. Only ever add to the end: saved worlds keep the numbers of homes and plots.
 CHAIN = [(fort.AREA, 0), (colaba.AREA, 160), (dadar.AREA, -160), (bandra.AREA, -320), (juhu.AREA, -480), (borivali.AREA, -640)]
 STEP = 160
-# The timetable: seconds from station to station, seconds at the platform, and one train for every so many areas.
-TRAINS = dict(leg=50, dwell=20, every=3)
-TRACK = {1: -95.6, -1: -102.0}  # southbound, northbound
+TRACK = {1: -95.6, -1: -102.0}  # southbound, northbound, in the older part
 
 FOOD = {"vada pav": 45, "bun maska": 40, "chai": 14, "thali": 70, "bhel": 38, "mango": 28, "platform tea": 14, "fish": 45, "bread": 42, "soup": 55, "fruit": 26,
         "cake": 45, "pie": 48, "tea": 18, "coffee": 18, "dosa": 50, "idli": 40, "biryani": 65, "samosa": 34, "kulfi": 26, "lassi": 26, "juice": 20,
@@ -38,7 +39,7 @@ JOBS = {  # job: place, animation, label, shop that pays and is restocked
     "sweeper": ("hall", "sweep", "sweeping Station Road", "hall"),
     "porter": ("station", "serve", "helping travellers with their bags", "station"),
     "projectionist": ("cinema", "write", "getting the next film ready", "cinema"),
-    "taxi driver": ("road", "wave", "calling for taxi passengers", "station"),
+    "taxi driver": ("road", "wave", "calling for passengers", "station"),
     "boatman": ("gateway", "wave", "calling for boat passengers", "gateway"),
     "dabbawala": ("dadar_station", "serve", "sorting two hundred lunch boxes", "dadar_station"),
     "street painter": ("walls", "write", "painting a wall", "walls"),
@@ -104,8 +105,65 @@ for _area, _ox in CHAIN:
 # The footpaths go on from one area into the next.
 for _a, _b in zip(sorted(a["x"] for a in AREAS), sorted(a["x"] for a in AREAS)[1:]):
     _LINES.extend(((_a + 76, z), (_b - 76, z)) for z in (26, 4, -44, -60))
+for _a in AREAS:  # a ticket window in the front wall of every older station house
+    _z = -65.2 if _a["id"] == "fort" else -66.9
+    _a["tickets"] = [dict(x=_a["x"] + v, z=_z, face=round(PI, 3), pose="stand") for v in (8.4, 9.5, 10.6)]
+    _a["real"] = False
+
+# --- the real map: Andheri to Virar, both sides of the line. tools/city makes the file from OpenStreetMap. ---
+_REAL = json.loads((Path(__file__).parent / "suburbs.json").read_text(encoding="utf8"))
+CITY = _REAL["city"]
+STREETS = {}
+# What people do there for a living: kind of place, trade, words, and who pays (the office pays for schools and clinics).
+_TRADES = [("chai", "chaiwala", "pouring chai at {}", "chai"), ("food", "street cook", "cooking at {}", "food"), ("food", "cook", "serving at {}", "food"), ("office", "programmer", "fixing a program at {}", "office"),
+           ("office", "clerk", "working through the files at {}", "office"), ("office", "watchman", "watching the gate of {}", "office"), ("mall", "tailor", "taking measurements at {}", "office"),
+           ("mall", "fruit seller", "selling mangoes near {}", "food"), ("school", "teacher", "teaching at {}", "office"), ("school", "student", "studying at {}", "office"), ("clinic", "doctor", "seeing patients at {}", "office"),
+           ("clinic", "nurse", "helping patients at {}", "office"), ("park", "gardener", "watering the trees of {}", "office"), ("park", "writer", "writing in {}", "chai"), ("park", "singer", "singing in {}", "chai"),
+           ("temple", "street painter", "painting a wall near {}", "office"), ("temple", "bookseller", "selling books near {}", "food"), ("street", "sweeper", "sweeping {}", "office"), ("street", "traffic police", "directing the traffic on {}", "office"),
+           ("police", "traffic police", "on duty at the {}", "office"), ("station", "porter", "helping travellers at {}", "station"), ("station", "taxi driver", "calling for rickshaw passengers at {}", "station"), ("street", "bhel seller", "mixing bhel on {}", "food"),
+           ("office", "projectionist", "setting up the screen at {}", "office"), ("office", "hotel keeper", "looking after guests near {}", "office"), ("street", "carpenter", "sawing planks beside {}", "office")]
+CLINIC, POLICE = {}, {}
+
+
+def _neat(name):
+    """Some names stand on the map in capitals only, or without any. In a sentence they read better like the others."""
+    return name.title().replace("'S", "'s") if (name.isupper() and len(name) > 9) or name[:1].islower() else name
+
+
+def _add_real(a):
+    sid = a["id"]
+    PLACES.update({k: dict(p, area=sid, name=_neat(p["name"])) for k, p in a["places"].items()})
+    SHOPS.update({k: tuple(v) for k, v in a["shops"].items()})
+    pays = f"{sid}_office" if f"{sid}_office" in a["places"] else f"{sid}_station"
+    SHOPS.setdefault(pays, ("", 0, 0, 140))
+    VISIT.update(a["visit"])
+    WORK.update(a["work"])
+    for name, out in (("homes", HOMES), ("plots", PLOTS), ("nooks", NOOKS)):
+        out += [dict(p, area=sid) for p in a[name]]
+    BENCHES.extend(tuple(b) for b in a["benches"])
+    for kind, job, words, shop in _TRADES:
+        k = f"{sid}_{kind}"
+        if k in PLACES:
+            till = pays if shop == "office" else f"{sid}_{shop}" if f"{sid}_{shop}" in SHOPS else pays
+            ALSO.setdefault(job, []).append((k, words.format(PLACES[k]["name"]), till))
+    STROLL.extend(k for k in a["places"] if not k.endswith(("_police", "_clinic")))
+    seats = [k for k in a["places"] if any(s["pose"] == "sit" for s in VISIT[k])]
+    REST.extend(k for k in seats if k.endswith(("_station", "_park", "_street")))
+    SEATS.extend(seats)
+    AREAS.append(dict(id=sid, name=a["name"], x=a["x"], platform=dict(x=a["x"], z=a["z"], name=a["name"]), bands=(), real=True, tickets=a["tickets"], doors={int(k): v for k, v in a["doors"].items()}))
+    STREETS[sid] = streets.Streets(a)
+    CLINIC[sid] = f"{sid}_clinic" if f"{sid}_clinic" in PLACES else f"{sid}_station"
+    POLICE[sid] = f"{sid}_police" if f"{sid}_police" in PLACES else f"{sid}_station"
+
+
+for _a in AREAS:
+    CLINIC[_a["id"]] = POLICE[_a["id"]] = "hall" if _a["id"] == "fort" else f"{_a['id']}_station"
+for _area in _REAL["areas"]:
+    _add_real(_area)
 MAX_HOMES = len(HOMES)
 SITES = {"plot": PLOTS, "nook": NOOKS, "bridge": BRIDGES}
+AREA = {a["id"]: a for a in AREAS}
+RAIL = railway.Railway([(a["id"], a["platform"]["x"]) for a in sorted(AREAS, key=lambda a: -a["x"])])
 
 
 def workplaces(job, x):
@@ -114,12 +172,23 @@ def workplaces(job, x):
     return sorted([(place, label, shop), *ALSO.get(job, [])], key=lambda w: abs(WORK[w[0]][0]["x"] - x))
 
 
-def next_train(area, way, t):
-    """The number of the next train that can be caught, and when it opens its doors."""
-    i, j = round(area["x"] / STEP), int(t // TRAINS["leg"])
-    while (i - way * j) % TRAINS["every"] or t > j * TRAINS["leg"] + TRAINS["dwell"] - 4:
-        j += 1
-    return j, j * TRAINS["leg"]
+def doors(area, track):
+    """Where people wait for a train. In the older stations the train is short and always stops at the same mark."""
+    if area["real"]:
+        return area["doors"].get(track, [])
+    z = -99.9 if track in (railway.SLOW_N, railway.FAST_N) else -93.1
+    return [dict(x=round(area["platform"]["x"] + c * 12.6 + d, 1), z=z, face=round(PI, 3), pose="stand") for c in (0, 1, 2) for d in (-3.6, 0, 3.6)]
+
+
+def around(x, most=44):
+    """The places that somebody at x would think of: their own part of the city, its neighbours, and every station."""
+    here = area_at(x)
+    if not here["real"]:
+        near = {a["id"] for a in AREAS if not a["real"]}
+    else:
+        near = {a["id"] for a in sorted((a for a in AREAS if a["real"]), key=lambda a: abs(a["x"] - x))[:3]}
+    keys = [k for k, p in PLACES.items() if p["area"] in near or p["style"] == "station"]
+    return sorted(keys, key=lambda k: abs(PLACES[k]["x"] - x))[:most]
 
 
 def act_x(act):
@@ -212,6 +281,42 @@ class Nav:
         return [[round(x, 2), round(z, 2)] for x, z in out]
 
 
+def path_between(nav, start, goal, t=0.0, speed=1.3, ride=False):
+    """The way inside one part of the city, and the waits at red lights: points, [[metres, seconds], ...]."""
+    area = area_at(start[0])
+    if area["real"]:
+        return STREETS[area["id"]].path(start, goal, t, speed, ride)
+    path = nav.path(start, goal)
+    return path, _old_waits(path, t, speed)
+
+
+# The two halves of the sea road and of Station Road in the older part.
+_HALVES = ((6.4, 12.4), (13.6, 19.4), (-51.6, -46.6), (-56.8, -51.8))
+
+
+def red_light(x, t):
+    """Seconds since the traffic had to stop at a crossing of the older part. Below 11 people may cross."""
+    return (t + x * .37) % 46
+
+
+def _old_waits(path, t, speed):
+    waits, dist, late = [], 0.0, 0.0
+    for a, b in zip(path, path[1:]):
+        d = math.dist(a, b)
+        if d and abs(b[1] - a[1]) > .9 * d:
+            up = b[1] > a[1]
+            for lo, hi in sorted(_HALVES, reverse=not up):
+                kerb, far = (lo, hi) if up else (hi, lo)
+                if min(a[1], b[1]) <= lo and max(a[1], b[1]) >= hi:
+                    at = dist + abs(kerb - a[1])
+                    s = red_light(round(a[0]), t + at / speed + late)
+                    if s > max(1.5, 11 - (hi - lo) / speed):
+                        waits.append([round(at, 2), round(46 - s, 2)])
+                        late += 46 - s
+        dist += d
+    return waits
+
+
 def length(path):
     return sum(math.dist(a, b) for a, b in zip(path, path[1:]))
 
@@ -231,5 +336,6 @@ def along(path, dist):
 
 
 def for_browser():
-    return dict(places=PLACES, homes=HOMES, plots=PLOTS, nooks=NOOKS, bridges=BRIDGES, benches=BENCHES, tables=TABLES,
-                areas=[{k: a[k] for k in ("id", "name", "x", "platform")} for a in AREAS], trains=dict(TRAINS, tracks=[TRACK[1], TRACK[-1]]))
+    old = [a for a in AREAS if not a["real"]]
+    return dict(places=PLACES, homes=HOMES, plots=PLOTS, nooks=NOOKS, bridges=BRIDGES, benches=[b for b in BENCHES if b[0] > railway.GAP[0]], seats=[b for b in BENCHES if b[0] < railway.GAP[0]], tables=TABLES, tickets=[a["tickets"][1] for a in old],
+                areas=[{k: a[k] for k in ("id", "name", "x", "platform", "real")} for a in AREAS], trains=dict(RAIL.for_browser(), tracks=[TRACK[1], TRACK[-1]]), city=CITY)

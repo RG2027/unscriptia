@@ -4,9 +4,10 @@ import * as THREE from 'three'
 import { aim } from '../camera/Rig'
 import { get, now, useStore, type Layout } from '../net'
 import { boat } from './city'
-import { bend } from './bend'
+import { bend, isReal } from './bend'
 import { ball, player, PLAYERS } from './cricket'
-import { glowMat, Parts, seeded, solidMat, uTime } from './geo'
+import { cone, glowMat, lacquerMat, Parts, seeded, solidMat, uTime } from './geo'
+import { heard, rolls } from './heard'
 import { flatSeen } from './People'
 import { COACHES, trainsAt } from './rails'
 import { groundHeight, night, pitchNear, sandAt, wallAt, wet } from './Town'
@@ -18,7 +19,7 @@ const set = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number,
 
 /** Many copies of one painted model: one draw call for its body and one for its lights. */
 function useFleet(make: () => Parts, n: number) {
-  const f = useMemo(() => { const p = make(), a = new THREE.InstancedMesh(p.merged('solid')!, solidMat, n), g = p.merged('glow'), b = g && new THREE.InstancedMesh(g, glowMat, n); a.castShadow = a.receiveShadow = true; for (const m of [a, b]) if (m) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) m.setMatrixAt(i, HIDE) } return { a, b, all: [a, b].filter(Boolean) as THREE.InstancedMesh[] } }, [n])
+  const f = useMemo(() => { const p = make(), a = new THREE.InstancedMesh(p.merged('solid')!, lacquerMat, n), g = p.merged('glow'), b = g && new THREE.InstancedMesh(g, glowMat, n); a.castShadow = a.receiveShadow = true; for (const m of [a, b]) if (m) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) m.setMatrixAt(i, HIDE) } return { a, b, all: [a, b].filter(Boolean) as THREE.InstancedMesh[] } }, [n])
   useEffect(() => () => f.all.forEach(m => { m.geometry.dispose(); m.dispose() }), [f]); return f
 }
 const CROSS = [-76, -40, 0, 40, 76]
@@ -27,11 +28,11 @@ export const redLight = (x: number, t: number) => ((t + x * .37) % 46 + 46) % 46
 type Car = { kind: number; n: number; lane: number; x: number; v: number; max: number; len: number }
 /** Black and yellow taxis serve the south. From Bandra on, it is all auto-rickshaws. */
 const SUBURBS = -244
-const LANES: [number, number][] = [[8, 1], [10.9, 1], [15.1, -1], [18, -1], [-54.4, 1], [-49, -1]], LEN = [4.1, 4, 9, 2.6, 1.9], RANGE = 190
+const LANES: [number, number][] = [[8, 1], [10.9, 1], [15.1, -1], [18, -1], [-54.4, 1], [-49, -1]], KINDS = ['taxi', 'car', 'bus', 'auto', 'scooter'] as const, LEN = [4.1, 4, 9, 2.6, 1.9], RANGE = 190
 
 function Traffic({ l, busy }: { l: Layout; busy: number }) {
   const fleets = [useFleet(taxi, 30), useFleet(car, 20), useFleet(bus, 8), useFleet(rickshaw, 30), useFleet(scooter, 14)], beams = useRef<THREE.InstancedMesh>(null!), mat = useRef<THREE.MeshBasicMaterial>(null!)
-  const tex = useMemo(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 128, 4, 32, 100, 74); r.addColorStop(0, 'rgba(255,226,170,.9)'); r.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 128); return new THREE.CanvasTexture(c) }, [])
+  const tex = cone()
   const cars = useMemo(() => {
     const r = seeded(9), count = [0, 0, 0, 0, 0], cap = [30, 20, 8, 30, 14], list: Car[] = []
     LANES.forEach((_, lane) => { const n = Math.round((lane < 4 ? 12 : 10) * busy); for (let i = 0; i < n; i++) { const q = r(); let kind = q < .42 ? 0 : q < .66 ? 1 : q < .76 ? 2 : 4; if (count[kind] >= cap[kind]) kind = 0; if (count[kind] >= cap[kind]) continue; list.push({ kind, n: count[kind]++, lane, x: -RANGE + (i + r() * .5) * RANGE * 2 / n, v: 5, max: (kind === 2 ? 6.4 : kind === 4 ? 9.4 : 8) + r() * 2.2, len: LEN[kind] }) } })
@@ -51,7 +52,7 @@ function Traffic({ l, busy }: { l: Layout; busy: number }) {
         const want = Math.min(c.max, Math.sqrt(Math.max(0, 2 * 4.2 * Math.max(0, free - .3)))); c.v += THREE.MathUtils.clamp(want - c.v, -9 * dt, 2.6 * dt); if (free < .35) c.v = 0; c.x += c.v * dir * dt
         if (c.x - aim.x > RANGE) c.x -= RANGE * 2; else if (c.x - aim.x < -RANGE) c.x += RANGE * 2
         const f = fleets[c.kind === 0 && c.x < SUBURBS ? 3 : c.kind], b = bend(c.x, z), turn = b.turn + dir * Math.PI / 2; if (!inWay(camera, b.x, b.z, c.len / 2 + .8)) f.all.forEach(m => set(m, c.n, b.x, .03 + (c.v > .5 ? Math.sin(t * 9 + c.n) * .008 : 0), b.z, turn))
-        const k = cars.indexOf(c), reach = c.len / 2 + 2.4; M.compose(P.set(b.x + Math.sin(turn) * reach, .13, b.z + Math.cos(turn) * reach), Q.setFromEuler(E.set(0, turn, 0)).multiply(FLAT), S.set(2.6, 5, 1)); beams.current.setMatrixAt(k, M)
+        const k = cars.indexOf(c); rolls('o' + k, c.kind === 0 && c.x < SUBURBS ? 'auto' : KINDS[c.kind], b.x, 0, b.z, turn, c.v, c.len, free < 2.5, dt); const reach = c.len / 2 + 2.4; M.compose(P.set(b.x + Math.sin(turn) * reach, .13, b.z + Math.cos(turn) * reach), Q.setFromEuler(E.set(0, turn, 0)).multiply(FLAT), S.set(2.6, 5, 1)); beams.current.setMatrixAt(k, M)
       })
     })
     S.set(1, 1, 1); fleets.forEach(f => f.all.forEach(m => { m.instanceMatrix.needsUpdate = true })); beams.current.count = cars.length; beams.current.instanceMatrix.needsUpdate = true
@@ -71,8 +72,8 @@ function Trains({ l }: { l: Layout }) {
   const head = useFleet(() => coach(1), 10), mid = useFleet(() => coach(0), 30), tail = useFleet(() => coach(-1), 10)
   useFrame(() => {
     const t = now(); let h = 0, m = 0; for (const f of [head, mid, tail]) f.all.forEach(q => { for (let i = 0; i < q.count; i++) q.setMatrixAt(i, HIDE) })
-    for (const [z, dir] of [[l.trains.tracks[0], 1], [l.trains.tracks[1], -1]] as const) for (const tr of trainsAt(l, t, dir, aim.x - 240, aim.x + 240)) for (let c = 0; c < COACHES; c++) {
-      const x = tr.x + dir * (2 - c) * 12.6, y = .12 + tr.moving * Math.sin(t * 7 + c) * .012, f = c === 0 ? head : c === COACHES - 1 ? tail : mid, i = c && c < COACHES - 1 ? m++ : c ? h - 1 : h++; if (i < f.a.count) f.all.forEach(q => set(q, i, x, y, z, dir * Math.PI / 2))
+    for (const tr of trainsAt(l, t, aim.x - 240, aim.x + 240)) for (let c = 0; c < COACHES; c++) {
+      const dir = tr.line.way, z = l.trains.tracks[dir > 0 ? 0 : 1], x = tr.x + dir * (2 - c) * 12.6, y = .12 + (tr.moving > .3 ? 1 : 0) * Math.sin(t * 7 + c) * .012, f = c === 0 ? head : c === COACHES - 1 ? tail : mid, i = c && c < COACHES - 1 ? m++ : c ? h - 1 : h++; if (i < f.a.count) f.all.forEach(q => set(q, i, x, y, z, dir * Math.PI / 2))
     }
     for (const f of [head, mid, tail]) f.all.forEach(q => { q.instanceMatrix.needsUpdate = true })
   })
@@ -112,7 +113,7 @@ function Crowd({ l, n }: { l: Layout; n: number }) {
   useEffect(() => () => [men, women, shade].forEach(m => { m.geometry.dispose(); m.dispose() }), [men])
   useFrame(({ camera }) => {
     const t = now(), late = night(), rain = wet.value, hourly = 1 - late * .45 - rain * .3
-    let a = 0, b = 0, u = 0; const named = [...flatSeen.values()].filter(p => Math.abs(p.x - aim.x) < 60), field = late < .5 && rain < .3 ? pitchNear(l, aim.x) : null
+    let a = 0, b = 0, u = 0, close = 0; const named = [...flatSeen.values()].filter(p => Math.abs(p.x - aim.x) < 60), field = late < .5 && rain < .3 ? pitchNear(l, aim.x) : null
     red.current.visible = !!field; if (field) { const p = ball(t), q = bend(field[0] + p[0], field[1] + p[2]); red.current.position.set(q.x, p[1] + .06, q.z) }
     list.forEach((w, i) => {
       if (w.at > hourly) return
@@ -129,35 +130,43 @@ function Crowd({ l, n }: { l: Layout; n: number }) {
       if (Math.abs(x - aim.x) > 170 || a + b >= n) return
       // The crowd steps aside for the people who live here.
       if (!sit && w.mode !== 'play') for (const p of named) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 1.15) { const k = (1.15 - d) * .85 / Math.max(d, .01); x += d > .01 ? dx * k : .9; z += dz * k } }
-      const q = bend(x, z); if (inWay(camera, q.x, q.z, .75)) return
+      const q = bend(x, z); if (Math.hypot(q.x - aim.x, q.z - aim.z) < 40) close++; if (inWay(camera, q.x, q.z, .75)) return
       const m = i % 5 < 2 ? women : men, at = i % 5 < 2 ? b++ : a++, turn = face + q.turn, pose = m.geometry.attributes.aPose as THREE.InstancedBufferAttribute
       set(m, at, q.x, groundHeight(l, x, z) + (sit ? .03 : .04), q.z, turn, w.size); pose.setXYZ(at, steps * 5.1 + w.k, walk, sit)
       if (w.brolly && rain > .35 && !sit) { S.setScalar(1); set(shade, u++, q.x + Math.cos(turn) * .06, .04, q.z, turn, Math.min(1, (rain - .35) * 4)) }
     })
-    men.count = a; women.count = b; shade.count = u; shade.visible = u > 0; for (const m of [men, women]) { m.instanceMatrix.needsUpdate = true; (m.geometry.attributes.aPose as THREE.InstancedBufferAttribute).needsUpdate = true } shade.instanceMatrix.needsUpdate = true
+    heard.crowd = close; men.count = a; women.count = b; shade.count = u; shade.visible = u > 0; for (const m of [men, women]) { m.instanceMatrix.needsUpdate = true; (m.geometry.attributes.aPose as THREE.InstancedBufferAttribute).needsUpdate = true } shade.instanceMatrix.needsUpdate = true
   })
   return <><primitive object={men} /><primitive object={women} /><primitive object={shade} /><mesh ref={red} castShadow><sphereGeometry args={[.085, 8, 6]} /><meshStandardMaterial color="#a3262a" roughness={.5} /></mesh></>
 }
 
-/** Birds that circle, kites over the beach, boats on the swell. */
-function Drift() {
-  const birds = useRef<THREE.InstancedMesh>(null!), kites = useRef<THREE.Group>(null!), boats = useRef<THREE.Group>(null!)
+/** Birds that circle over the roofs, everywhere in the city. */
+export function Birds() {
+  const birds = useRef<THREE.InstancedMesh>(null!)
   const geo = useMemo(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .34, -.09, 0, -.05, .09, 0, -.05, 0, 0, .34, .09, 0, -.05, 0, 0, -.42, 0, 0, .34, 0, 0, -.42, -.09, 0, -.05, .06, 0, .12, .95, 0, -.12, .06, 0, -.14, -.06, 0, .12, -.06, 0, -.14, -.95, 0, -.12], 3)); g.computeVertexNormals(); return g }, [])
   const mat = useMemo(() => { const m = new THREE.MeshStandardMaterial({ color: '#4a4850', roughness: 1, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uTime = uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float id = float(gl_InstanceID); transformed.y += abs(position.x) * sin(uTime * (7. + mod(id, 4.)) + id) * .75 * smoothstep(-.5, .4, sin(uTime * .6 + id));') }; return m }, [])
+  useFrame(() => {
+    const t = uTime.value, day = 1 - night(), real = isReal(aim.x), base = Math.round(aim.x / 160) * 160, mid = real ? Math.round(aim.z / 160) * 160 : 0, high = real ? 14 : 0; birds.current.count = day > .25 && wet.value < .5 ? 34 : 0
+    for (let i = 0; i < birds.current.count; i++) { const flock = i % 3, a = t * (.2 + flock * .05) + i * .5 + Math.sin(i * 7) * .8, r = 11 + (i * 5) % 13, c = [[-20, 17, 46], [18, 40, -72], [-45, 22, -76]][flock]; set(birds.current, i, base + c[0] + Math.cos(a) * r, c[1] + high + Math.sin(a * 2 + i) * 3 + (i % 5), mid + c[2] + 6 + Math.sin(a) * r * .8, -a, .8 + (i % 4) * .1) } birds.current.instanceMatrix.needsUpdate = true
+  })
+  return <instancedMesh ref={birds} args={[geo, mat, 40]} frustumCulled={false} />
+}
+/** Kites over the beach, boats on the swell. */
+function Drift() {
+  const kites = useRef<THREE.Group>(null!), boats = useRef<THREE.Group>(null!)
   const hulls = useMemo(() => ['#2f7f94', '#c8432f', '#e8ae3c', '#5f8f56', '#7a4f94'].map(c => { const k = new Parts(4); boat(k, c); return [k.merged('solid')!] }), [])
   const kite = useMemo(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, .55, 0, -.42, 0, 0, .42, 0, 0, 0, -.5, 0, .42, 0, 0, -.42, 0, 0, 0, -.5, 0, -.13, -.75, 0, .13, -.75, 0], 3)); g.computeVertexNormals(); return g }, [])
   useFrame(() => {
-    const t = uTime.value, day = 1 - night(), base = Math.round(aim.x / 160) * 160; birds.current.count = day > .25 && wet.value < .5 ? 34 : 0
-    for (let i = 0; i < birds.current.count; i++) { const flock = i % 3, a = t * (.2 + flock * .05) + i * .5 + Math.sin(i * 7) * .8, r = 11 + (i * 5) % 13, c = [[-20, 17, 46], [18, 40, -72], [-45, 22, -76]][flock]; set(birds.current, i, base + c[0] + Math.cos(a) * r, c[1] + Math.sin(a * 2 + i) * 3 + (i % 5), c[2] + 6 + Math.sin(a) * r * .8, -a, .8 + (i % 4) * .1) } birds.current.instanceMatrix.needsUpdate = true
+    const t = uTime.value, day = 1 - night(), base = Math.round(aim.x / 160) * 160
     kites.current.visible = day > .3 && wet.value < .3; kites.current.children.forEach((k, i) => { const s = i * 2.1; k.position.set(base - 62 + i * 7 + Math.sin(t * .5 + s) * 2.4, 19 + (i * 3.3) % 9 + Math.sin(t * .8 + s) * 1.2, 46 + (i % 3) * 5); k.rotation.set(-.5, .3, Math.sin(t * 1.3 + s) * .35) })
     boats.current.children.forEach((b, i) => { const x = base + [-28, 22, 64, -66, 6][i], z = 62 + [6, 18, 4, 14, 40][i] + Math.sin(t * .05 + i) * 5; b.position.set(x + Math.sin(t * .04 + i * 2) * 9, -1.35 + Math.sin(t * .9 + i * 1.7) * .13 * (1 + wet.value), z); b.rotation.set(Math.sin(t * .8 + i) * .05, i * 1.3 + Math.sin(t * .06 + i) * .3, Math.sin(t * 1.1 + i * 2) * .07 * (1 + wet.value)) })
   })
-  return <><instancedMesh ref={birds} args={[geo, mat, 40]} frustumCulled={false} /><group ref={kites}>{['#c8432f', '#e8ae3c', '#2f7f94', '#d9698a', '#7a4f94'].map(c => <mesh key={c} geometry={kite}><meshStandardMaterial color={c} side={THREE.DoubleSide} roughness={.9} /></mesh>)}</group><group ref={boats}>{hulls.map((g, i) => <mesh key={i} geometry={g[0]} material={solidMat} castShadow />)}</group></>
+  return <><group ref={kites}>{['#c8432f', '#e8ae3c', '#2f7f94', '#d9698a', '#7a4f94'].map(c => <mesh key={c} geometry={kite}><meshStandardMaterial color={c} side={THREE.DoubleSide} roughness={.9} /></mesh>)}</group><group ref={boats}>{hulls.map((g, i) => <mesh key={i} geometry={g[0]} material={solidMat} castShadow />)}</group></>
 }
 /** In the monsoon the sea climbs over the wall. */
 function Splash({ l }: { l: Layout }) {
   const ref = useRef<THREE.Points>(null!), n = 1500, geo = useMemo(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); return g }, []), rnd = useMemo(() => { const r = seeded(3); return Float32Array.from({ length: n * 4 }, r) }, [])
-  const tex = useMemo(() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d')!, r = g.createRadialGradient(16, 16, 1, 16, 16, 15); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c) }, [])
+  const tex = useMemo(() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d')!, r = g.createRadialGradient(16, 16, 1, 16, 16, 15); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c) }, []); useEffect(() => () => tex.dispose(), [tex])
   useFrame(() => {
     ref.current.visible = wet.value > .4; if (!ref.current.visible) return
     const t = uTime.value, p = geo.attributes.position as THREE.BufferAttribute, B = 7
@@ -167,5 +176,5 @@ function Splash({ l }: { l: Layout }) {
 }
 export function Life({ l }: { l: Layout }) {
   const level = useStore(s => s.level), n = { high: 230, medium: 170, low: 90 }[level]
-  return <><Traffic l={l} busy={level === 'low' ? .6 : 1} key={level === 'low' ? 'few' : 'many'} /><Trains l={l} /><Crowd l={l} n={n} key={n} /><Drift /><Splash l={l} /></>
+  return <><Traffic l={l} busy={level === 'low' ? .6 : 1} key={level === 'low' ? 'few' : 'many'} /><Trains l={l} /><Crowd l={l} n={n} key={n} /><Drift /><Birds /><Splash l={l} /></>
 }

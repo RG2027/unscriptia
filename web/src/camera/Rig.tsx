@@ -1,18 +1,27 @@
+import { heard } from '../scene/heard'
+import { meter } from '../sound/meter'
 import { MapControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { scenes, skip, stop } from './director'
 import { get, now, set, type Agent, townMinutes, useStore, world } from '../net'
-import { bend, flat } from '../scene/bend'
+import { origin, bend, flat, isReal } from '../scene/bend'
 import { seen, whereIs } from '../scene/People'
-import { stationBlocks } from '../scene/rails'
+import { inside, lines, onTrain, PLAT, stationBlocks } from '../scene/rails'
+import { roofAt, sight, stands } from '../scene/real/tiles'
 import { leafMat, solidMat } from '../scene/geo'
 import { boxesNear } from '../scene/Town'
 
+/** On the real map: is the camera above the roof or the footbridge that somebody stands under? */
+function roofed(from: THREE.Vector3, to: THREE.Vector3) {
+  const s = lines?.stations.find(q => Math.abs(q.x - to.x) < 300); if (!s || to.y > 6 || from.y < PLAT + 4.1) return false
+  return s.plats.some(p => inside(p, to.x, to.z)) && Math.abs(to.x - s.x) < s.half + 6
+}
 /** True if a building or a footbridge or a station roof stands between the camera and the person. Tested on the straight map. */
 function hidden(from: THREE.Vector3, to: THREE.Vector3) {
   const l = get().layout; if (!l) return false
+  if (isReal(to.x)) return roofed(from, to) || sight(to.x, to.y, to.z, from.x, from.y, from.z) < from.distanceTo(to) - .3
   const boxes = [...boxesNear(l, to.x), ...l.homes.filter(h => Math.abs(h.x - to.x) < 60).map(h => [h.x, h.z, 2.1, 2.3, 7.4]), ...[...world.things.values()].filter(t => ['shop', 'gallery', 'school', 'workshop'].includes(t.kind)).map(t => [t.x, t.z, 2.7, 2.2, 4.4])]
   for (let i = 1; i < 26; i++) { const k = i / 25, x = to.x + (from.x - to.x) * k, y = to.y + (from.y - to.y) * k, z = flat(x, to.z + (from.z - to.z) * k); if (stationBlocks(x - Math.round(x / 160) * 160, y, z) || boxes.some(b => y < b[4] && Math.abs(x - b[0]) < b[2] && Math.abs(z - b[1]) < b[3])) return true }
   return false
@@ -33,10 +42,10 @@ function gather(scene: THREE.Scene, at: THREE.Vector3) {
 }
 /** The free distance from a person towards the camera, measured on the real shapes. */
 function free(scene: THREE.Scene, to: THREE.Vector3, from: THREE.Vector3, sel: string | null, thin = true, near = false) {
-  if (!near && (nearby.at.distanceTo(to) > 3 || performance.now() - nearby.when > 5000)) gather(scene, to)
-  const far = from.distanceTo(to), q = nearby.tris; let open = far; const wx = (from.z - to.z) / far * .24, wz = (to.x - from.x) / far * .24
+  if (!near && !isReal(to.x) && (nearby.at.distanceTo(to) > 3 || performance.now() - nearby.when > 5000)) gather(scene, to)
+  const real = isReal(to.x), far = from.distanceTo(to), q = nearby.tris; let open = real ? Math.min(far, sight(to.x, to.y, to.z, from.x, from.y, from.z)) : far; const wx = (from.z - to.z) / far * .24, wz = (to.x - from.x) / far * .24
   // Three rays, left, middle and right, so that a lamp post is noticed too.
-  for (const s of thin ? [0, -1, 1] : [0]) { ray.origin.set(to.x + wx * s, to.y, to.z + wz * s); ray.direction.subVectors(from, ray.origin).normalize()
+  if (!real) for (const s of thin ? [0, -1, 1] : [0]) { ray.origin.set(to.x + wx * s, to.y, to.z + wz * s); ray.direction.subVectors(from, ray.origin).normalize()
   for (let i = 0; i < q.length; i += 9) if (ray.intersectTriangle(ta.fromArray(q, i), tb.fromArray(q, i + 3), tc.fromArray(q, i + 6), false, hit)) { const d = hit.distanceTo(to); if (d > .55 && d < open) open = d } }
   // Other people block the view too, except the one they talk with.
   const mate = sel ? world.agents.get(sel)?.act.with : null, dx = (from.x - to.x) / far, dz = (from.z - to.z) / far
@@ -51,10 +60,25 @@ function blockedSoon(scene: THREE.Scene, a: Agent | undefined, who: { x: number;
   return hidden(eye, there) || free(scene, there, eye, a.id, false, true) < eye.distanceTo(there) - .3
 }
 /** A flight to another part of the city, started from the train line map. */
-export const flight = { to: null as number | null, view: [] as number[], k: 0, time: 1, from: new THREE.Vector3(), cam: new THREE.Vector3() }
+export const flight = { to: null as number | null, z: 0, view: [] as number[], k: 0, time: 1, from: new THREE.Vector3(), cam: new THREE.Vector3(), best: null as number[] | null, late: 0 }
 /** Where a flight ends, seen from the middle of the area: target, then camera. */
 const VIEWS: Record<string, number[]> = { colaba: [6, 5, 26, 44, 17, 100], juhu: [-6, 3, 12, 30, 17, 74], borivali: [13, 5, 12, 38, 17, 76] }
-export function flyTo(id: string, x: number) { set({ follow: false, sel: null, director: null }); flight.to = x; flight.view = VIEWS[id] ?? [-4, 4, 8, 26, 19, 62]; flight.k = -1 }
+export function flyTo(id: string, x: number) { const a = get().layout!.areas.find(q => q.id === id)!; set({ follow: false, sel: null, director: null }); flight.to = x; flight.z = a.real ? a.platform.z : 0; flight.view = a.real ? [...REALVIEW] : VIEWS[id] ?? [-4, 4, 8, 26, 19, 62]; flight.k = -1; flight.best = null; flight.late = 0 }
+/** A real station: over the tracks, with the footbridge, both sides of the line and the trains in view. */
+const REALVIEW = [40, 2, 0, 152, 46, 74]
+/** Turns and raises a view of a real place until no house hides it. The more of the railway is in sight, the better. */
+function clearView(x: number, z: number, w: number[]) {
+  let best = w, most = -1
+  for (const up of [1, 1.5, 2.1]) for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const cx = w[0] + (w[3] - w[0]) * sx, cz = w[2] + (w[5] - w[2]) * sz, cy = w[4] * up, X = x + cx, Z = z + cz
+    if (roofAt(X, Z) > cy - 5) continue
+    let n = 0; for (const [a, b] of [[0, 0], [-60, 0], [60, 0], [-25, 0], [25, 0], [0, 14], [0, -14]]) { const tx = x + w[0] + a, tz = z + w[2] + b; if (sight(X, cy, Z, tx, 5, tz) > Math.hypot(X - tx, cy - 5, Z - tz) - 1) n += a || b ? 1 : 2 }
+    n -= (up - 1) * 1.5; if (n > most + .01) { most = n; best = [w[0], w[1], w[2], cx, cy, cz] }
+  }
+  return best
+}
+/** A cut: the camera is at once somewhere else. The picture fades for a moment. */
+const cut = () => set(s => ({ cuts: s.cuts + 1 }))
 /** The point on the ground the camera looks at. Shadows and rain follow it. */
 export const aim = new THREE.Vector3(8, 3, 8)
 /** How far the camera is from that point. Sounds get quieter with it. */
@@ -64,7 +88,7 @@ const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.V
 export function Rig() {
   const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel), follow = useStore(s => s.follow)
   // A small handle for tests and screenshots: town.look(camera x, y, z, target x, y, z)
-  useEffect(() => { Object.assign(window, { town: { world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
+  useEffect(() => { Object.assign(window, { town: { fly: flyTo, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
   useEffect(() => {
     camera.position.set(40, 34, 78); controls.current?.target.set(8, 3, 8)
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')
@@ -95,9 +119,19 @@ export function Rig() {
     const c = controls.current; if (!c) return
     const dt = Math.min(raw, .1), T = c.target as THREE.Vector3
     if (flight.to !== null) {
-      touched.current = true; wanted.current = 0; if (flight.k < 0) { flight.k = 0; flight.from.copy(T); flight.cam.copy(camera.position); flight.time = matchMedia('(prefers-reduced-motion: reduce)').matches ? .01 : 1.8 + Math.abs(flight.to - T.x) / 190 }
+      touched.current = true; wanted.current = 0; if (flight.k < 0) {
+        // To another part of the line it is too far to fly: cut to a place close by, and fly the last bit.
+        if (Math.abs(flight.to - T.x) > 1400 || isReal(flight.to) !== isReal(T.x)) { cut(); const w = flight.view, s = isReal(flight.to) ? 260 : 60; T.set(flight.to + w[0] + s * .3, w[1], flight.z + w[2]); camera.position.set(flight.to + w[3] + s, w[4] + s * .4, flight.z + w[5] + s * .3) }
+        flight.k = 0; flight.from.copy(T); flight.cam.copy(camera.position); flight.time = matchMedia('(prefers-reduced-motion: reduce)').matches ? .01 : 1.8 + Math.min(5, Math.abs(flight.to - T.x) / 190) }
       flight.k = Math.min(1, flight.k + dt / flight.time); const q = flight.k, e = q * q * q * (q * (q * 6 - 15) + 10), up = Math.sin(q * Math.PI) * Math.min(26, Math.abs(flight.to - flight.from.x) * .1)
-      const w = flight.view; T.lerpVectors(flight.from, v.set(flight.to + w[0], w[1], w[2]), e); camera.position.lerpVectors(flight.cam, v.set(flight.to + w[3], w[4], w[5]), e); camera.position.y += up; if (q >= 1) flight.to = null
+      const w = flight.view
+      // The houses there have to stand before it is known which side is open. Then the end of the flight moves over to the best view.
+      if (isReal(flight.to)) {
+        flight.late += dt; if (!flight.best && (flight.late > 6 || stands(get().layout!, flight.to + REALVIEW[3], flight.z + REALVIEW[5]) && stands(get().layout!, flight.to, flight.z))) flight.best = clearView(flight.to, flight.z, REALVIEW)
+        if (flight.best) for (let i = 0; i < 6; i++) w[i] += (flight.best[i] - w[i]) * (1 - Math.exp(-dt * 2.6))
+      }
+      const there = !isReal(flight.to) || (!!flight.best && Math.abs(flight.best[3] - w[3]) + Math.abs(flight.best[4] - w[4]) + Math.abs(flight.best[5] - w[5]) < .6)
+      T.lerpVectors(flight.from, v.set(flight.to + w[0], w[1], flight.z + w[2]), e); camera.position.lerpVectors(flight.cam, v.set(flight.to + w[3], w[4], flight.z + w[5]), e); camera.position.y += up; if (q >= 1 && there) flight.to = null
     } else if (!touched.current) {
       // Opening shot: come in from the sea, with the whole curve of the bay and the station behind it, then drift slowly along the promenade.
       if (get().ready) intro.current += dt; const k = 1 - Math.pow(1 - Math.min(1, intro.current / 8), 3), a = .5 - k * .82 + Math.max(0, intro.current - 8) * .006
@@ -106,15 +140,17 @@ export function Rig() {
       const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0), r = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0), u = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)
       camera.getWorldDirection(v); v.y = 0; v.normalize(); side.set(-v.z, 0, v.x); const speed = camera.position.distanceTo(T) * .85 * dt
       if (f || r) { v.multiplyScalar(f * speed).addScaledVector(side, r * speed); T.add(v); camera.position.add(v) }
-      if (u) camera.position.y = THREE.MathUtils.clamp(camera.position.y + u * speed, 1, 110)
+      if (u) camera.position.y = THREE.MathUtils.clamp(camera.position.y + u * speed, 1, isReal(T.x) ? 320 : 110)
       const who = follow && sel ? seen.get(sel) : null, D = get().director
       if (!D) shot.current = 0
       else if (!D.who) { // a view over the city, turning slowly
-        if (shot.current !== D.n) { shot.current = D.n; const x = get().layout!.areas.find(q => q.id === D.area)?.x ?? 0, w = scenes(D.area)[D.view]; T.set(x + w[0], w[1], w[2]); camera.position.set(x + w[3], w[4], w[5]) }
+        if (shot.current !== D.n) { shot.current = D.n; const a = get().layout!.areas.find(q => q.id === D.area), x = a?.x ?? 0, z = a?.real ? a.platform.z : 0, raw = scenes(D.area, a?.real)[D.view], w = a?.real ? clearView(x, z, raw) : raw; T.set(x + w[0], w[1], z + w[2]); camera.position.set(x + w[3], w[4], z + w[5]); if (a?.real) for (let i = 0; i < 12 && roofAt(camera.position.x, camera.position.z) > camera.position.y - 2; i++) camera.position.y += 5 }
         side.copy(camera.position).sub(T).applyAxisAngle(UP, dt * (D.n % 2 ? .022 : -.022)); camera.position.copy(T).add(side)
       }
       if (who) {
         const a = world.agents.get(sel!), k = 1 - Math.exp(-dt * 4.5); const mate = a?.act.kind === 'talk' && a.act.with ? seen.get(a.act.with) : null; v.set(who.x, who.y + (a?.act.pose === 'sit' ? 1 : 1.25), who.z); if (mate) { v.x += (mate.x - who.x) / 2; v.z += (mate.z - who.z) / 2 }
+        // Somebody in another part of the city: go there at once, not in a dash over all the roofs.
+        if (!D && !get().replay && T.distanceTo(v) > 260) { cut(); T.copy(v); const f = (a?.act.face ?? 0) + .8; camera.position.set(v.x + Math.sin(f) * 9, v.y + 3, v.z + Math.cos(f) * 9) }
         // A replay and every shot of the Director start with a cut, not with a dash through the whole city.
         if (D ? shot.current !== D.n : get().replay && T.distanceTo(v) > 30) {
           T.copy(v); nearby.when = 0; const face = (a?.act.face ?? 0) + bend(a?.act.x ?? 0, a?.act.z ?? 0).turn
@@ -129,12 +165,13 @@ export function Rig() {
         }
         // The area may still be loading at the cut, and people walk behind things. Then the Director cuts again.
         if (D && performance.now() > test.current.at) { const early = performance.now() - D.since < 1300, q = test.current, far = camera.position.distanceTo(T); q.at = performance.now() + (early ? 300 : 700); if (early) nearby.when = 0; q.bad = hidden(camera.position, T) || free(scene, T, camera.position, sel) < far - .3 || (!early && blockedSoon(scene, a, who, T, camera.position)) ? q.bad + 1 : 0; if (q.bad > (early ? 0 : 1)) { if (q.cuts > 5) skip(); else shot.current = 0 } }
-        v.sub(T).multiplyScalar(k); T.add(v); camera.position.add(v)
+        const fast = a?.act.ride ? T.distanceTo(v) < 3 ? 1 : Math.max(k, 1 - Math.exp(-dt * 14)) : k // a train is too quick for a soft follow
+        v.sub(T).multiplyScalar(fast); T.add(v); camera.position.add(v)
         // A building in the way: walk around the person to the nearest open side instead of looking through walls.
         const W = swing.current, clock = performance.now() / 1000
         // On a train: travel beside the open door, a little ahead, and look back at the face. Close to the coach: the posts and the other track are only a metre away. Afterwards, back to the usual distance.
-        const r = a?.act.ride, R = ride.current
-        if (r) { W.by = 0; W.at = clock + .3; if (R.t0 !== a!.act.t0) { R.t0 = a!.act.t0; R.end = clock + 2.6; wanted.current = 0 } if (clock < R.end) { side.copy(camera.position).sub(T).lerp(v.set(r.way * (size.width < 760 ? 6.4 : 5), .6, .75), 1 - Math.exp(-dt * 3.2)); camera.position.copy(T).add(side) } }
+        const r = a?.act.ride ? onTrain(get().layout!, a.act, now()) : null, R = ride.current
+        if (r) { W.by = 0; W.at = clock + .3; if (R.t0 !== a!.act.t0) { R.t0 = a!.act.t0; R.end = clock + 2.6; wanted.current = 0 } if (clock < R.end) { const n = size.width < 760 ? 6.4 : 5, sn = Math.sin(r.face), cs = Math.cos(r.face), g = Math.sign(cs) * r.way * n; if (isReal(r.x)) v.set(cs * g + sn * 1.9, .6, cs * 1.9 - sn * g); else v.set(r.way * n, .6, .75); side.copy(camera.position).sub(T).lerp(v, 1 - Math.exp(-dt * 3.2)); camera.position.copy(T).add(side) } }
         else if (R.t0) { R.t0 = 0; wanted.current = innerWidth > 760 ? 6.8 : 8.6 }
         if (held.current) { W.by = 0; W.at = clock + 5 } // whoever turns the view by hand keeps it for a while
         if (clock > W.at) {
@@ -150,8 +187,11 @@ export function Rig() {
         if (wanted.current) { side.copy(camera.position).sub(T); const d = side.length(), n = THREE.MathUtils.lerp(d, wanted.current, 1 - Math.exp(-dt * 3)); side.multiplyScalar(n / d); if (side.y > n * .5) side.y = THREE.MathUtils.lerp(side.y, n * .3, dt * 2); camera.position.copy(T).add(side); if (Math.abs(d - wanted.current) < .15) wanted.current = 0 }
       }
     }
-    const l = get().layout, west = Math.min(...(l?.areas ?? [{ x: 0 }]).map(q => q.x)), east = Math.max(...(l?.areas ?? [{ x: 0 }]).map(q => q.x)), x = THREE.MathUtils.clamp(T.x, west - 76, east + 76), z = THREE.MathUtils.clamp(T.z, -104, 62); camera.position.x += x - T.x; camera.position.z += z - T.z; T.x = x; T.z = z; T.y = THREE.MathUtils.clamp(T.y, -1, 12); if (camera.position.y < .5) camera.position.y = .5
+    const l = get().layout, real = isReal(T.x), old = (l?.areas ?? []).filter(q => !q.real).map(q => q.x), C = l?.city, x = real && C ? THREE.MathUtils.clamp(T.x, C.x1 + 60, C.x0 - 60) : THREE.MathUtils.clamp(T.x, Math.min(0, ...old) - 76, Math.max(0, ...old) + 76), z = real && C ? THREE.MathUtils.clamp(T.z, C.z0 + 60, C.z1 - 60) : THREE.MathUtils.clamp(T.z, -104, 62); camera.position.x += x - T.x; camera.position.z += z - T.z; T.x = x; T.z = z; T.y = THREE.MathUtils.clamp(T.y, -1, real ? 30 : 12); c.maxDistance = real ? 460 : 135;
+    // Under the roof of a platform the camera stays below it, and it never ends up inside a house.
+    const P = camera.position; if (real) { if (follow && sel && T.y < 6 && roofed(P, T)) P.y += (PLAT + 3.9 - P.y) * Math.min(1, dt * 5); const top = (!follow || !sel) && P.y < 70 ? roofAt(P.x, P.z) : 0; if (top > P.y - 1.5) P.y += (top + 2 - P.y) * Math.min(1, dt * 6) } if (camera.position.y < .5) camera.position.y = .5
     c.update(); aim.copy(T); lens.far = camera.position.distanceTo(T)
+    const eyes = camera as THREE.PerspectiveCamera, close = real ? THREE.MathUtils.clamp(lens.far * .02, .3, 4) : .3, deep = real ? 2200 : 900; if (Math.abs(eyes.near - close) > .04 * close || eyes.far !== deep) { eyes.near = close; eyes.far = deep; eyes.updateProjectionMatrix() }
     // Keep the chosen person in the free part of the screen, beside or above the panel.
     const wide = size.width > 760, open = !!get().sel && !get().replay && !get().director, tx = open && wide ? 190 : 0, ty = open && !wide ? size.height * .2 : 0, s = shift.current, k = Math.min(1, dt * 5); s[0] += (tx - s[0]) * k; s[1] += (ty - s[1]) * k
     const cam = camera as THREE.PerspectiveCamera; if (Math.abs(s[0]) + Math.abs(s[1]) > .5) cam.setViewOffset(size.width, size.height, s[0], s[1], size.width, size.height); else if (cam.view?.enabled) cam.clearViewOffset()

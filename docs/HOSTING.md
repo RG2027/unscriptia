@@ -30,7 +30,7 @@ The backend also serves the web app, from the frontend folder of its own version
 
 ## What do I put in .env?
 
-**Nothing. The setup command makes it**, with exactly one line:
+**Nothing. The setup command makes it**, with one line (you add the admin key yourself in step 6):
 ```
 UNSCRIPTIA_SECRET=<64 random characters, made for you>
 ```
@@ -68,10 +68,15 @@ ssh-keyscan -p 22 SERVER
 
 **5. Send the first version**: push to main and wait until `check` is green. Then Actions > Unscriptia CI/CD > **Run workflow**. The first time takes some minutes longer, because the Python packages are installed.
 
-**6. Open https://unscriptia.com**, sign up, and make yourself admin (on the server):
+**6. The admin page.** Choose a key of 16 characters or more. On the server, add this line to `~/apps/unscriptia/backend/.env`:
 ```
-bash ~/apps/unscriptia/backend/current/deploy/release.sh make-admin YOURNAME
+UNSCRIPTIA_ADMIN_KEY=your own key
 ```
+Then restart, open https://unscriptia.com/admin and type the key:
+```
+bash ~/apps/unscriptia/backend/current/deploy/release.sh restart
+```
+On your own PC the same line goes into `.env` in the project folder. Never into the code or the repository.
 
 **7. Automatic deploys**, when you are happy: Settings > Secrets and variables > Actions > **Variables** > `AUTO_DEPLOY` = `true`. Delete it to turn them off. While it is off, a push is only checked.
 
@@ -114,6 +119,7 @@ Add them to `backend/.env`, then `release.sh restart`. None is needed.
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `UNSCRIPTIA_ADMIN_KEY` | none | opens /admin. Without it the admin page stays shut |
 | `UNSCRIPTIA_TOWN_DAY_HOURS` | 4 | real hours in one city day |
 | `UNSCRIPTIA_AGENTS_PER_USER` | 2 | |
 | `UNSCRIPTIA_WORLD_CALLS_PER_DAY` | 20000 | hard stop for the whole city |

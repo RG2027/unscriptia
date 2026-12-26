@@ -5,21 +5,24 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { aim, flight } from '../camera/Rig'
 import { get, hour, set, useStore, world, type Layout, type Thing } from '../net'
 import type { AreaView, SignAt, Strip } from './areas/types'
-import { BAY, bend, bendZ, DEEP } from './bend'
+import { BAY, bend, bendZ, DEEP, EDGE, isReal } from './bend'
 import { NAMEPLATE, thingParts } from './buildings'
 import { chawl, far, skyline } from './city'
+import { stationFloor } from './rails'
+import { night, wet } from './weather'
 import { Plane, SeaLink } from './Landmark'
-import { glowMat, groundTexture, leafMat, Parts, signTexture, solidMat, uNight, uTime, type Ground, type V3 } from './geo'
+import { glowMat, groundTexture, leafMat, Parts, signTexture, solidMat, spot, uNight, uTime, type Ground, type V3 } from './geo'
 
 /** The areas, each in a file of its own that is loaded only when the viewer comes near. */
 const FILES: Record<string, () => Promise<{ view: AreaView }>> = {
   fort: () => import('./areas/fort'), colaba: () => import('./areas/colaba'), dadar: () => import('./areas/dadar'), bandra: () => import('./areas/bandra'), juhu: () => import('./areas/juhu'), borivali: () => import('./areas/borivali'),
 }
 const views = new Map<string, AreaView>(), lamps = new Map<string, Parts['lamps']>()
-export const wet = { value: 0 }
+export { night, wet }
 
 /** Height of the ground at a point of the straight map. */
 export function groundHeight(l: Layout, x: number, z: number) {
+  if (isReal(x)) return stationFloor(x, z)
   const a = l.areas.reduce((p, q) => (Math.abs(q.x - x) < Math.abs(p.x - x) ? q : p)); return views.get(a.id)?.height?.(x - a.x, z) ?? 0
 }
 const viewAt = (l: Layout, x: number) => { const a = l.areas.find(q => Math.abs(q.x - x) <= 80), v = a && views.get(a.id); return v ? { v, x: x - a.x } : null }
@@ -29,7 +32,7 @@ export function wallAt(l: Layout, x: number) { const q = viewAt(l, x), b = q?.v.
 /** The nearest cricket pitch in a loaded area, on the straight map. */
 export function pitchNear(l: Layout, x: number) { for (const a of l.areas) { const p = views.get(a.id)?.pitch; if (p && Math.abs(a.x + p[0] - x) < 130) return [a.x + p[0], p[1]] } return null }
 /** Buildings of the loaded areas, on the straight map: x, z, half width, half depth, height. */
-export function boxesNear(l: Layout, x: number) { return l.areas.filter(a => Math.abs(a.x - x) < 130).flatMap(a => (views.get(a.id)?.boxes ?? []).map(b => [b[0] + a.x, b[1], b[2], b[3], b[4]])) }
+export function boxesNear(l: Layout, x: number) { return l.areas.filter(a => !a.real && Math.abs(a.x - x) < 130).flatMap(a => (views.get(a.id)?.boxes ?? []).map(b => [b[0] + a.x, b[1], b[2], b[3], b[4]])) }
 
 function Built({ parts, shadow = true, ...rest }: { parts: Parts; shadow?: boolean } & Record<string, any>) {
   const g = useMemo(() => (['solid', 'glow', 'leaf'] as const).flatMap((k, i) => parts.cells(k).map(x => [x, i] as const)), [parts])
@@ -98,7 +101,7 @@ const beach = { value: Array.from({ length: 6 }, () => new THREE.Vector2(9e5, 9e
 const POOLS = 1200
 /** Soft pools of light under the lamps, and a halo at every lamp head. Much cheaper than real lights, and they work on phones. */
 function LampLight() {
-  const tex = useMemo(() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,196,110,.95)'); r.addColorStop(.4, 'rgba(255,176,90,.38)'); r.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c) }, [])
+  const tex = spot()
   const built = useStore(s => s.built), near = useStore(s => s.near), ref = useRef<THREE.InstancedMesh>(null!), mat = useRef<THREE.MeshBasicMaterial>(null!)
   const spots = useMemo(() => {
     const out: Parts['lamps'] = [...lamps.values()].flat()
@@ -110,8 +113,6 @@ function LampLight() {
   useFrame(() => { const n = night(); mat.current.opacity = n * .62; haloMat.opacity = n * .8; ref.current.visible = n > .02 })
   return <><instancedMesh ref={ref} args={[undefined, undefined, POOLS]} frustumCulled={false} renderOrder={2}><planeGeometry args={[1, 1]} /><meshBasicMaterial ref={mat} map={tex} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></instancedMesh><points geometry={halo} material={haloMat} frustumCulled={false} renderOrder={3} /></>
 }
-/** 0 by day, 1 at night. */
-export function night() { const h = hour(); return h > 12 ? THREE.MathUtils.smoothstep(h, 17.6, 19.6) : 1 - THREE.MathUtils.smoothstep(h, 5.4, 7) }
 
 /** Every room of the lane. A room gets its own door, colours and name when somebody moves in. */
 function Homes({ l, id, ox }: { l: Layout; id: string; ox: number }) {
@@ -125,7 +126,7 @@ function ThingView({ t }: { t: Thing }) {
   useFrame(() => { const k = Math.min(1, (performance.now() - born.current) / 900), s = k < 1 ? 1 + Math.sin(k * Math.PI * 2.2) * .12 * (1 - k) - Math.pow(1 - k, 3) : 1; ref.current.scale.set(1, Math.max(.01, s), 1) })
   return <group ref={ref} position={[b.x, 0, b.z]} rotation-y={t.face + b.turn}><Built parts={parts} />{plate && <Sign text={t.name} bg={t.kind === 'sign' ? t.color : '#f7ebd2'} ink={t.kind === 'sign' ? '#fff7e6' : '#4e3526'} w={plate[2]} h={plate[2] * (t.kind === 'sign' ? .38 : .17)} position={[0, plate[0], plate[1]]} rotation-y={t.kind === 'bridge' ? Math.PI : 0} />}</group>
 }
-function Things() { useStore(s => s.built); const near = useStore(s => s.near).split(' '); return <>{[...world.things.values()].filter(t => !t.area || near.includes(t.area)).map(t => <ThingView key={t.id} t={t} />)}</> }
+export function Things() { useStore(s => s.built); const near = useStore(s => s.near).split(' '); return <>{[...world.things.values()].filter(t => !t.area || near.includes(t.area)).map(t => <ThingView key={t.id} t={t} />)}</> }
 
 /** The big wheel on the beach. */
 function Wheel({ at, ox }: { at: V3; ox: number }) {
@@ -182,19 +183,23 @@ function Far({ ox, seed }: { ox: number; seed: number }) {
 /** Towers behind the railway, always there. */
 function Behind({ ox }: { ox: number }) { const parts = useMemo(() => { const k = new Parts(57 + ox, ox); k.paint(-80, 80, -330, -111.8, '#b9a98c', -.02); skyline(k, -80, 80, -168, -122, 17, 12, 68); skyline(k, -80, 80, -230, -180, 9, 30, 90); return k }, [ox]); return <Built parts={parts} shadow={false} /> }
 
+/** Ticket windows in the front wall of an older station house: nobody boards a train without a ticket. */
+function Tickets({ t }: { t: { x: number; z: number; face: number } }) {
+  const parts = useMemo(() => { const k = new Parts(44); k.slab(3.9, .4, .12, '#7a2a1e', [0, 2.72, .02]); k.slab(3.8, .1, .5, '#b3a48e', [0, 1.02, .22]); k.slab(4.1, .1, 1, '#a5503a', [0, 3.02, .45], [.16, 0, 0]); for (const x of [-1.1, 0, 1.1]) { k.slab(.9, 1.15, .08, '#f0e0c2', [x, 1.68, 0]); k.slab(.7, .95, .06, '#ffe2ae', [x, 1.66, .04], undefined, 'glow'); for (let i = -2; i < 3; i++) k.slab(.025, .95, .03, '#5b6468', [x + i * .14, 1.66, .09]) } for (const x of [-.55, .55]) k.slab(.05, .95, 1.1, '#5b6468', [x, .5, .9]); return k }, []), wall = t.x === 9.5 ? -66.44 : -68.44
+  return <group position={[t.x, 0, wall]}><Built parts={parts} /><Sign text="TICKETS" bg="#7a2a1e" ink="#ffe9b8" w={3.4} h={.36} position={[0, 2.72, .1]} /></group>
+}
 export function Town({ l }: { l: Layout }) {
-  const near = useStore(s => s.near), camera = useThree(s => s.camera), clock = useRef(0), ends = l.areas.map(a => a.x), beyond = [Math.min(...ends) - BAY, Math.max(...ends) + BAY]
+  const near = useStore(s => s.near), camera = useThree(s => s.camera), clock = useRef(0), old = useMemo(() => l.areas.filter(a => !a.real), [l]), ends = old.map(a => a.x), beyond = [Math.min(...ends) - BAY, Math.max(...ends) + BAY]
   useFrame((_, dt) => {
-    uTime.value += Math.min(dt, .1); const n = night(); glowMat.emissiveIntensity = .02 + n * 1.5; uNight.value = n
     mats.forEach((m, t) => { const road = t === 'road' || t === 'tile' || t === 'cobble' || t === 'path'; m.roughness = .95 - (road ? .62 : .2) * wet.value; m.color.setScalar(1 - (road ? .38 : .25) * wet.value) })
     if ((clock.current += dt) > .4) {
-      clock.current = 0; const was = near.split(' '), x = flight.to ?? (aim.x * 2 + camera.position.x) / 3, list = l.areas.filter(a => Math.abs(a.x - x) < (was.includes(a.id) ? 150 : 118)).map(a => a.id).join(' '); if (list !== near) set({ near: list })
-      const here = l.areas.reduce((p, q) => (Math.abs(q.x - aim.x) < Math.abs(p.x - aim.x) ? q : p)).id; if (here !== get().here) set({ here })
-      l.areas.forEach((a, i) => { const b = views.get(a.id)?.beach; beach.value[i % 6].set(b ? a.x + b.x0 : 9e5, b ? a.x + b.x1 : 9e5) })
+      clock.current = 0; const was = near.split(' '), x = flight.to ?? (aim.x * 2 + camera.position.x) / 3, list = old.filter(a => Math.abs(a.x - x) < (was.includes(a.id) ? 150 : 118)).map(a => a.id).join(' '); if (list !== near) set({ near: list })
+      if (x < EDGE) return; const here = old.reduce((p, q) => (Math.abs(q.x - aim.x) < Math.abs(p.x - aim.x) ? q : p)).id; if (here !== get().here) set({ here })
+      old.forEach((a, i) => { const b = views.get(a.id)?.beach; beach.value[i % 6].set(b ? a.x + b.x0 : 9e5, b ? a.x + b.x1 : 9e5) })
     }
   })
   return <group>
-    <Sea />{l.areas.map(a => near.split(' ').includes(a.id) ? <Area key={a.id} l={l} id={a.id} ox={a.x} /> : <Far key={a.id + '-far'} ox={a.x} seed={a.x} />)}
+    <Sea />{l.tickets.map(t => <Tickets key={t.x} t={t} />)}{old.map(a => near.split(' ').includes(a.id) ? <Area key={a.id} l={l} id={a.id} ox={a.x} /> : <Far key={a.id + '-far'} ox={a.x} seed={a.x} />)}
     {beyond.map(x => <Far key={x} ox={x} seed={x} />)}{[...ends, ...beyond].map(x => <Behind key={x} ox={x} />)}<Things /><LampLight /><SeaLink /><Plane />
   </group>
 }

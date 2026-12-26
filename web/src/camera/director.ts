@@ -14,7 +14,9 @@ const SIGHTS: Record<string, number[][]> = {
   juhu: [[-10, 3, 44, 22, 5, 58], [-60, 4, -78, -34, 7, -56]],
   borivali: [[20, 7, -5, 34, 6, 25], [-54, 6, -80, -14, 6, -50], [-28, 1, -80, -33, 5.5, -63], [34, 3, 40, -13, 3.4, 49]],
 }
-export const scenes = (area: string) => [...(SIGHTS[area] ?? []), ...(SIGHTS[area] ?? []).slice(0, 2), ...SCENES]
+/** A real station: the platforms, the line, the street, and the roofs of the suburb. */
+const REAL = [[30, 2, 0, 120, 26, 52], [-20, 3, 0, 60, 12, -46], [40, 6, 60, -60, 60, 150], [-60, 4, 0, 90, 88, -130], [70, 3, 4, 128, 9, 14], [60, 4, -60, -70, 46, -150]]
+export const scenes = (area: string, real?: boolean) => real ? REAL : [...(SIGHTS[area] ?? []), ...(SIGHTS[area] ?? []).slice(0, 2), ...SCENES]
 const here = (a: Agent) => a.act.path ? a.act.path[a.act.path.length - 1][0] : a.act.x
 let lately: string[] = [], views: string[] = [], timer = 0
 /** What each person was doing when they were last shown. The same thing is not shown twice, except a talk. */
@@ -37,7 +39,7 @@ function next(first = false) {
   const unseen = l.areas.filter(a => !views.includes(a.id)), near = who ? l.areas.reduce((p, q) => (Math.abs(q.x - here(who!)) < Math.abs(p.x - here(who!)) ? q : p)) : first ? l.areas.find(a => a.id === get().here)! : unseen[Math.floor(Math.random() * unseen.length)]
   if (who) told.set(who.id, who.act.label); else views = [near.id, ...views].slice(0, 3)
   if (who) lately = [who.id, ...lately].slice(0, 6)
-  set({ director: { n, who: who?.id ?? null, area: near.id, view: Math.floor(Math.random() * scenes(near.id).length), since: performance.now() }, sel: who?.id ?? null, follow: !!who, dialog: null })
+  set({ director: { n, who: who?.id ?? null, area: near.id, view: Math.floor(Math.random() * scenes(near.id, near.real).length), since: performance.now() }, sel: who?.id ?? null, follow: !!who, dialog: null })
 }
 /** Once a second: is it time for the next shot? A talk is watched to its end. */
 function watch() {

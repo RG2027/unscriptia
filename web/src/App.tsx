@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { start } from './camera/director'
-import { flyTo } from './camera/Rig'
 import { recordClip } from './clip'
-import { begin, get, now, rewind, select, set, townMinutes, useStore, world } from './net'
+import { begin, get, now, rewind, set, townMinutes, useStore, world } from './net'
 import { AgentPanel } from './panels/AgentPanel'
+import { About, LineMap, Rules, Stops } from './panels/City'
+import { Mine } from './panels/Mine'
 import { Director } from './panels/Director'
-import { AddAgent, Admin, Keys, openAdd, PeopleList, Settings, SignIn } from './panels/Dialogs'
+import { AddAgent, Keys, openAdd, PeopleList, Settings, SignIn } from './panels/Dialogs'
 import { Replay } from './panels/Replay'
 import { Story } from './panels/Story'
 import { Icon } from './panels/ui'
@@ -21,14 +22,9 @@ function News() {
   const news = useStore(s => s.news).slice(-3)
   return <ol className="news" aria-label="City news">{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.5, .75, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Watch this moment" onClick={() => rewind(n.agent, n.t)}>{n.text}</button></li>)}</ol>
 }
-/** The stations of the line, from south to north. Choosing one flies the camera there. */
-function Line({ away }: { away: boolean }) {
-  const l = useStore(s => s.layout), here = useStore(s => s.here); if (!l) return null
-  return <nav className={'line' + (away ? ' away' : '')} aria-label="Parts of the city">{[...l.areas].sort((a, b) => b.x - a.x).map(a => <button key={a.id} aria-current={a.id === here ? 'location' : undefined} onClick={() => flyTo(a.id, a.x)}><i />{a.platform.name}</button>)}</nav>
-}
 export function App() {
   const [late, setLate] = useState(false); useEffect(() => { const i = setTimeout(() => setLate(true), 12000); return () => clearTimeout(i) }, []) // never hide a city that has trouble with one street
-  const { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording } = useStore(); useStore(s => s.people)
+  const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording } = useStore(); useStore(s => s.people)
   useEffect(() => { begin() }, [])
   // Nobody has touched anything for a while: the Director takes over, like a window on the city.
   useEffect(() => {
@@ -49,9 +45,8 @@ export function App() {
         <button className="icon" aria-label="Settings" title="Settings" onClick={() => set({ dialog: 'settings' })}><Icon n="gear" /></button>
         {!me && <button className="soft sign" onClick={() => set({ dialog: 'signin' })}>Sign in</button>}
       </div>
-      <News /><Line away={!!sel} />
+      <Mine /><News /><Stops away={!!sel} /><button className="credit" onClick={() => set({ dialog: 'about' })}>© OpenStreetMap contributors</button>
       <div className={'dock' + (sel ? ' away' : '')}>
-        {me?.agents.map(id => { const a = world.agents.get(id); return a && <button key={id} className="mine" aria-pressed={sel === id} onClick={() => select(id)}><i style={{ background: a.look.topColor }} />{a.name.split(' ')[0]}</button> })}
         {(!me || me.agents.length < me.room) && <button className="main" onClick={openAdd}><Icon n="plus" s={18} /> Bring someone to Mumbai</button>}
         {!me && <button className="soft show" onClick={start}>Show me around</button>}
       </div></>}
@@ -59,8 +54,8 @@ export function App() {
       {status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
     </div>
     <div className={'loading' + (ready || late || status === 'lost' || status === 'full' ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
-    {sel && !replay && !director && <AgentPanel id={sel} />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{replay && <div className="cut" key={'cut' + replay.at} />}
-    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'admin' && me?.admin && <Admin />}
+    {sel && !replay && !director && <AgentPanel id={sel} />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
+    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}
     {story && <Story id={story} />}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </>

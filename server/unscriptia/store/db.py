@@ -113,6 +113,18 @@ class Store:
                         "ORDER BY seq DESC LIMIT ?", agent, int(private), limit)
         return [dict(r, data=json.loads(r["data"])) for r in rows]
 
+    LOG = ("walk", "act", "mind", "say", "money", "ticket", "offence", "ate", "debt", "room", "model_reply", "job", "attempt", "thing_added", "project", "diary", "date", "stopped", "bond")
+
+    def log(self, agent, before=None, limit=60):
+        """What an agent did and thought, newest first. For its owner and the people who run the city only."""
+        marks = ",".join("?" * len(self.LOG))
+        rows = self.all(f"SELECT seq,t,ts,type,data FROM events WHERE agent=? AND seq<? AND type IN({marks}) ORDER BY seq DESC LIMIT ?", agent, before or 1 << 60, *self.LOG, limit)
+        return [dict(r, data=json.loads(r["data"])) for r in rows]
+
+    def spending(self, agent):
+        """Real dollars and calls of one agent, by what they were for."""
+        return self.all("SELECT json_extract(data,'$.why') why, count(*) calls, total(json_extract(data,'$.cost')) usd FROM events WHERE agent=? AND type='model_reply' AND data NOT LIKE '%\"erased\"%' GROUP BY 1 ORDER BY 3 DESC", agent)
+
     def story(self, agent, limit=400):
         """The public milestones of a life, oldest first, and what was said on the way."""
         rows = self.all("SELECT t,type,data FROM events WHERE agent=? AND private=0 AND type IN('thing_added','attempt','skill_added','bond','job','meeting') ORDER BY seq DESC LIMIT ?", agent, limit)

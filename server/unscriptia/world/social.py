@@ -150,7 +150,10 @@ class Social:
         ahead = [(((h - self.hour) % 24) * 60, words) for h, words in SLOTS]
         minutes, words = self.r.choice(sorted(x for x in ahead if x[0] > 90)[:3])
         near = [p for p in MEET_AT if p in layout.VISIT and abs(layout.PLACES[p]["x"] - self.pos(a)[0]) < 240]
-        place = self.nearby(a, near or ["promenade"], 70)
+        area = layout.area_at(self.pos(a)[0])
+        if area["real"]:
+            near = [k for k in layout.VISIT if layout.PLACES[k]["area"] == area["id"] and not k.endswith(("_police", "_clinic"))]
+        place = self.nearby(a, near or ["promenade"], 700 if area["real"] else 70)
         return dict(place=place, at=self.t + minutes * self.minute, words=words)
 
     def promise(self, a, o, plan):
@@ -175,6 +178,11 @@ class Social:
         if not o:
             return self.emit("date_over", None, dict(id=d["id"], how="gone"))
         where = layout.PLACES[d["place"]]["name"]
+        here, there = layout.area_at(self.pos(a)[0]), layout.AREA[layout.PLACES[d["place"]]["area"]]
+        if (here["real"] or there["real"]) and here is not there and a["money"] < 2 * layout.RAIL.fare(here["id"], there["id"]):
+            self.emit("date_over", None, dict(id=d["id"], how="no money"))
+            self.emit("memory", a["id"], dict(text=f"I could not pay the train to meet {o['name']} at {where}.", weight=3))
+            return False
         self.go(a, d["place"], f"going to meet {first(o)} at {where}", lambda spot: [
             dict(do="act", kind="sit" if spot["pose"] == "sit" else "wait", label=f"waiting for {first(o)} at {where}", seconds=8, spot=spot, place=d["place"]), dict(do="meet", date=d["id"])], self.beside(o, d["place"]))
         return True
@@ -290,12 +298,6 @@ class Social:
             if n > 0:
                 self.emit("money", None, {"from": "hall", "to": k, "amount": n, "why": "the city's orders"})
 
-    def dues(self, a):
-        """Rent and dues at bedtime: a little from everyone, more from those who have more."""
-        n = min(a["money"], 2 + max(0, a["money"] - 45) // 4)
-        if n > 0 and a["money"] > 12:
-            self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": n, "why": "rent and dues"})
-
     def drift(self, a):
         """People who no longer meet slowly matter less to each other, for good and for bad."""
         for i, o in list(a["opinions"].items()):
@@ -308,7 +310,7 @@ class Social:
         day = self.day()
         if a["diary"] and a["diary"][-1]["day"] >= day or self.t - a["born"] < 200 * self.minute:
             return
-        self.dues(a)
+        self.rent(a)
         self.drift(a)
         ai, aid = self.gateway.can_think(a["id"]), a["id"]
         if not ai:

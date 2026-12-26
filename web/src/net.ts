@@ -4,13 +4,19 @@ import { create } from 'zustand'
 export type Act = {
   kind: string; path?: [number, number][]; speed?: number; t0: number; until: number; label: string; place?: string
   x: number; z: number; face: number; pose?: string; anim?: string | null; with?: string | null
-  /** On a train: which one, and where in it. */
-  ride?: { way: number; start: number; j: number; off: number }
+  /** On a train: the line, which run of it, and the place in the train. */
+  ride?: { line: string; k: number; off: number }
+  /** What comes after this, in plain words. */
+  next?: string[]
+  /** Stops at red lights on the way: [metres from the start, seconds]. */
+  waits?: [number, number][]
+  /** Not on foot: in a rickshaw or an ambulance. */
+  by?: 'auto' | 'ambulance'
 }
 export type Look = Record<string, any>
 export type Agent = {
   id: string; name: string; sentence: string; look: Look; gait: Record<string, number>; house: Record<string, any>; home: number
-  job: string; dream: string; backstory: string; traits: string[]; mood: string; act: Act; resident: boolean; ai: boolean | 'practice'; skills: string[]; born: number
+  job: string; dream: string; backstory: string; traits: string[]; mood: string; act: Act; resident: boolean; ai: boolean | 'practice'; skills: string[]; born: number; homeless?: boolean; stopped?: boolean
   say?: { text: string; at: number; ai: boolean; to?: string }
 }
 export type Thing = {
@@ -18,11 +24,15 @@ export type Thing = {
   item: string; price: number; stock: number; members: string[]; area?: string
 }
 export type Site = { x: number; z: number; face: number; door: [number, number]; area: string }
+export type Line = { id: string; name: string; way: 1 | -1; track: number; off: number; stops: [string, number, number, number, number, number][] }
+export type Area = { id: string; name: string; x: number; real: boolean; platform: { x: number; z: number; name: string } }
 export type Layout = {
   places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string }>
   homes: Site[]; plots: Site[]; nooks: Site[]; bridges: Site[]; benches: [number, number, number][]; tables: [number, number][]
-  areas: { id: string; name: string; x: number; platform: { x: number; z: number; face: number; name: string } }[]
-  trains: { leg: number; dwell: number; every: number; tracks: [number, number] }
+  areas: Area[]; seats: [number, number, number][]; tickets: { x: number; z: number; face: number }[]; rules: [string, string][]
+  trains: { period: number; gap: [number, number]; lines: Line[]; tracks: [number, number] }
+  /** The real map: its version, and which tiles there are. */
+  city: { v: string; tile: number; x0: number; x1: number; z0: number; z1: number; has: string }
   minute: number; startHour: number; local: boolean
 }
 export type Me = { name: string; admin: boolean; limits: Limits; used: Used; agents: string[]; room: number }
@@ -40,8 +50,12 @@ type Store = {
   ready: boolean; status: 'loading' | 'live' | 'lost' | 'full'; layout: Layout | null; people: number; built: number; news: News[]; weather: string; viewers: number; paused: boolean
   /** The area the camera looks at. */
   here: string
+  /** The older part by the sea, or the real map from Andheri on. */
+  region: 'old' | 'real'
+  /** Counts the cuts of the camera to another part of the city. */
+  cuts: number
   /** Ids of the areas that are loaded, separated by spaces. */
-  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'admin' | 'about'
+  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line'; mineOpen: boolean; tab: string
   /** A moment of the past that is being watched instead of the live city. */
   replay: Tape | null; still: boolean
   /** The camera that finds by itself what is worth watching. */
@@ -56,7 +70,7 @@ function shared() {
   return /Intel|UHD|Iris|Radeon\(TM\) Graphics|Mali|Adreno|SwiftShader/i.test(name)
 }
 export const useStore = create<Store>(() => ({
-  ready: false, status: 'loading', layout: null, people: 0, built: 0, news: [], weather: 'clear', viewers: 0, paused: false, near: '', here: 'fort', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null,
+  ready: false, status: 'loading', layout: null, people: 0, built: 0, news: [], weather: 'clear', viewers: 0, paused: false, near: '', here: 'fort', region: 'old', cuts: 0, mineOpen: false, tab: '', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null,
   quality: saved, level: saved === 'auto' ? (phone ? 'low' : shared() ? 'medium' : 'high') : saved, toast: '', sound: false, recording: false,
 }))
 export const set = useStore.setState
@@ -99,6 +113,8 @@ function apply(e: Ev) {
     case 'say': if (a) a.say = { text: d.text, at: e.t, ai: d.ai, to: d.to }; break
     case 'mood': if (a) a.mood = d.mood; break
     case 'job': if (a) a.job = d.job; break
+    case 'room': if (a) { a.homeless = d.homeless; set(s => ({ people: s.people + 1 })) } break
+    case 'stopped': if (a) { a.stopped = d.stopped; set(s => ({ people: s.people + 1 })) } break
     case 'ai': if (a) { a.ai = d.ai; set(s => ({ people: s.people + 1 })) } break
     case 'skill_learned': if (a && !a.skills.includes(d.id)) a.skills.push(d.id); break
     case 'thing_added': world.things.set(d.thing.id, d.thing); set(s => ({ built: s.built + 1 })); break
@@ -183,4 +199,4 @@ const route = () => {
   if (moment) { if (get().status === 'live') watch(...moment) } else if (get().replay) { set({ replay: null, still: false, follow: false }); connect() }
 }
 addEventListener('hashchange', route); route()
-export const select = (id: string | null) => set({ sel: id, follow: !!id, dialog: null, director: null })
+export const select = (id: string | null) => set(s => ({ sel: id, follow: !!id, dialog: null, director: null, tab: '', mineOpen: s.mineOpen && !(phone && id) }))

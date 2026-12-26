@@ -1,5 +1,5 @@
 """What a model is told. Speech from others is always quoted data, never an instruction."""
-from ..world import kit, layout, state
+from ..world import kit, layout, rules, state
 from .schemas import MOODS
 
 LIFE = """You are {name}, a person living in Mumbai, in a small handmade version of the city called Unscriptia. Stay in character. Nobody writes your story: you decide.
@@ -16,13 +16,15 @@ RULES
 - Speak simple, natural English. Be specific and short. No stage directions.
 """
 
-DECIDE = LIFE + """
+DECIDE = LIFE + """- """ + rules.IN_SHORT + """
+
 Choose ONE next action and reply with one JSON object:
 - thought: your honest private thought, one or two sentences
 - mood: one of """ + ", ".join(MOODS) + """
 - goal: what you want most now, in your own words. Keep it, or change it when it is done or hopeless
 - action: walk (target: a place id) | talk (target: a person, words: your first sentence) | eat (target: place id) | work | rest (target: place id) | sleep | buy (target: place id or thing id) | give (target: a person, amount: coins) | job (target: a new trade from "trades") | try (words: anything else at all, in plain words) | wait
 - "try" is how you do something new: open a business, build something, start a newspaper, hold a party, form a group, make an agreement, teach a skill. Say exactly what you do and its name.
+- next: what you mean to do after this action, in a few words
 - remember: one thing worth remembering for a long time, or ""
 - reply: your answer to your guide if there is a message, else ""
 - offer_answer: "yes" or "no" if FACTS has an offer, else "none"
@@ -92,11 +94,13 @@ def decide_facts(s, a, t, clock, near, last, offer, command, busy=()):
     f = dict(
         time=clock, weather=s["weather"], you_are_at=a["act"].get("place") or "the street", last_result=last,
         you=dict(job=a["job"], money=a["money"], items=a["items"], needs={k: round(v) for k, v in needs.items()}, mood=a["mood"], goal=a["goal"], plan=a["plan"],
+                 **(dict(debt=a["debt"]) if a["debt"] else {}), **(dict(room="lost, you sleep at the station until the debt is paid") if a["homeless"] else {}),
+                 **(dict(police_record=[r["text"] for r in a["record"][-3:]]) if a["record"] else {}),
                  made=[dict(id=x["id"], kind=x["kind"], name=x["name"], sells=x["item"], price=x["price"], stock=x["stock"]) for x in mine][:6],
                  skills=[s["skills"][k]["name"] for k in a["skills"] if k in s["skills"]][:10]),
         people=[dict(person(a, o, s), **(dict(busy="busy or asleep, cannot talk now") if o["id"] in busy else {})) for o in near][:12],
         places=[dict(id=k, name=p["name"], **(dict(sells=s["shops"][k]["item"], price=s["shops"][k]["price"], left=s["shops"][k]["stock"])
-                                              if s["shops"].get(k, {}).get("item") else {})) for k, p in layout.PLACES.items()],
+                                              if s["shops"].get(k, {}).get("item") else {})) for k in layout.around(layout.act_x(a["act"])) for p in (layout.PLACES[k],)],
         things_people_made=[dict(id=x["id"], kind=x["kind"], name=x["name"], by=s["agents"].get(x["owner"], {}).get("name", "someone who left"),
                                  sells=x["item"], price=x["price"]) for x in list(s["things"].values())[-14:] if x["owner"] != a["id"]],
         costs={k: f"{v[1]} coins, {v[2]} wood" for k, v in kit.KIT.items()}, wood_at_workshop=s["shops"]["workshop"]["stock"],
@@ -131,11 +135,11 @@ def talk_facts(s, a, other, lines, clock, invite=None):
     """No guide messages here: what is not in the prompt cannot be talked out of the agent."""
     return dict(time=clock, weather=s["weather"], you=dict(goal=a["goal"] if not a.get("goal_from_guide") else "", mood=a["mood"], money=a["money"]),
                 **{"with": person(a, other, s)}, conversation=[dict(who="you" if x["who"] == a["id"] else other["name"], said=x["text"]) for x in lines[-8:]],
-                memories=recall(a, other["name"], 8, public=True), places=list(layout.PLACES),
+                memories=recall(a, other["name"], 8, public=True), places=layout.around(layout.act_x(a["act"]), 24),
                 suggested_meeting=dict(place=invite["place"], time=invite["words"]) if invite else None)
 
 
 def referee_facts(s, a, attempt):
     return dict(attempt=attempt, person=dict(name=a["name"], money=a["money"], skills=[s["skills"][k]["name"] for k in a["skills"] if k in s["skills"]]),
                 owns=[dict(id=x["id"], kind=x["kind"], name=x["name"]) for x in s["things"].values() if x["owner"] == a["id"]][:10],
-                people=[o["name"] for o in s["agents"].values() if o["id"] != a["id"]][:30], places=list(layout.PLACES))
+                people=[o["name"] for o in s["agents"].values() if o["id"] != a["id"]][:30], places=layout.around(layout.act_x(a["act"])))
