@@ -3,6 +3,7 @@ import { SIGHTS } from '../camera/director'
 import { areaAt, begin, live, select, set, spotOf, townMinutes, useStore, world, type Area, type Layout } from '../net'
 import { About } from '../panels/About'
 import { AgentPanel } from '../panels/AgentPanel'
+import { Events, WhatsOn } from '../panels/Events'
 import { SWITCH_ON } from '../panels/No3d'
 import { Icon, Sheet } from '../panels/ui'
 import { LINE } from '../scene/tracks'
@@ -19,7 +20,7 @@ function Clock({ night }: { night: (on: boolean) => void }) {
 }
 function News() {
   const news = useStore(s => s.news).slice(-3)
-  return <ol className="news" aria-label="City news">{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.6, .8, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Go to this person" onClick={() => select(n.agent!)}>{n.text}</button></li>)}</ol>
+  return <ol className="news" aria-label="City news"><WhatsOn />{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.6, .8, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Go to this person" onClick={() => select(n.agent!)}>{n.text}</button></li>)}</ol>
 }
 function People() {
   const l = useStore(s => s.layout), me = useStore(s => s.me), [word, setWord] = useState(''), [, tick] = useState(0); useStore(s => s.people); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 2000); return () => clearInterval(t) }, [])
@@ -69,7 +70,7 @@ export function Light() {
     </div>
     <div className={'loading' + (ready ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
     {sel && <AgentPanel id={sel} />}
-    {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog && <Only3d life={life} />}
+    {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog === 'events' ? <Events go={(x, z) => map?.go(x, z, Math.max(view.s, 1.2))} /> : dialog && <Only3d life={life} />}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </div>
 }

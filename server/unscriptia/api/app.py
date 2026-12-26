@@ -21,7 +21,7 @@ from ..config import ROOT, VERSION, Config
 from ..models import llm, safenet
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
-from ..world import characters, layout, rules, social, state
+from ..world import characters, layout, life, rules, social, state, tasks
 from ..world.engine import Engine
 from .guards import RateLimit, bad, clean
 
@@ -211,7 +211,7 @@ def create_app(config=None):
             await asyncio.sleep(6 * 3600)
 
     @asynccontextmanager
-    async def life(app):
+    async def awake(app):
         engine.warm_up()
         jobs = [asyncio.create_task(run_world()), asyncio.create_task(keep_backups()), asyncio.create_task(asyncio.to_thread(llm.lib))]
         yield
@@ -226,7 +226,7 @@ def create_app(config=None):
         store.set_meta("clock", engine.t)
         store.close()
 
-    app = FastAPI(title="Unscriptia", lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Unscriptia", lifespan=awake, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.engine, app.state.hub, app.state.store, app.state.gateway = engine, hub, store, gateway
     own_host = urlsplit(c.origin).netloc
 
@@ -344,17 +344,36 @@ def create_app(config=None):
                                                              if h["type"] in state.PUBLIC_EVENTS and h["type"] != "agent_added"],
                    made=[x for x in engine.s["things"].values() if x["owner"] == aid], skillNames=[engine.s["skills"][k]["name"] for k in a["skills"] if k in engine.s["skills"]], bonds=social.bonds_of(engine.s, aid))
         out["record"] = a["record"]
+        out["life"] = life_of(a)
         out["next"] = plans(a, mine)
         out["hidden_by_city"] = bool(a["hidden"] and a["stopped"])
         if mine:
             m = store.mind(aid)
             out["private"] = dict(
+                health=round(a["health"]), hurts=a["hurts"][-5:], safe=a["safe"], study=a["study"], tasks=tasks_of(a),
                 debt=a["debt"], homeless=a["homeless"], ticket=a["ticket"], spending=store.spending(aid), next=plans(a),
                 thought=a["thought"], goal=a["goal"], needs=state.needs_at(a, engine.t), money=a["money"], items=a["items"], mode=a["mode"], inbox=a["inbox"], waiting=bool(a["command"]),
                 memories=[x["text"] for x in reversed(a["memories"])][:25], people=sorted((dict(o, id=i, name=name(i)) for i, o in a["opinions"].items()), key=lambda o: -abs(o["score"]))[:12],
                 diary=a["diary"][-7:], plan=a["plan"], project=a["project"], promise=promise(aid),
                 calls=a["calls"], cost=a["cost"], used=store.used(today(), "agent:" + aid), mind={k: m[k] for k in ("connections", "ai_on", "max_calls", "max_usd")},
                 stopped=(gateway.stopped(u["id"], aid) if m["ai_on"] and m["connections"] else ""), error=engine.mem(aid).get("error", ""), hidden=a["hidden"])
+        return out
+
+    def life_of(a):
+        """Family, home, land and diplomas in plain words. Everybody may see them."""
+        mate, area = engine.partner(a), lambda i: layout.AREA[i]["name"]
+        return dict(partner=dict(id=mate["id"], name=mate["name"]) if mate else None, kids=[dict(name=k["name"], age=min(17, 3 + int((engine.t - k["born"]) / 1440 / engine.minute))) for k in (a["family"] or {}).get("kids", [])],
+                    flat=area(layout.HOMES[a["home"]]["area"]) if a["flat"] else "", land=[area(layout.PLOTS[int(i)]["area"]) for i, x in engine.s["land"].items() if x["owner"] == a["id"]],
+                    certs=[life.COURSES[c][0] for c in a["certs"] if c in life.COURSES], studying=f"{life.COURSES[a['study']['course']][0]}, lesson {a['study']['done'] + 1} of {life.COURSES[a['study']['course']][2]}" if a["study"] else "")
+
+    def tasks_of(a):
+        """What the owner asked for, the newest first, and how far it is."""
+        now = state.step_of(a)[0]
+        out = []
+        for k in reversed(a["tasks"][-6:]):
+            step = k["steps"][min(k["at"], len(k["steps"]) - 1)]
+            got = f"{step.get('got', 0)} of {step['amount']}" if step["kind"] in ("earn", "work") else f"{min(a['money'], engine.price_of(a, step))} of {engine.price_of(a, step)} coins" if k["state"] == "open" and engine.price_of(a, step) > 0 else ""
+            out.append(dict(id=k["id"], text=k["text"], state=k["state"], now=k is now, steps=[tasks.say(engine.s, x) for x in k["steps"]], at=k["at"], got=got, why=k["why"] or (engine.mem(a["id"]).get("task_why", "") if k is now else ""), t=k["t"], over=k.get("over")))
         return out
 
     def plans(a, private=True):
@@ -376,6 +395,8 @@ def create_app(config=None):
                 out.append("go home to sleep")
             elif a["money"] < 14:
                 out.append("work, because the money is almost gone" if private else "earn money")
+            elif private and (k := state.step_of(a)[1]):
+                out.append(tasks.say(engine.s, k))
             elif a["project"]:
                 out.append(f"save coins for {a['project']['name']}")
             elif not out:
@@ -393,6 +414,7 @@ def create_app(config=None):
         needs = {k: round(v) for k, v in state.needs_at(a, engine.t).items()}
         why = "stopped by the people who run the city" if a["stopped"] else gateway.stopped(a["owner"], a["id"]) if a["owner"] and m["ai_on"] and m["connections"] else ""
         return dict(id=a["id"], name=a["name"], job=a["job"], mood=a["mood"], look=a["look"], doing=a["act"]["label"], kind=a["act"]["kind"], since=a["act"]["t0"], next=plans(a), thought=a["thought"], goal=a["goal"],
+                    health=round(a["health"]), task=tasks.say(engine.s, k) if (k := state.step_of(a)[1]) else "",
                     place=place, area=area["name"], money=a["money"], debt=a["debt"], homeless=a["homeless"], needs=needs, offences=len(a["record"]), ai=a["ai"], brain=bool(m["ai_on"] and m["connections"]), stopped=a["stopped"], hidden=a["hidden"],
                     why=why, calls=a["calls"], cost=round(a["cost"], 6), today=round(store.used(today(), "agent:" + a["id"])["usd"], 6), born=a["born"])
 
@@ -400,7 +422,20 @@ def create_app(config=None):
     async def mine(u=Depends(user)):
         """Everything the corner tab shows: my own agents and what each of them is doing now."""
         cards = [card(a) for a in engine.s["agents"].values() if a["owner"] == u["id"]]
-        return dict(now=engine.t, room=c.agents_per_user, agents=cards, cost=round(sum(x["cost"] for x in cards), 6))
+        gone = [dict(g, id=g["id"]) for g in reversed(engine.s["gone"].values()) if g["owner"] == u["id"]][:6]
+        return dict(now=engine.t, room=c.agents_per_user, agents=cards, gone=gone, cost=round(sum(x["cost"] for x in cards), 6))
+
+    @app.delete("/api/gone/{aid}")
+    async def forget(aid: str, u=Depends(user)):
+        """The owner has read why somebody died and puts the page away. The private words go for good."""
+        g = engine.s["gone"].get(aid)
+        if not g or g["owner"] != u["id"]:
+            raise HTTPException(404, "Nobody here has that name.")
+        engine.emit("forgotten", None, dict(id=aid))
+        engine.commit()
+        store.erase_private(aid)
+        engine.snapshot()
+        return dict(ok=True)
 
     def log_of(a, before, private):
         out = []
@@ -409,10 +444,17 @@ def create_app(config=None):
             if d.get("erased"):
                 continue
             keep = {"walk": ("label", "next", "by"), "act": ("label", "next", "kind"), "mind": ("thought", "goal", "next"), "money": ("from", "to", "amount", "why"), "model_reply": ("cost", "why", "model", "price_known"),
-                    "thing_added": ("thing",), "diary": ("text", "plan"), "project": ("project",)}.get(k)
+                    "thing_added": ("thing",), "task": ("task",), "land": ("owner",), "diary": ("text", "plan"), "project": ("project",)}.get(k)
             d = {x: d[x] for x in keep if x in d} if keep else d
             if k == "thing_added":
                 d = dict(name=d["thing"]["name"])
+            if k == "task":
+                if d["task"]["at"] and d["task"]["state"] == "open":
+                    continue  # only the beginning and the end of a task are news
+                d = dict(text=d["task"]["text"], state=d["task"]["state"], why=d["task"]["why"])
+            if k == "family":
+                mate = engine.s["agents"].get(d["family"]["partner"])
+                d = dict(partner=mate["name"] if mate else "", kids=[c["name"] for c in d["family"]["kids"]])
             if k == "say" or k == "bond":
                 other = engine.s["agents"].get(d.get("to") or d.get("with"))
                 d = dict(text=d.get("text", ""), kind=d.get("kind"), to=other["name"] if other else "someone")
@@ -530,6 +572,11 @@ def create_app(config=None):
         for a in [a for a in engine.s["agents"].values() if a["owner"] == u["id"]]:
             engine.remove_agent(a["id"])
             store.run("DELETE FROM minds WHERE agent=?", a["id"])
+        for g in [g["id"] for g in engine.s["gone"].values() if g["owner"] == u["id"]]:
+            engine.emit("forgotten", None, dict(id=g))
+            engine.commit()
+            store.erase_private(g)
+        engine.snapshot()
         for table in ("connections", "sessions"):
             store.run(f"DELETE FROM {table} WHERE user=?", u["id"])
         store.run("DELETE FROM users WHERE id=?", u["id"])

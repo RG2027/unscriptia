@@ -53,7 +53,7 @@ class Answer(BaseModel):
         return dict(fix(raw), title=cls.__name__)
 
 
-ACTIONS = ("walk", "talk", "eat", "work", "rest", "sleep", "buy", "give", "try", "job", "wait")
+ACTIONS = ("walk", "talk", "eat", "work", "rest", "sleep", "buy", "give", "try", "job", "wait", "study", "home", "land", "expand", "propose", "child", "attend")
 
 
 class Decision(Answer):
@@ -65,6 +65,7 @@ class Decision(Answer):
     words: Text(180) = ""
     amount: Whole(0, 500) = 0
     next: Text(90) = ""
+    task: Text(160) = ""
     remember: Text(160) = ""
     reply: Text(260) = ""
     offer_answer: Pick(("none", "yes", "no"), "none") = "none"

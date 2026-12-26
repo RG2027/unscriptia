@@ -8,9 +8,10 @@ import math
 
 from ..mind import prompts, routines
 from ..mind.schemas import Night
-from . import characters, kit, layout, referee, state
+from . import characters, kit, layout, life, referee, state
 
 FRIENDS, CLOSE, RIVALS = 4, 8, -4
+ORDERS = 80  # what the city puts into an empty till every morning: eight to eleven shifts
 LATE = 22  # town minutes someone waits before giving up
 SLOTS = [(8.5, "at half past eight"), (13.0, "at one"), (17.9, "at sunset"), (20.0, "at eight tonight")]
 SUITS = {"warm": {"gentle", "honest", "dreamy", "wary"}, "witty": {"curious", "warm", "blunt", "restless"}, "patient": {"stubborn", "restless", "dreamy"},
@@ -155,19 +156,19 @@ class Social:
     def promise(self, a, o, plan):
         if self.date_of(a["id"]) or self.date_of(o["id"]):
             return
-        self.emit("date", None, dict(id=self.new_id("d"), a=a["id"], b=o["id"], place=plan["place"], at=round(plan["at"], 1)))
+        self.emit("date", None, dict(id=self.new_id("d"), a=a["id"], b=o["id"], place=plan["place"], at=round(plan["at"], 1), **(dict(called=True) if plan.get("called") else {})))
         where = layout.PLACES[plan["place"]]["name"]
         for p, q in ((a, o), (o, a)):
             self.emit("memory", p["id"], dict(text=f"I promised to meet {q['name']} at {where} {plan['words']}.", weight=2, quiet=True))
 
-    def due(self, a):
-        """The promise that this person should leave for now."""
+    def due(self, a, ahead=0):
+        """The promise that this person should leave for now, or in some seconds from now."""
         d = self.date_of(a["id"])
         if not d:
             return None
         p = layout.PLACES[d["place"]]
         travel = self.travel_time(a, p["x"], p["z"]) * 1.15 + 45  # people are never ready the moment they should be
-        return d if self.t >= d["at"] - travel else None
+        return d if self.t >= d["at"] - travel - ahead else None
 
     def keep(self, a, d):
         o = self.s["agents"].get(d["b"] if d["a"] == a["id"] else d["a"])
@@ -208,7 +209,7 @@ class Social:
                 self.emit("memory", p["id"], dict(text=f"{r['name']} kept a promise and met me at {where}.", weight=4))
             return self.approach(a, o, dict(do="talk", to=o["id"], words=self.r.choice(routines.MET).format(other=first(o), place=where)))
         coming = repr(d["id"]) in repr(o["queue"])  # on the way, and has said so
-        if self.t > d["at"] + LATE * self.minute * (3 if coming else 1):
+        if self.t > d["at"] + LATE * self.minute * (3 if coming or d.get("called") else 1):  # whoever comes from across the city and has called may be late
             self.emit("date_over", None, dict(id=d["id"], how="missed"))
             self.feel(a, o, -2, f"did not come to {where}")
             self.emit("memory", a["id"], dict(text=f"I waited for {o['name']} at {where}. Nobody came.", weight=5))
@@ -225,7 +226,13 @@ class Social:
 
     def dream_up(self, a):
         """A free person sometimes decides to make something, and then works for it for days."""
-        if a.get("project") or self.owns(a) >= 2 or self.r.random() > .3:
+        if a.get("project") or self.r.random() > .3:
+            return
+        if self.r.random() < .5 and (wish := self.wishes(a)):
+            kind, name, coins, target = self.r.choice(wish)
+            self.emit("project", a["id"], dict(project=dict(kind=kind, name=name, item="", text="", coins=life.COURSES[target][3] if kind == "course" else coins, target=target, since=self.t)))
+            return self.emit("memory", a["id"], dict(text=f"I decided to save for {name}.", weight=3))
+        if self.owns(a) >= 2:
             return
         used = {}
         for x in self.s["things"].values():
@@ -244,6 +251,8 @@ class Social:
     def pursue(self, a):
         """Start building when the money is there. True if it began."""
         p = a.get("project")
+        if p and p["kind"] in ("course", "flat", "expand", "land"):
+            return self.pursue_wish(a, p)
         if not p or a["money"] < p["coins"] + 8 or not 7 <= self.hour < 20:
             return False
         self.emit("project", a["id"], dict(project=None))
@@ -282,18 +291,29 @@ class Social:
             return
         self.emit("new_day", None, dict(day=self.day()))
         for k, x in self.s["shops"].items():  # the morning delivery: no part of the city goes hungry
-            if x["item"] and x["stock"] < 8:
-                self.emit("item", None, dict(to=k, item=x["item"], qty=8 - x["stock"]))
+            enough = 60 if x["item"] == "wood" else 8
+            if x["item"] and x["stock"] < enough:
+                self.emit("item", None, dict(to=k, item=x["item"], qty=enough - x["stock"]))
         for k, x in self.s["shops"].items():  # a full till pays its share, or coins would sleep in shops where nobody works
             if k != "hall" and x["till"] > 120:
                 self.emit("money", None, {"from": k, "to": "hall", "amount": (x["till"] - 100) // 2, "why": "city dues"})
-        spare = self.s["shops"]["hall"]["till"] - 90
         till = lambda k: self.s["shops"][k]["till"]
+        short = sum(ORDERS - till(k) for k in self.s["shops"] if k != "hall" and till(k) < 60) + 120 - (till("hall") - 90)
+        for k in sorted((k for k in self.s["shops"] if k != "hall" and till(k) > 75), key=till, reverse=True):  # places where money only lies about lend it to those where people work for it
+            if short <= 0:
+                break
+            n = min(short, (till(k) - 65) // 2)
+            short -= n
+            self.emit("money", None, {"from": k, "to": "hall", "amount": n, "why": "city dues"})
+        spare = till("hall") - 90
         for k in sorted((k for k in self.s["shops"] if k != "hall" and till(k) < 60), key=till):  # the emptiest first: somebody there waits for wages
-            n = min(spare, 60 - till(k))
+            n = min(spare, ORDERS - till(k))
             spare -= n
             if n > 0:
                 self.emit("money", None, {"from": "hall", "to": k, "amount": n, "why": "the city's orders"})
+        self.customers()
+        self.asked = {k for k in self.asked if k[0] in self.s["meetings"]}
+        self.calendar()
 
     def drift(self, a):
         """People who no longer meet slowly matter less to each other, for good and for bad."""
@@ -303,16 +323,20 @@ class Social:
 
     # --- the end of the day ---
     def close_day(self, a):
-        """Once a day, at bedtime, the day becomes one line that is kept for a very long time."""
+        """Once a day, at bedtime, the day becomes one line that is kept for a very long time. False if the person did not live to see the morning."""
         day = self.day()
         if a["diary"] and a["diary"][-1]["day"] >= day or self.t - a["born"] < 200 * self.minute:
-            return
+            return True
         self.rent(a)
         self.drift(a)
+        self.family_night(a)
+        if not self.health_at_night(a):
+            return False
         ai, aid = self.gateway.can_think(a["id"]), a["id"]
         if not ai:
             self.emit("diary", aid, dict(day=day, text=self.plain_diary(a, day)))
-            return self.dream_up(a)
+            self.dream_up(a)
+            return True
 
         async def night():
             res = await self.gateway.ask(aid, "small", prompts.system(prompts.NIGHT, a), prompts.night_facts(self.s, a, self.today(a, day), self.clock_text()), Night, 500)
@@ -321,6 +345,7 @@ class Social:
                 d = res.data
                 self.emit("diary", aid, dict(day=day, text=d.diary if d and d.diary else self.plain_diary(a, day), plan=d.plan if d else ""))
         self.background(night(), lambda: self.emit("diary", aid, dict(day=day, text=self.plain_diary(a, day))))
+        return True
 
     def today(self, a, day):
         return [m for m in a["memories"] if self.day(m["t"]) == day]

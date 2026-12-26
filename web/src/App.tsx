@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { start } from './camera/director'
+import { flyPlace } from './camera/Rig'
 import { recordClip } from './clip'
 import { begin, get, now, rewind, set, townMinutes, useStore, world } from './net'
 import { AgentPanel } from './panels/AgentPanel'
 import { About, LineMap, Rules, Stops } from './panels/City'
 import { busy, useFind } from './find/state'
 import { Find, Seek } from './panels/Find'
+import { Events, WhatsOn } from './panels/Events'
 import { Mine } from './panels/Mine'
 import { Director } from './panels/Director'
 import { AddAgent, Keys, openAdd, PeopleList, Settings, SignIn } from './panels/Dialogs'
@@ -26,7 +28,7 @@ function Clock() {
 }
 function News() {
   const news = useStore(s => s.news).slice(-3)
-  return <ol className="news" aria-label="City news">{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.5, .75, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Watch this moment" onClick={() => rewind(n.agent, n.t)}>{n.text}</button></li>)}</ol>
+  return <ol className="news" aria-label="City news"><WhatsOn />{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.5, .75, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Watch this moment" onClick={() => rewind(n.agent, n.t)}>{n.text}</button></li>)}</ol>
 }
 export function App() { return <Needs3d><City /></Needs3d> }
 function City() {
@@ -63,7 +65,7 @@ function City() {
     </div>
     <div className={'loading' + (ready || late || status === 'lost' || status === 'full' ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
     {sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
-    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}
+    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'events' && <Events go={flyPlace} />}{dialog === 'about' && <About />}
     {story && <Story id={story} />}{Speed && <Suspense><Speed /></Suspense>}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </>

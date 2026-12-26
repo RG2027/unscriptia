@@ -103,9 +103,10 @@ export class FlatMap {
     const { W, H } = this, s = view.s, seen: Seen[] = []; let key = `${view.x.toFixed(1)} ${view.z.toFixed(1)} ${s.toFixed(5)} ${sel} `
     for (const a of world.agents.values()) { const asleep = a.act.kind === 'sleep'; if (asleep && s < .5 && a.id !== sel) continue; const p = whereIs(a, t, this.spot(a.id)), x = W / 2 - (p.z - view.z) * s, y = H / 2 + (p.x - view.x) * s; if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue; seen.push({ a, x, y, asleep }); const age = a.say ? t - a.say.at : 99; key += a.id.slice(0, 5) + Math.round(x * 2) + ',' + Math.round(y * 2) + (a.say && age > -1 && age < holds(a.say.text) ? 's' : '') + ' ' }
     const trains = s > .03 && lines ? trainsNear(l, t, view.x, view.z, Math.hypot(W, H) / 2 / s + 200) : []; for (const q of trains) key += Math.round(q.x * s * 2) + ',' + Math.round(q.z * s * 2) + ' '
+    for (const m of world.meetings.values()) if (t > m.at - 600 && t < m.until) key += m.id
     this.seen = seen; const moved = this.ground(); if (!moved && key === this.key) return
     this.key = key; const g = this.g, d = this.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.base, Math.round((-EDGE + (view.z - this.at.z) * s) * d), Math.round((-EDGE + (this.at.x - view.x) * s) * d)); g.setTransform(d, 0, 0, d, 0, 0)
-    this.rail(trains); this.people(t); this.cv.style.transform = ''; Object.assign(this.drawn, view)
+    this.rail(trains); this.pins(t); this.people(t); this.cv.style.transform = ''; Object.assign(this.drawn, view)
     const ms = performance.now() - t0; stats.frames++; stats.ms = ms; stats.total += ms; stats.slowest = Math.max(stats.slowest, ms)
   }
   private order() {
@@ -167,6 +168,15 @@ export class FlatMap {
       const x = W / 2 - (q.z - view.z) * s, y = H / 2 + (q.x - view.x) * s, m = long * s + 10; if (x < -m || y < -m || x > W + m || y > H + m) continue
       const half = Math.max(long, 8 / s), n = s > .3 ? 6 : 1; g.beginPath(); for (let i = -n; i <= n; i++) { const p = q.on.at(q.on.go(q.v, half * i / n), q.line.track), a = W / 2 - (p.z - view.z) * s, b = H / 2 + (p.x - view.x) * s; if (i > -n) g.lineTo(a, b); else g.moveTo(a, b) }
       const w = Math.max(5, Math.min(16, 3.4 * s)); g.strokeStyle = night ? '#0f1226' : '#fffaf0'; g.lineWidth = w + 2; g.stroke(); g.strokeStyle = LINE[q.on.id]?.color ?? '#7a4f94'; g.lineWidth = w; g.stroke(); if (s > .5) { g.strokeStyle = night ? '#ffd98a' : 'rgba(255, 250, 240, .85)'; g.lineWidth = w * .3; g.stroke() }
+    }
+  }
+  /** A small flag where something is on, with its name when there is room. */
+  private pins(t: number) {
+    const g = this.g, s = view.s, { W, H } = this, night = this.tint > .5; if (s < .03) return
+    for (const m of world.meetings.values()) {
+      if (t < m.at - 600 || t > m.until) continue; const x = W / 2 - (m.z - view.z) * s, y = H / 2 + (m.x - view.x) * s - (s > .5 ? 10 : 0); if (x < -160 || y < -30 || x > W + 40 || y > H + 40) continue
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 20); g.strokeStyle = night ? '#fff3d6' : '#2b2f45'; g.lineWidth = 2; g.stroke(); g.beginPath(); g.moveTo(x, y - 21); g.lineTo(x + 14, y - 16.500); g.lineTo(x, y - 11); g.closePath(); g.fillStyle = t < m.at ? '#e6a32e' : '#c8472f'; g.fill()
+      if (s > .2) { g.font = `650 12.5px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round'; g.strokeStyle = night ? 'rgba(27, 31, 54, .92)' : 'rgba(255, 252, 244, .95)'; g.lineWidth = 3.4; g.strokeText(m.name || m.text, x + 18, y - 16); g.fillStyle = night ? '#ffc4a8' : '#8c2f1f'; g.fillText(m.name || m.text, x + 18, y - 16) }
     }
   }
   private people(t: number) {

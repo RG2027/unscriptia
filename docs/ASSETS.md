@@ -7,6 +7,7 @@
 | Map of Churchgate to Virar | OpenStreetMap, © OpenStreetMap contributors, by way of [Overture Maps](https://overturemaps.org), release 2026-12-16 | Open Database License (ODbL) 1.0 |
 | Outlines of buildings that nobody has drawn yet | Google Open Buildings and Microsoft Global ML Building Footprints, by way of Overture Maps | Open Database License (ODbL) 1.0 |
 | Shops, offices and their PIN codes | Overture Maps places (Meta, Microsoft, Foursquare, AllThePlaces and others) | CDLA-Permissive-2.0; Foursquare part Apache-2.0; AllThePlaces CC0 |
+| Houses that Overture left out, and heights measured from above in 2023 | [Google Open Buildings](https://sites.research.google/open-buildings/) v3 and 2.5D Temporal: an open data set, not Google Maps | CC BY 4.0 (also ODbL 1.0) |
 | Heights of 15 known towers | Wikipedia, List of tallest buildings in Mumbai | facts only |
 | Photo of a wall or roof, layer 0 | Poly Haven, [blue_plaster_weathered](https://polyhaven.com/a/blue_plaster_weathered) | CC0 1.0 |
 | Photo of a wall or roof, layer 1 | Poly Haven, [worn_plaster_wall](https://polyhaven.com/a/worn_plaster_wall) | CC0 1.0 |

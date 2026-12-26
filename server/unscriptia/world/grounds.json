@@ -1,0 +1,992 @@
+{
+"andheri": [
+{
+"name": "Lalubhai Park",
+"x": -26863.2,
+"z": -1923.5,
+"r": 19.2,
+"kind": "garden"
+}
+],
+"jogeshwari": [],
+"rammandir": [
+{
+"name": "",
+"x": -30588.9,
+"z": -1963.4,
+"r": 36.6,
+"kind": "garden"
+}
+],
+"goregaon": [],
+"malad": [
+{
+"name": "Ram Leela Maidan",
+"x": -34929.4,
+"z": -2628.9,
+"r": 21.1,
+"kind": "grass"
+}
+],
+"kandivali": [],
+"borivali2": [
+{
+"name": "",
+"x": -39759.1,
+"z": -2945.5,
+"r": 19.9,
+"kind": "pitch"
+}
+],
+"dahisar": [
+{
+"name": "Loknete Gopinath Munde Shakti Ground",
+"x": -41578.2,
+"z": -3103.1,
+"r": 55.1,
+"kind": "grass"
+},
+{
+"name": "Bhavdevi Ground Dahisar",
+"x": -41445.0,
+"z": -3130.5,
+"r": 55.2,
+"kind": "pitch"
+},
+{
+"name": "",
+"x": -42456.0,
+"z": -3766.9,
+"r": 31.5,
+"kind": "pitch"
+}
+],
+"miraroad": [
+{
+"name": "",
+"x": -46326.6,
+"z": -2856.6,
+"r": 15.9,
+"kind": "pitch"
+}
+],
+"bhayandar": [
+{
+"name": "",
+"x": -48511.5,
+"z": -2728.8,
+"r": 21.8,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -49371.2,
+"z": -3235.1,
+"r": 29.1,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -48137.2,
+"z": -2501.0,
+"r": 15.5,
+"kind": "garden"
+}
+],
+"naigaon": [],
+"vasai": [
+{
+"name": "Manickpur Cricket Ground",
+"x": -56114.3,
+"z": -224.1,
+"r": 21.6,
+"kind": "grass"
+}
+],
+"nallasopara": [
+{
+"name": "Open Ground",
+"x": -60821.8,
+"z": 1828.9,
+"r": 67.8,
+"kind": "grass"
+}
+],
+"virar": [
+{
+"name": "Baba Ground",
+"x": -64598.4,
+"z": 1870.3,
+"r": 33.1,
+"kind": "grass"
+},
+{
+"name": "Phoolpada Ground",
+"x": -64572.7,
+"z": 992.2,
+"r": 103.6,
+"kind": "grass"
+},
+{
+"name": "Rashmi nagar ground",
+"x": -64797.1,
+"z": 2063.2,
+"r": 14.4,
+"kind": "grass"
+}
+],
+"churchgate": [
+{
+"name": "Mahindra Hockey Stadium",
+"x": -7380.6,
+"z": -13.2,
+"r": 27.5,
+"kind": "pitch"
+},
+{
+"name": "Cross Maidan",
+"x": -7229.9,
+"z": -374.7,
+"r": 61.8,
+"kind": "grass"
+},
+{
+"name": "Cross Maidan Garden",
+"x": -7003.2,
+"z": -383.7,
+"r": 28.3,
+"kind": "grass"
+}
+],
+"marinelines": [
+{
+"name": "Islam Gymkhana Cricket Ground",
+"x": -8256.2,
+"z": 357.4,
+"r": 42.5,
+"kind": "pitch"
+},
+{
+"name": "Parsi Gymkhana Cricket Ground",
+"x": -8168.6,
+"z": 296.9,
+"r": 52.2,
+"kind": "pitch"
+},
+{
+"name": "P. J. Hindu Gymkhana Cricket Ground",
+"x": -8387.4,
+"z": 433.9,
+"r": 45.3,
+"kind": "pitch"
+}
+],
+"charniroad": [
+{
+"name": "Wilson Gymkhana Cricket Ground",
+"x": -8487.5,
+"z": 489.2,
+"r": 39.7,
+"kind": "pitch"
+},
+{
+"name": "",
+"x": -9246.7,
+"z": 1439.2,
+"r": 59.9,
+"kind": "sand"
+},
+{
+"name": "",
+"x": -9314.4,
+"z": 1579.3,
+"r": 78.9,
+"kind": "sand"
+}
+],
+"grantroad": [
+{
+"name": "August Kranti Maidan",
+"x": -10123.8,
+"z": 1637.7,
+"r": 28.1,
+"kind": "grass"
+},
+{
+"name": "August Kranti Maidan",
+"x": -10126.7,
+"z": 1728.0,
+"r": 50.8,
+"kind": "grass"
+}
+],
+"mumbaicentral": [
+{
+"name": "Baby Garden",
+"x": -11338.5,
+"z": 235.7,
+"r": 23.8,
+"kind": "garden"
+}
+],
+"mahalaxmi": [
+{
+"name": "J Maidan",
+"x": -11442.8,
+"z": -90.2,
+"r": 32.2,
+"kind": "grass"
+}
+],
+"lowerparel": [
+{
+"name": "",
+"x": -13883.0,
+"z": -1343.0,
+"r": 18.3,
+"kind": "garden"
+}
+],
+"prabhadevi": [
+{
+"name": "Kamgar Stadium",
+"x": -15534.1,
+"z": -1059.4,
+"r": 37.7,
+"kind": "grass"
+}
+],
+"dadar2": [
+{
+"name": "Veer Hutatma Bhai Kotwal Udyan",
+"x": -16641.5,
+"z": -1699.6,
+"r": 24.9,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -17180.3,
+"z": -915.3,
+"r": 19.9,
+"kind": "garden"
+}
+],
+"matungaroad": [
+{
+"name": "",
+"x": -17345.2,
+"z": -1327.3,
+"r": 14.3,
+"kind": "pitch"
+},
+{
+"name": "",
+"x": -17201.9,
+"z": -1278.4,
+"r": 14.0,
+"kind": "pitch"
+},
+{
+"name": "",
+"x": -17289.5,
+"z": -1196.1,
+"r": 14.7,
+"kind": "pitch"
+}
+],
+"mahim": [
+{
+"name": "",
+"x": -18592.4,
+"z": -2353.1,
+"r": 20.4,
+"kind": "pitch"
+}
+],
+"bandra2": [
+{
+"name": "General Arun Kumar Vaidya Garden",
+"x": -20137.1,
+"z": -471.3,
+"r": 27.7,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -21035.1,
+"z": -1729.8,
+"r": 14.1,
+"kind": "garden"
+}
+],
+"khar": [
+{
+"name": "",
+"x": -21391.7,
+"z": -821.4,
+"r": 25.0,
+"kind": "pitch"
+}
+],
+"santacruz": [
+{
+"name": "Lions Juhu Garden",
+"x": -23591.6,
+"z": -817.7,
+"r": 39.0,
+"kind": "garden"
+},
+{
+"name": "Dinkar Park",
+"x": -23036.7,
+"z": -1881.4,
+"r": 17.9,
+"kind": "garden"
+}
+],
+"vileparle": [
+{
+"name": "",
+"x": -25187.9,
+"z": -1659.2,
+"r": 25.9,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -25120.6,
+"z": -1526.4,
+"r": 20.6,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -24656.9,
+"z": -1027.3,
+"r": 27.2,
+"kind": "garden"
+}
+],
+"csmt": [
+{
+"name": "Azad Maidan",
+"x": -7581.5,
+"z": -495.3,
+"r": 78.2,
+"kind": "grass"
+},
+{
+"name": "Azad Maidan",
+"x": -7895.0,
+"z": -428.5,
+"r": 37.9,
+"kind": "grass"
+},
+{
+"name": "Cross Maidan",
+"x": -7566.5,
+"z": -331.8,
+"r": 52.0,
+"kind": "grass"
+}
+],
+"masjid": [],
+"sandhurst": [
+{
+"name": "Veer Sambhaji Maidan",
+"x": -9911.0,
+"z": -1218.1,
+"r": 26.1,
+"kind": "grass"
+}
+],
+"sandhursth": [
+{
+"name": "Veer Sambhaji Maidan",
+"x": -9911.0,
+"z": -1218.1,
+"r": 26.1,
+"kind": "grass"
+}
+],
+"byculla": [
+{
+"name": "J Maidan",
+"x": -11442.8,
+"z": -90.2,
+"r": 32.2,
+"kind": "grass"
+}
+],
+"chinchpokli": [
+{
+"name": "GaramKhada Maidan",
+"x": -13242.0,
+"z": -1034.9,
+"r": 14.9,
+"kind": "grass"
+}
+],
+"curreyroad": [
+{
+"name": "Godrej Maidan",
+"x": -13585.5,
+"z": -767.9,
+"r": 44.6,
+"kind": "grass"
+},
+{
+"name": "GaramKhada Maidan",
+"x": -13242.0,
+"z": -1034.9,
+"r": 14.9,
+"kind": "grass"
+}
+],
+"parel": [
+{
+"name": "Kamgar Stadium",
+"x": -15534.1,
+"z": -1059.4,
+"r": 37.7,
+"kind": "grass"
+},
+{
+"name": "Saint Xavier's Football Ground",
+"x": -15003.4,
+"z": -1667.8,
+"r": 42.1,
+"kind": "pitch"
+}
+],
+"dadarc": [
+{
+"name": "Veer Hutatma Bhai Kotwal Udyan",
+"x": -16641.5,
+"z": -1699.6,
+"r": 24.9,
+"kind": "garden"
+},
+{
+"name": "Dalal Park",
+"x": -16211.8,
+"z": -1167.8,
+"r": 15.0,
+"kind": "garden"
+}
+],
+"matunga": [
+{
+"name": "Lakshmi Nappoo Gardens",
+"x": -17179.3,
+"z": -2712.6,
+"r": 18.7,
+"kind": "garden"
+},
+{
+"name": "Hindu Ma Samiti Garden",
+"x": -17028.8,
+"z": -2588.2,
+"r": 14.8,
+"kind": "garden"
+}
+],
+"sion": [
+{
+"name": "P. Jawaharlal Nehru Park",
+"x": -19402.2,
+"z": -4266.3,
+"r": 27.2,
+"kind": "garden"
+},
+{
+"name": "BEST Garden",
+"x": -19148.5,
+"z": -3871.6,
+"r": 29.9,
+"kind": "garden"
+},
+{
+"name": "Rani Laxmi Bai Udyan",
+"x": -18981.2,
+"z": -3968.5,
+"r": 16.5,
+"kind": "garden"
+}
+],
+"kurla": [
+{
+"name": "",
+"x": -21129.3,
+"z": -5753.4,
+"r": 51.1,
+"kind": "pitch"
+}
+],
+"vidyavihar": [
+{
+"name": "Jolly Gymkhana Grounds",
+"x": -23310.5,
+"z": -7671.8,
+"r": 42.3,
+"kind": "pitch"
+}
+],
+"ghatkopar": [
+{
+"name": "General Arun Kumar Vaidya Ground",
+"x": -23429.2,
+"z": -8918.8,
+"r": 37.0,
+"kind": "grass"
+}
+],
+"vikhroli": [
+{
+"name": "Gurudev Ravindranath Tagore Udyan Park",
+"x": -26875.9,
+"z": -11263.0,
+"r": 23.7,
+"kind": "garden"
+},
+{
+"name": "Swing Garden",
+"x": -25979.8,
+"z": -10003.2,
+"r": 19.7,
+"kind": "garden"
+}
+],
+"kanjurmarg": [
+{
+"name": "",
+"x": -28292.7,
+"z": -10952.0,
+"r": 47.5,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -28219.5,
+"z": -11073.1,
+"r": 72.4,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -28057.4,
+"z": -10966.9,
+"r": 33.3,
+"kind": "garden"
+}
+],
+"bhandup": [
+{
+"name": "",
+"x": -30575.0,
+"z": -11351.1,
+"r": 26.0,
+"kind": "garden"
+},
+{
+"name": "BMC Garden",
+"x": -29169.4,
+"z": -11361.1,
+"r": 22.6,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -30677.7,
+"z": -11780.1,
+"r": 17.7,
+"kind": "garden"
+}
+],
+"nahur": [
+{
+"name": "Red Ground",
+"x": -31070.6,
+"z": -11986.6,
+"r": 13.3,
+"kind": "grass"
+}
+],
+"mulund": [
+{
+"name": "",
+"x": -33446.9,
+"z": -13889.5,
+"r": 21.8,
+"kind": "pitch"
+},
+{
+"name": "MCC Play Ground",
+"x": -33738.1,
+"z": -13923.8,
+"r": 13.5,
+"kind": "grass"
+}
+],
+"thane": [
+{
+"name": "The United Sports Club",
+"x": -34880.3,
+"z": -15971.9,
+"r": 16.6,
+"kind": "grass"
+}
+],
+"kalwa": [
+{
+"name": "",
+"x": -35985.6,
+"z": -17725.0,
+"r": 50.5,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -35870.4,
+"z": -17723.8,
+"r": 14.5,
+"kind": "garden"
+}
+],
+"mumbra": [],
+"diva": [],
+"kopar": [
+{
+"name": "Public park",
+"x": -38627.0,
+"z": -25971.3,
+"r": 17.5,
+"kind": "garden"
+}
+],
+"dombivli": [
+{
+"name": "Bhagshala maidan",
+"x": -38860.3,
+"z": -27502.7,
+"r": 17.8,
+"kind": "grass"
+}
+],
+"thakurli": [
+{
+"name": "New KDMC garden",
+"x": -39722.6,
+"z": -27968.3,
+"r": 23.2,
+"kind": "garden"
+}
+],
+"kalyan": [
+{
+"name": "Subhash Maidan",
+"x": -40965.9,
+"z": -31584.4,
+"r": 60.4,
+"kind": "grass"
+}
+],
+"shahad": [
+{
+"name": "Gol Maidan",
+"x": -40447.7,
+"z": -34940.9,
+"r": 30.2,
+"kind": "grass"
+}
+],
+"ambivli": [],
+"titwala": [],
+"khadavli": [],
+"vasind": [],
+"asangaon": [],
+"dockyard": [
+{
+"name": "Joseph Baptista Garden",
+"x": -10476.3,
+"z": -1765.1,
+"r": 32.5,
+"kind": "garden"
+},
+{
+"name": "Joseph Baptista Garden",
+"x": -10598.9,
+"z": -1672.6,
+"r": 20.1,
+"kind": "garden"
+},
+{
+"name": "Joseph Baptista Garden",
+"x": -10499.0,
+"z": -1671.5,
+"r": 18.3,
+"kind": "garden"
+}
+],
+"reayroad": [
+{
+"name": "Rose Garden",
+"x": -11839.4,
+"z": -1213.5,
+"r": 20.5,
+"kind": "garden"
+}
+],
+"cottongreen": [],
+"sewri": [
+{
+"name": "Prabodhankar Thakare Garden",
+"x": -14126.2,
+"z": -2679.7,
+"r": 22.0,
+"kind": "garden"
+}
+],
+"vadala": [
+{
+"name": "",
+"x": -16008.2,
+"z": -3819.1,
+"r": 19.5,
+"kind": "garden"
+}
+],
+"gtbnagar": [
+{
+"name": "Shrikant Doshi Udyan",
+"x": -18470.2,
+"z": -3892.7,
+"r": 20.1,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -18309.8,
+"z": -4144.6,
+"r": 23.9,
+"kind": "garden"
+}
+],
+"chunabhatti": [
+{
+"name": "Chhatrapati Shivaji Maharaj Park",
+"x": -20295.1,
+"z": -4633.1,
+"r": 66.0,
+"kind": "garden"
+},
+{
+"name": "Brihanmumbai Mahanagar Palika Garden",
+"x": -20143.0,
+"z": -4590.5,
+"r": 17.8,
+"kind": "garden"
+},
+{
+"name": "P. Jawaharlal Nehru Park",
+"x": -19360.3,
+"z": -4350.1,
+"r": 19.9,
+"kind": "garden"
+}
+],
+"tilaknagar": [
+{
+"name": "",
+"x": -21688.3,
+"z": -6767.1,
+"r": 33.5,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -21356.5,
+"z": -6025.0,
+"r": 31.6,
+"kind": "garden"
+}
+],
+"chembur": [],
+"govandi": [
+{
+"name": "",
+"x": -19912.1,
+"z": -9313.8,
+"r": 42.2,
+"kind": "garden"
+}
+],
+"mankhurd": [
+{
+"name": "",
+"x": -19558.1,
+"z": -11073.1,
+"r": 26.7,
+"kind": "garden"
+},
+{
+"name": "Public Park",
+"x": -19100.5,
+"z": -10381.1,
+"r": 25.6,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -19420.5,
+"z": -10739.3,
+"r": 15.0,
+"kind": "garden"
+}
+],
+"vashi": [
+{
+"name": "Nanasaheb Dharmadhikari Park",
+"x": -20890.9,
+"z": -18474.9,
+"r": 28.8,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -21678.5,
+"z": -18789.9,
+"r": 51.1,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -20683.6,
+"z": -18703.3,
+"r": 30.2,
+"kind": "garden"
+}
+],
+"sanpada": [
+{
+"name": "Maruti Panhalkar Ground",
+"x": -21331.8,
+"z": -19235.1,
+"r": 24.0,
+"kind": "grass"
+},
+{
+"name": "Sanpada Ground",
+"x": -21190.0,
+"z": -19320.7,
+"r": 27.5,
+"kind": "grass"
+},
+{
+"name": "Gaondevi Ground",
+"x": -21546.9,
+"z": -19772.3,
+"r": 41.1,
+"kind": "grass"
+}
+],
+"juinagar": [
+{
+"name": "MTNL Ground",
+"x": -20709.0,
+"z": -19776.9,
+"r": 34.3,
+"kind": "grass"
+}
+],
+"nerul": [
+{
+"name": "cricket field, gymkhana",
+"x": -17178.3,
+"z": -19761.4,
+"r": 25.2,
+"kind": "pitch"
+},
+{
+"name": "Open ground to play",
+"x": -17081.0,
+"z": -19715.5,
+"r": 52.3,
+"kind": "grass"
+},
+{
+"name": "Gymkhana ground",
+"x": -17221.6,
+"z": -19892.0,
+"r": 13.5,
+"kind": "grass"
+}
+],
+"seawoods": [
+{
+"name": "Yashwantrao Chavan Ground",
+"x": -17089.3,
+"z": -20609.6,
+"r": 46.5,
+"kind": "grass"
+},
+{
+"name": "Yashwantrao Chavan Ground",
+"x": -17169.9,
+"z": -20678.5,
+"r": 40.1,
+"kind": "pitch"
+},
+{
+"name": "Open ground to play",
+"x": -17081.0,
+"z": -19715.5,
+"r": 52.3,
+"kind": "grass"
+}
+],
+"belapur": [
+{
+"name": "Mango Park",
+"x": -17094.0,
+"z": -22449.3,
+"r": 32.6,
+"kind": "garden"
+},
+{
+"name": "Mango Park",
+"x": -17174.4,
+"z": -22558.2,
+"r": 30.7,
+"kind": "garden"
+},
+{
+"name": "",
+"x": -17273.1,
+"z": -22183.0,
+"r": 19.2,
+"kind": "garden"
+}
+],
+"kharghar": [
+{
+"name": "",
+"x": -17412.1,
+"z": -24141.2,
+"r": 48.5,
+"kind": "pitch"
+}
+],
+"mansarovar": [
+{
+"name": "",
+"x": -15744.0,
+"z": -26790.4,
+"r": 25.4,
+"kind": "pitch"
+}
+],
+"khandeshwar": [],
+"panvel": []
+}

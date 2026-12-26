@@ -23,6 +23,9 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import shapely
 
+import openb
+import worship
+
 ROOT = Path(__file__).resolve().parents[2]
 SAVE = Path(os.environ.get("OVERTURE", ROOT.parent / "overture"))
 BASE, RELEASE = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/", "2026-12-16.0"
@@ -136,6 +139,8 @@ PLACE = {"shop": "shopping fashion_and_apparel_store hardware_home_and_garden_st
          "leisure=park": "park playground", "leisure=sports_centre": "sport_or_fitness_facility swimming_pool", "building=apartments": "condominium apartment"}
 PLACE = {c: k for k, v in PLACE.items() for c in v.split()}
 SURE = .77  # places below this are too often wrong or gone
+GOD = re.compile(r"mandir|mandhir|temple|church|masjid|mosque|musjid|derasar|gurud?wara|dargah|chapel|cathedral|shrine|devi\b|mata\b|ganesh|ganpati|vinayak|hanuman|maruti|shiv|vihar|jinalay|jamat ?khana|agiary|math\b|sai baba|sthan|devasthan|basilica|bethel|synagogue|deul|deula|swami|maharaj|mahadev|vitthal|lady|saint|\bst\b|mutt|haveli|sthanak|ministr|madrasa", re.I)
+NOT_GOD = re.compile(r"mandal\b|foundation|\btrust$|catering|decorat|flower|astrolog|jyotish|\bhall\b|travels|\bshop\b|store|sweets|festival|utsav mandal|utsavalaya|pandal", re.I)  # clubs, festivals and shops around it
 
 
 def named(r, tags):
@@ -210,7 +215,7 @@ def convert():
     box = here.bounds
     out = ROOT / ".cache" / "osm" / "raw" / "overture"
     out.mkdir(parents=True, exist_ok=True)
-    bld, ways, areas, points = [], [], [], []
+    bld, ways, areas, points, shapes = [], [], [], [], []
 
     parts = {}
     for r, g in rows("building_part", box, here):
@@ -231,6 +236,13 @@ def convert():
         if src["dataset"] != "OpenStreetMap":
             t["src"] = "open"  # a footprint seen by a machine: it gives way to roads, water and rails
         bld.append(area(num(r["id"]), g, t))
+        shapes.append(g)
+    if (openb.SAVE / "footprints.parquet").exists():
+        for g, c in openb.missing(np.array(shapes, dtype=object), here):
+            bld.append(area(num("ob", g.wkb), g, {"building": "yes", "src": "seen"}))
+            shapes.append(g)
+        for e, (h, mid, p) in zip(bld, openb.measure(np.array(shapes, dtype=object)).tolist()):
+            e["tags"]["up"] = [round(h, 1), round(mid, 1), round(p, 2)]
 
     for r, g in rows("segment", box, here):
         if r["subtype"] == "water" or g.geom_type != "LineString":
@@ -271,6 +283,8 @@ def convert():
                 t = dict(natural="water", name="sea")
             elif r["class"] == "salt_pond":
                 t["landuse"] = "salt_pond"
+            elif r["class"] == "religious" and "Polygon" in g.geom_type:
+                t["landuse"] = "religious"
             elif r["subtype"] in ("physical", "reef") and kind != "land" or r["subtype"] == "land":
                 continue
             if r["level"] and r["level"] < 0 and kind != "infrastructure":
@@ -290,10 +304,17 @@ def convert():
     n = 0
     for r, g in rows("place", box, here):
         k = PLACE.get(r["basic_category"])
-        if not k or (r["confidence"] or 0) < SURE or r["operating_status"] == "permanently_closed":
+        if not k or r["operating_status"] == "permanently_closed":
+            continue
+        n_ = named(r, {})
+        n_ = n_.get("name:en") or n_.get("name") or ""
+        # A house of worship stays where it is, however little is written about it: half as sure will do when its name says what it is.
+        if (r["confidence"] or 0) < SURE and not ("place_of_worship" in k and r["confidence"] >= .5 and GOD.search(worship.latin(n_)) and not NOT_GOD.search(n_)):
             continue
         a = (r["addresses"] or [{}])[0] or {}
         t = named(r, {k.split("=")[0]: (k + "=yes").split("=")[1], "what": r["basic_category"], "sure": round(r["confidence"], 2)})
+        if "place_of_worship" in k and not re.search(r"[A-Za-z]{2}", n_):
+            t["name:en"] = worship.latin(n_)
         pin = re.sub(r"\s", "", a.get("postcode") or "")
         if re.fullmatch(r"4\d{5}", pin):
             t["addr:postcode"] = pin

@@ -12,14 +12,14 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import characters, kit, layout, move, referee, rules, social, state, streets
+from . import characters, feasts, kit, layout, life, move, referee, rules, social, state, streets, tasks
 
 log = logging.getLogger("unscriptia")
 OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"]}
 
 
-class Engine(social.Social, rules.Law):
+class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -28,6 +28,7 @@ class Engine(social.Social, rules.Law):
         self.rt = {}  # per agent, not saved: next_think, busy, last
         self.talks = {}  # agent id: the talk it is in
         self.tasks = set()
+        self.asked = set()  # (event, agent): who has already made up their mind about an event
         self.minute = config.town_day_hours * 3600 / 1440  # real seconds in one town minute
         self.weather_at = 0.0
         self.beat = 0.0
@@ -55,6 +56,7 @@ class Engine(social.Social, rules.Law):
                 if name not in names:
                     self.add_agent(name, sentence, salt, None, area=area)
             store.set_meta("suburbs", done)
+        self.life_begins()
         self.commit()
 
     def move_to_the_real_map(self):
@@ -114,7 +116,8 @@ class Engine(social.Social, rules.Law):
                         "seek": lambda: f"find {name(q['step']['to'])}", "meet": lambda: "meet a friend, as promised", "build": lambda: f"finish: {q['name'].lower()}", "discharge": lambda: "leave the hospital",
                         "khichdi": lambda: "eat a free plate", "ambulance": lambda: "go to hospital", "freed": lambda: "walk free again", "ticket": lambda: f"buy a ticket to {layout.AREA[q['to']]['platform']['name']}",
                         "platform": lambda: "go to the platform", "board": lambda: f"take the train to {layout.AREA[q['to']]['platform']['name']}", "ride": lambda: f"get on the train to {layout.AREA[q['to']]['platform']['name']}",
-                        "arrive": lambda: f"get off at {layout.AREA[q['to']]['platform']['name']}", "fined": lambda: "pay the fine", "rough": lambda: "sleep on a bench"}.get(do, lambda: "")()
+                        "arrive": lambda: f"get off at {layout.AREA[q['to']]['platform']['name']}", "enrol": lambda: f"take a lesson: {life.COURSES[q['course']][0].lower()}", "plot": lambda: "buy a piece of land", "bigger": lambda: "open the bigger place", "hired": lambda: "collect the wages",
+                        "propose": lambda: f"ask {name(q['to'])} something important", "guest": lambda: f"join {self.s['meetings'].get(q['event'], {}).get('name') or 'an event'}", "fined": lambda: "pay the fine", "rough": lambda: "sleep on a bench"}.get(do, lambda: "")()
                 if text and text not in out:
                     out.append(text)
                 if then:
@@ -179,7 +182,11 @@ class Engine(social.Social, rules.Law):
                               t0=self.t, label="leaving home", place="home"),
                      queue=[], lines=[], memories=[], opinions={}, inbox=[], command="", heard=True, skills=[], calls=0, cost=0.0, born=self.t,
                      resident=owner is None, ai=False, hidden=False, diary=[], project=None, unpaid=0, plan="",
+                     health=100.0, safe=round(self.t + life.GRACE_NEW * 1440 * self.minute, 1), certs=[], hurts=[], study=None, flat=None, family=None, tasks=[],
                      debt=0, homeless=False, record=[], ticket=None, kitchen_t=None, empty_since=None, intent="", stopped=False)
+        course = life.FOR_JOB.get(agent["job"])
+        if course and (characters.trade(sentence) == agent["job"] or agent["job"] in life.NEEDED or owner is None):
+            agent["certs"] = [course]  # they come with the trade they know
         self.emit("agent_added", aid, dict(agent=agent))
         if owner:
             self.emit("news", aid, dict(text=f"{name} arrived in Mumbai."))
@@ -240,6 +247,9 @@ class Engine(social.Social, rules.Law):
     def pos(self, a):
         return state.pos_at(a, self.t)
 
+    def needs(self, a):
+        return state.needs_at(a, self.t)
+
     # --- the loop ---
     def tick(self, dt):
         if self.s["paused"]:
@@ -250,9 +260,7 @@ class Engine(social.Social, rules.Law):
                 self.emit("weather", None, dict(weather=self.r.choice(WEATHERS[self.s["weather"]])))
             self.weather_at = self.t + self.r.uniform(1200, 3000)
         self.new_day()
-        for m in list(self.s["meetings"].values()):
-            if self.t > m["at"] + 40 * self.minute:
-                self.emit("meeting_over", None, dict(id=m["id"]))
+        self.events_over()
         for aid in list(self.s["agents"]):
             a = self.s["agents"].get(aid)
             if a and aid not in self.talks and self.t >= a["act"]["until"] and not a["stopped"]:
@@ -394,6 +402,7 @@ class Engine(social.Social, rules.Law):
     def fail(self, a, why):
         m = self.mem(a["id"])
         m["last"] = why
+        self.task_failed(a, why)
         if m.pop("eager", False):  # the guide asked for this: think again at once, one time, with the same wish in mind
             m["next"], m["again"] = self.t, m.get("order", "")
         self.stand(a, 6 + self.r.random() * 6, "changing plans")
@@ -410,6 +419,9 @@ class Engine(social.Social, rules.Law):
     def start(self, a, d):
         """Begin a chosen action. Common ones are pure code."""
         what, target = d["action"], str(d.get("target") or "").strip()
+        k, x = state.step_of(a)
+        if k and what in ("buy", "give", "try", "home", "land", "expand", "study") and not self.mem(a["id"]).get("task_try") and (aside := self.price_of(a, x)) > 8:
+            return self.fail(a, f"You are keeping your coins together: you still want to {tasks.say(self.s, x)}, and that costs {aside}.")
         getattr(self, "start_" + what)(a, target, d)
 
     def place_id(self, target):
@@ -461,14 +473,16 @@ class Engine(social.Social, rules.Law):
         self.walk(a, x, z, "going home", [dict(do="sleep")], "home")
 
     def do_rough(self, a, q, rest):
-        self.close_day(a)
+        if not self.close_day(a):
+            return  # it was the last day
         night = (self.hour - a["owl"]) % 24
         nap = ((6 - night) % 24 + self.r.uniform(-.6, .4)) * 60 * self.minute if night >= 21 or night < 5 else 900
         self.act(a, "rough", "sleeping on a station bench", self.until_hungry(a, nap), spot=q["spot"], place=q["place"])
 
     def do_sleep(self, a, q, rest):
         tired = 100 - state.needs_at(a, self.t)["rest"]
-        self.close_day(a)
+        if not self.close_day(a):
+            return
         nap, night = max(240, min(4200, tired * 36)), (self.hour - a["owl"]) % 24
         if night >= 21 or night < 5:  # the night lasts until the morning, not until the first yawn is gone
             nap = ((6 - night) % 24 + self.r.uniform(-.6, .8)) * 60 * self.minute
@@ -487,6 +501,10 @@ class Engine(social.Social, rules.Law):
             return self.walk(a, spot["x"], spot["z"], f"going to work at {x['name']}", [
                 dict(do="act", kind="work", label=f"working at {x['name']}", seconds=self.r.uniform(80, 160), spot=spot, anim="serve", thing=x["id"]),
                 dict(do="restock", thing=x["id"])])
+        if (x := self.hiring(a)) and self.r.random() < .5:
+            spot = dict(x=round(x["door"][0] - .9, 2), z=x["door"][1], face=x["face"], pose="stand")
+            return self.walk(a, spot["x"], spot["z"], f"going to work at {x['name']}", [
+                dict(do="act", kind="work", label=f"working at {x['name']}", seconds=self.r.uniform(90, 200), spot=spot, anim="serve", thing=x["id"]), dict(do="hired", thing=x["id"])])
         home, here = layout.HOMES[a["home"]], self.pos(a)[:2]
         base = (home["x"], home["z"])
         if layout.AREA[home["area"]] is not layout.area_at(*here) and a["money"] < 20:
@@ -510,10 +528,10 @@ class Engine(social.Social, rules.Law):
 
     def do_wage(self, a, q, rest):
         shop, s = q["shop"], self.s["shops"][q["shop"]]
-        wage = min(7, max(0, s["till"]))
+        wage = min(self.wage_of(a, a["act"].get("label") not in self.own_work(a)), max(0, s["till"]))
         if wage:
             self.emit("money", a["id"], {"from": shop, "to": a["id"], "amount": wage, "why": "wages"})
-        if s["item"] and s["stock"] < 30:
+        if s["item"] and s["stock"] < (60 if s["item"] == "wood" else 30):
             self.emit("item", a["id"], dict(to=shop, item=s["item"], qty=4))
         if not wage:
             self.mem(a["id"])["last"] = "You worked, but there was no money to pay you."
@@ -524,8 +542,8 @@ class Engine(social.Social, rules.Law):
 
     def do_restock(self, a, q, rest):
         x = self.s["things"].get(q["thing"])
-        if x and x["stock"] < 20:
-            self.emit("item", a["id"], dict(to=x["id"], item=x["item"], qty=4))
+        if x and x["stock"] < 20 * x.get("level", 1):
+            self.emit("item", a["id"], dict(to=x["id"], item=x["item"], qty=4 + 2 * x.get("level", 1)))
         self.decide(a)
 
     def food_places(self, a, anywhere=False):
@@ -602,6 +620,8 @@ class Engine(social.Social, rules.Law):
         job = next((j for j in layout.JOBS if j == target.lower()), None)
         if not job:
             return self.fail(a, "There is no such job here.")
+        if (c := life.NEEDED.get(job)) and c not in a["certs"]:
+            return self.fail(a, f"To work as a {job} you first need the course {life.COURSES[c][0]}.")
         self.change_job(a, job)
         self.start_work(a, "", d)
 
@@ -629,6 +649,8 @@ class Engine(social.Social, rules.Law):
     def do_seek(self, a, q, rest):
         """Arrived in their part of the city: are they still about?"""
         o = self.s["agents"].get(q["step"]["to"])
+        if o and not self.approachable(o) and q["tries"] > 0 and self.mem(a["id"]).get("task_try") and o["act"]["kind"] not in ("sleep", "rough", "hospital", "jail", "stopped") and not o["stopped"]:
+            return self.act(a, "wait", f"waiting for {o['name'].split()[0]} to have a moment", 30, [dict(q, tries=q["tries"] - 1)])
         if not o or not self.approachable(o):
             return self.fail(a, "They were busy when you got there.")
         if q["tries"] < 1 and self.travel_time(a, *self.pos(o)[:2]) > 100:
@@ -795,6 +817,10 @@ class Engine(social.Social, rules.Law):
                 last = next((x["text"] for x in reversed(talk["lines"]) if x["who"] == other), "")
                 self.emit("memory", me, dict(text=f"I talked with {o['name']}. They said: \"{last[:90]}\"", weight=1))
                 self.mem(me)["last"] = f"You finished talking with {o['name']}."
+            if o and len({x["who"] for x in talk["lines"]}) > 1:
+                self.keen(a, o)
+                if me == talk["a"]:
+                    self.romance(a, o)
             old = talk["after"] if me == talk["b"] else None
             if old and old["kind"] != "walk":  # go back to what the talk interrupted
                 self.act(a, old["kind"], old["label"], max(8, old["until"] - old["t0"]) / 2, a["queue"], old, old.get("anim"), old.get("place"), thing=old.get("thing"))
@@ -831,7 +857,7 @@ class Engine(social.Social, rules.Law):
     def follow(self, a, words, steps, name, knows, plan=None):
         try:
             steps = referee.outline(plan or dict(possible=True, reason="", steps=steps))
-            coins, wood, minutes = referee.needs(steps, knows)
+            coins, wood, minutes = referee.needs(steps, knows, referee.own_land(self.s, a["id"]))
             if a["money"] < coins:
                 raise referee.Refused(f"It costs {coins} coins and {a['name'].split()[0]} has {a['money']}.")
             build = next((x for x in steps if x["op"] == "create"), None)
@@ -843,7 +869,7 @@ class Engine(social.Social, rules.Law):
             step = dict(do="build", steps=steps, words=words, name=name, knows=knows)
             seconds = max(12, minutes * self.minute * .35)
             if build:
-                i, spot = referee.free_site(self.s, kit.KIT[build["kind"]][0], self.pos(a))
+                i, spot = referee.free_site(self.s, kit.KIT[build["kind"]][0], self.pos(a), me=a["id"])
                 face = math.atan2(spot["x"] - spot["door"][0], spot["z"] - spot["door"][1])
                 step["spot"] = i
                 work = dict(do="act", kind="build", label=f"building {kit.a(build['kind'])}", seconds=seconds, anim="hammer",
@@ -908,8 +934,12 @@ class Engine(social.Social, rules.Law):
         ai = self.gateway.kind(aid)
         if ai != a["ai"]:
             self.emit("ai", aid, dict(ai=ai))
-        if ai and not a["command"] and not offer and (date := self.due(a)) and self.keep(a, date):
+        if offer and offer.get("kind") and ai and self.t < m["next"]:
+            offer = None  # a question about family waits for the next regular thought: other people's wishes cost an owner nothing
+        if not a["command"] and not offer and (date := self.due(a)) and self.keep(a, date):
             return  # a promise comes before new ideas
+        if not a["command"] and not offer and self.task_step(a):
+            return  # what the owner asked for comes before what they would do by themselves
         if ai and (a["command"] or offer or self.t >= m["next"]):
             m["busy"] = True
             m["next"] = self.t + self.config.think_gap * self.r.uniform(.8, 1.3)
@@ -917,25 +947,35 @@ class Engine(social.Social, rules.Law):
             self.act(a, "sit" if pose else "think", "thinking", 60, spot=pose)
             return self.background(self.think(a, offer, a["command"]), lambda: self.free(aid, ""))
         if offer:
-            yes = a["opinions"].get(offer["from"], {}).get("score", 0) + self.r.randint(-2, 4) > 0
+            yes = a["opinions"].get(offer["from"], {}).get("score", 0) + self.r.randint(-2, 4) > (4 if offer.get("kind") else 0)
             self.answer(a, offer, yes)
         if a["command"]:
             people = [(o["id"], o["name"]) for o in self.s["agents"].values() if o["id"] != aid and self.approachable(o)]
             here = self.pos(a)[:2]
             people.sort(key=lambda p: math.dist(here, self.pos(self.s["agents"][p[0]])[:2]))  # the nearest first
-            d, reply = routines.obey(a["command"], people)
+            words, steps = a["command"], tasks.read(self.s, a, a["command"], here)
+            if steps == "stop":
+                d, reply = None, "All right, I will leave it." if self.drop_tasks(a) else "There was nothing I was doing for you."
+            elif steps:
+                self.give_task(a, words, steps)
+                d, reply = None, self.promise_words(steps)
+            else:
+                d, reply = routines.obey(words, people)
             self.emit("owner_msg", aid, dict(who="agent", text=reply, ai=False))
             self.emit("command_done", aid)
             if d:
                 return self.start(a, d)
+            if steps and self.task_step(a):
+                return
         if "welcome" in m and self.go_welcome(a):
             return
-        if (date := self.due(a)) and self.keep(a, date):
+        if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
+            return self.start_rest(a, "", {})
+        if self.pursue(a) or self.outing(a):
             return
-        if self.pursue(a):
-            return
-        free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and self.approachable(o) and self.travel_time(a, *self.pos(o)[:2]) < 110]
-        d = routines.choose(self.r, self.s, a, state.needs_at(a, self.t), self.hour, free, self.food_places(a), self.is_new(a), self.plate_due(a))
+        here = self.pos(a)[:2]
+        free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time
+        d = routines.choose(self.r, self.s, a, state.needs_at(a, self.t), self.hour, free, self.food_places(a), self.is_new(a), self.plate_due(a), self.t)
         needs = state.needs_at(a, self.t)
         low = min(needs, key=needs.get)
         self.mood(a, {"food": "restless", "rest": "tired", "company": "lonely", "purpose": "restless"}[low] if needs[low] < 25 else ("happy" if needs["company"] > 80 else "content"))
@@ -944,6 +984,8 @@ class Engine(social.Social, rules.Law):
     def answer(self, a, offer, yes):
         o = self.s["agents"][offer["from"]]
         self.emit("offer_answer", a["id"], dict(id=offer["id"], yes=yes))
+        if self.settle_offer(a, o, offer, yes):
+            return
         for who, other in ((a, o), (o, a)):
             self.emit("memory", who["id"], dict(text=f"{other['name']} and I {'agreed' if yes else 'did not agree'}: {offer['text']}", weight=4, quiet=True))
         self.emit("news", a["id"], dict(text=f"{a['name']} {'agreed with' if yes else 'turned down'} {o['name']}."))
@@ -976,9 +1018,20 @@ class Engine(social.Social, rules.Law):
         self.mood(a, d.mood)
         if d.remember:
             self.emit("memory", aid, dict(text=d.remember, weight=3, guide=bool(command)))
+        steps = None
         if command:
+            at = self.pos(a)[:2]
+            steps = (tasks.read(self.s, a, d.task, at) if d.task else None) or tasks.read(self.s, a, command, at)
+            if not steps and d.action == "try" and d.words:
+                steps = [tasks.q("try", text=d.words)]
             self.emit("owner_msg", aid, dict(who="agent", text=d.reply or d.thought or "I heard you.", ai=True))
-            m["eager"], m["order"] = True, command
+            if steps == "stop":
+                self.drop_tasks(a)
+                steps = None
+            elif steps:
+                self.give_task(a, command, steps)
+            else:
+                m["eager"], m["order"] = True, command
             if a["command"] == command:
                 self.emit("command_done", aid)
         if offer and d.offer_answer != "none" and self.s["offers"].get(offer["id"], {}).get("state") == "open" and offer["from"] in self.s["agents"]:
@@ -987,6 +1040,8 @@ class Engine(social.Social, rules.Law):
             self.emit("offer_answer", aid, dict(id=offer["id"], yes=False))
         if aid in self.talks:
             return  # someone started talking meanwhile: talk first
+        if steps and self.task_step(a):
+            return
         words = d.words
         if d.action in ("talk", "give") and asked and self.leaks(a, words):
             words = ""

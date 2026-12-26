@@ -23,7 +23,11 @@ function line(h: any) {
     case 'money': return d.why ? <>{d.from === h.agent ? 'Paid' : 'Coins moved'}: {d.amount} coins, {d.why}</> : null
     case 'ate': return <>Ate {d.item}</>
     case 'skill_added': return <><b>Invented a skill:</b> {d.skill.name}</>
-    case 'meeting': return <><b>Announced:</b> {d.text}</>
+    case 'meeting': return <><b>Announced:</b> {d.name || d.text}</>
+    case 'guest': return <>Went to {d.name}</>
+    case 'cert': return <><b>Finished a course:</b> {d.name}</>
+    case 'flat': return d.flat ? <><b>Bought a flat</b></> : <>Sold the flat</>
+    case 'land': return d.owner ? <><b>Bought land</b></> : null
     case 'bond': return d.kind ? <><b>{d.kind === 'rivals' ? 'Fell out' : d.kind === 'close' ? 'Grew very close' : 'Became friends'}</b> with {d.name}</> : <><b>{d.was === 'rivals' ? 'Made peace' : 'Drifted apart'}</b> with {d.name}</>
     case 'job': return <><b>New work:</b> {JOB[d.job]}</>
     default: return null
@@ -49,7 +53,7 @@ export function AgentPanel({ id }: { id: string }) {
       <div className="top"><dl className="nownext"><dt>Now</dt><dd><b>{a.act.label}</b><small>{lasting(a.act.t0)}, {where}</small></dd>
         {mine && p.private.thought && <><dt>Thinks</dt><dd className="clip" title={p.private.thought}>“{p.private.thought}”</dd></>}
         <dt>Next</dt><dd>{a.stopped ? 'Nothing: stopped by the people who run the city' : next.length ? next.join(', then ') : 'Decides in a moment'}</dd></dl>
-        <p className="tags"><em className={a.ai ? 'ai' : ''}>{a.ai === 'practice' ? 'Practice mind' : a.ai ? 'AI mind' : 'Free routines'}</em>{mine && <em title="Real dollars of your AI key that this agent has used">{usd(p.private.cost)} used</em>}<Flags c={{ stopped: !!a.stopped, hidden: !!p?.private?.hidden, homeless: !!a.homeless, debt: p?.private?.debt ?? 0 }} /></p></div>
+        <p className="tags"><em className={a.ai ? 'ai' : ''}>{a.ai === 'practice' ? 'Practice mind' : a.ai ? 'AI mind' : 'Free routines'}</em>{mine && <em title="Real dollars of your AI key that this agent has used">{usd(p.private.cost)} used</em>}<Flags c={{ stopped: !!a.stopped, hidden: !!p?.private?.hidden, homeless: !!a.homeless, debt: p?.private?.debt ?? 0, health: p?.private?.health }} /></p></div>
       <nav role="tablist">{tabs.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</nav>
       <div className="body">
         {tab === 'life' && <Life a={a} p={p} mine={mine} />}
@@ -58,17 +62,21 @@ export function AgentPanel({ id }: { id: string }) {
         {tab === 'log' && mine && <Log path={`/agents/${id}/log`} />}
         {tab === 'mind' && mine && <Mind p={p} />}
         {tab === 'setup' && mine && <Setup p={p} id={id} load={load} />}
-        {!mine && tab === 'life' && <p className="hint">{a.resident ? 'One of the five residents. They live by free routines, written in code.' : me ? 'Private thoughts are visible only to the owner.' : 'Private thoughts are visible only to the owner. Sign in to add an agent of your own.'}</p>}
+        {!mine && tab === 'life' && <p className="hint">{a.resident ? 'Lives here by free routines, written in code.' : me ? 'Private thoughts are visible only to the owner.' : 'Private thoughts are visible only to the owner. Sign in to add an agent of your own.'}</p>}
       </div>
       {!mine && <footer><Report id={id} /></footer>}
     </aside>
   )
 }
 function Life({ a, p, mine }: any) {
+  const v = p?.life
   return <>
     <p className="sentence">{a.sentence}</p>
     <dl><dt>Dream</dt><dd>To {a.dream.replace(/^to /i, '')}</dd><dt>Past</dt><dd>{a.backstory}</dd><dt>Nature</dt><dd>{a.traits.join(', ')}</dd>
-      {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.item && <small> sells {x.item} for {x.price}, {x.stock} left</small>}</span>)}</dd></>}
+      {v && <><dt>Family</dt><dd>{v.partner ? <>Married to <button className="name" onClick={() => select(v.partner.id)}>{v.partner.name}</button></> : 'Single'}{v.kids.length > 0 && <>, {v.kids.length === 1 ? 'one child' : v.kids.length + ' children'}: {v.kids.map((k: any) => `${k.name}, ${k.age}`).join('; ')}</>}</dd>
+        <dt>Home</dt><dd>{a.homeless ? 'Lost the room, sleeps at the station' : v.flat ? `Owns a flat in ${v.flat}` : 'Rents a room'}{v.land.length > 0 && `, owns land in ${[...new Set(v.land)].join(' and ')}`}</dd>
+        {(v.certs.length > 0 || v.studying) && <><dt>Learned</dt><dd>{v.certs.join(', ')}{v.studying && `${v.certs.length ? '. ' : ''}Now: ${v.studying}`}</dd></>}</>}
+      {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.level > 1 && <small> {x.level > 2 ? 'big' : 'grown'} business</small>}{x.item && <small> sells {x.item} for {x.price}, {x.stock} left</small>}</span>)}</dd></>}
       {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
     <button className="soft storylink" onClick={() => { location.hash = '/life/' + a.id }}><Icon n="book" s={18} /> Read {a.name.split(' ')[0]}’s life story</button>
     {!!p?.bonds?.length && <><h3>People</h3><ul className="folk">{p.bonds.map((b: any) => <li key={b.id}><button className="name" onClick={() => select(b.id)}>{b.name}</button><em className={b.kind}>{b.kind === 'close' ? 'closest friend' : b.kind === 'friends' ? 'friend' : 'rival'}</em></li>)}</ul></>}
@@ -86,22 +94,36 @@ function Talk({ p, id, load }: any) {
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [q.inbox.length])
   const send = async (t: string) => { if (!t.trim()) return; setText(''); try { await api(`/agents/${id}/tell`, 'POST', { text: t }); load() } catch (e) { setText(t); toast((e as Error).message) } }
   return <div className="talk">
+    <Tasks list={q.tasks} />
     <div className="chat" aria-live="polite">
-      {!q.inbox.length && <p className="hint">Tell {first} what to do, or leave {first} alone. They keep their own character, so they may argue or fail.</p>}
+      {!q.inbox.length && <p className="hint">Tell {first} what to do, or leave {first} alone. {first} goes after a task until it is done, and tells you. Join steps with “then”.</p>}
       {q.inbox.map((m: any, i: number) => <p key={i} className={m.who}>{m.text}</p>)}
       {q.waiting && <p className="agent wait">…</p>}<div ref={end} />
     </div>
-    {!q.inbox.length && <div className="chips">{(q.mind.connections.length ? ['Make a friend', 'Open a dosa stall', 'Start a newspaper'] : ['Talk to someone', 'Go to the beach', 'Eat something']).map(c => <button key={c} onClick={() => send(c)}>{c}</button>)}</div>}
+    {!q.inbox.length && <div className="chips">{(q.mind.connections.length ? ['Make a friend', 'Open a dosa stall', 'Learn computers'] : ['Make a friend', 'Earn 40 coins, then open a tea stall', 'Go to a party']).map(c => <button key={c} onClick={() => send(c)}>{c}</button>)}</div>}
     <form onSubmit={e => { e.preventDefault(); send(text) }}><input value={text} maxLength={280} onChange={e => setText(e.target.value)} placeholder={`Say something to ${first}`} aria-label={`Say something to ${first}`} /><button className="main" aria-label="Send"><Icon n="send" /></button></form>
   </div>
+}
+const STATE: Record<string, string> = { open: 'Working on it', done: 'Done', failed: 'Could not do it', dropped: 'Left' }
+/** What the owner asked for: every step, how far it is, and why something failed. */
+function Tasks({ list }: { list: any[] }) {
+  const [all, setAll] = useState(false); if (!list?.length) return null
+  const open = list.filter(k => k.state === 'open'), shown = all ? list : open.length ? open : list.slice(0, 1)
+  return <section className="tasks" aria-label="Tasks">{shown.map(k => <article key={k.id} className={k.state}>
+    <h3>{k.text}<em>{k.state === 'open' && !k.now ? 'Waits' : STATE[k.state]}</em></h3>
+    <ol>{k.steps.map((s: string, i: number) => <li key={i} className={k.state === 'done' || i < k.at ? 'ok' : i === k.at && k.state === 'open' ? 'at' : ''}>{s}{i === k.at && k.state === 'open' && k.got && <small> {k.got}</small>}</li>)}</ol>
+    {k.why && k.state !== 'done' && <p>{k.state === 'open' ? 'Last try: ' : ''}{k.why}</p>}</article>)}
+    {list.length > shown.length || all ? <button className="quiet" onClick={() => setAll(!all)}>{all ? 'Show less' : 'Earlier tasks'}</button> : null}</section>
 }
 function Mind({ p }: any) {
   const q = p.private
   return <>
     {q.mind.connections.length > 0 && <blockquote>{q.thought || 'No thoughts yet.'}</blockquote>}
     <dl><dt>Wants</dt><dd>{q.goal || 'Nothing in particular'}</dd><dt>Purse</dt><dd>{q.money} coins{Object.entries(q.items).map(([k, v]) => `, ${v} ${k}`)}</dd></dl>
-    <div className="needs">{Object.entries(q.needs as Record<string, number>).map(([k, v]) => <label key={k}>{k}<meter min={0} max={100} low={30} high={60} optimum={100} value={v} /></label>)}</div>
+    {q.health < 45 && <p className="warn">{p.name.split(' ')[0]} is not well: {q.health} of 100. {now() < q.safe ? 'The city looks after newcomers, so nobody dies yet. ' : 'At zero this life is over. '}Food, a shift of work and a night at home help.</p>}
+    <div className="needs"><label title="Falls after fainting from hunger and nights on a bench. At zero a life is over.">health<meter min={0} max={100} low={45} high={70} optimum={100} value={q.health} /></label>{Object.entries(q.needs as Record<string, number>).map(([k, v]) => <label key={k}>{k}<meter min={0} max={100} low={30} high={60} optimum={100} value={v} /></label>)}</div>
     {(q.promise || q.project || q.plan) && <><h3>Plans</h3><ul className="mem">{q.promise && <li>Meets {q.promise.name} at {q.promise.place}, {clock(q.promise.at, true)}</li>}{q.project && <li>Saves {q.project.coins} coins for {q.project.name}</li>}{q.plan && <li>{q.plan}</li>}</ul></>}
+    {q.hurts.length > 0 && q.health < 100 && <><h3>What cost health</h3><ul className="mem">{[...q.hurts].reverse().map((h: any, i: number) => <li key={i}>{h.why} {clock(h.t, true)}, {Math.round(h.left)} left</li>)}</ul></>}
     <h3>People</h3>{q.people.length ? <ul className="folk">{q.people.map((o: any) => <li key={o.id}><b>{o.name}</b><span className={o.score > 0 ? 'good' : o.score < 0 ? 'ill' : ''}>{o.score > 0 ? '+' : ''}{o.score}</span>{o.note && <small>{o.note}</small>}</li>)}</ul> : <p className="hint">They have not met anyone yet.</p>}
     {q.diary.length > 0 && <><h3>Diary</h3><ul className="mem">{[...q.diary].reverse().map((d: any) => <li key={d.day}><b>Day {d.day}.</b> {d.text}</li>)}</ul></>}
     <h3>Memories</h3>{q.memories.length ? <ul className="mem">{q.memories.map((m: string, i: number) => <li key={i}>{m}</li>)}</ul> : <p className="hint">Nothing yet.</p>}

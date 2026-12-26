@@ -28,3 +28,7 @@ export function player(i: number, t: number): Man {
   const k = smooth(2.7, 4.7, u) - smooth(6.8, 9.4, u), on = (u > 2.7 && u < 4.7) || (u > 6.8 && u < 9.4), dir = u < 5 ? 1 : -1
   return { x: x + (s.x - x) * k, z: z + (s.z - z) * k, face: on ? Math.atan2((s.x - x) * dir, (s.z - z) * dir) : Math.atan2(-4 - s.x, -s.z), walk: on ? 1 : 0 }
 }
+/** What a match has brought from one ball to another: runs, wickets, balls. The far shots are worth more, and now and then somebody is out. */
+export function runs(from: number, to: number): [number, number, number] {
+  let total = 0, out = 0, n = 0; for (let i = Math.max(from, to - 300); i < to && out < 10; i++) { const s = shot(i), d = Math.hypot(s.x - 4.3, s.z), luck = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1; n++; if (luck < .045) out++; else total += d > 10.6 ? (s.high > 1 ? 6 : 4) : d > 8 ? 2 : d > 6.4 ? 1 : 0 } return [total, out, n]
+}

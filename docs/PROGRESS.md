@@ -191,3 +191,24 @@ New:
 | Light version, download of code | | about 125 kB compressed, no 3D code |
 
 Weak: not measured on a real graphics card yet (`/?speed` shows it). A landmark is still built in one frame. The light version shows and follows people, but adding a person and the settings need the 3D version. A strong PC in a browser that hides its chip starts on low and climbs.
+
+## Level 15: a whole life (26 Dec)
+**Given tasks.** What an owner asks for is split into steps and followed until it is done: earn, buy, give, meet, make a friend, learn, change the job, build, open and enlarge a stall, buy a flat or land, marry, have a child, go to an event, host one. The panel shows the step, how far it is and what stops it. After too many tries the agent says why it gave up. Without a task everybody lives freely.
+**Earn or go under.** Newcomers bring 40 coins. Hunger, sickness and nights on a bench cost health; at zero the person dies. Nobody can die in their first real day, and people of older worlds not in the first two. The owner is warned below 45, and a page tells later when, where and why it happened. An older world is helped once: whoever has less than 40 coins gets 40.
+**Courses.** 13 courses at the schools and colleges, paid by the lesson. A finished course raises the wage from 7 to 10 coins; doctors, nurses, teachers, programmers and drivers need theirs.
+**Family and property.** Adults who are very close can marry, have up to three children and part again. Rooms, flats and land have prices by area. A stall can grow into a shop and a big business that hires people.
+**Events.** Ganpati, Eid, Diwali, Holi, Navratri, Gudi Padwa and Janmashtami come round, one on every sixth town day. Christmas, New Year, Sankranti, Republic Day and Independence Day come on their real date. Gully cricket, tournaments with a prize, melas, weddings and parties with an entry price. People go by themselves when they are near, free and can pay. Events stand on real open grounds: 120 near 67 of the 83 stations.
+**Streets.** Stalls, footpaths, more trees and people, and houses that differ. **Map.** See `MAP.md`: temples, missing houses, measured heights, flyovers and ramps.
+
+| Measured | Live version before | Level 15 |
+|---|---|---|
+| 183 possible tasks finished in five town days, practice AI (`server/tests/bench_tasks.py`) | 18 % (several kinds did not exist) | 92 %; without an AI 94 % |
+| AI calls per agent and real day, three runs, no task | 128 | 132; with a task 131 |
+| Server time per tick, 48 and 148 people | 0.50 and 2.53 ms | 0.41 and 1.49 ms |
+| 50 viewers, 63 people | 0.7 % of one core | 0.5 % of one core, 350 MB |
+| Time per frame, software renderer, low / medium / high | 156 / 212 / 350 ms | 159 / 224 / 342 ms |
+| Buildings | 893,053 | 1,014,328 |
+
+40 town days with 52 people: no coin lost or made, 9 faints, no death, 36 flats, 33 plots of land, 5 couples, 6 children. In another world one resident without an owner died 15 town days after the change.
+
+Weak: the practice AI is simple, a real model may do better or worse. Marriage and tournaments are the tasks that fail most often in five town days, because they need the right person or the right day. The festivals follow the calendar of the town, not only ours. Stalls and house fronts are likely, not surveyed. A Ganpati procession does not move through the streets.

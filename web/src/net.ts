@@ -17,11 +17,17 @@ export type Look = Record<string, any>
 export type Agent = {
   id: string; name: string; sentence: string; look: Look; gait: Record<string, number>; house: Record<string, any>; home: number
   job: string; dream: string; backstory: string; traits: string[]; mood: string; act: Act; resident: boolean; ai: boolean | 'practice'; skills: string[]; born: number; homeless?: boolean; stopped?: boolean
+  certs?: string[]; flat?: object | null; family?: Family
   say?: { text: string; at: number; ai: boolean; to?: string }
 }
+/** born and age: a child is three when it comes and a year older every day of the city. */
+export type Family = { partner: string | null; kids: { name: string; born: number; seed: number }[] } | null
+/** Something that is on in the city. All times in seconds of the city's clock. */
+export type Meeting = { id: string; text: string; name: string; kind: string; at: number; until: number; place: string; /** The name of the ground. */ where?: string; x: number; z: number; by: string | null; price: number; guests: string[] }
+export type Festival = { id: string; name: string; from: number; until: number } | null
 export type Thing = {
   id: string; kind: string; name: string; owner: string | null; maker: string; text: string; color: string; x: number; z: number; face: number
-  item: string; price: number; stock: number; members: string[]; area?: string
+  item: string; price: number; stock: number; members: string[]; area?: string; level?: number
 }
 export type Site = { x: number; z: number; face: number; door: [number, number]; area: string }
 /** corr: the railway it runs on, W Western, C Central or H Harbour. */
@@ -33,7 +39,7 @@ export type Layout = {
   areas: Area[]; seats: [number, number, number][]; rules: [string, string][]
   trains: { period: number; lines: Line[]; changes?: [string, string, number][] }
   /** The real map: its version, and which tiles there are. */
-  city: { v: string; tile: number; x0: number; x1: number; z0: number; z1: number; has: string }
+  city: { v: string; tile: number; x0: number; x1: number; z0: number; z1: number; has: string; /** Open grounds for events: x, z, free metres round it. */ grounds?: [number, number, number][] }
   minute: number; startHour: number; local: boolean
 }
 /** Where somebody is, or is going to if they are on the way. */
@@ -50,17 +56,17 @@ export type News = { t: number; text: string; agent?: string }
 type Ev = { t: number; type: string; agent?: string; data: any }
 export type Tape = { start: number; end: number; before?: boolean; at: number; who: string; base: Ev[]; events: Ev[] }
 /** The live world. It changes many times a second, so React only watches the counters in the store. */
-export const world = { agents: new Map<string, Agent>(), things: new Map<string, Thing>(), offset: 0, paused: false, pausedAt: 0 }
+export const world = { agents: new Map<string, Agent>(), things: new Map<string, Thing>(), meetings: new Map<string, Meeting>(), festival: null as Festival, offset: 0, paused: false, pausedAt: 0 }
 
 type Store = {
   /** True once the first streets stand, so that nobody sees the city half built. */
-  ready: boolean; status: 'loading' | 'live' | 'lost' | 'full'; layout: Layout | null; people: number; built: number; news: News[]; weather: string; viewers: number; paused: boolean
+  ready: boolean; status: 'loading' | 'live' | 'lost' | 'full'; layout: Layout | null; people: number; built: number; events: number; news: News[]; weather: string; viewers: number; paused: boolean
   /** The area the camera looks at. */
   here: string
   /** Counts the cuts of the camera to another part of the city. */
   cuts: number
   /** Ids of the areas that are loaded, separated by spaces. */
-  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line'; mineOpen: boolean; tab: string
+  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'events' | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line'; mineOpen: boolean; tab: string
   /** A moment of the past that is being watched instead of the live city. */
   replay: Tape | null; still: boolean
   /** The camera that finds by itself what is worth watching. */
@@ -81,7 +87,7 @@ export function begins(name: string, small: boolean, cores = 8, memory = 8): 'lo
 }
 const start = () => begins(chip, phone, navigator.hardwareConcurrency, (navigator as { deviceMemory?: number }).deviceMemory)
 export const useStore = create<Store>(() => ({
-  ready: false, status: 'loading', layout: null, people: 0, built: 0, news: [], weather: 'clear', viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null,
+  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], weather: 'clear', viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null,
   quality: saved, level: saved === 'auto' ? start() : saved, toast: '', sound: false, recording: false, slow: false,
 }))
 export const set = useStore.setState
@@ -132,6 +138,14 @@ function apply(e: Ev) {
     case 'thing_changed': { const x = world.things.get(d.id); if (x) { world.things.set(d.id, { ...x, ...d.set }); set(s => ({ built: s.built + 1 })) } break }
     case 'thing_removed': world.things.delete(d.id); set(s => ({ built: s.built + 1 })); break
     case 'item': for (const [k, n] of [[d.from, -1], [d.to, 1]] as const) { const x = world.things.get(k); if (x) x.stock += n * (d.qty ?? 1) } break
+    case 'meeting': world.meetings.set(d.id, { ...d, by: e.agent ?? null, guests: [] }); set(s => ({ events: s.events + 1 })); break
+    case 'guest': { const m = world.meetings.get(d.id); if (m && e.agent) m.guests.push(e.agent); set(s => ({ events: s.events + 1 })); break }
+    case 'meeting_over': world.meetings.delete(d.id); set(s => ({ events: s.events + 1 })); break
+    case 'festival': world.festival = d.id ? d : null; set(s => ({ events: s.events + 1 })); break
+    case 'family': if (a) { a.family = d.family; set(s => ({ people: s.people + 1 })) } break
+    case 'home': if (a) { a.home = d.home; set(s => ({ people: s.people + 1 })) } break
+    case 'flat': if (a) { a.flat = d.flat; a.home = d.home ?? a.home; set(s => ({ people: s.people + 1 })) } break
+    case 'cert': if (a && !a.certs?.includes(d.id)) a.certs = [...(a.certs ?? []), d.id]; break
     case 'news': set(s => ({ news: [...s.news, { t: e.t, text: d.text, agent: e.agent }].slice(-20) })); break
     case 'weather': set({ weather: d.weather }); break
     case 'paused': world.pausedAt = e.t; world.paused = d.paused; if (!d.paused) world.offset = e.t - performance.now() / 1000; set({ paused: d.paused }); break
@@ -149,9 +163,9 @@ export function connect() {
     if (x.hello) {
       wait = 800
       const h = x.hello
-      world.agents = new Map(Object.entries(h.agents)); world.things = new Map(Object.entries(h.things))
+      world.agents = new Map(Object.entries(h.agents)); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null
       world.offset = h.t - performance.now() / 1000; world.paused = h.paused; world.pausedAt = h.t
-      set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, news: h.news, weather: h.weather, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
+      set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, weather: h.weather, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
       if (moment) watch(...moment)
     }
     if (x.v) set({ viewers: x.v })

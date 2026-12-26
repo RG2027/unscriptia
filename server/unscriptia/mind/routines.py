@@ -155,7 +155,7 @@ def near(r, a, s, options, reach=110):
     return r.choices(options, [1 / (1 + (math.dist(where(k), at) / (reach * 7)) ** 2) for k in options])[0]
 
 
-def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_plate=False):
+def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_plate=False, t=None):
     """Pick an everyday action by need, hour and habit."""
     night = (hour - a["owl"]) % 24
     here, home = layout.area_at(*layout.act_at(a["act"])), layout.AREA[layout.HOMES[a["home"]]["area"]]
@@ -181,9 +181,10 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
     # What is in another suburb costs two tickets and half a day. Whoever cannot pay, is hungry or would come back in the night does not think of it.
     away = needs["food"] > 55 and 6 <= hour < 15 and a["money"] > 18
     can = lambda area: away or area == here["id"]
+    meetings = [m for m in s["meetings"].values() if m["at"] <= t < m["until"] and not m["price"] and a["id"] not in m["guests"] and can(layout.PLACES[m["place"]]["area"])] if t is not None else []
     odds = [("work", (5 if working else .6) * (1.5 if a.get("project") else 1)), ("walk", 2.4), ("rest", 1.6), ("talk", (1.2 + (100 - needs["company"]) / 25) if free_people else 0),
-            ("outing", .5 if away and a["money"] > 30 else 0), ("visit", 1.5 if s["things"] else 0), ("meeting", 6 if s["meetings"] else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0)]
-    meetings, things = [m for m in s["meetings"].values() if can(layout.PLACES[m["place"]]["area"])], [k for k, x in s["things"].items() if can(x["area"])]
+            ("outing", .5 if away and a["money"] > 30 else 0), ("visit", 1.5 if s["things"] else 0), ("meeting", 1.2 if meetings else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0)]
+    things = [k for k, x in s["things"].items() if can(x["area"])]
     odds = [o for o in odds if (o[0] != "visit" or things) and (o[0] != "meeting" or meetings)]
     pick = r.choices([o[0] for o in odds], [o[1] for o in odds])[0]
     if pick == "talk":
@@ -199,7 +200,7 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
     if pick == "visit":
         return dict(action="walk", target=near(r, a, s, things, 60))
     if pick == "meeting":
-        return dict(action="walk", target=r.choice(meetings)["place"])
+        return dict(action="attend", target=r.choice(meetings)["id"])
     if pick == "rest":
         return dict(action="rest", target=near(r, a, s, layout.SEATS, 60))
     if pick == "buy":
@@ -228,4 +229,4 @@ def obey(command, people):
     for k, p in layout.PLACES.items():
         if k in c or any(w in c for w in p["name"].lower().split() if len(w) > 4):
             return dict(action="walk", target=k), f"I am on my way to {p['name']}."
-    return None, "I only follow simple orders until I have an AI: go somewhere, talk to someone, eat, work, rest or sleep."
+    return None, "I did not understand that. Until I have an AI, say it plainly: go to a place, meet someone, earn or save coins, buy something, learn a trade, open a stall, buy a flat, get married, go to a party."

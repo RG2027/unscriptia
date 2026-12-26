@@ -6,7 +6,7 @@ import { JOB } from './words'
 /** What the server tells an owner, or the admin, about one agent. */
 export type Card = {
   id: string; name: string; job: string; mood: string; look: any; doing: string; kind: string; since: number; next: string[]; thought: string; goal: string; place: string; area: string; money: number; debt: number; homeless: boolean
-  needs: Record<string, number>; offences: number; ai: boolean | 'practice'; brain: boolean; stopped: boolean; hidden: boolean; why: string; calls: number; cost: number; today: number; born: number
+  needs: Record<string, number>; offences: number; ai: boolean | 'practice'; health?: number; task?: string; brain: boolean; stopped: boolean; hidden: boolean; why: string; calls: number; cost: number; today: number; born: number
 }
 type Entry = { seq: number; t: number; ts: number; type: string; data: any }
 
@@ -38,6 +38,14 @@ function tell(e: Entry): { kind: 'did' | 'thought' | 'money' | 'law' | 'ai'; hea
     case 'project': return d.project ? { kind: 'thought', head: `Saves ${d.project.coins} coins for ${d.project.name}` } : null
     case 'diary': return { kind: 'thought', head: d.text, body: d.plan && <span className="then">Tomorrow: {d.plan}</span> }
     case 'date': return { kind: 'thought', head: 'Agreed to meet somebody' }
+    case 'health': return d.why ? { kind: 'law', head: `Health ${Math.round(d.value)} of 100: ${d.why.replace(/\.$/, '').toLowerCase()}` } : null
+    case 'task': return { kind: 'thought', head: d.state === 'open' ? `New task from you: ${d.text}` : d.state === 'done' ? `Task done: ${d.text}` : d.state === 'failed' ? `Could not do: ${d.text}` : `Left the task: ${d.text}`, body: d.why && d.state === 'failed' ? <span className="then">{d.why}</span> : undefined }
+    case 'cert': return { kind: 'did', head: `Finished the course ${d.name}` }
+    case 'study': return d.study ? { kind: 'did', head: `Took lesson ${d.study.done} of a course` } : null
+    case 'flat': return { kind: 'money', head: d.flat ? 'Owns a flat now' : 'Sold the flat' }
+    case 'land': return d.owner ? { kind: 'money', head: 'Owns a piece of land now' } : null
+    case 'family': return { kind: 'did', head: d.partner ? `Family: married to ${d.partner}${d.kids.length ? `, children ${d.kids.join(', ')}` : ''}` : 'Lives alone again' }
+    case 'guest': return { kind: 'did', head: `Went to ${d.name}` }
     case 'stopped': return { kind: 'law', head: d.stopped ? 'Stopped by the people who run the city' : 'Free to go again' }
     case 'bond': return { kind: 'did', head: d.kind === 'rivals' ? `Fell out with ${d.to}` : d.kind === 'close' ? `Grew very close to ${d.to}` : d.kind ? `Became friends with ${d.to}` : `Drifted apart from ${d.to}` }
   }
@@ -74,6 +82,6 @@ export function Log({ path, head, seen }: { path: string; head?: boolean; seen?:
     {more && rows.length > 0 && <Go className="soft wide" run={async () => { const x = await api(`${path}?before=${more}`); paged.current = true; setRows(r => [...r, ...x.log]); setMore(x.more); if (!x.log.length) toast('That is the beginning of this life.') }}>Show older</Go>}
   </div>
 }
-export const Flags = ({ c }: { c: Pick<Card, 'stopped' | 'hidden' | 'homeless' | 'debt'> & { why?: string } }) => <>{c.stopped && <em className="flag bad">stopped</em>}{c.hidden && <em className="flag bad">hidden</em>}{c.homeless && <em className="flag bad">no room</em>}{c.debt > 0 && <em className="flag">owes {c.debt}</em>}{!!c.why && !c.stopped && <em className="flag" title={c.why}>AI resting</em>}</>
+export const Flags = ({ c }: { c: Pick<Card, 'stopped' | 'hidden' | 'homeless' | 'debt' | 'health'> & { why?: string } }) => <>{(c.health ?? 100) < 45 && <em className="flag bad" title="At zero this life is over">health {c.health}</em>}{c.stopped && <em className="flag bad">stopped</em>}{c.hidden && <em className="flag bad">hidden</em>}{c.homeless && <em className="flag bad">no room</em>}{c.debt > 0 && <em className="flag">owes {c.debt}</em>}{!!c.why && !c.stopped && <em className="flag" title={c.why}>AI resting</em>}</>
 export const Face = ({ look }: { look: any }) => <span className="face small" style={{ background: look.topColor }}><span style={{ background: look.skin }} /><i style={{ background: look.hairColor }} /></span>
 export { Icon }

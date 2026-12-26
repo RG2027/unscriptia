@@ -5,7 +5,7 @@ import { glowMat, Parts, seeded, signTexture, solidMat } from '../geo'
 import { platforms } from '../heard'
 import { metroLineOf, type Halt } from '../metros'
 import { corridors, DECK as HIGH, frameOf, inside, LINE, lines, nextTrains, PLAT as FLOOR, STAIR, stationsNear, type Corridor, type Frame, type Lines, type Ref, type Station } from '../rails'
-import { bedMat, floorMat, stoneMat } from './materials'
+import { bedMat, floorMat, landMat, stoneMat } from './materials'
 import { roofAt } from './tiles'
 
 const STEEL = '#8b959a', TONE: Record<string, string> = { W: '#2d5f8a', C: '#8a3a2c', H: '#2c6a55' }, YELLOW = '#f0c02c', CREAM = '#efe2c6'
@@ -148,6 +148,10 @@ export class Bed {
     const P: number[] = [], N: number[] = [], U: number[] = [], K: number[] = [], I: number[] = [], RP: number[] = [], RN: number[] = []
     for (const p of all.reverse()) { const r = ribbon(p, X, Z), o = P.length / 3; for (const [a, b] of [[P, r.P], [N, r.N], [U, r.U], [K, r.K], [RP, r.rail.p], [RN, r.rail.n]]) for (const v of b) a.push(v); for (const i of r.I) I.push(i + o) }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 4)); g.setIndex(I); const bed = new THREE.Mesh(g, bedMat); bed.renderOrder = -14; bed.receiveShadow = true; G.add(bed)
+    { // the land of the railway on both sides: earth, old ballast and weeds, below the roads and above the paving of the town
+      const p: number[] = [], k: number[] = [], x: number[] = []; for (const r of all) for (let i = 0; i < r.length; i++) { const a = r[Math.max(0, i - 1)], b = r[Math.min(r.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L * 7.5, nz = (b[0] - a[0]) / L * 7.5, o = p.length / 3, up = (r[i][2] ?? 0) < .6; p.push(r[i][0] - X + nx, .01, r[i][1] - Z + nz, r[i][0] - X - nx, .01, r[i][1] - Z - nz); k.push(13, 0, 0, 0, 13, 0, 0, 0); if (i && up && (r[i - 1][2] ?? 0) < .6) x.push(o - 2, o, o - 1, o, o + 1, o - 1) }
+      if (x.length) { const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); e.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); e.setAttribute('aU', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); e.setAttribute('aK', new THREE.Float32BufferAttribute(k, 4)); e.setIndex(x); const m = new THREE.Mesh(e, landMat); m.renderOrder = -11.5; m.receiveShadow = true; G.add(m) }
+    }
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(RP, 3)); rg.setAttribute('normal', new THREE.Float32BufferAttribute(RN, 3)); const rails = new THREE.Mesh(rg, railMat); rails.receiveShadow = true; G.add(rails)
     // Masts on both sides with a beam over all tracks, and the wires that the trains take their power from.
     const k = new Parts(17), w: number[] = [], near = stationsNear(X, Z, 700), phase = c.id === 'W' ? 12 : 25

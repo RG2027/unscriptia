@@ -13,7 +13,7 @@ export type Node = { key: string; x: number; z: number; e: Edge[] }
 export type Post = { x: number; z: number; face: number; nx: number; nz: number; cx: number; cz: number; w: number }
 export type Board = { x: number; y: number; z: number; face: number; w: number; kind: number; name: string }
 type House = { h: number; x0: number; z0: number; x1: number; z1: number; r: Float32Array }
-export type Tile = { key: string; x: number; z: number; group: THREE.Group; edges: Edge[]; posts: Post[]; boards: Board[]; houses: House[]; grid: Map<number, House[]>; points: Float32Array[]; tanks: Float32Array; rooms: Float32Array; yard?: THREE.Mesh }
+export type Tile = { key: string; x: number; z: number; group: THREE.Group; edges: Edge[]; posts: Post[]; boards: Board[]; houses: House[]; /** Bridges and ramps. */ lifts: { e: Edge; x0: number; x1: number; z0: number; z1: number }[]; grid: Map<number, House[]>; points: Float32Array[]; tanks: Float32Array; rooms: Float32Array; /** What stands along the roads (kerb.ts), and the same without what is in the way of a station or a track, once that is known. */ along: Float32Array; clear?: Float32Array; /** How many of the trees and palms are from the map; the others were added along the roads. */ own: number[]; yard?: THREE.Mesh }
 
 /** Concrete, bricks, nets, tin sheets and steel of buildings that are not finished. The kinds are in sites.ts. Openings are cut out, so a net is two triangles. */
 const siteMat = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
@@ -67,16 +67,24 @@ function mesh(t: Tile, s: Shape, uv: number, m: THREE.Material, order: number, c
 }
 /** The places of worship in one tile, seen from its middle. */
 const holy = (tx: number, tz: number) => HOLY.filter(q => Math.abs(q[1] - tx) < 262 && Math.abs(q[2] - tz) < 262).map(q => [q[0], q[1] - tx, q[2] - tz])
+/** Where nothing may be put in one tile: the doors, plots, benches and stalls of the people who live here, as x, z, r from its middle. */
+function keep(l: Layout, tx: number, tz: number) {
+  const out: number[] = [], put = (x: number, z: number, r: number) => { if (Math.abs(x - tx) < 262 && Math.abs(z - tz) < 262) out.push(x - tx, z - tz, r) }
+  for (const p of Object.values(l.places)) { if (p.style === 'stall') put(p.x + Math.sin(p.face) * 1.3, p.z + Math.cos(p.face) * 1.3, 4.4); if (p.board) put(p.board[0], p.board[1], 2); if (p.cart) put(p.cart[0], p.cart[1], 2.6) }
+  for (const h of l.homes) put(h.door[0], h.door[1], 2.2); for (const h of l.nooks) { put(h.x, h.z, 2.4); put(h.door[0], h.door[1], 2) } for (const h of l.plots) { put(h.x, h.z, 5.2); put(h.door[0], h.door[1], 2.4) } for (const [x, z] of l.seats) put(x, z, 2.2); return out
+}
+/** The nearest station, seen from the middle of a tile. */
+const hub = (l: Layout, tx: number, tz: number) => { let d = 1e9, r: number[] = []; for (const a of l.areas) { const q = Math.hypot(a.x - tx, a.platform.z - tz); if (q < d) { d = q; r = [a.x - tx, a.platform.z - tz] } } return r }
 const node = (x: number, z: number) => { const key = Math.round(x * 20) + ',' + Math.round(z * 20); let n = nodes.get(key); if (!n) nodes.set(key, n = { key, x, z, e: [] }); return n }
 const CELL = 25
 /** Makes one tile part of the world. The heavy meshes follow one by one in the next frames. */
 function add(key: string, b: Built) {
-  const [ix, iz] = key.split('_').map(Number), X = ix * 500 + 250, Z = iz * 500 + 250, t: Tile = { key, x: X, z: Z, group: new THREE.Group(), edges: [], posts: [], boards: [], houses: [], grid: new Map(), points: b.points, tanks: b.tanks, rooms: b.rooms }
+  const [ix, iz] = key.split('_').map(Number), X = ix * 500 + 250, Z = iz * 500 + 250, t: Tile = { key, x: X, z: Z, group: new THREE.Group(), edges: [], posts: [], boards: [], houses: [], lifts: [], grid: new Map(), points: b.points, tanks: b.tanks, rooms: b.rooms, along: b.along, own: b.own }
   t.group.position.set(X, 0, Z); t.group.updateMatrix(); t.group.matrixAutoUpdate = false; root.add(t.group); t.group.updateMatrixWorld(true); tiles.set(key, t)
   for (let i = 0, d = b.edges; i < d.length;) {
     const [c, f, w, L, za, zb, n, up] = d.subarray(i, i + 8); i += 8; const p = new Float32Array(n * 2), s = new Float32Array(n); for (let k = 0; k < n; k++) { p[k * 2] = d[i++]; p[k * 2 + 1] = d[i++]; if (k) s[k] = s[k - 1] + Math.hypot(p[k * 2] - p[k * 2 - 2], p[k * 2 + 1] - p[k * 2 - 1]) }
     const y = up ? d.slice(i, i + n) : null; if (up) i += n
-    const e: Edge = { c, one: !!(f & 1), lift: !!up, w, L, za, zb, p, y, s, a: node(X + p[0], Z + p[1]), b: node(X + p[n * 2 - 2], Z + p[n * 2 - 1]), tile: key }; t.edges.push(e); e.a.e.push(e); if (e.b !== e.a) e.b.e.push(e)
+    const e: Edge = { c, one: !!(f & 1), lift: !!up, w, L, za, zb, p, y, s, a: node(X + p[0], Z + p[1]), b: node(X + p[n * 2 - 2], Z + p[n * 2 - 1]), tile: key }; t.edges.push(e); if (up) { const q = { e, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (let k = 0; k < n; k++) { q.x0 = Math.min(q.x0, p[k * 2] - w); q.x1 = Math.max(q.x1, p[k * 2] + w); q.z0 = Math.min(q.z0, p[k * 2 + 1] - w); q.z1 = Math.max(q.z1, p[k * 2 + 1] + w) } t.lifts.push(q) } e.a.e.push(e); if (e.b !== e.a) e.b.e.push(e)
   }
   for (let i = 0, d = b.posts; i < d.length; i += 8) t.posts.push({ x: X + d[i], z: Z + d[i + 1], face: d[i + 2], nx: X + d[i + 3], nz: Z + d[i + 4], cx: X + d[i + 5], cz: Z + d[i + 6], w: d[i + 7] })
   for (const q of b.boards) t.boards.push({ x: X + q[0], y: q[1], z: Z + q[2], face: q[3], w: q[4], kind: q[5], name: q[6] })
@@ -90,6 +98,8 @@ function drop(t: Tile) {
   for (const e of t.edges) for (const n of [e.a, e.b]) { n.e = n.e.filter(q => q !== e); if (!n.e.length) nodes.delete(n.key) }
   state.version++
 }
+/** The open grounds of a tile, where cricket is played and festivals are held: no tree, bed or bench stands in their middle. */
+const grounds = (l: Layout, tx: number, tz: number) => (l.city.grounds ?? []).filter(g => Math.abs(g[0] - tx) < 265 && Math.abs(g[1] - tz) < 265).flatMap(g => [g[0] - tx, g[1] - tz, Math.min(15, g[2])])
 /** Called every frame. reach: how far around the viewer the city is loaded. */
 export function stream(l: Layout, x: number, z: number, reach: number) {
   if (!worker) { worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = e => { asked.delete(e.data.key); if (e.data.error) failed.set(e.data.key, performance.now() + 6000); else ready.push(e.data) } }
@@ -97,7 +107,7 @@ export function stream(l: Layout, x: number, z: number, reach: number) {
   const far = (k: string) => { const [a, b] = k.split('_').map(Number); return Math.hypot(Math.max(0, Math.abs(a * 500 + 250 - x) - 250), Math.max(0, Math.abs(b * 500 + 250 - z) - 250)) }
   for (const t of [...tiles.values()]) if (far(t.key) > reach + 260) drop(t); else if (t.yard) t.yard.visible = far(t.key) < Math.min(YARD, reach * .7)
   const want: [number, string][] = []; for (let a = Math.floor((x - reach) / 500); a <= Math.floor((x + reach) / 500); a++) for (let b = Math.floor((z - reach) / 500); b <= Math.floor((z + reach) / 500); b++) { const k = a + '_' + b; if (have.has(k) && !tiles.has(k) && !asked.has(k) && !ready.some(r => r.key === k) && (failed.get(k) ?? 0) < performance.now()) { const d = far(k); if (d < reach) want.push([d, k]) } }
-  want.sort((p, q) => p[0] - q[0]); for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
+  want.sort((p, q) => p[0] - q[0]); for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: [...cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), ...grounds(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250)], holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), keep: keep(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), hub: hub(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
   state.waiting = want.length + asked.size + ready.length + (queue.length ? 1 : 0)
   // Never more than a few milliseconds of work in one frame.
   const t0 = performance.now(); sent = 0; while (performance.now() - t0 < 3 && sent < 1e6 && (queue.length || ready.length)) { if (queue.length) queue.shift()!(); else { const r = ready.shift()!; if (!tiles.has(r.key) && far(r.key) < reach + 260) add(r.key, r.tile) } }
@@ -134,6 +144,16 @@ export function along(e: Edge, d: number, out: { x: number; z: number; y: number
   const t = tiles.get(e.tile), s = e.s; let i = 1; while (i < s.length - 1 && s[i] < d) i++
   const L = s[i] - s[i - 1] || 1, k = Math.max(0, Math.min(1, (d - s[i - 1]) / L)), p = e.p, dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1]
   out.x = (t?.x ?? 0) + p[i * 2 - 2] + dx * k; out.z = (t?.z ?? 0) + p[i * 2 - 1] + dz * k; out.y = e.y ? e.y[i - 1] + (e.y[i] - e.y[i - 1]) * k : 0; out.dx = dx / L; out.dz = dz / L; return out
+}
+/** The height of the road at a point for somebody who was at height `was` before: he stays on the bridge or under it, whichever he took. Without it: the bridge that has its middle line here. */
+export function deckAt(x: number, z: number, was = -1) {
+  let top = 0; for (const t of tiles.values()) if (Math.abs(t.x - x) < 420 && Math.abs(t.z - z) < 420) for (const { e, x0: l, x1: r, z0: u, z1: d } of t.lifts) {
+    const a = x - t.x, b = z - t.z, p = e.p, y = e.y!; if (a < l || a > r || b < u || b > d) continue; for (let i = 1; i < e.s.length; i++) {
+      const x0 = p[i * 2 - 2], z0 = p[i * 2 - 1], ex = p[i * 2] - x0, ez = p[i * 2 + 1] - z0, k = Math.max(0, Math.min(1, ((a - x0) * ex + (b - z0) * ez) / (ex * ex + ez * ez || 1)))
+      if (Math.hypot(x0 + ex * k - a, z0 + ez * k - b) > (was < 0 ? .7 : e.w)) continue; const h = y[i - 1] + (y[i] - y[i - 1]) * k; if (h > top && (was < 0 || h < 1.3 || Math.abs(h - was) < 1.3)) top = h
+    }
+  }
+  return top
 }
 export const WALK = 24
 /** Seconds since the traffic at this corner had to stop, 0 to 60: the same rule as on the server. People cross below WALK. */

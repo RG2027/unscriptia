@@ -113,7 +113,7 @@ class Store:
                         "ORDER BY seq DESC LIMIT ?", agent, int(private), limit)
         return [dict(r, data=json.loads(r["data"])) for r in rows]
 
-    LOG = ("walk", "act", "mind", "say", "money", "ticket", "offence", "ate", "debt", "room", "model_reply", "job", "attempt", "thing_added", "project", "diary", "date", "stopped", "bond")
+    LOG = ("walk", "act", "mind", "say", "money", "ticket", "offence", "ate", "debt", "room", "model_reply", "job", "attempt", "thing_added", "project", "diary", "date", "stopped", "bond", "health", "task", "cert", "study", "flat", "land", "family", "guest")
 
     def log(self, agent, before=None, limit=60):
         """What an agent did and thought, newest first. For its owner and the people who run the city only."""
@@ -127,7 +127,7 @@ class Store:
 
     def story(self, agent, limit=400):
         """The public milestones of a life, oldest first, and what was said on the way."""
-        rows = self.all("SELECT t,type,data FROM events WHERE agent=? AND private=0 AND type IN('thing_added','attempt','skill_added','bond','job','meeting') ORDER BY seq DESC LIMIT ?", agent, limit)
+        rows = self.all("SELECT t,type,data FROM events WHERE agent=? AND private=0 AND type IN('thing_added','attempt','skill_added','bond','job','meeting','cert','flat','land','family','guest') ORDER BY seq DESC LIMIT ?", agent, limit)
         said = self.all("SELECT t,type,data FROM events WHERE agent=? AND private=0 AND type='say' ORDER BY seq DESC LIMIT 1500", agent)
         return [dict(r, data=json.loads(r["data"])) for r in reversed(rows)], [dict(r, data=json.loads(r["data"])) for r in reversed(said)]
 

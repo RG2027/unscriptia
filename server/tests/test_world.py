@@ -132,7 +132,13 @@ def test_bad_models_never_stop_an_agent(make, model):
     asyncio.run(live(e, 900))
     log = list(e.store.events())
     replies = [x for x in log if x["type"] == "model_reply"]
-    assert replies and [x for x in log if x["agent"] == aid and x["type"] in ("walk", "act")][-1]["t"] > 700, "the agent must keep living"
+    assert replies
+    steps = lambda: [x["t"] for x in e.store.events() if x["agent"] == aid and x["type"] in ("walk", "act")]
+    was, busy = steps()[-1], e.s["agents"][aid]["act"]["until"] - e.t
+    if was <= 700:  # on a long way across the city: it must arrive and go on
+        assert 0 < busy < 2400
+        asyncio.run(live(e, busy + 60))
+        assert steps()[-1] > was
     said = " ".join(json.dumps(x["data"]) for x in log if x["type"] in state.PUBLIC_EVENTS)
     assert "<" not in said
     if model == "bad-json":
@@ -268,7 +274,7 @@ def test_a_wish_survives_a_busy_friend(make):
     e.gateway.ask = spy
     real, calls = e.approachable, []
     e.approachable = lambda o: real(o) if len(seen) > 1 else (len(seen) == 1 and calls.append(o["id"]))
-    e.tell(aid, "make a friend please")
+    e.tell(aid, "something friendly please")
     asyncio.run(live(e, 60))
     assert len(seen) >= 2 and calls, "it was asked once more"
     assert "friend" in seen[1]["message_from_your_guide"] and "busy" in seen[1]["last_result"]

@@ -1,5 +1,6 @@
 import { Earcut } from 'three/src/extras/Earcut.js'
 import { garden, mall, plus, room, school, worship } from './looks'
+import { kerb } from './kerb'
 import { frame, inside, yard, type Work } from './sites'
 
 // Turns one packed tile of the real map into shapes for the graphics chip, away from the page, so that nothing stutters.
@@ -27,7 +28,7 @@ const AAREY = spots([19.1770, 72.8700, 19.1740, 72.8990, 19.1330, 72.8990, 19.12
 /** Outlines and boxes of the houses that stand, for finding free ground. */
 function solidBoxes(d: number[]) { const out: { a: number; b: number; c: number; d: number; r: number[] }[] = []; for (let i = 0; i < d.length;) { const n = d[i + 1]; out.push({ a: d[i + 2], b: d[i + 3], c: d[i + 4], d: d[i + 5], r: d.slice(i + 6, i + 6 + n * 2) }); i += 6 + n * 2 } return out }
 /** holy: places of worship [kind, x, z]. cut: circles x, z, r in which a landmark stands instead of the plain houses. */
-function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, number][] = [], X = 0, Z = 0) {
+function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, number][] = [], X = 0, Z = 0, keep: number[] = [], hub: number[] = []) {
   const v = new DataView(buf); let o = 0
   const u8 = () => v.getUint8(o++), u16 = () => { o += 2; return v.getUint16(o - 2, true) }, i16 = () => { o += 2; return v.getInt16(o - 2, true) / 20 }
   const ring = (n: number) => { const r = new Array<number>(n * 2); for (let i = 0; i < n * 2; i++) r[i] = i16(); return r }
@@ -78,9 +79,10 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
     const c = u8(), f = u8(), w = u8() / 10, n = u8(), r = ring(n), y = f & 2 ? Array.from({ length: n }, () => u8() / 10) : null, s = [0]
     for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(r[i * 2] - r[i * 2 - 2], r[i * 2 + 1] - r[i * 2 - 1])); roads.push({ c, f, w: w / 2, r, y, s, L: s[n - 1], za: 0, zb: 0 })
   }
-  const wide = new Map<string, number>(), key = (x: number, z: number) => Math.round(x * 20) + ',' + Math.round(z * 20)
+  const wide = new Map<string, number>(), arms = new Map<string, number>(), key = (x: number, z: number) => Math.round(x * 20) + ',' + Math.round(z * 20)
   for (const q of roads) if (!q.y) for (const i of [0, q.r.length - 2]) { const k = key(q.r[i], q.r[i + 1]); wide.set(k, Math.max(wide.get(k) ?? 0, q.w)) }
   for (const q of roads) { const e = q.r.length - 2; if (q.f & 8) q.za = Math.min(q.L * .45, (wide.get(key(q.r[0], q.r[1])) ?? 3) + 1.8); if (q.f & 16) q.zb = Math.min(q.L * .45, (wide.get(key(q.r[e], q.r[e + 1])) ?? 3) + 1.8) }
+  for (const q of roads) if (q.c <= 5) for (const i of [0, q.r.length - 2]) { const k = key(q.r[i], q.r[i + 1]); arms.set(k, (arms.get(k) ?? 0) + 1) }
   const walk = shape(), tar = shape(), deck = shape(), extra = shape()
   /** One ribbon along a line, mitred at the bends. u: metres across, metres along; then half width, length, both zebra places. */
   const ribbon = (o: Out, q: Road, w: number, lift: number) => {
@@ -89,20 +91,41 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
       const p = Math.max(0, i - 1), e = Math.min(n - 1, i + 1), x = q.r[i * 2], z = q.r[i * 2 + 1]
       let ax = x - q.r[p * 2], az = z - q.r[p * 2 + 1], bx = q.r[e * 2] - x, bz = q.r[e * 2 + 1] - z; const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; ax /= la; az /= la; bx /= lb; bz /= lb; if (!i) { ax = bx; az = bz } if (i === n - 1) { bx = ax; bz = az }
       let mx = ax + bx, mz = az + bz; const lm = Math.hypot(mx, mz) || 1; mx /= lm; mz /= lm; const k = w / Math.max(.5, mx * ax + mz * az), y = (q.y ? q.y[i] : 0) + lift
-      o.p.push(x + mz * k, y, z - mx * k, x - mz * k, y, z + mx * k); o.n.push(0, 127, 0, 0, 0, 127, 0, 0); o.u.push(w, q.s[i], w, q.L, -w, q.s[i], w, q.L); for (let j = 0; j < 2; j++) o.k.push(q.c, q.f, Math.round(q.za * 10), Math.round(q.zb * 10))
+      o.p.push(x + mz * k, y, z - mx * k, x - mz * k, y, z + mx * k); o.n.push(0, 127, 0, 0, 0, 127, 0, 0); o.u.push(w, q.s[i], w, q.L, -w, q.s[i], w, q.L); for (let j = 0; j < 2; j++) o.k.push(q.c, q.f & 31, Math.round(q.za * 10), Math.round(q.zb * 10))
       if (i) o.i.push(a + i * 2 - 2, a + i * 2 - 1, a + i * 2, a + i * 2 - 1, a + i * 2 + 1, a + i * 2)
     }
   }
   const disc = (o: Out, x: number, z: number, r: number, c: number, y: number) => { const a = o.p.length / 3; o.p.push(x, y, z); o.n.push(0, 127, 0, 0); o.u.push(0, 0, 0, 0); o.k.push(c, 64, 0, 0); for (let i = 0; i <= 10; i++) { const t = i / 10 * 6.2832; o.p.push(x + Math.cos(t) * r, y, z + Math.sin(t) * r); o.n.push(0, 127, 0, 0); o.u.push(0, 0, 0, 0); o.k.push(c, 64, 0, 0); if (i) o.i.push(a, a + i + 1, a + i) } }
   const slab = (x: number, z: number, y0: number, y1: number, hw: number, hd: number, turn: number, tone: number) => { const c = Math.cos(turn), s = Math.sin(turn), P = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]); for (let i = 0; i < 4; i++) { const A = P[i], B = P[(i + 1) % 4], e = extra.p.length / 3, L = Math.hypot(B[0] - A[0], B[1] - A[1]); extra.p.push(A[0], y0, A[1], B[0], y0, B[1], B[0], y1, B[1], A[0], y1, A[1]); for (let k = 0; k < 4; k++) { extra.n.push((B[1] - A[1]) / L * 127, 0, -(B[0] - A[0]) / L * 127, 0); extra.u.push(0, 0); extra.k.push(tone, tone, tone, 255) } extra.i.push(e, e + 2, e + 1, e, e + 3, e + 2) } }
+  /** The ground on both sides of a road, up to `w` metres from its middle: across, along; then the kind 11, where the footpath ends, a number for its paving, the class of the road. */
+  const strip = (o: Out, q: Road, w: number) => {
+    const n = q.r.length / 2, a = o.p.length / 3, luck = Math.abs(Math.round((q.r[0] + X) * 3 + (q.r[1] + Z) * 7)) % 251
+    for (let i = 0; i < n; i++) {
+      const p = Math.max(0, i - 1), e = Math.min(n - 1, i + 1), x = q.r[i * 2], z = q.r[i * 2 + 1]; let ax = x - q.r[p * 2], az = z - q.r[p * 2 + 1], bx = q.r[e * 2] - x, bz = q.r[e * 2 + 1] - z; const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; ax /= la; az /= la; bx /= lb; bz /= lb; if (!i) { ax = bx; az = bz } if (i === n - 1) { bx = ax; bz = az }
+      let mx = ax + bx, mz = az + bz; const lm = Math.hypot(mx, mz) || 1; mx /= lm; mz /= lm; const k = w / Math.max(.6, mx * ax + mz * az)
+      o.p.push(x + mz * k, .012, z - mx * k, x - mz * k, .012, z + mx * k); o.n.push(0, 127, 0, 0, 0, 127, 0, 0); o.u.push(w, q.s[i], -w, q.s[i]); for (let j = 0; j < 2; j++) o.k.push(11, Math.min(255, Math.round(q.w * 10)), luck, q.c); if (i) o.i.push(a + i * 2 - 2, a + i * 2 - 1, a + i * 2, a + i * 2 - 1, a + i * 2 + 1, a + i * 2)
+    }
+  }
+  /** The ground at the foot of a house, a metre and a half wide: metres from the wall, metres along it. */
+  const foot = (o: Out, r: number[]) => {
+    const s = area(r) > 0 ? 1 : -1, m = r.length, luck = Math.abs(Math.round((r[0] + X) * 5 + (r[1] + Z) * 11)) % 251; for (let i = 0; i < m; i += 2) {
+      const j = (i + 2) % m, x0 = r[i], z0 = r[i + 1], x1 = r[j], z1 = r[j + 1], w = Math.hypot(x1 - x0, z1 - z0); if (w < 1.2) continue; const ux = (x1 - x0) / w, uz = (z1 - z0) / w, nx = uz * s * 1.5, nz = -ux * s * 1.5, a = o.p.length / 3
+      o.p.push(x0, .014, z0, x1, .014, z1, x1 + nx + ux * 1.5, .014, z1 + nz + uz * 1.5, x0 + nx - ux * 1.5, .014, z0 + nz - uz * 1.5); o.u.push(0, 0, 0, w, 1.5, w + 1.5, 1.5, -1.5); for (let k = 0; k < 4; k++) { o.n.push(0, 127, 0, 0); o.k.push(12, 0, luck, 0) } if (s > 0) o.i.push(a, a + 1, a + 2, a, a + 2, a + 3); else o.i.push(a, a + 2, a + 1, a, a + 3, a + 2)
+    }
+  }
   const edges: number[] = [], posts: number[] = []
   for (const q of roads.sort((a, b) => b.c - a.c)) {
     const foot = q.w >= 3.5 && q.c <= 5, w = foot ? q.w - FOOT : q.w, y = q.c <= 3 ? .06 : q.c <= 5 ? .045 : .03, e = q.r.length - 2
     if (foot) { ribbon(q.y ? deck : walk, q, q.w, .02); if (!q.y) { disc(walk, q.r[0], q.r[1], q.w, q.c, .02); disc(walk, q.r[e], q.r[e + 1], q.w, q.c, .02) } }
     ribbon(q.y ? deck : tar, q, w, y); if (!q.y && q.w > 1) { disc(tar, q.r[0], q.r[1], w, q.c, y); disc(tar, q.r[e], q.r[e + 1], w, q.c, y) }
     edges.push(q.c, q.f, q.w, q.L, q.za, q.zb, q.r.length / 2, q.y ? 1 : 0, ...q.r, ...(q.y ?? []))
-    if (q.y) { // a flyover: parapets, the edge of the deck, and pillars below
-      for (const s of [1, -1]) for (let i = 1; i < q.r.length / 2; i++) { const x0 = q.r[i * 2 - 2], z0 = q.r[i * 2 - 1], x1 = q.r[i * 2], z1 = q.r[i * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0) || 1, ox = (z1 - z0) / L * s * q.w, oz = -(x1 - x0) / L * s * q.w, a = extra.p.length / 3, th = q.c > 5 ? .35 : 1.1, up = q.c > 5 ? 1.1 : .85; extra.p.push(x0 + ox, Math.max(0, q.y[i - 1] - th), z0 + oz, x1 + ox, Math.max(0, q.y[i] - th), z1 + oz, x1 + ox, q.y[i] + up, z1 + oz, x0 + ox, q.y[i - 1] + up, z0 + oz); for (let k = 0; k < 4; k++) { extra.n.push(ox / q.w * 127, 0, oz / q.w * 127, 0); extra.u.push(0, 0); if (q.c > 5) extra.k.push(146, 166, 176, 255); else extra.k.push(168, 168, 168, 255) } extra.i.push(a, a + 1, a + 2, a, a + 2, a + 3) }
+    for (const [bit, i, j] of [[32, 0, 2], [64, e, e - 2]]) if (q.f & bit) { // the mouth of an underpass or a tunnel: two walls, a beam, and the dark behind them
+      const x = q.r[i], z = q.r[i + 1], L = Math.hypot(q.r[j] - x, q.r[j + 1] - z) || 1, dx = (q.r[j] - x) / L, dz = (q.r[j + 1] - z) / L, t = Math.atan2(dx, dz), W = q.w + .5
+      for (const s of [1, -1]) slab(x + dz * W * s + dx * 1.6, z - dx * W * s + dz * 1.6, 0, 5.3, .35, 2.4, t, 150); slab(x + dx * .4, z + dz * .4, 4.3, 5.9, W + .3, .5, t, 172); slab(x, z, 0, 4.4, W, .1, t, 14)
+    }
+    if (q.y) { // a flyover: parapets, the edge of the deck, solid sides where it is low, and pillars below
+      const busy = q.c > 5 ? [false, false] : [0, e].map(i => (arms.get(key(q.r[i], q.r[i + 1])) ?? 0) > 2); if (q.c <= 5) for (const i of [0, e]) if ((busy[i ? 1 : 0] || q.w < 5) && q.y[i / 2] > .1) disc(deck, q.r[i], q.r[i + 1], w, q.c & 31, q.y[i / 2] + y - .01)
+      for (const s of [1, -1]) for (let i = 1; i < q.r.length / 2; i++) { const x0 = q.r[i * 2 - 2], z0 = q.r[i * 2 - 1], x1 = q.r[i * 2], z1 = q.r[i * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0) || 1, ox = (z1 - z0) / L * s * q.w, oz = -(x1 - x0) / L * s * q.w, a = extra.p.length / 3, open = busy[0] && q.s[i - 1] < q.w + 4 || busy[1] && q.L - q.s[i] < q.w + 4, low = (h: number) => q.c <= 5 && h < 3.4 ? 0 : Math.max(0, h - (q.c > 5 ? .35 : 1.1)), up = q.c > 5 ? 1.1 : open ? .02 : .85; if (q.y[i - 1] + q.y[i] < .3 && q.c <= 5) continue; extra.p.push(x0 + ox, low(q.y[i - 1]), z0 + oz, x1 + ox, low(q.y[i]), z1 + oz, x1 + ox, q.y[i] + up, z1 + oz, x0 + ox, q.y[i - 1] + up, z0 + oz); for (let k = 0; k < 4; k++) { extra.n.push(ox / q.w * 127, 0, oz / q.w * 127, 0); extra.u.push(0, 0); if (q.c > 5) extra.k.push(146, 166, 176, 255); else extra.k.push(168, 168, 168, 255) } extra.i.push(a, a + 1, a + 2, a, a + 2, a + 3) }
       const a = extra.p.length / 3; for (let i = 0; i < q.r.length / 2; i++) { const p = Math.max(0, i - 1), n = Math.min(q.r.length / 2 - 1, i + 1), dx = q.r[n * 2] - q.r[p * 2], dz = q.r[n * 2 + 1] - q.r[p * 2 + 1], L = Math.hypot(dx, dz) || 1, yy = Math.max(.03, q.y[i] - (q.c > 5 ? .35 : 1.1)); for (const s of [1, -1]) { extra.p.push(q.r[i * 2] + dz / L * q.w * s, yy, q.r[i * 2 + 1] - dx / L * q.w * s); extra.n.push(0, -127, 0, 0); extra.u.push(0, 0); extra.k.push(130, 128, 124, 255) } if (i) extra.i.push(a + i * 2 - 2, a + i * 2, a + i * 2 - 1, a + i * 2 - 1, a + i * 2, a + i * 2 + 1) }
       let last = -20; for (let i = 0; i < q.r.length / 2; i++) if (q.y[i] > 3.4 && q.s[i] - last > (q.c > 5 ? 14 : 24)) { last = q.s[i]; const j = Math.min(q.r.length / 2 - 1, i + 1), t = Math.atan2(q.r[j * 2] - q.r[i * 2 - (j === i ? 2 : 0)], q.r[j * 2 + 1] - q.r[i * 2 + 1 - (j === i ? 2 : 0)]); slab(q.r[i * 2], q.r[i * 2 + 1], 0, q.y[i] - 1, q.c > 5 ? .22 : Math.min(1.5, q.w * .4), q.c > 5 ? .22 : .7, t, 150) }
     } else if (q.za || q.zb) for (const [d, i, j] of [[q.za, 0, 1], [q.zb, q.r.length / 2 - 1, -1]] as const) if (d) { // signal posts on the left, where drivers look
@@ -111,13 +134,17 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
   function pointAt(q: Road, d: number) { let i = 1; while (i < q.s.length - 1 && q.s[i] < d) i++; const L = q.s[i] - q.s[i - 1] || 1, k = (d - q.s[i - 1]) / L, dx = (q.r[i * 2] - q.r[i * 2 - 2]) / L, dz = (q.r[i * 2 + 1] - q.r[i * 2 - 1]) / L; return [q.r[i * 2 - 2] + dx * k * L, q.r[i * 2 - 1] + dz * k * L, dx, dz] }
 
   // --- the ground: grass, sand, water and so on. Water is kept apart, it moves. ---
-  const land = shape(), water = shape(), greens: number[][] = [], waters: number[][] = []
+  // From the top down: parks and fields, the ground at the foot of the houses, the strips along the roads, and the ground of the town below all of them.
+  const land = shape(), water = shape(), town = shape(), home = shape(), greens: number[][] = [], waters: number[][] = []
+  for (const q of roads) { const wide = q.y || q.c > 5 || q.L < 1 ? 0 : q.c < 2 ? 3 : q.w >= 3.5 ? 6 : 3.4; if (wide) strip(town, q, q.w + wide) }
+  for (const r of whole) if (Math.abs(area(r)) > 110) foot(town, r)
   for (let g = 0; g < nG; g++) {
     const kind = u8(), n = u8(), rings = Array.from({ length: n }, () => ring(u16())), all = rings.flat(), holes: number[] = []; let at = rings[0].length / 2; for (let i = 1; i < n; i++) { holes.push(at); at += rings[i].length / 2 } if (kind === 10) lands.push(rings[0]); if (kind === 1) greens.push(rings[0]); if (kind === 0) waters.push(rings[0])
-    const o2 = kind ? land : water, a = o2.p.length / 3, tri = Earcut.triangulate(all, holes.length ? holes : undefined as any, 2)
+    const o2 = !kind ? water : kind === 6 || kind === 9 ? home : land, a = o2.p.length / 3, tri = Earcut.triangulate(all, holes.length ? holes : undefined as any, 2)
     for (let i = 0; i < all.length; i += 2) { o2.p.push(all[i], kind === 9 ? .004 : .008 + kind * .0008, all[i + 1]); o2.n.push(0, 127, 0, 0); o2.u.push(all[i], all[i + 1]); o2.k.push(kind, 0, 0, 0) }
     for (let i = 0; i < tri.length; i += 3) { const [A, B, C] = [tri[i], tri[i + 1], tri[i + 2]], up = (all[B * 2] - all[A * 2]) * (all[C * 2 + 1] - all[A * 2 + 1]) - (all[B * 2 + 1] - all[A * 2 + 1]) * (all[C * 2] - all[A * 2]) < 0; o2.i.push(a + A, a + (up ? B : C), a + (up ? C : B)) }
   }
+  for (const o of [town, land]) { const a = home.p.length / 3; for (const k of ['p', 'n', 'u', 'k'] as const) for (const v of o[k]) home[k].push(v); for (const i of o.i) home.i.push(a + i) }
   const boards = (named as any[]).filter(q => !lost.some(r => { for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const bx = r[i] - r[j], bz = r[i + 1] - r[j + 1], t = Math.max(0, Math.min(1, ((q[0] - r[j]) * bx + (q[2] - r[j + 1]) * bz) / (bx * bx + bz * bz || 1))); if (Math.hypot(q[0] - r[j] - bx * t, q[2] - r[j + 1] - bz * t) < 1.5) return true } return false })) // no name boards on houses that are not there
   const care = boards.filter(q => q[5] < 10 && /hospital|nursing home|maternity|medical cent/i.test(q[6]) && !/dent|eye|skin|hair|animal|\bvet/i.test(q[6])), learn = boards.filter(q => (q[5] === 5 || q[5] === 19) && /school|vidyalaya|vidya ?mandir|high ?sch|college|convent/i.test(q[6])), parks = boards.filter(q => q[5] === 11 && !/cemet|kabra|smash|burial|farm|golf|race|graveyard/i.test(q[6]))
   if (care.length || learn.length || parks.length) {
@@ -139,17 +166,18 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
   if ([[-250, -250], [250, -250], [250, 250], [-250, 250], [0, 0]].some(q => inside(AAREY, q[0] + X, q[1] + Z))) { // woods where the map has only one green field
     const houses = solidBoxes(solid), wet: number[][] = waters, near = roads.filter(q => !q.y); for (let i = 0; i < 21; i++) for (let j = 0; j < 21; j++) { const s = Math.sin(i * 12.9898 + j * 78.233 + X * .37 + Z * .71) * 43758.5453, a = s - Math.floor(s), b = (a * 97.13) % 1, c = (a * 31.7) % 1, x = -245 + i * 23.8 + a * 20, z = -245 + j * 23.8 + b * 20; if (Math.abs(x) > 249 || Math.abs(z) > 249 || !inside(AAREY, x + X, z + Z) || Math.sin((x + X) * .013) + Math.cos((z + Z) * .017) + c * 1.7 < -.35) continue; if (houses.some(q => x > q.a - 3 && x < q.c + 3 && z > q.b - 3 && z < q.d + 3) || wet.some(r => inside(r, x, z)) || near.some(q => { for (let i = 2; i < q.r.length; i += 2) { const ax = q.r[i - 2], az = q.r[i - 1], bx = q.r[i] - ax, bz = q.r[i + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))); if (Math.hypot(x - ax - bx * t, z - az - bz * t) < q.w + 2.6) return true } return false })) continue; let on = true; for (let c = 0; c < cut.length; c += 3) if (Math.hypot(x - cut[c], z - cut[c + 1]) < cut[c + 2]) on = false; if (on) points[c < .1 ? 1 : 0].push(x, z, Math.floor(c * 251)) }
   }
-  return { walls: quarters.map(pack), walk: flat(walk), tar: flat(tar), deck: pack(deck), extra: pack(extra), land: flat(land), water: flat(water), raw: pack(raw), yards: pack(yards), solid: new Float32Array(solid), edges: new Float32Array(edges), points: points.map(p => new Float32Array(p)), tanks: new Float32Array(tanks), rooms: new Float32Array(rooms), posts: new Float32Array(posts), boards }
+  const given = [points[0].length / 3, points[1].length / 3], along = kerb({ X, Z, ways: roads, solid, waters: [...waters, ...lands], greens, cut, keep, hub, points })
+  return { own: given, along: new Float32Array(along), walls: quarters.map(pack), walk: flat(walk), tar: flat(tar), deck: pack(deck), extra: pack(extra), land: flat(home), water: flat(water), raw: pack(raw), yards: pack(yards), solid: new Float32Array(solid), edges: new Float32Array(edges), points: points.map(p => new Float32Array(p)), tanks: new Float32Array(tanks), rooms: new Float32Array(rooms), posts: new Float32Array(posts), boards }
 }
 export type Shape = ReturnType<typeof pack>
 export type Built = ReturnType<typeof build>
-self.onmessage = async (e: MessageEvent<{ key: string; url: string; cut?: number[]; holy?: [string, number, number][] }>) => {
-  const { key, url, cut, holy } = e.data
+self.onmessage = async (e: MessageEvent<{ key: string; url: string; cut?: number[]; holy?: [string, number, number][]; keep?: number[]; hub?: number[] }>) => {
+  const { key, url, cut, holy, keep, hub } = e.data
   try {
     const r = await fetch(url); if (!r.ok) throw new Error(String(r.status))
-    const t = build(await r.arrayBuffer(), cut, holy, +key.split('_')[0] * 500 + 250, +key.split('_')[1] * 500 + 250), move: ArrayBuffer[] = []
+    const t = build(await r.arrayBuffer(), cut, holy, +key.split('_')[0] * 500 + 250, +key.split('_')[1] * 500 + 250, keep, hub), move: ArrayBuffer[] = []
     for (const s of [...t.walls, t.walk, t.tar, t.deck, t.extra, t.land, t.water, t.raw, t.yards]) for (const a of Object.values(s)) move.push(a.buffer as ArrayBuffer)
-    for (const a of [t.solid, t.edges, t.tanks, t.rooms, t.posts, ...t.points]) move.push(a.buffer as ArrayBuffer)
+    for (const a of [t.along, t.solid, t.edges, t.tanks, t.rooms, t.posts, ...t.points]) move.push(a.buffer as ArrayBuffer)
     ;(self as unknown as Worker).postMessage({ key, tile: t }, [...new Set(move)])
   } catch (x) { (self as unknown as Worker).postMessage({ key, error: String(x) }) }
 }

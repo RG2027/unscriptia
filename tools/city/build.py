@@ -97,10 +97,14 @@ def seed(*k):
     return random.Random(int(hashlib.md5(repr(k).encode()).hexdigest()[:12], 16))
 
 
+# What is named after somebody, or after a god, is no private person.
+PUBLIC_NAME = re.compile(r"\b(road|rd|marg|path|chowk|circle|lane|bridge|flyover|nagar|school|college|university|vidyalaya?|institute|hospital|museum|library|memorial|stadium|garden|udyan|park|maidan|bhavan|bhawan|market|station|hall|sabhagruha?|natyagruha?|peeth|peetha|haveli|gurudwara|church|masjid|dargah|temple|templ|mandir|math|matha|derasar|deras|jinalay|devasthan|devasthanam|samsthan|sansthan|kendra|ashram|sangh|trust|dham|devi|deva|mata|ganesh|ganpati|ganapati|vinayaka?|siddhivinayak|hanuman|maruti|ram|shiv|shiva|sai|datta|datt|krishna|swami|swaminarayan|mahadev|mahadeo|vitthal|vithal|balaji|murugan|durga|kalika|laxmi|jagdamba|jagadamba|parshwanath|digambar|shwetamber|jain)\b", re.I)
+
+
 def label(tags, limit=34):
     """A name that may be shown to everyone: English letters where there are any, and nothing the filter would stop."""
     n = clean(tags.get("name:en") or tags.get("name") or "", 60)
-    if not n or not re.search(r"[A-Za-z]{2}", n) or bad(n) or re.search(r"\d{6}", n) or re.match(r"(dr|adv|mr|mrs|ms|shri|smt)\b\.?", n.lower()):  # no private persons
+    if not n or not re.search(r"[A-Za-z]{2}", n) or bad(n) or re.search(r"\d{6}", n) or re.match(r"(dr|adv|mr|mrs|ms|shri|smt)\b\.?", n.lower()) and not PUBLIC_NAME.search(n):  # no private persons
         return ""
     if len(n) > limit:
         n = n[:limit].rsplit(" ", 1)[0]
@@ -210,6 +214,8 @@ SMALL, FLATS, TOWER, OFFICE, SHED, PUBLIC, TEMPLE, FRAME = range(8)  # FRAME: un
 
 def kind_and_height(t, p, land, slum):
     """What sort of building this is, and its height. Only few buildings have a real height on the map: the others get a likely one."""
+    if t.get("shrine"):
+        return TEMPLE, 3.4 if p.area < 60 else 5.5
     b, a, c = t.get("building", "yes"), p.area, p.centroid
     r = seed(round(c.x), round(c.y))
     lv, name = number(t.get("building:levels")), (t.get("name") or "").lower()
@@ -218,7 +224,7 @@ def kind_and_height(t, p, land, slum):
         kind = SHED
     elif b in ("office", "commercial", "retail", "supermarket", "hotel") or t.get("office") or t.get("shop") or re.search(r"mall|plaza|business|corporate|tech|\bit park|centre|center|nesco|chambers|arcade|hotel", name):
         kind = OFFICE
-    elif b in ("temple", "church", "mosque", "chapel", "shrine") or t.get("amenity") == "place_of_worship" or re.search(r"mandir|temple|church|masjid|mosque|derasar|gurudwara", name):
+    elif b in ("temple", "church", "mosque", "chapel", "shrine", "cathedral", "monastery") or t.get("amenity") == "place_of_worship" or re.search(r"mandir|temple|church|masjid|mosque|derasar|gurudwara", name):
         kind = TEMPLE
     elif b in ("school", "college", "hospital", "university", "train_station", "transportation", "fire_station", "stadium", "sports_centre", "public", "civic", "government") or t.get("amenity") in ("school", "college", "hospital", "police", "townhall") or re.search(r"school|college|hospital|vidyala", name):
         kind = PUBLIC
@@ -237,6 +243,19 @@ def kind_and_height(t, p, land, slum):
         h, lv = 0, lv if lv <= 90 else lv // 10
     if not h and lv:
         h = lv * FLOOR + .8
+    up = t.get("up")  # measured from above in 2023: the height, the middle height, how sure
+    if h and h < 5 and not lv and up and up[2] > .6 and up[1] > 11:  # the map says "one floor" and there stands a tower
+        h = 0
+    if not h and up and up[2] >= .25 and up[0] >= 2.5:
+        h = up[0] if a > 150 else min(up[0], up[1] + 3)
+        h = min(h, 4 * math.sqrt(a)) if a < 400 else h  # small houses beside a tower are measured too high
+        if kind == SMALL and a > 45 and h > 11 and not slum:
+            kind = FLATS
+        if kind == TEMPLE:
+            h = min(h, 9 if a < 250 else 16)
+        elif kind in (SMALL, FLATS, PUBLIC):
+            h = max(1, round((h - .6) / FLOOR)) * FLOOR + .6
+        h = max(h, 3.2)
     if not h:
         block = seed("block", c.x // 260, c.y // 260).random()  # neighbours are built in the same years
         floors = {SMALL: 1 if a < 26 else r.choice((1, 1, 2, 2)) if a < 90 else r.choice((1, 2, 2, 3)), SHED: r.choice((2, 2, 3)), OFFICE: 2 + int(min(7, a / 260) * (.5 + r.random())), PUBLIC: 2 + int(r.random() * 3), TEMPLE: 2}.get(kind)
@@ -306,7 +325,7 @@ def ground_kind(t):
         return "paved"
     if l in ("quarry", "landfill", "brownfield") or t.get("aeroway") == "aerodrome":
         return "dirt"
-    if a in ("school", "college", "hospital") or l == "education":
+    if a in ("school", "college", "hospital") or l in ("education", "religious"):
         return "homes"
     return None
 
@@ -314,17 +333,29 @@ def ground_kind(t):
 PERSON = re.compile(r"\b(dr|adv|advocate|ca|astrologer|tutor|agent|consultant|mr|mrs)\b\.?|\b(home|house|residence|bungalow) of\b|\d{5}|'s (home|house)\b", re.I)  # words that point to one person, not to a shop
 
 
-def around_people(houses):
-    """The kept stations were built on an older drawing of the map. No house may now stand on their paths, doors and stalls, and every home keeps its house."""
-    if not KEPT:
-        return houses
+def blocked():
+    """Everything that people of the kept stations need free: lanes, doors, stalls, benches."""
     zone = []
-    for a in KEPT["areas"]:
+    for a in KEPT["areas"] if KEPT else ():
         n, e = a["graph"]["n"], a["graph"]["e"]
         zone += [LineString([(n[p * 2], n[p * 2 + 1]), (n[q * 2], n[q * 2 + 1])]).buffer(max(.35, w % 1000 / 10 + .1), quad_segs=2) for p, q, w in zip(e[::3], e[1::3], e[2::3]) if n[p * 2:p * 2 + 2] != n[q * 2:q * 2 + 2]]
         zone += [Point(s["x"], s["z"]).buffer(.5) for v in (a["visit"], a["work"], a["doors"]) for l in v.values() for s in l]
         zone += [Point(h["door"]).buffer(.45) for k in ("homes", "plots", "nooks") for h in a[k]] + [Point(h["x"], h["z"]).buffer(r) for k, r in (("plots", 3.2), ("nooks", 1.05)) for h in a[k]] + [Point(b[:2]).buffer(1.8) for b in a["booths"]]
         zone += [Point(p["x"], p["z"]).buffer(1.6) for p in a["places"].values() if p["style"] == "stall"] + [Point(b[:2]).buffer(.8) for b in a["benches"]]
+    famous = json.loads((ROOT / "server/unscriptia/world/extra.json").read_text(encoding="utf8")) if KEPT else dict(lanes={}, places={})  # Marine Drive, Juhu Beach and the others, and the lanes that lead there
+    for g in famous["lanes"].values():
+        n, e = g["n"], g["e"]
+        zone += [LineString([(n[p * 2], n[p * 2 + 1]), (n[q * 2], n[q * 2 + 1])]).buffer(max(.35, w % 1000 / 10 + .1), quad_segs=2) for p, q, w in zip(e[::3], e[1::3], e[2::3]) if n[p * 2:p * 2 + 2] != n[q * 2:q * 2 + 2]]
+    for q in famous["places"].values():
+        zone += [Point(s["x"], s["z"]).buffer(.5) for s in (*q["visit"], *q["work"])] + [Point(b[:2]).buffer(.8) for b in q["benches"]] + ([Point(q["place"]["x"], q["place"]["z"]).buffer(1.6)] if q["place"]["style"] == "stall" else [])
+    return zone
+
+
+def around_people(houses):
+    """The kept stations were built on an older drawing of the map. No house may now stand on their paths, doors and stalls, and every home keeps its house."""
+    if not KEPT:
+        return houses
+    zone = blocked()
     zt = STRtree(zone)
     keepers = [(Polygon(r).buffer(0), dict({"as": (k, h)})) for k, h, r in KEPT["homes"]]
     kt, out, cut, gone, back = STRtree([p for p, _ in keepers]), [], 0, 0, 0
@@ -343,11 +374,18 @@ def around_people(houses):
         hit = zt.query(p, "intersects")
         if len(hit):
             q = max(polys(p.difference(unary_union([zone[int(j)] for j in hit]))), key=lambda g: g.area, default=None)
+            if q is not None and len(q.interiors) > len(p.interiors):  # somebody stands in the middle of it: open it to the nearest side, a yard of a man's size would be closed again
+                for i in q.interiors:
+                    i = Polygon(i)
+                    if i.area < 25 and not any(Polygon(o).contains(i.centroid) for o in p.interiors):
+                        a = p.exterior.interpolate(p.exterior.project(i.centroid))
+                        q = q.difference(LineString([i.centroid, (a.x * 1.3 - i.centroid.x * .3, a.y * 1.3 - i.centroid.y * .3)]).buffer(1.1, cap_style="square"))
+                q = max(polys(q), key=lambda g: g.area, default=None)
             if q is None or q.area < max(8, p.area * .45):
                 gone += 1
                 continue
             cut += q.area < p.area - .05
-            p = q
+            p, t = q, dict(t, cut=1)
         out.append((p, t))
     log("around the people: houses cut", cut, "taken away", gone, "| homes that get their old house back", len(need), "in place of", back)
     seen = set()
@@ -512,6 +550,11 @@ def main():
             if len(p) > 1 and math.dist(p[0], p[-1]) + len(p) > 2.5:
                 roads.append(dict(p=p, a=ids[a], b=ids[b], w=w, c=CLASS[h], one=one, lift=lift, h=h, name=label(t), way=key, i=a))
     log("road pieces", len(roads))
+    down = {n for e in ways.values() if e["tags"].get("tunnel") == "yes" and CLASS.get(e["tags"].get("highway"), 9) <= 4 for n in (e["nodes"][0], e["nodes"][-1])}
+    meet = collections.Counter(n for r in roads if r["c"] <= 5 for n in (r["a"], r["b"]))
+    for r in roads:  # where a road goes below the ground: subways under the railway, tunnels
+        r["mouth"] = [r["c"] <= 4 and n in down and meet[n] == 1 for n in (r["a"], r["b"])]
+    log("mouths of subways and tunnels", sum(sum(r["mouth"]) for r in roads))
     # Zebra crossings: at every junction of a road with traffic, a few steps back from the corner. Sidewalks and signals use the same places.
     arms = collections.defaultdict(list)
     for i, r in enumerate(roads):
@@ -524,35 +567,10 @@ def main():
                 if r["c"] <= 3 and LineString(r["p"]).length > 16:
                     r.setdefault("zebra", set()).update(e for e, k in (("a", r["a"]), ("b", r["b"])) if k == n_)
     log("zebra crossings", sum(len(r.get("zebra", ())) for r in roads))
-    # A bridge climbs from its ends. Height runs along the whole chain of bridge pieces that belong together.
-    ends = collections.defaultdict(list)
-    for r in roads:
-        if r["lift"]:
-            ends[r["a"]].append(r), ends[r["b"]].append(r)
-    flat_nodes = {n for r in roads if not r["lift"] for n in (r["a"], r["b"])}
-    # A footbridge also has stairs to the platforms, but over the railway it stays above the trains.
-    line_zone = corridor.buffer(12)
-    where = {n: q for r in roads if r["lift"] for n, q in ((r["a"], r["p"][0]), (r["b"], r["p"][-1]))}
-    dist = {n: 0.0 for n in ends if n in flat_nodes and not (all(r["c"] >= 6 for r in ends[n]) and line_zone.contains(Point(where[n])))}
-    heap = sorted((0.0, n) for n in dist)
-    import heapq
-    while heap:
-        d, n = heapq.heappop(heap)
-        if d > dist.get(n, 1e9):
-            continue
-        for r in ends[n]:
-            m, L = r["b"] if r["a"] == n else r["a"], LineString(r["p"]).length
-            if d + L < dist.get(m, 1e9):
-                dist[m] = d + L
-                heapq.heappush(heap, (d + L, m))
-    for r in roads:
-        if r["lift"]:
-            p, L = LineString(r["p"]), LineString(r["p"]).length
-            p = p.segmentize(9)
-            r["p"] = list(p.coords)
-            top, slope = 6.4 * r["lift"], .5 if r["c"] >= 6 else .062
-            da, db = dist.get(r["a"], 200), dist.get(r["b"], 200)
-            r["y"] = [round(min(top, min(da + s, db + L - s) * slope), 2) for s in (p.project(Point(q)) for q in p.coords)]
+    import decks
+    log("big roads made as wide as they are", decks.widths(roads, [Point(b[:2]) for a in KEPT["areas"] for b in a["booths"]] + [Point(p["x"], p["z"]) for a in KEPT["areas"] for p in a["places"].values() if p["style"] == "stall"] if KEPT else []))
+    level_rails = [LineString(line(e)) for e in ways.values() if e["tags"].get("railway") == "rail" and not e["tags"].get("tunnel") and not e["tags"].get("bridge") and not number(e["tags"].get("layer")) and len(e["geometry"]) > 1]
+    decks.climb(roads, level_rails, corridor.buffer(12), frame.boundary, log)
 
     # --- buildings: OpenStreetMap first, then open footprints wherever it has none ---
     land = [(e["tags"].get("landuse"), p, e["tags"]) for e in list(ways.values()) + list(areas.values()) if e["tags"].get("landuse") in ("industrial", "commercial", "retail", "residential") and (p := surface(e))]
@@ -591,7 +609,21 @@ def main():
     over = collections.Counter()
     for i, j in near.T:
         over[i] += extra[i].intersection(houses[j][0]).area
-    hits = {int(i) for i in road_tree.query(np.array(extra, dtype=object), "intersects")[0]} if extra else set()
+    lanes = [LineString(r["p"]).buffer(1.4 if r["c"] < 5 else .9 if not r.get("y") else r["w"] / 2 + .6, cap_style="flat") for r in roads if r["c"] < 6 or r.get("y")]
+    minor = [r["c"] >= 5 for r in roads if r["c"] < 6 or r.get("y")]
+    on = collections.defaultdict(list)
+    for i, j in STRtree(lanes).query(np.array(extra, dtype=object), "intersects").T if extra else ():
+        if not minor[j] or extra_tags[i].get("src") == "seen":
+            on[int(i)].append(lanes[j])
+    hits = set()
+    for i, ls in on.items():  # a road through a footprint: the footprint gives way, and goes when little is left
+        q = max(polys(extra[i].difference(unary_union(ls))), key=lambda g: g.area, default=None)
+        if q is not None and q.area > max(20, extra[i].area * .6):
+            extra[i] = q
+        else:
+            hits.add(i)
+    aloft = STRtree([LineString(line(e)) for e in ways.values() if e["tags"].get("railway") in ("subway", "monorail", "light_rail") and not e["tags"].get("tunnel") and len(e["geometry"]) > 1])
+    hits |= {int(i) for i in aloft.query(np.array(extra, dtype=object), "dwithin", distance=4)[0] if extra_tags[i].get("src") == "seen"} if extra else set()  # what looks like a house along a metro line is the line
     shapely.prepare(corridor)
     rails = STRtree([LineString(line(e)) for e in ways.values() if e["tags"].get("railway") == "rail" and not e["tags"].get("tunnel") and len(e["geometry"]) > 1])
     hits |= {int(i) for i in rails.query(np.array(extra, dtype=object), "dwithin", distance=1.2)[0]} if extra else set()
@@ -624,8 +656,17 @@ def main():
         hit[int(i)].append(open_[j])
     houses = [q for i, (p, t) in enumerate(houses) for q in ([(p, t)] if i not in hit else [(g, t) for g in polys(p.difference(unary_union(hit[i]))) if g.area > 25 and g.buffer(-1.2).area > 4])]
     log("houses cut back from platforms and tracks", len(hit))
+    # Where the map draws a house over a street with traffic, the street stays open: it is a gate, a toll plaza or a slip of the pen.
+    open_road = [LineString(r["p"]).buffer(min(r["w"] / 2, 5) + .5, cap_style="flat") for r in roads if r["c"] <= 4 and not r.get("y")]
+    through, hit = STRtree([LineString(r["p"]) for r in roads if r["c"] <= 4 and not r.get("y")]), collections.defaultdict(list)
+    for i, j in through.query(np.array([p.buffer(-.25) for p, _ in houses], dtype=object), "intersects").T:
+        hit[int(i)].append(open_road[j])
+    houses = [q for i, (p, t) in enumerate(houses) for q in ([(p, t)] if i not in hit else [(g, t if not k else {a: b for a, b in t.items() if not a.startswith("name")}) for k, g in enumerate(sorted(polys(p.difference(unary_union(hit[i]))), key=lambda g: -g.area)) if g.area > 25 and g.buffer(-1.2).area > 4])]
+    log("houses opened for a street", len(hit))
     houses = around_people(known_towers(houses))
     houses = under_construction(houses, ground, road_tree, corridor)
+    import worship
+    houses = worship.place(houses, points, ground, roads, blocked(), [(h["x"], h["z"]) for a in KEPT["areas"] for h in a["homes"]] if KEPT else [], [*rails.geometries, *plats, corridor], label, at, frame, lambda p, t: kind_and_height(t, p, None, False)[1], log)
     shapes = np.array([p for p, _ in houses], dtype=object)
     tree = STRtree(shapes)
 
@@ -635,7 +676,7 @@ def main():
         idx, d = tree.query_nearest(lines[start:start + 4000], max_distance=14, return_distance=True, all_matches=False)
         for i, q in zip(idx[0], d):
             r = roads[start + i]
-            if not r["lift"] and q > 0:
+            if not r.get("y") and q > 0:
                 r["w"] = max(1.3, min(r["w"], 2 * q - .5))
     log("widths done")
 
@@ -643,12 +684,13 @@ def main():
     import tidy
     stats = collections.Counter()
     built = []
+    walls = STRtree([Point(h["x"], h["z"]) for a in KEPT["areas"] for h in a["homes"]]) if KEPT else STRtree([])  # these walls carry doors: they stay as they are
     for p, t in houses:
         kind, h = t["as"] if "as" in t else kind_and_height(t, p, *land_at(p.centroid))
         if t.get("frame"):
             kind = FRAME
         stats[("small", "flats", "tower", "office", "shed", "public", "temple", "frame")[kind]] += 1
-        q = shapely.simplify(p, .35 if p.area < 400 else .6)
+        q = shapely.simplify(p, .12 if t.get("cut") else (.35 if p.area < 400 else .6) if len(walls.query(p, "dwithin", distance=1)) else .5 if p.area < 400 else .8)
         q = q if q.geom_type == "Polygon" and q.area > 4 else p
         ring = list(shapely.geometry.polygon.orient(q).exterior.coords)[:-1]
         if len(ring) > 60:
@@ -662,15 +704,15 @@ def main():
 
     for r in roads:
         c = LineString(r["p"])
-        p = r["p"] if r["lift"] else list(shapely.simplify(c, .25).coords)
+        p, ys = r["p"] if r.get("y") else list(shapely.simplify(c, .25).coords), r.get("y") or []
         first = True
         while p:
             part, p = p[:200], p[199:] if len(p) > 200 else []
+            y, ys = ys[:200], ys[199:]
             m = part[len(part) // 2]
             T = tile(*m)
-            ys = r["y"][:len(part)] if r["lift"] else []
-            T.r.append(struct.pack("<BBBB", r["c"], (1 if r["one"] else 0) | (2 if r["lift"] else 0) | (4 if r["h"] == "steps" else 0) | (8 if first and "a" in r.get("zebra", ()) else 0) | (16 if not p and "b" in r.get("zebra", ()) else 0), min(255, round(r["w"] * 10)), len(part))
-                       + b"".join(T.q(*c) for c in part) + bytes(min(255, round(y * 10)) for y in ys))
+            T.r.append(struct.pack("<BBBB", r["c"], (1 if r["one"] else 0) | (2 if y else 0) | (4 if r["h"] == "steps" else 0) | (8 if first and "a" in r.get("zebra", ()) else 0) | (16 if not p and "b" in r.get("zebra", ()) else 0) | (32 if first and r["mouth"][0] and not y else 0) | (64 if not p and r["mouth"][1] and not y else 0), min(255, round(r["w"] * 10)), len(part))
+                       + b"".join(T.q(*c) for c in part) + bytes(min(255, round(y * 10)) for y in y))
             first = False
 
     # --- the ground, cut into tiles ---
@@ -710,7 +752,7 @@ def main():
         if road:
             i, j = road_tree.query(g, "dwithin", distance=13)
             d = shapely.distance(g[i], lines[j]) if len(i) else []
-            no |= {int(a) for a, b, q in zip(i, j, d) if q < roads[b]["w"] / 2 + .5 and not roads[b]["lift"]} | {int(a) for a, b, q in zip(i, j, d) if roads[b]["lift"] and q < roads[b]["w"] / 2 + 1.5}
+            no |= {int(a) for a, b, q in zip(i, j, d) if q < roads[b]["w"] / 2 + .5 and not roads[b].get("y")} | {int(a) for a, b, q in zip(i, j, d) if roads[b].get("y") and q < roads[b]["w"] / 2 + 1.5}
         wet = shapely.contains(water, g) | shapely.contains(rail_zone, g) | ~shapely.contains(frame, g)
         return [p for k, p in enumerate(pts) if k not in no and not wet[k]]
     still = STRtree(shapely.points(np.array([(s["x"], s["z"]) for a in KEPT["areas"] for v in (a["visit"], a["work"], {0: a["homes"]}, {0: a["nooks"]}) for l in v.values() for s in l] + [b[:2] for a in KEPT["areas"] for b in a["booths"]]))) if KEPT else None
@@ -718,7 +760,7 @@ def main():
     TREE, PALM, LAMP, SIGNAL, STOP = range(5)
     put = []
     for r in roads:
-        if r["c"] > 5 or r["lift"]:
+        if r["c"] > 5 or r.get("y"):
             continue
         L, rnd = LineString(r["p"]), seed(r["way"], r["i"])
         s = 6 + rnd.random() * 14
@@ -815,6 +857,7 @@ def main():
             T.s.append([round(x - T.x, 1), round(y, 1), round(z - T.z, 1), round(math.atan2(nx, nz), 2), round(w, 1), kind, name])
             wall[round(x / 30), round(z / 30)].append((x, z, y, w / 2, name.lower()))
             boards.append(name)
+            return True
 
     def board(p, h, kind, name, big):
         c = p.centroid
@@ -835,23 +878,32 @@ def main():
             _, m, nx, nz, L = best
             y = min(h - .6, 3.5 if not big else max(3.5, min(h - 1, 7)))
             if not free_wall(*m, max(1.9, y), min(L * .8, 9 if big else 5) / 2, name.lower()):
-                return
+                return False
             wall[round(m[0] / 30), round(m[1] / 30)].append((*m, max(1.9, y), min(L * .8, 9 if big else 5) / 2, name.lower()))
             T = tile(*m)
             T.s.append([round(m[0] + nx * .12 - T.x, 1), round(max(1.9, y), 1), round(m[1] + nz * .12 - T.z, 1), round(math.atan2(nx, nz), 2), round(min(L * .8, 9 if big else 5), 1), kind, name])
             boards.append(name)
+            return True
     named = set()
-    for (p, t), (q, kind, h) in zip(houses, built):
+    named_at = collections.defaultdict(list)
+    for (p, t), (q, kind, h) in sorted(zip(houses, built), key=lambda b: b[1][1] != TEMPLE):
         if name := label(t):
             board(q, h, kind, name, p.area > 350)
             named.add(name.lower())
+            named_at[name.lower()].append(p.centroid)
     for e in sorted(points.values(), key=lambda e: (-e["tags"].get("sure", 2), e["id"])):
         t = e["tags"]
         k = OFFICE if t.get("office") or t.get("shop") or t.get("amenity") in ("bank", "restaurant", "cafe", "fast_food", "pharmacy", "cinema", "fuel") or t.get("tourism") else TEMPLE if t.get("amenity") == "place_of_worship" else PUBLIC if t.get("amenity") else None
         name = label(t)
-        if k is None or not name or name.lower() in named and len(name) > 12 or t.get("what") and PERSON.search(name):
-            continue
         x, z = at(e["lon"], e["lat"])
+        if k is None or not name or len(name) > 12 and any(q.distance(Point(x, z)) < 300 for q in named_at[name.lower()]) or t.get("what") and PERSON.search(name) and not PUBLIC_NAME.search(name):
+            continue
+        if k in (PUBLIC, TEMPLE) and t.get("amenity") != "library" or t.get("shop") == "mall" or t.get("amenity") == "cinema":  # a house of its own: the one at the point, or the nearest that has no other name
+            own = sorted((built[int(j)][0].distance(Point(x, z)), int(j)) for j in tree.query(Point(x, z), "dwithin", distance=40) if built[int(j)][0].area > 60 and built[int(j)][1] != FRAME)
+            own = [j for d, j in own if d < 1 or not houses[j][1].get("name")][:4]
+            if any(board(built[j][0], built[j][2], k, name, built[j][0].area > 350) or shop_board(built[j][0], built[j][2], k, name, (x, z)) for j in own):
+                named_at[name.lower()].append(Point(x, z))
+                continue
         j = tree.query_nearest(Point(x, z), max_distance=18, all_matches=False)
         if len(j) and built[j[0]][1] != FRAME:
             (shop_board(*(built[j[0]][0], built[j[0]][2]), k, name, (x, z)) if t.get("what") else board(built[j[0]][0], built[j[0]][2], k, name, False))

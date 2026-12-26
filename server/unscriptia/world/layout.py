@@ -158,6 +158,13 @@ MAX_HOMES = len(HOMES)
 SITES = {"plot": PLOTS, "nook": NOOKS}
 AREA = {a["id"]: a for a in AREAS}
 
+# Open grounds where people meet for cricket and festivals, real ones from the same map (tools/city/grounds.py), and the wide places above.
+GROUNDS = {k: [dict(g, area=k) for g in v] for k, v in _load("grounds.json").items()}
+for _k in ("juhu", "beach", "park", "maidan"):
+    _s = min((s for s in VISIT[_k] if s["pose"] == "stand"), key=lambda s: math.dist((s["x"], s["z"]), (PLACES[_k]["x"], PLACES[_k]["z"])))
+    GROUNDS[PLACES[_k]["area"]].insert(0, dict(name=PLACES[_k]["name"], x=_s["x"], z=_s["z"], r=26, kind="open", area=PLACES[_k]["area"]))
+CIRCLE = [(round(math.sin(k * math.tau / n + n) * r, 2), round(math.cos(k * math.tau / n + n) * r, 2)) for r, n in ((1.5, 5), (3.0, 11)) for k in range(n)]  # where the people stand who come
+
 # --- which part of the city a point belongs to ---
 _CELL = 6
 _SPOTS = {}  # every point that belongs to one part, in cells: stations of two lines stand so close that the distance alone would mix them up
@@ -170,6 +177,9 @@ def _mine(area, *points):
 
 for _k, _p in PLACES.items():
     _mine(AREA[_p["area"]], *((_s["x"], _s["z"]) for _s in (*VISIT[_k], *WORK[_k], _p)))
+for _gs in GROUNDS.values():
+    for _g in _gs:
+        _mine(AREA[_g["area"]], (_g["x"], _g["z"]), *((_g["x"] + x, _g["z"] + z) for x, z in CIRCLE))
 for _h in (*HOMES, *PLOTS, *NOOKS):
     _mine(AREA[_h["area"]], tuple(_h["door"]), (_h["x"], _h["z"]))
 for _a in AREAS:
@@ -328,4 +338,4 @@ def along(path, dist):
 
 
 def for_browser():
-    return dict(places=PLACES, homes=HOMES, plots=PLOTS, nooks=NOOKS, seats=BENCHES, areas=[{k: a[k] for k in ("id", "name", "x", "platform", "real", "corr", "ang")} for a in AREAS], trains=RAIL.for_browser(), city=CITY)
+    return dict(places=PLACES, homes=HOMES, plots=PLOTS, nooks=NOOKS, seats=BENCHES, areas=[{k: a[k] for k in ("id", "name", "x", "platform", "real", "corr", "ang")} for a in AREAS], trains=RAIL.for_browser(), city=dict(CITY, grounds=[[g["x"], g["z"], g["r"]] for v in GROUNDS.values() for g in v]))

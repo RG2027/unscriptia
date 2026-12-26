@@ -16,6 +16,7 @@ MEMORIES, LINES, DIARY = 90, 40, 120
 def new_state(older=False):
     """An empty world. Older ones began with the shops of the old town as well."""
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
+                life=None, festival=None, land={}, gone={},
                 weather="clear", paused=False,
                 shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
 
@@ -25,6 +26,10 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {})):
+        s.setdefault(k, v)
+    for m in s["meetings"].values():
+        _planned(m)
     for k, (item, price, stock, till) in layout.SHOPS.items():  # areas that were built later
         s["shops"].setdefault(k, dict(item=item, price=price, stock=stock, till=till))
     for a in s["agents"].values():
@@ -46,6 +51,29 @@ def _slow(a):
     a.setdefault("empty_since", None)
     a.setdefault("intent", "")
     a.setdefault("stopped", False)
+    a.setdefault("health", 100.0)
+    a.setdefault("safe", 0.0)
+    a.setdefault("hurts", [])
+    a.setdefault("certs", [])
+    a.setdefault("study", None)
+    a.setdefault("flat", None)
+    a.setdefault("family", None)
+    a.setdefault("tasks", [])
+
+
+def _planned(m):
+    """What older meetings do not have yet."""
+    m.setdefault("name", "")
+    m.setdefault("kind", "gathering")
+    m.setdefault("until", m["at"] + 400)
+    m.setdefault("price", 0)
+    m.setdefault("guests", [])
+
+
+def step_of(a):
+    """What somebody was asked to do and is doing now: the newest open task and its present step, or two times None."""
+    k = next((k for k in reversed(a["tasks"]) if k["state"] == "open"), None)
+    return (k, k["steps"][k["at"]]) if k else (None, None)
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -99,6 +127,12 @@ def _agent_removed(s, a, d, t, ev):
         other["opinions"].pop(ev["agent"], None)
     s["bonds"] = {k: b for k, b in s["bonds"].items() if ev["agent"] not in k.split("|")}
     s["dates"] = {k: x for k, x in s["dates"].items() if ev["agent"] not in (x["a"], x["b"])}
+    s["land"] = {k: x for k, x in s["land"].items() if x["owner"] != ev["agent"]}
+    for other in s["agents"].values():  # nobody stays married to somebody who left
+        if other["family"] and other["family"]["partner"] == ev["agent"]:
+            other["family"] = dict(other["family"], partner=None)
+    for m in s["meetings"].values():
+        m["guests"] = [g for g in m["guests"] if g != ev["agent"]]
 
 
 def _agent_edited(s, a, d, t, ev):
@@ -130,13 +164,25 @@ def _mood(s, a, d, t, ev):
 
 def _say(s, a, d, t, ev):
     a["lines"] = (a["lines"] + [dict(t=t, to=d.get("to"), text=d["text"], ai=d.get("ai", False))])[-LINES:]
+    o = s["agents"].get(d.get("to"))
+    q = o and step_of(o)[1]  # somebody answered: they have met
+    if q and q["kind"] in ("meet", "friend"):
+        q["met"] = a["id"]
 
 
 def _money(s, a, d, t, ev):
     """Move coins between agents, tills and shops. Nothing is made or lost."""
     n = d["amount"]
-    if d.get("why") == "wages" and a:
+    why = d.get("why") or ""
+    if why == "wages" and a:
         a["unpaid"] = 0
+    if d["to"] in s["agents"] and (q := step_of(s["agents"][d["to"]])[1]):
+        if q["kind"] in ("earn", "save") and why.startswith(("wages", "bought", "customers", "prize", "tickets")):
+            q["got"] = q.get("got", 0) + n
+        if q["kind"] == "work" and why == "wages":
+            q["got"] = q.get("got", 0) + 1
+    if d["from"] in s["agents"] and why == "a gift" and (q := step_of(s["agents"][d["from"]])[1]) and q["kind"] == "give" and d["to"] == q["target"]:
+        q["got"] = q.get("got", 0) + n
     for key, sign in ((d["from"], -1), (d["to"], 1)):
         if key in s["agents"]:
             s["agents"][key]["money"] += sign * n
@@ -146,6 +192,8 @@ def _money(s, a, d, t, ev):
 
 def _item(s, a, d, t, ev):
     n = d.get("qty", 1)
+    if d.get("to") in s["agents"] and (q := step_of(s["agents"][d["to"]])[1]) and q["kind"] == "buy" and q["target"] in ("", d["item"], d.get("from")):
+        q["got"] = q.get("got", 0) + n
     for key, sign in ((d.get("from"), -1), (d.get("to"), 1)):
         if key in s["agents"]:
             inv = s["agents"][key]["items"]
@@ -162,6 +210,9 @@ def _ate(s, a, d, t, ev):
     _settle(a, t)
     a["needs"]["food"] = clamp(a["needs"]["food"] + d["value"])
     a["empty_since"] = None
+    q = step_of(a)[1]
+    if q and q["kind"] == "eat" and d["item"] != "hospital food":
+        q["got"] = 1
     if d.get("free"):
         a["kitchen_t"] = t
 
@@ -267,6 +318,9 @@ def _model_reply(s, a, d, t, ev):
 
 def _thing_added(s, a, d, t, ev):
     s["things"][d["thing"]["id"]] = copy.deepcopy(d["thing"])
+    q = a and step_of(a)[1]
+    if q and q["kind"] == "build" and d["thing"]["kind"] == q["target"]:
+        q["made"] = d["thing"]["id"]
 
 
 def _thing_changed(s, a, d, t, ev):
@@ -288,7 +342,10 @@ def _skill_learned(s, a, d, t, ev):
 
 
 def _offer(s, a, d, t, ev):
-    s["offers"][d["id"]] = {"id": d["id"], "from": ev["agent"], "to": d["to"], "text": d["text"], "club": d.get("club"), "state": "open"}
+    s["offers"][d["id"]] = {"id": d["id"], "from": ev["agent"], "to": d["to"], "text": d["text"], "club": d.get("club"), "state": "open", **({"kind": d["kind"]} if d.get("kind") else {})}
+    q = a and step_of(a)[1]
+    if q and q["kind"] == "agree":
+        q["asked"] = d["id"]
 
 
 def _offer_answer(s, a, d, t, ev):
@@ -301,11 +358,99 @@ def _offer_answer(s, a, d, t, ev):
 
 
 def _meeting(s, a, d, t, ev):
-    s["meetings"][d["id"]] = dict(d, by=ev["agent"])
+    s["meetings"][d["id"]] = dict(d, by=ev["agent"], guests=[])
+    _planned(s["meetings"][d["id"]])
+    q = a and step_of(a)[1]
+    if q and q["kind"] == "host":
+        q["made"] = d["id"]
+
+
+def _guest(s, a, d, t, ev):
+    """Somebody came to an event."""
+    m = s["meetings"].get(d["id"])
+    if m and a["id"] not in m["guests"]:
+        m["guests"].append(a["id"])
+    q = step_of(a)[1]
+    if q and q["kind"] == "attend":
+        q["got"] = 1
 
 
 def _meeting_over(s, a, d, t, ev):
     s["meetings"].pop(d["id"], None)
+
+
+def _festival(s, a, d, t, ev):
+    s["festival"] = {k: d[k] for k in ("id", "name", "from", "until")} if d.get("id") else None
+
+
+# --- a whole life (life.py) ---
+def _life(s, a, d, t, ev):
+    """The day when these rules began to hold."""
+    s["life"] = t
+    for k, x in d["agents"].items():
+        if k in s["agents"]:
+            s["agents"][k].update(certs=list(x["certs"]), money=x["money"], safe=x["safe"], health=100.0)
+
+
+def _health(s, a, d, t, ev):
+    if d["value"] < a["health"]:
+        a["hurts"] = (a["hurts"] + [dict(t=t, why=d["why"], left=d["value"])])[-12:]
+    a["health"] = d["value"]
+
+
+def _died(s, a, d, t, ev):
+    s["gone"][ev["agent"]] = copy.deepcopy(d["gone"])
+    while len(s["gone"]) > 60:
+        s["gone"].pop(next(iter(s["gone"])))
+
+
+def _forgotten(s, a, d, t, ev):
+    """The owner does not want to keep what is left of somebody who died."""
+    s["gone"].pop(d["id"], None)
+
+
+def _study(s, a, d, t, ev):
+    a["study"] = d["study"]
+
+
+def _cert(s, a, d, t, ev):
+    if d["id"] not in a["certs"]:
+        a["certs"].append(d["id"])
+
+
+def _flat(s, a, d, t, ev):
+    a["flat"] = d["flat"]
+    a["home"] = d.get("home", a["home"])
+
+
+def _home(s, a, d, t, ev):
+    a["home"] = d["home"]
+
+
+def _land(s, a, d, t, ev):
+    s["land"].pop(str(d["plot"]), None)
+    if d["owner"]:
+        s["land"][str(d["plot"])] = dict(owner=d["owner"], price=d["price"], t=t)
+
+
+def _family(s, a, d, t, ev):
+    a["family"] = copy.deepcopy(d["family"])
+
+
+# --- what somebody was asked to do (tasks.py) ---
+def _task(s, a, d, t, ev):
+    """A new task, or the new state of one that is known."""
+    k = copy.deepcopy(d["task"])
+    if any(x["id"] == k["id"] for x in a["tasks"]):
+        a["tasks"] = [k if x["id"] == k["id"] else x for x in a["tasks"]]
+    else:
+        a["tasks"] = (a["tasks"] + [k])[-12:]
+
+
+def _attempt(s, a, d, t, ev):
+    q = step_of(a)[1]
+    if q and q["kind"] == "try" and d["ok"]:
+        q["made"] = True
 
 
 def _news(s, a, d, t, ev):
@@ -334,13 +479,13 @@ def _paused(s, a, d, t, ev):
     s["paused"] = d["paused"]
 
 
-_WORLD = {"moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day"}
+_WORLD = {"moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
 _HANDLERS = {n[1:]: f for n, f in list(globals().items())
-             if n.startswith("_") and callable(f) and n not in ("_settle", "_slow")}
+             if n.startswith("_") and callable(f) and n not in ("_settle", "_slow", "_planned")}
 
 # What strangers may see. Anything not listed here is private.
 PUBLIC_AGENT = ("id", "name", "sentence", "look", "gait", "house", "home", "job", "dream", "backstory", "traits",
-                "mood", "act", "born", "resident", "ai", "skills", "homeless", "stopped")
+                "mood", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
 PUBLIC_EVENTS = {
     "agent_added": ("agent",), "agent_removed": (), "walk": ("path", "speed", "until", "label", "place", "waits", "by", "next"),
     "act": ("kind", "x", "z", "face", "pose", "anim", "until", "label", "place", "with", "thing", "ride", "next"),
@@ -348,7 +493,8 @@ PUBLIC_EVENTS = {
     "say": ("to", "text", "ai"), "mood": ("mood",), "money": ("from", "to", "amount", "why"), "ate": ("item",),
     "item": ("from", "to", "item", "qty"), "thing_added": ("thing",), "thing_changed": ("id", "set"),
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
-    "meeting": ("id", "text", "at", "place", "x", "z"), "meeting_over": ("id",), "news": ("text",), "weather": ("weather",),
+    "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind"), "festival": ("id", "name", "from", "until"),
+    "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "news": ("text",), "weather": ("weather",),
     "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"),
 }
 
@@ -378,5 +524,5 @@ def public_event(ev):
 def public_state(s, t):
     hidden = {k for k, a in s["agents"].items() if a.get("hidden")}
     return dict(seq=s["seq"], t=t, weather=s["weather"], paused=s["paused"], things=s["things"], skills=s["skills"],
-                meetings=s["meetings"], shops=s["shops"], news=s["news"][-12:],
+                meetings=s["meetings"], festival=s["festival"], land={k: x["owner"] for k, x in s["land"].items()}, shops=s["shops"], news=s["news"][-12:],
                 agents={k: public_agent(a) for k, a in s["agents"].items() if k not in hidden})

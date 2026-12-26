@@ -27,10 +27,11 @@ function picture() {
   g.fillStyle = tone(.55, .3); g.fillRect(N * 2 - 14, N * 2 - 14, 14, 14) // a full patch, for the shade inside a crown
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; t.flipY = false; return t
 }
-let made: THREE.MeshStandardMaterial | null = null
-export function foliage() {
-  if (made) return made
-  const m = made = new THREE.MeshStandardMaterial({ map: picture(), vertexColors: true, alphaTest: .42, roughness: .8, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
+const made: [THREE.Material | null, THREE.Material | null] = [null, null]; let drawn: THREE.CanvasTexture | null = null
+/** plain: light without gloss, for weak computers. Leaves lie over each other many times, so their paint is what a tree costs. */
+export function foliage(plain = false) {
+  const old = made[+plain]; if (old) return old; const map = drawn ??= picture(), all = { map, vertexColors: true, alphaTest: .42, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide } as const
+  const m = made[+plain] = plain ? new THREE.MeshLambertMaterial({ ...all, color: '#dfe0d6' }) : new THREE.MeshStandardMaterial({ ...all, roughness: .8 })
   m.onBeforeCompile = s => {
     s.uniforms.uTime = uTime
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

@@ -6,6 +6,7 @@ import { aim } from '../camera/Rig'
 import { now } from '../net'
 import { ball, player, PLAYERS } from './cricket'
 import { uTime } from './geo'
+import { told } from './real/feast'
 import { People as Folk } from './real/moving'
 import { night, wet } from './weather'
 
@@ -28,7 +29,7 @@ export function Birds() {
 export function Cricket() {
   const red = useRef<THREE.Mesh>(null!), base = useMemo(() => new THREE.Vector3(), []), men = useMemo(() => new Folk(PLAYERS, base), []); useEffect(() => () => men.dispose(), [men])
   useFrame(({ camera }) => {
-    const f = night() < .5 && wet.value < .3 ? PITCHES.find(p => Math.hypot(p[0] - aim.x, p[1] - aim.z) < 260) : null; men.group.visible = red.current.visible = !!f; if (!f) return
+    const f = night() < .5 && wet.value < .3 ? PITCHES.find(p => Math.hypot(p[0] - aim.x, p[1] - aim.z) < 260 && ![...told().meetings?.values() ?? []].some(m => Math.hypot(m.x - p[0], m.z - p[1]) < 45 && now() > m.at - 300 && now() < m.until)) : null; /* not where the people of the city hold something themselves */ men.group.visible = red.current.visible = !!f; if (!f) return
     const t = now(), b = ball(t); base.set(f[0], 0, f[1]); men.group.position.copy(base); red.current.position.set(f[0] + b[0], b[1] + .06, f[1] + b[2])
     men.begin(camera); for (let i = 0; i < PLAYERS; i++) { const p = player(i, t); men.put(f[0] + p.x, .05, f[1] + p.z, p.face, i * 5 + 7, t * 2.2, p.walk) } men.end()
   })

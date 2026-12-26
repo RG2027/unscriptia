@@ -28,11 +28,13 @@ type Stock = { s: Swarm; cap: number; reach: number; r: number; up: number; n: n
 export class Props {
   group = new THREE.Group(); lamps: [number, number, number][] = []; private at = new THREE.Vector3(1e9, 0, 0); private seen = -1; private when = 0; private was = { x: 1e9, y: 0, z: 0, ax: 0, az: 0, turn: 0, tilt: 0 }
   private sets: Record<string, Stock> = {}
+  private few: number
   constructor(level: string) {
-    const low = level === 'low', k = low ? .45 : level === 'medium' ? .8 : 1, tones = ['#8ea35c', '#7f9a5c', '#a3a85e'], green = foliage(), models: Record<string, Model> = {}
+    this.few = { low: 5, medium: 2, high: 2 }[level] ?? 0
+    const low = level === 'low', k = low ? .45 : level === 'medium' ? .8 : 1, tones = ['#8ea35c', '#7f9a5c', '#a3a85e'], green = foliage(level !== 'high'), models: Record<string, Model> = {}
     const A: [number, number, number, number][] = [[0, 5.1, 0, 2.1], [1.5, 4.3, .5, 1.45], [-1.3, 4.5, .9, 1.5], [.1, 4.2, -1.5, 1.5], [-.5, 6.3, -.2, 1.35]], B: typeof A = [[0, 4.6, 0, 2.3], [1.8, 5.2, -.7, 1.7], [-1.7, 5, .5, 1.8], [.2, 6.1, .7, 1.5]], wood = weld(stem(3.4, .22))
     // The leaves are cards with a picture: they are never welded, two corners at one point show different parts of it.
-    for (const [name, seed, blobs, tone, fine] of [['treeA', 1, A, tones[0], false], ['treeB', 2, B, tones[1], true]] as const) { const mid: [THREE.BufferGeometry, THREE.Material] = [crown(seed, blobs, tone, 9, fine), green]; models[name] = { at: [...(low ? [] : [[0, [[wood, solidMat], [crown(seed, blobs, tone, 19, fine), green]]]] as Model['at']), [low ? 0 : 36, [[wood, solidMat], mid]], [low ? 80 : 130, [[farTree(tone), green]]]], dark: mid, cap: low ? 900 : 3000, reach: 900 * k, r: 4.5, up: 4 } }
+    for (const [name, seed, blobs, tone, fine] of [['treeA', 1, A, tones[0], false], ['treeB', 2, B, tones[1], true]] as const) { const mid: [THREE.BufferGeometry, THREE.Material] = [crown(seed, blobs, tone, low ? 6 : 9, fine), green]; models[name] = { at: [...(low ? [] : [[0, [[wood, solidMat], [crown(seed, blobs, tone, level === 'high' ? 15 : 12, fine), green]]]] as Model['at']), [low ? 0 : 30, [[wood, solidMat], mid]], [low ? 62 : 130, [[farTree(tone), green]]]], dark: mid, cap: low ? 900 : 3000, reach: 900 * k, r: 4.5, up: 4 } }
     const both = (p: Parts) => (['solid', 'glow'] as const).flatMap(q => { const g = p.merged(q); return g ? [[weld(g), q === 'glow' ? glowMat : solidMat] as [THREE.BufferGeometry, THREE.Material]] : [] }), one = (p: Parts, cap: number, reach: number, r: number, up: number, coarse?: [number, number]): Model => { const b = both(p); return { at: [[0, b], ...(coarse ? [[coarse[0], b.map(q => [thin(q[0], coarse[1]), q[1]])]] as Model['at'] : [])], dark: b[0], cap, reach: reach * k, r, up } }
     const top: [THREE.BufferGeometry, THREE.Material] = [palmTop(tones[2], 6.35, low ? 9 : 13), green]; models.palm = { at: [[0, [[weld(palmStem(6.4)), solidMat], top]]], dark: top, cap: 500, reach: 420 * k, r: 4.6, up: 4 }
     models.lamp = one(lamp(), 700, 380, 4.2, 3.7, [90, .16]); models.post = one(post(), 220, 320, 2, 2, [60, .16]); models.stop = one(shelter(), 70, 420, 2.4, 1.3, [70, .14])
@@ -54,7 +56,7 @@ export class Props {
     for (const q of Object.values(this.sets)) { q.s.begin(); for (let i = 0; i < q.n; i++) q.s.put(M.fromArray(q.m, i * 16), this.at.x + q.p[i * 4], q.p[i * 4 + 1], this.at.z + q.p[i * 4 + 2], q.p[i * 4 + 3], 6); q.s.end() }
   }
   private tile(t: Tile, x: number, z: number, clean: (x: number, z: number) => boolean) {
-    const each = (k: number, f: (X: number, Z: number, v: number, d: number) => void) => { const p = t.points[k]; if (p) for (let i = 0; i < p.length; i += 3) { const X = t.x + p[i], Z = t.z + p[i + 1]; if (clean(X, Z)) f(X, Z, p[i + 2], Math.hypot(X - x, Z - z)) } }
+    const each = (k: number, f: (X: number, Z: number, v: number, d: number) => void) => { const p = t.points[k], own = k < 2 ? t.own[k] * 3 : 1e9; if (p) for (let i = 0; i < p.length; i += 3) { if (i >= own && p[i + 2] % 7 < this.few) continue /* of the trees that the map does not know a weak computer draws fewer */; const X = t.x + p[i], Z = t.z + p[i + 1]; if (clean(X, Z)) f(X, Z, p[i + 2], Math.hypot(X - x, Z - z)) } }
     each(0, (X, Z, v, d) => { const s = .72 + (v % 32) / 50; this.put(v % 2 ? 'treeA' : 'treeB', d, X, 0, Z, v * .3, s, .9 + (v % 7) * .05); }); each(1, (X, Z, v, d) => this.put('palm', d, X, 0, Z, v * .3, .85 + (v % 20) / 50, .85 + (v % 13) / 30))
     each(2, (X, Z, v, d) => { const f = v / 255 * Math.PI * 2; this.put('lamp', d, X, 0, Z, f, 1); if (d < 300) this.lamps.push([X + Math.sin(f) * 1.6, 7.3, Z + Math.cos(f) * 1.6]) }); each(4, (X, Z, v, d) => this.put('stop', d, X, 0, Z, v / 255 * Math.PI * 2, 1))
     for (const p of t.posts) this.put('post', Math.hypot(p.x - x, p.z - z), p.x, 0, p.z, p.face, 1)

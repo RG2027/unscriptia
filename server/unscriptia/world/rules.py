@@ -5,12 +5,18 @@ The code decides, never a model. Every fine, bill and coin is an event.
 import math
 import re
 
-from . import layout, state
+from . import layout, life, state
 
 RULES = [
     ("Money", "Everybody earns their own coins. There is rent to pay every night, and nobody gets free money."),
     ("Rent", "Unpaid rent becomes debt. With more than 18 coins of debt you lose your room and sleep on a station bench until it is paid."),
     ("Food", "Without food you grow weak and slow. After about four hours with an empty stomach you faint and wake up in hospital, with a bill."),
+    ("Health", "Fainting and nights on a bench cost health, food and nights at home bring it back. At zero a life is over. Nobody dies in their first six days in the city, which is one real day, and there is a warning before."),
+    ("Schools and colleges", "A lesson costs 3 to 8 coins. Whoever finishes the course for their trade earns 10 coins a shift instead of 7. Doctors, nurses, teachers, programmers and drivers need theirs."),
+    ("Homes and land", "A flat costs 80 to 170 coins, dearest in the south, and ends the rent. Land is cheaper, and building on your own land saves the city fee."),
+    ("Business", "Open a stall or a shop, fill it by working there, and ordinary people buy from it every day. Bigger ones cost 40 and 80 coins and give work to others."),
+    ("Family", "Two grown-ups who are the closest of friends may marry. A wedding costs 20 coins. Children cost 2 coins a day and leave home when they are grown."),
+    ("Events", "Festivals, cricket and fairs are free. Parties and tournaments have an entry. Go if you like, stay away if you cannot pay."),
     ("Trains", "Buy a ticket at the window before you board. Without one, the ticket checker takes a fine of 10 coins."),
     ("Roads", "Cross on the zebra, and only when the signal has stopped the traffic. The fine is 3 coins."),
     ("Rickshaws", "Long ways inside a suburb can be done by auto-rickshaw, in the old city south of Mahim and Sion by taxi. The meter is paid before the ride."),
@@ -21,7 +27,7 @@ RULES = [
     ("Community kitchen", "Whoever has nothing left gets one free plate of khichdi a day. It is small, and the line is long."),
 ]
 IN_SHORT = ("City rules, the same for everyone: earn your own money; rent is due every night and unpaid rent becomes debt, then you lose your room; without food you faint and get a hospital bill; "
-            "buy a ticket before a train; cross at the zebra on the signal; no building noise from 22 to 6; stealing, cheating or violence always brings the police, a fine and the lock-up.")
+            "buy a ticket before a train; cross at the zebra on the signal; no building noise from 22 to 6; hunger and nights on a bench cost health, and at zero you die; stealing, cheating or violence always brings the police, a fine and the lock-up.")
 RENT, EVICT = 5, 18
 STARVE = 240  # town minutes without any food before somebody faints
 FINES = dict(ticket=10, crossing=3, theft=15, violence=20, damage=15, fraud=15, litter=2, noise=5)
@@ -126,17 +132,21 @@ class Law:
             return
         self.pay_back(a)
         if not a["homeless"]:
-            paid = min(RENT, a["money"])
+            mate = self.partner(a)
+            due = 1 if a["flat"] or mate and mate["home"] == a["home"] and mate["flat"] else 3 if mate and mate["home"] == a["home"] else RENT  # a couple shares one rent, and a flat of one's own only needs looking after
+            paid = min(due, a["money"])
             if paid:
-                self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "rent"})
-            if paid < RENT:
-                self.owe(a, RENT - paid, "rent")
+                self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "rent" if due > 1 else "upkeep of the flat"})
+            if paid < due:
+                self.owe(a, due - paid, "rent")
                 self.emit("memory", a["id"], dict(text=f"I could not pay the rent. I owe {a['debt']} coins now.", weight=4))
-            if a["debt"] > EVICT:
+            if a["debt"] > EVICT and a["flat"]:
+                self.lose_flat(a)
+            elif a["debt"] > EVICT:
                 self.emit("room", a["id"], dict(homeless=True))
                 self.emit("news", a["id"], dict(text=f"{a['name']} could not pay the rent and lost the room."))
                 self.emit("memory", a["id"], dict(text=f"I lost my room. I owe {a['debt']} coins. Tonight I sleep on a station bench.", weight=8))
-        tax = max(0, a["money"] - 45) // 4
+        tax = max(0, a["money"] - 45 - self.saving(a)) // 4
         if tax:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": tax, "why": "city tax"})
 
@@ -171,6 +181,8 @@ class Law:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "the hospital bill"})
         if paid < bill:
             self.owe(a, bill - paid, "the hospital bill")
+        if self.hurt(a, life.FAINT, "Fainted from hunger."):
+            return
         self.emit("memory", a["id"], dict(text=f"I fainted from hunger and woke up in hospital. The bill was {bill} coins. I must earn and eat in time.", weight=7))
         self.mem(a["id"])["last"] = "You fainted from hunger and were in hospital. The bill was 12 coins."
         self.mood(a, "worried")

@@ -15,7 +15,12 @@ export function told(e: any, name: string) {
     case 'skill_added': return [`${me} worked out how to ${d.skill.name.toLowerCase()}`, 'Others can learn it now.', 'made']
     case 'bond': return d.kind === 'friends' ? [`${me} and ${d.name} became friends`, '', 'warm'] : d.kind === 'close' ? [`${d.name} became one of the closest people in ${me}’s life`, '', 'warm'] : d.kind === 'rivals' ? [`${me} and ${d.name} fell out`, '', 'failed'] : d.was === 'rivals' ? [`${me} and ${d.name} made peace`, '', 'warm'] : [`${me} and ${d.name} drifted apart`, '', '']
     case 'job': return [`${me} gave up being a ${d.was}`, `New work: ${(JOB[d.job] ?? d.job).toLowerCase()}.`, '']
-    case 'meeting': return [`${me} called people together`, `“${d.text}”`, 'made']
+    case 'meeting': return [d.kind === 'wedding' ? `${d.name}` : `${me} called people together`, `“${d.text}”`, 'made']
+    case 'cert': return [`${me} finished a course: ${d.name}`, 'Every lesson was paid with coins from work.', 'made']
+    case 'flat': return d.flat ? [`${me} bought a flat`, `It cost ${d.flat.price} coins. No more rent.`, 'made'] : [`${me} had to sell the flat`, '', 'failed']
+    case 'land': return d.owner ? [`${me} bought a piece of land`, '', 'made'] : null
+    case 'family': { const f = d.family, kid = f?.kids?.[f.kids.length - 1]; return !f?.partner ? [`${me} lives alone again`, '', 'failed'] : kid && Math.abs(kid.born - e.t) < 5 ? [`${kid.name} was born`, '', 'warm'] : Math.abs((f.since ?? 0) - e.t) < 5 ? [`${me} got married`, '', 'warm'] : null }
+    case 'guest': return [`${me} went to ${d.name}`, '', '']
   }
   return null
 }
@@ -50,7 +55,7 @@ export function Story({ id }: { id: string }) {
           {d.quote && <p className="quote">“{d.quote.text}”<span>{d.quote.to ? `to ${d.quote.to}` : 'to a passer-by'}, one of {d.talks} things said that day</span><button className="quiet" onClick={() => rewind(a.id, d.quote.t)}><Icon n="play" s={14} /> Watch</button></p>}
           {d.day === s.first && <p className="fact"><b>{first(a.name)} {a.resident ? 'was here when the city opened' : 'arrived in Mumbai'}</b></p>}</div>
       </li>)}</ol>
-      <p className="hint">{s.mine ? 'Only you can see the diary. Everyone else sees the public events.' : a.resident ? 'One of the five residents. They live by free routines, and their diaries are open to everyone.' : 'The diary is private. Only the owner can read it.'}</p>
+      <p className="hint">{s.mine ? 'Only you can see the diary. Everyone else sees the public events.' : a.resident ? 'Lives by free routines, and the diary is open to everyone.' : 'The diary is private. Only the owner can read it.'}</p>
     </div>}
   </article>
 }

@@ -56,6 +56,13 @@ def test_all_stations_are_there():
         assert 0 < len(west) < sum(h["area"] == a["id"] for h in layout.HOMES) or a["id"] == "kharghar", f"{a['name']} has homes on both sides of the line"
 
 
+def test_people_can_study_and_pray_near_most_stations():
+    have = lambda kind: [k for k in layout.PLACES if k.endswith("_" + kind) and k.rsplit("_", 1)[0] in {a["id"] for a in REAL}]
+    assert len(have("school")) >= 70 and len(have("college")) >= 40 and len(have("temple")) >= 70
+    for k in have("college") + have("school") + have("temple"):
+        assert layout.PLACES[k]["name"] and len(layout.VISIT[k]) >= 3 and layout.WORK[k], k
+
+
 def test_every_place_on_the_real_map_can_be_reached():
     for a in REAL:
         ways, sid = layout.STREETS[a["id"]], a["id"]
@@ -455,7 +462,8 @@ def test_the_old_town_moves_to_the_real_map_once(make, tmp_path):
     assert len({a["home"] for a in s["agents"].values()}) == len(s["agents"])
     for i, a in was["agents"].items():
         b = s["agents"][i]
-        assert all(b[k] == a[k] for k in ("name", "money", "items", "debt", "owner", "job", "memories", "opinions", "skills", "born", "look"))
+        assert b["money"] == max(a["money"], 40), "the new life starts with at least the money that a new person brings"
+        assert all(b[k] == a[k] for k in ("name", "items", "debt", "owner", "job", "memories", "opinions", "skills", "born", "look"))
         assert a["home"] < 120 or b["home"] == a["home"] - 120, "who lived on the real map stays in the same room"
         home, act = layout.HOMES[b["home"]], b["act"]
         assert a["home"] >= 120 or home["area"] == move.AREA[move._old_home(a["home"])]
@@ -466,7 +474,8 @@ def test_the_old_town_moves_to_the_real_map_once(make, tmp_path):
         assert (x["name"], x["owner"], x["stock"], x["item"], x["members"]) == (o["name"], o["owner"], o["stock"], o["item"], o["members"]) and (x["x"], x["z"], x["area"]) == (p["x"], p["z"], p["area"])
         assert o["x"] > -1050 or (o["x"], o["z"]) == (x["x"], x["z"]), "what stood on the real map did not move"
     new = sum(layout.SHOPS[k][3] for k in layout.SHOPS if k not in was["shops"])
-    assert coins(s) == coins(was) + new + sum(a["money"] for a in late) and set(s["shops"]) == set(layout.SHOPS)
+    help_ = sum(max(0, 40 - a["money"]) for a in was["agents"].values())
+    assert coins(s) == coins(was) + new + help_ + sum(a["money"] for a in late) and set(s["shops"]) == set(layout.SHOPS)
     ids = list(was["agents"])
     assert s["agents"][ids[2]]["act"]["place"] == "churchgate_police" and s["agents"][ids[1]]["ticket"] is None and s["meetings"]["m1"]["place"] == "forest" and s["things"]["x9"]["kind"] == "pavilion"
     asyncio.run(live(e, 3000))
