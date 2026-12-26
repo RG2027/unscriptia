@@ -539,7 +539,7 @@ def join(c, name="ravi"):
 def test_the_admin_page_opens_with_the_key_only(site):
     c = site
     join(c)
-    c.app.state.store.run("UPDATE users SET admin=1")
+    c.portal.call(c.app.state.store.run, "UPDATE users SET admin=1")
     assert c.get("/api/admin").status_code == 401, "with a key set, an account alone is not enough"
     assert c.get("/api/admin/door").json() == dict(open=False, key=True)
     r = c.post("/api/admin/open", json=dict(key="wrong"))
@@ -556,8 +556,9 @@ def test_the_admin_page_opens_with_the_key_only(site):
 def test_guessing_the_admin_key_is_slow_and_leaves_a_trace(site):
     codes = [site.post("/api/admin/open", json=dict(key=f"guess-{i}")).status_code for i in range(7)]
     assert codes == [401] * 5 + [429] * 2
-    assert site.app.state.store.one("SELECT count(*) n FROM audit WHERE action='admin key refused'")["n"] == 5
-    assert "guess-1" not in json.dumps(site.app.state.store.all("SELECT * FROM audit"))
+    store, call = site.app.state.store, site.portal.call
+    assert call(store.one, "SELECT count(*) n FROM audit WHERE action='admin key refused'")["n"] == 5
+    assert "guess-1" not in json.dumps(call(store.all, "SELECT * FROM audit"))
     site.cookies.set("unscriptia-admin", "99999999999.abc")
     assert site.get("/api/admin").status_code == 401
 
@@ -603,9 +604,12 @@ def test_the_owner_sees_the_log_and_nobody_else(site):
     a = e.s["agents"][aid]
     tick(c, 30)
     cost0 = a["cost"]
-    e.emit("model_reply", aid, dict(why="decide", model="m", cost=.0125, price_known=True))
-    e.emit("mind", aid, dict(thought="I want bread.", goal="bake", next="buy flour"))
-    e.commit()
+
+    def think():
+        e.emit("model_reply", aid, dict(why="decide", model="m", cost=.0125, price_known=True))
+        e.emit("mind", aid, dict(thought="I want bread.", goal="bake", next="buy flour"))
+        e.commit()
+    c.portal.call(think)
     d = c.get(f"/api/agents/{aid}/log").json()
     kinds = {x["type"] for x in d["log"]}
     assert {"act", "mind", "model_reply"} <= kinds and d["agent"]["cost"] == .0125 and d["spending"][0]["usd"] == .0125
