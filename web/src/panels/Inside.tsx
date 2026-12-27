@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { aim, flight, lens } from '../camera/Rig'
 import { useFind } from '../find/state'
-import { get, now, set, useStore, world } from '../net'
+import { get, now, set, toast, useStore, world } from '../net'
 import { aboard, sit, type News, type Seat } from '../scene/aboard'
 import { festival } from '../scene/real/feast'
-import { inTrain, leg, weekday } from '../scene/real/busy'
+import { draws, inTrain, leg, weekday } from '../scene/real/busy'
 import { choices, fullness, news, seatIn, waiting } from '../scene/ride'
 import { air, TOP } from '../scene/air'
 import { metroLineOf } from '../scene/metros'
@@ -12,18 +12,18 @@ import { boatOf, ferryBeside, ferryChoices, ferrySeat, inFerry } from '../scene/
 import { hourOf, inTube, tube, tubeBeside, tubeChoices, tubeSeat } from '../scene/tube'
 import { busBeside, clock, busesNear, carBeside, hail, inBus, NAMES, type Small } from '../scene/road'
 import { board, seatWith } from '../scene/RideView'
-import { floorsOf, indoors, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
+import { byDoor, floorsOf, indoors, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
 import { whereIs } from '../where'
 import { Icon, Sheet } from './ui'
 
 /** Goes into a place. The camera follows as soon as its rooms are there. */
-export function enter(r: Room) { flight.to = null; useFind.setState({ open: '' }); set({ room: r.id, sel: null, follow: false, director: null, dialog: null, aboard: null }) }
+export function enter(r: Room) { if (r.hall?.what === 'agiary') return toast('Only Zoroastrians go into a fire temple. Everybody else sees it from the street.'); if (r.hall) { byDoor.open.clear(); byDoor.open.set(r.id, r) } flight.to = null; useFind.setState({ open: '' }); set({ room: r.id, sel: null, follow: false, director: null, dialog: null, aboard: null }) }
 /** Gets into a vehicle, alone or with the one who is followed. */
 function getIn(seat: Seat, who = false) { flight.to = null; useFind.setState({ open: '' }); aboard.along = who; board(seat, who ? 'with' : 'door', who) }
 const spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
 const guests = (r: Room) => [...world.agents.values()].filter(a => { if (a.act.ride) return false; whereIs(a, now(), spot); return roomAt(spot.x, spot.z, a.act.floor)?.id === r.id })
 const FLOOR: Record<number, string> = { [-1]: 'Parking', 0: 'Ground floor', 1: 'First floor', 2: 'Second floor', 3: 'Third floor' }
-const ICON = { train: 'train', bus: 'bus', auto: 'auto', taxi: 'taxi', scooter: 'scooter', plane: 'plane', metro: 'metro', ferry: 'ferry' } as const
+const ICONS = { home: 'home', mall: 'shop', hall: 'temple' } as const, ICON = { train: 'train', bus: 'bus', auto: 'auto', taxi: 'taxi', scooter: 'scooter', plane: 'plane', metro: 'metro', ferry: 'ferry' } as const
 type Near = { name: string; seat: Seat; who: boolean } | null
 /** At a place that one can go into, or beside a train that stands: the way in. Inside: where one is, how one looks, and the way out. */
 export function Doorway() {
@@ -45,7 +45,7 @@ export function Doorway() {
   const floors = r ? floorsOf(r) : []
   if (r) return <div className={'doorbar' + side} role="status">
     {floors.length > 1 && <span className="floors" role="group" aria-label="Floors">{floors.map(q => <button key={q.id} aria-pressed={q.id === r.id} aria-label={FLOOR[q.floor] ?? `Floor ${q.floor}`} title={FLOOR[q.floor] ?? `Floor ${q.floor}`} onClick={() => set({ room: q.id, sel: null, follow: false })}>{q.floor < 0 ? 'P' : q.floor || 'G'}</button>)}</span>}
-    <span className="what"><Icon n={r.kind === 'home' ? 'home' : 'shop'} s={18} /><b>{r.name}</b>{!open && <small>Opening the door…</small>}</span>
+    <span className="what"><Icon n={ICONS[r.kind]} s={18} /><b>{r.name}</b>{!open && <small>Opening the door…</small>}</span>
     {open && !sel && <button className="soft" onClick={() => { indoors.shot = { id: r.id, eye: !eye } }}>{eye ? 'See from above' : 'Stand inside'}</button>}
     <button className="main" onClick={() => set({ room: null, follow: false })}><Icon n="back" s={17} /> Go outside</button></div>
   if (ride) return <div className={'doorbar' + side}><button className="main" onClick={() => getIn(ride.seat, ride.who)}><Icon n={ICON[ride.seat.kind]} s={18} /> {ride.who ? `Ride along with ${ride.name}` : `Get in: ${ride.name}`}</button></div>
@@ -65,6 +65,14 @@ function Metros() {
 /** The ferries, and the boat that leaves next. */
 function Ferries() {
   const l = get().layout!, t = now(); return <ul className="list doors">{ferryChoices(l, t).map(({ r, boat, shut, to, here }) => boat && boatOf(l, boat.id, t) ? <li key={boat.id}><button onClick={() => getIn(ferrySeat(boat))}><Icon n="ferry" /><span><b>{r.name}, to {to}</b><small>{boat.stands ? `at ${here}, leaves in ${clock(boat.left)}` : `on the water, ${clock(boat.left)} to go`} · {fullness(inFerry(r, hourOf(l, t), weekday(l, t)))}</small></span></button></li> : <li key={r.id}><p className="hint">{r.name}: {shut ? 'no boats on Mondays, when the island is closed.' : `no boat now. They leave from ${Math.floor(r.hours[0])}${r.hours[0] % 1 ? ':30' : ':00'} to ${r.hours[1]}:00.`}</p></li>)}</ul>
+}
+const FAITH: Record<string, string> = { temple: 'temple', mosque: 'mosque', church: 'church', gurudwara: 'gurudwara', jain: 'Jain temple', vihar: 'Buddhist vihar', synagogue: 'synagogue', agiary: 'fire temple, only for Zoroastrians' }
+const CROWD = (k: number) => k > .75 ? 'full now' : k > .4 ? 'many people now' : k > .12 ? 'a few people now' : 'quiet now'
+/** Houses of worship around the place one looks at, each faith in turn among the nearest, so that none hides the others. */
+function Worship() {
+  const l = get().layout!, t = now(), plain = (n: string) => n.toLowerCase().replace(/[^a-z]/g, ''), all = (byDoor.list?.(aim.x, aim.z) ?? []).filter((q, i, L) => L.findIndex(o => plain(o.r.name) === plain(q.r.name) && Math.abs(o.d - q.d) < 150) === i) /* some stand on the map twice */; if (!all.length) return <p className="hint">None is near this spot. Fly to another part of the city, and look again.</p>
+  const first = new Set(Object.keys(FAITH).flatMap(f => all.find(q => q.r.hall!.what === f) ?? [])), list = [...first, ...all.filter(q => !first.has(q)).slice(0, Math.max(0, 12 - first.size))].sort((a, b) => a.d - b.d)
+  return <ul className="list doors">{list.map(({ r, d }) => <li key={r.id}><button onClick={() => enter(r)}><Icon n="temple" /><span><b>{r.name}</b><small>{FAITH[r.hall!.what]} · {d < 950 ? `${Math.max(50, Math.round(d / 50) * 50)} m` : `${(d / 1000).toFixed(1)} km`} away{r.hall!.what === 'agiary' ? '' : ` · ${CROWD(draws(r.hall!.what, hourOf(l, t), weekday(l, t), r.day))}`}</small></span></button></li>)}</ul>
 }
 /** What one can hire at this spot. */
 function Hire() {
@@ -86,8 +94,8 @@ function Buses() {
 export function Places() {
   useStore(s => s.people); const [, tick] = useState(0); useEffect(() => { const i = setInterval(() => tick(n => n + 1), 3000); return () => clearInterval(i) }, [])
   const l = get().layout!, all = rooms(), malls = all.filter(r => r.kind === 'mall' && !r.floor).map(r => ({ r, d: Math.hypot(r.cx - aim.x, r.cz - aim.z) })).sort((a, b) => a.d - b.d), where = (r: Room) => r.town ?? l.areas.find(a => a.id === r.area)?.name ?? ''
-  const row = (r: Room, more: string[]) => { const g = floorsOf(r).flatMap(guests); return <li key={r.id}><button onClick={() => enter(r)}><Icon n={r.kind === 'home' ? 'home' : 'shop'} /><span><b>{r.name}</b><small>{[where(r), ...more, g.length ? `${g.slice(0, 2).map(a => a.name).join(', ')}${g.length > 2 ? ` and ${g.length - 2} more` : ''} inside now` : ''].filter(Boolean).join(' · ')}</small></span></button></li> }
+  const row = (r: Room, more: string[]) => { const g = floorsOf(r).flatMap(guests); return <li key={r.id}><button onClick={() => enter(r)}><Icon n={ICONS[r.kind]} /><span><b>{r.name}</b><small>{[where(r), ...more, g.length ? `${g.slice(0, 2).map(a => a.name).join(', ')}${g.length > 2 ? ` and ${g.length - 2} more` : ''} inside now` : ''].filter(Boolean).join(' · ')}</small></span></button></li> }
   return <Sheet title="Places you can step into"><h3>Malls, the nearest first</h3><ul className="list doors">{malls.map(({ r, d }) => row(r, [d < 950 ? `${Math.max(50, Math.round(d / 50) * 50)} m away` : `${(d / 1000).toFixed(d < 9500 ? 1 : 0)} km away`, `${floorsOf(r).filter(q => q.floor >= 0).length} floors${floorsOf(r).some(q => q.floor < 0) ? ' and parking' : ''}`]))}</ul>
-    <h3>Local trains</h3><Trains /><h3>Metro</h3><Metros /><h3>Ferries</h3><Ferries /><h3>Buses near you</h3><Buses /><h3>Rickshaw, taxi, scooter</h3><Hire /><h3>Planes at the airport</h3><Planes /><h3>Homes</h3><ul className="list doors">{all.filter(r => r.kind === 'home').map(r => row(r, []))}</ul>
-    <p className="hint">More doors open with every update. The insides are our own design, with invented shops; the buildings, tracks and stations lie where they lie in Mumbai. A mall can be shut or half empty in reality: the map does not say so.</p></Sheet>
+    {byDoor.list && <><h3>Houses of worship near here</h3><Worship /></>}<h3>Local trains</h3><Trains /><h3>Metro</h3><Metros /><h3>Ferries</h3><Ferries /><h3>Buses near you</h3><Buses /><h3>Rickshaw, taxi, scooter</h3><Hire /><h3>Planes at the airport</h3><Planes /><h3>Homes</h3><ul className="list doors">{all.filter(r => r.kind === 'home').map(r => row(r, []))}</ul>
+    <p className="hint">More doors open with every update. The insides are our own design, with invented shops; the buildings, tracks and stations lie where they lie in Mumbai. A mall can be shut or half empty in reality: the map does not say so. Every faith has its rooms in the way of its own houses; how a certain one looks inside is not known to us.</p></Sheet>
 }

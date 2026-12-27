@@ -242,6 +242,8 @@ Away from the stations each street is as busy as what stands there: flats, offic
 
 **Aircraft.** `server/unscriptia/flights.py` asks adsb.lol for everybody at once, at most every 216 seconds and 400 times a day, only while somebody watches, and waits longer after errors. `scene/real/skyway.ts` flies them on. Who comes in low in line with a runway lands on it. Military aircraft and those whose owners ask for privacy are left out. Without an answer for nine minutes the modelled aircraft are back.
 
+**Houses of worship from inside.** No data: `scene/worship.ts` finds the building that carries the board of a temple, mosque, church or gurudwara among the outlines that a tile brings anyway, and `scene/inside/hall.ts` makes its rooms from outline, height, name and door when somebody looks in. The same building always gets the same rooms. `server/tests/worship.mjs` builds all of them (one tile in ten with every test run).
+
 **Riding in an aircraft.** One can get into any that lands or has just taken off, real or ours (`scene/air.ts`, `scene/inside/jet.ts`). Houses are drawn up to 800 m around the viewer; what lies beyond comes from 48 pictures of 4 km by 4 km that `tools/city/above.py` paints from our own tiles, 4 m to a dot, for 13.5 km around the airport. A browser loads the few around the aircraft (about 80 kB each) and only while somebody flies (`scene/real/above.ts`). Run the tool again after the tiles have changed. The last 240 m before the wheels touch are ours: the way down gets flat there.
 
 Tests: `test_city.py` (with `rides.mjs` for the browser's part), `test_busy.py` (with `busy.mjs`) and `test_flights.py`, which never asks the real service.

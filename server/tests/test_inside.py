@@ -257,3 +257,12 @@ def test_the_rooms_are_built_and_light():
         pytest.skip("node or the packages of the page are not installed")
     r = subprocess.run([node, str(Path(__file__).with_name("inside.mjs"))], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
+def test_every_house_of_worship_has_its_rooms():
+    """A tenth of the map: the browser makes the rooms of each temple, mosque, church and gurudwara from its outline."""
+    node = shutil.which("node")
+    if not node or not (ROOT / "web" / "node_modules" / "rolldown").exists():
+        pytest.skip("node or the packages of the page are not installed")
+    r = subprocess.run([node, str(Path(__file__).with_name("worship.mjs")), "10"], capture_output=True, text=True, timeout=200)
+    assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))

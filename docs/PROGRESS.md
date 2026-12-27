@@ -453,6 +453,27 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 32: houses of worship from inside (27 Dec)
+New: 5,986 temples, mosques, churches, gurudwaras, Jain temples, vihars and synagogues can be entered: every one whose name the map knows and that stands in the city as a building. Where the map only has a point, it is a small shrine on the nearest free ground, as before. Beside a door the button "Look inside" appears; the list of places names the nearest of each faith and says how full they are now. Each faith has the rooms that visitors know from its houses:
+
+- **Temples:** the shrine with a figure that follows the name (Shiva's stone with Nandi before it, Ganesha, the goddess, Vitthal, a saint, a pair), bells, lamps, garlands, a queue between rails, people sitting on the floor with folded hands. Large ones have side shrines and room to walk round the main one, with the shrine on the right hand.
+- **Mosques:** the niche looks to Mecca, 280 degrees on the compass, wherever the door is; carpet in rows, a pulpit, five clocks, taps to wash. At the hour of prayer the rows fill and all stand and kneel together. A dargah has its tomb under cloth and flowers.
+- **Churches:** benches, altar, cross, coloured windows, a roof of wood, a place for candles before Mary.
+- **Gurudwaras:** the book under its canopy, singers, white sheets, everybody with covered head; the larger ones have the kitchen with rows for the free meal.
+- **Jain temples, vihars, synagogues:** in their own ways. Fire temples stay closed: only Zoroastrians go in, and the button says so.
+
+Siddhivinayak, Haji Ali, Mahalaxmi, Mount Mary, ISKCON Juhu, Jivdani, Chaitya Bhoomi and the Global Vipassana Pagoda are among them. Who of the city prays at such a house is seen inside by those who look in.
+
+How it works: nothing is stored for these rooms, and the server is not asked. The browser knows outline, height, name and door of a building from the map that it has loaded anyway, and makes the rooms when somebody opens the door: 6 ms for a usual one, 158 ms for the slowest of all. The same building always gets the same rooms. The same way will serve every home. The test server/tests/worship.mjs builds them all and walks from each door to the altar.
+
+| Typical time for one picture, in software on a test computer, High | |
+|---|---|
+| A large temple in the evening, by eye and from above | 106 and 95 ms |
+| A large mosque at prayer, by eye and from above | 113 and 104 ms |
+| The street before that temple, for comparison | 184 ms |
+
+Weak: only outline, height, place and name are real. How a certain house looks inside is not known to us; its rooms are our own design in the way of its faith, and no real statue, emblem or text is copied. The hours of prayer are common knowledge, not the timetable of each house.
+
 ## Level 31: 44 more malls, inside (27 Dec)
 New: every larger mall that the map names can be entered, from Infiniti in Malad and R City in Ghatkopar to Viviana in Thane, Nexus Seawoods and Orion in Panvel: 44 buildings with 163 floors, 5,160 shops, 83 cinema screens, food courts, department stores, bowling alleys and a parking under each.
 

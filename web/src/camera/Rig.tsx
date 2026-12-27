@@ -13,7 +13,7 @@ import { seen, whereIs } from '../scene/People'
 import { inside, lines, onTrain, PLAT, stationsNear } from '../scene/rails'
 import { rise } from '../scene/real/landmarks'
 import { roofAt, sight, stands } from '../scene/real/tiles'
-import { indoors, roomOf, type Room } from '../scene/rooms'
+import { byDoor, indoors, roomNear, roomOf, type Room } from '../scene/rooms'
 import { aboard, out } from '../scene/aboard'
 import { air } from '../scene/air'
 import { boatOf, leaves, ROUTES } from '../scene/ferry'
@@ -94,6 +94,7 @@ export const lens = { far: 160 }
 function roomView(r: Room, eye: boolean, tall: number): [number, number, number, number, number, number] {
   const sx = Math.sin(r.face), sz = Math.cos(r.face), at = (d: number): [number, number] => [r.x + sx * d, r.z + sz * d]
   if (r.kind === 'home') { if (eye) { const [x, z] = at(-2.5), [cx, cz] = at(-1.15); return [x, 1.52, z, cx, 1.62, cz] } const d = (r.r * 1.3 + 3.6) * tall; return [r.cx + sx * .3, .5, r.cz + sz * .3, r.cx + sx * d * .62, d * .86, r.cz + sz * d * .62] }
+  if (r.kind === 'hall') { if (eye) { const h = r.look ?? [r.cx, r.cz], [cx, cz] = at(-1.5), L = Math.hypot(h[0] - cx, h[1] - cz) || 1; return [cx + (h[0] - cx) / L * 1.4, 1.6, cz + (h[1] - cz) / L * 1.4, cx, 1.62, cz] } const d = (Math.min(r.r, 46) * 1.25 + 5) * tall; return [r.cx, .5, r.cz, r.cx + sx * d * .6, d * .95, r.cz + sz * d * .6] }
   const [x, z] = at(eye ? -10.4 : -30), [cx, cz] = at(eye ? -9 : 16); return eye ? [x, 1.72, z, cx, 1.68, cz] : [x, 0, z, cx, 50 * Math.min(1.5, tall), cz]
 }
 /** How far a view turns for each point that a finger or the mouse goes. */
@@ -103,7 +104,7 @@ const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.V
 export function Rig() {
   const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), stood = useRef({ on: false, p: new THREE.Vector3(), t: new THREE.Vector3() }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel)
   // A small handle for tests and screenshots: town.look(camera x, y, z, target x, y, z)
-  useEffect(() => { Object.assign(window, { town: { aboard, air, tube: { get plans() { return tube.plans }, news: tubeNews }, ferry: { boat: (id: string, t: number) => boatOf(get().layout!, id, t), leaves: (id: string) => leaves(get().layout!, ROUTES.find(q => q.id === id)!) }, road, rides: () => choices(get().layout!, now()), fly: flyTo, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
+  useEffect(() => { Object.assign(window, { town: { aboard, air, tube: { get plans() { return tube.plans }, news: tubeNews }, ferry: { boat: (id: string, t: number) => boatOf(get().layout!, id, t), leaves: (id: string) => leaves(get().layout!, ROUTES.find(q => q.id === id)!) }, road, rides: () => choices(get().layout!, now()), fly: flyTo, door: (x: number, z: number, eye = true) => { const r = roomNear(x, z, 60); if (r) { if (r.hall) byDoor.open.set(r.id, r); indoors.shot = { id: r.id, eye }; set({ room: r.id, sel: null, follow: false }) } return r }, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
   useEffect(() => {
     camera.position.set(...HOME[0]); controls.current?.target.set(...HOME[1])
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')

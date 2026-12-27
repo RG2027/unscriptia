@@ -1,15 +1,16 @@
 import * as THREE from 'three'
 import { F, geometry, piece, Put, type Piece, type Tone } from './build'
+import type { Hall } from './hall'
 import { BAND, DRAW, shopTone, WALLS } from './stuff'
 
 /** What tools/city/inside.py writes: metres from the point x, z of the city. */
-export type Plan = { name: string; kind: 'home' | 'mall'; x: number; z: number; h: number; outline: number[]; floors: number[][]; holes?: number[][]; /** Upstairs: the halls that are open down to the ground, x, z, radius and how many floors, and the edges of those openings. */ wells?: [number, number, number, number][]; open?: number[][]; /** Which colours the corridors have. */ look?: number; /** The level where the cars stand. */ park?: boolean; /** x0, z0, x1, z1, from, to, sort, and for the wall of a shop which one */ walls: number[][]; /** What, x, z, turn, width, depth, tone. */ items: [string, number, number, number, number, number, number][]
-  /** Name, sort, x, z, face, width, depth, number, place. Without a name it is not open yet. */ shops: [string, string, number, number, number, number, number, number, string][]; ways: number[][]; halls: [number, number, number][]; floors_up?: number; /** x, z, direction, 0 who stands, 1 who sits, 2 who works there, and how high the floor is. */ folk?: [number, number, number, number, number?][]; roof?: number[][][] }
+export type Plan = { name: string; kind: 'home' | 'mall' | 'hall'; x: number; z: number; h: number; outline: number[]; floors: number[][]; holes?: number[][]; /** Upstairs: the halls that are open down to the ground, x, z, radius and how many floors, and the edges of those openings. */ wells?: [number, number, number, number][]; open?: number[][]; /** Which colours the corridors have. */ look?: number; /** The level where the cars stand. */ park?: boolean; /** x0, z0, x1, z1, from, to, sort, and for the wall of a shop which one */ walls: number[][]; /** What, x, z, turn, width, depth, tone. */ items: [string, number, number, number, number, number, number][]
+  /** Name, sort, x, z, face, width, depth, number, place. Without a name it is not open yet. */ shops: [string, string, number, number, number, number, number, number, string][]; ways: number[][]; halls: [number, number, number][]; floors_up?: number; /** x, z, direction, 0 who stands, 1 who sits, 2 who works there, and how high the floor is. */ folk?: [number, number, number, number, number?][]; roof?: number[][][]; /** A house of worship: what it has beside all that. */ hall?: Hall }
 /** These hang on a wall or from the ceiling, so they go with the upper part of the walls. All other things stay whole. */
-const HANGS = new Set(['tube', 'window', 'board', 'niche', 'mirror', 'curtain', 'gate', 'desk2'])
+export const HANGS = new Set(['tube', 'window', 'board', 'niche', 'mirror', 'curtain', 'gate', 'desk2'])
 const SIDE = 40, ring = (o: number[]) => Array.from({ length: o.length / 2 }, (_, i) => new THREE.Vector2(o[i * 2], o[i * 2 + 1]))
 /** A flat piece of any shape that looks up or down. */
-function sheet(q: Put, y: number, outer: number[], holes: number[][], up: boolean, col: Tone, f: number) {
+export function sheet(q: Put, y: number, outer: number[], holes: number[][], up: boolean, col: Tone, f: number) {
   const a = ring(outer), h = holes.map(ring), all = [a, ...h].flat(); q.at(0, 0, 0)
   for (const t of THREE.ShapeUtils.triangulateShape(a, h)) { const [A, B, C] = t.map(i => all[i]), turn = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) < 0; q.tri(up === turn ? [A, B, C] : [A, C, B], y, up, col, f) }
 }

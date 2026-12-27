@@ -3,27 +3,28 @@ import { useEffect, useRef, useState } from 'react'
 import { aim, flight } from '../camera/Rig'
 import { get, set, toast, useStore, world } from '../net'
 import { heard } from './heard'
+import { visits } from './doors'
 import { stage } from './light'
 import { look } from './real/far'
 import { seen } from './People'
-import { indoors, roomAt, roomOf, within } from './rooms'
+import { indoors, roomAt, roomOf, within, type Room } from './rooms'
 import type { WebGLRenderTarget } from 'three'
 import type { Inside } from './inside/room'
 
 // The door between the city and a room. The code and the plan of a room come when somebody looks in, and go when nobody does. As long as a room is open the city outside is neither drawn nor moved, so a room is lighter than any street.
-type Code = { Inside: typeof Inside; uCut: { value: number }; plan: import('./inside/shell').Plan }
-const code = (id: string, v: string): Promise<Code> => Promise.all([import('./inside/room'), fetch(`/inside/${v}/${id}.json`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })]).then(([m, plan]) => ({ Inside: m.Inside, uCut: m.uCut, plan }))
+type Code = { merge?: typeof import('./inside/hallshell').mergeHall; Inside: typeof Inside; uCut: { value: number }; plan: import('./inside/shell').Plan }
+const code = (r: Room, v: string): Promise<Code> => r.hall ? Promise.all([import('./inside/room'), import('./inside/hallshell'), import('./inside/hall')]).then(([m, s, h]) => ({ Inside: m.Inside, uCut: m.uCut, plan: h.makeHall(r.hall!), merge: s.mergeHall })) : Promise.all([import('./inside/room'), fetch(`/inside/${v}/${r.id}.json`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })]).then(([m, plan]) => ({ Inside: m.Inside, uCut: m.uCut, plan }))
 /** How high the walls stay when one looks from above: in a home as a doll's house, in a mall up to the boards over the shops. */
-const CUT = { home: 1.32, mall: 2.95 }
+const CUT = { home: 1.32, mall: 2.95, hall: 1.9 }
 export function Rooms() {
   const id = useStore(s => s.room), level = useStore(s => s.level), l = useStore(s => s.layout), { gl, camera, scene } = useThree(), [view, setView] = useState<{ o: Inside; cut: { value: number }; plan: Code['plan'] } | null>(null), beat = useRef(0), /** From another floor of the same building one goes on looking the same way. */ left = useRef<{ base: string; eye: boolean } | null>(null)
   useEffect(() => {
     const room = roomOf(id), v = l?.city?.inside; if (!room || !v) { if (id) set({ room: null }); return } let gone = false, o: Inside | null = null
-    code(room.id, v).then(async q => {
-      if (gone) return; o = new q.Inside(room, q.plan, level); const was = gl.getRenderTarget(); gl.setRenderTarget((stage.composer as { inputBuffer?: WebGLRenderTarget } | null)?.inputBuffer ?? null); const ready = gl.compileAsync(o.group, camera, scene); gl.setRenderTarget(was); await Promise.race([ready, new Promise(f => setTimeout(f, 2500))]); if (gone) return
-      if (indoors.on !== room.id) { if (left.current && left.current.base === room.base && !get().follow) indoors.eye = left.current.eye; else if (indoors.shot?.id !== room.id) indoors.shot = { id: room.id, eye: false }; heard.movers.clear() } const p = q.plan; indoors.walls = p.walls.filter(w => w[4] < 1 && w[6] !== 5).map(w => [w[0] + p.x, w[1] + p.z, w[2] + p.x, w[3] + p.z]); setView({ o, cut: q.uCut, plan: p }); indoors.on = room.id; left.current = null
+    code(room, v).then(async q => {
+      if (gone) return; if (q.plan.hall) room.look = [q.plan.hall.heart[0] + q.plan.x, q.plan.hall.heart[1] + q.plan.z]; const view_ = o = new q.Inside(room, q.plan, level, q.merge); const was = gl.getRenderTarget(); gl.setRenderTarget((stage.composer as { inputBuffer?: WebGLRenderTarget } | null)?.inputBuffer ?? null); const ready = gl.compileAsync(o.group, camera, scene); gl.setRenderTarget(was); await Promise.race([ready, new Promise(f => setTimeout(f, 2500))]); if (gone) return
+      if (indoors.on !== room.id) { if (left.current && left.current.base === room.base && !get().follow) indoors.eye = left.current.eye; else if (indoors.shot?.id !== room.id) indoors.shot = { id: room.id, eye: room.kind === 'hall' }; heard.movers.clear() } const p = q.plan; indoors.walls = p.walls.filter(w => w[4] < 1 && w[6] !== 5).map(w => [w[0] + p.x, w[1] + p.z, w[2] + p.x, w[3] + p.z]); setView({ o, cut: q.uCut, plan: p }); indoors.on = room.id; left.current = null; indoors.host = room.hall ? (who, place) => visits(room, place) ? view_.host(who) : null : null
     }, () => { if (!gone) { set({ room: null }); toast('This place cannot be opened just now.') } })
-    return () => { gone = true; if (indoors.on === room.id && get().room !== room.id) { left.current = roomOf(get().room)?.base === room.base ? { base: room.base, eye: indoors.eye } : null; indoors.on = indoors.walls = null; indoors.eye = false; if (!get().follow && !get().room && !get().director && flight.to === null) indoors.shot = { id: room.id, eye: false, out: true } } setView(null); o?.dispose() }
+    return () => { gone = true; if (indoors.on === room.id && get().room !== room.id) { left.current = roomOf(get().room)?.base === room.base ? { base: room.base, eye: indoors.eye } : null; indoors.on = indoors.walls = indoors.host = null; indoors.eye = false; if (!get().follow && !get().room && !get().director && flight.to === null) indoors.shot = { id: room.id, eye: false, out: true } } setView(null); o?.dispose() }
   }, [id, level, l])
   useFrame((_, raw) => {
     const s = get(), dt = Math.min(raw, .1)
