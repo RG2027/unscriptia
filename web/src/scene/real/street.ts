@@ -1,3 +1,4 @@
+import { lanes } from './lanes'
 import * as THREE from 'three'
 import { hour, now as clock } from '../../net'
 import { corridors, inside, lines, stationsNear } from '../rails'
@@ -18,6 +19,14 @@ function barred(x: number, z: number, wide: number) {
   for (const c of corridors.values()) { const q = c.near(x, z); if (q.d > 40) continue; for (let t = 0; t < c.n; t++) { const o = c.at(q.v, t); if (Math.abs((x - o.x) * o.dz - (z - o.z) * o.dx) < 3.4 + wide) return true } } return false
 }
 /** The things of a tile that may stay, some hundreds a frame. */
+const besides = (t: Tile) => { const [a, b] = t.key.split('_').map(Number); let n = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (tiles.has(a + i + '_' + (b + j))) n += 1 << (i + 1) * 3 + j + 1; return n }
+/** A road belongs to one tile and may reach into the next, whose own map does not show it: takes away what stands on such a road, whenever another tile next door has come. */
+function trim(t: Tile) {
+  const n = besides(t); if (t.round === n) return; t.round = n; const S: number[] = [], a = t.clear!, out: number[] = []
+  for (const q of tiles.values()) { const ox = q.x - t.x, oz = q.z - t.z; if (q === t || Math.abs(ox) > 510 || Math.abs(oz) > 510) continue; for (const e of q.edges) for (let i = 2; i < e.p.length; i += 2) { const x0 = e.p[i - 2] + ox, z0 = e.p[i - 1] + oz, x1 = e.p[i] + ox, z1 = e.p[i + 1] + oz; if (Math.min(x0, x1) < 252 && Math.max(x0, x1) > -252 && Math.min(z0, z1) < 252 && Math.max(z0, z1) > -252 && !(e.y && Math.min(e.y[i / 2 - 1], e.y[i / 2]) > 4.6)) S.push(x0, z0, x1 - x0, z1 - z0, e.w) } }
+  for (let i = 0; i < a.length; i += STEP) { const x = a[i + 1] - t.x, z = a[i + 2] - t.z, more = a[i] <= K.auto ? 1.1 : .5; let on = false; for (let k = 0; k < S.length && !on; k += 5) { const dx = S[k + 2], dz = S[k + 3], q = Math.max(0, Math.min(1, ((x - S[k]) * dx + (z - S[k + 1]) * dz) / (dx * dx + dz * dz || 1))); on = Math.hypot(S[k] + dx * q - x, S[k + 1] + dz * q - z) < S[k + 4] + more } if (!on) for (let k = 0; k < STEP; k++) out.push(a[i + k]) }
+  if (out.length < a.length) t.clear = new Float32Array(out)
+}
 function* sift(t: Tile): Generator<void> { const a = t.along, out: number[] = []; for (let i = 0; i < a.length; i += STEP) { const x = t.x + a[i + 1], z = t.z + a[i + 2], k = a[i], edge = Math.max(Math.abs(a[i + 1]), Math.abs(a[i + 2])) > 236; if (!barred(x, z, k === K.car || k === K.wall ? 1.4 : .6) && !(edge && roofAt(x, z) > 0)) out.push(k, x, z, a[i + 3], a[i + 4], a[i + 5]); yield } t.clear = new Float32Array(out) }
 type Half = { mesh: THREE.Mesh<THREE.BufferGeometry>; near: number; at: THREE.Vector3 }
 /** Somebody who stays: x, z, turn, number, pose (as in moving.ts), size, and from when to when. */
@@ -38,11 +47,11 @@ export class Street {
   }
   /** Which festival it is, and the events nearby: their ground is kept free. */
   private busy: number[] = []
-  private events(x: number, z: number) { const t = clock(), f = festival(t); this.busy = []; for (const m of told().meetings?.values() ?? []) if (t > m.at - 300 && t < m.until && Math.hypot(m.x - x, m.z - z) < this.reach + 30) this.busy.push(m.x, m.z); uFete.value = f ? 1 : 0; return f + (f && this.hang ? '!' : '') + this.busy.join() }
+  private events(x: number, z: number) { const t = clock(), f = festival(t); this.busy = []; for (const m of told().meetings?.values() ?? []) if (t > m.at - 300 && t < m.until && Math.hypot(m.x - x, m.z - z) < this.reach + 30) this.busy.push(m.x, m.z); uFete.value = f ? 1 : 0; return f + (f && this.hang ? '!' : '') + this.busy.join() + lanes.id }
   private *build(x: number, z: number): Generator<void> {
     const fest = festival(clock()), lamp = fest && this.hang ? this.hang(fest) : null, busy = this.busy
     const R = this.reach, list: [number, Float32Array, number][] = [], parked: number[] = [], folk: Stander[] = []
-    for (const t of [...tiles.values()]) { if (Math.abs(t.x - x) > 250 + R || Math.abs(t.z - z) > 250 + R) continue; if (!t.clear) yield* sift(t); const a = t.clear!; for (let i = 0; i < a.length; i += STEP) { const d = Math.hypot(a[i + 1] - x, a[i + 2] - z); if (d < R) list.push([d, a, i]) } yield }
+    for (const t of [...tiles.values()]) { if (Math.abs(t.x - x) > 250 + R || Math.abs(t.z - z) > 250 + R) continue; if (!t.clear) yield* sift(t); trim(t); const a = t.clear!; for (let i = 0; i < a.length; i += STEP) { const d = Math.hypot(a[i + 1] - x, a[i + 2] - z); if (d < R) list.push([d, a, i]) } yield }
     list.sort((a, b) => a[0] - b[0]); yield
     const h = this.halves[1 - this.on], g = h.mesh.geometry, P = g.attributes.position.array as Float32Array, N = g.attributes.normal.array as Int8Array, C = g.attributes.aC.array as Uint8Array, B = g.attributes.aB.array as Uint16Array, I = g.index!.array as Uint32Array; let v = 0, n = 0, near = 0
     const copy = (m: Mould, X: number, y: number, Z: number, turn: number) => { const c = Math.cos(turn), s = Math.sin(turn), p = m.p, q = m.nor, ox = X - x, oz = Z - z; for (let k = 0, e = v * 3, f = v * 4, j = 0; k < p.length; k += 3, j += 4, e += 3, f += 4) { const px = p[k], pz = p[k + 2], nx = q[j], nz = q[j + 2]; P[e] = ox + px * c + pz * s; P[e + 1] = p[k + 1] + y; P[e + 2] = oz - px * s + pz * c; N[f] = nx * c + nz * s; N[f + 1] = q[j + 1]; N[f + 2] = nz * c - nx * s }
@@ -51,7 +60,7 @@ export class Street {
     if (lamp) for (const f of stationsNear(x, z, R)) for (const [a, b, face] of f.s.booths) { const [X, Z] = f.out(a + Math.sin(face) * .85, b + Math.cos(face) * .85), m = lamp.gate; if (Math.hypot(X - x, Z - z) > R || v + m.n > this.most[0] * .45 || n + m.m > this.most[1] * .45) continue; copy(m, X, 3.05, Z, f.ang + face); yield } // and over the ticket windows of the stations
     for (const [d, a, i] of list) {
       const kind = a[i], X = a[i + 1], Z = a[i + 2], turn = a[i + 3], luck = a[i + 4], deep = a[i + 5]
-      let off = false; for (let k = 0; k < busy.length; k += 2) if (Math.hypot(busy[k] - X, busy[k + 1] - Z) < (kind === K.wall || kind === K.gate ? 13 : 16)) off = true; if (off) continue
+      let off = false; for (let k = 0; k < busy.length; k += 2) if (Math.hypot(busy[k] - X, busy[k + 1] - Z) < (kind === K.wall || kind === K.gate ? 13 : 16)) off = true; if (off || lanes.taken(X, Z, kind <= K.auto ? .92 : kind === K.wall || kind === K.gate ? 1.2 : .65)) continue // nothing stands where buses and riders drive
       if (kind <= K.auto) { parked.push(kind, X, Z, turn, luck); continue }
       if (kind !== K.wall && kind !== K.gate && (luck * 37.7) % 1 > this.some) continue; { const from = folk.length; people(folk, kind, X, Z, turn, luck, deep); for (let q = from + (kind >= K.veg && kind <= K.coconut ? 1 : 0); q < folk.length; q++) folk[q].idle = true }
       const pair = shapeOf(kind, Math.min(5, Math.floor(luck * 6))); if (!pair) continue; const m: Mould = pair[d < this.fine ? 0 : 1]; if (v + m.n > this.most[0] || n + m.m > this.most[1]) continue

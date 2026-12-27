@@ -387,3 +387,25 @@ Weak: the inside is our own design after the coaches of Mumbai, not a copy of on
 What a browser loads to get in: 5 kB. On the server only the choice between walking, the bus and a rickshaw is new.
 
 Weak: the inside is our own design. How full a bus is follows the hour only, not the line. The bus of somebody of the city stops where he stands at the road, not at the next stop, and may drive through a parked car at the kerb. Cars and buses do not brake for the strangers in the street, who keep to the footpath and the zebra. It was tried in a page without a real browser window and not on a real phone.
+
+## Level 25: rickshaw, taxi and scooter, and real bus stops (27 Dec)
+**Get in.** The list "Places you can step into" has the nearest rickshaw, taxi and scooter; beside a rickshaw or taxi that stands there is a button. It is a vehicle of the street, and it goes where it was going. The rickshaw has its open left side, bars on the right, a hood on ribs and a garland; the old black and yellow taxi has a painted ceiling and a wheel that turns; on the scooter one sits behind the rider or in front. The meter runs at the fares of Mumbai since 1 September 2026.
+
+**People of the city** ride too: in a rickshaw or taxi as before, and with few coins on the back seat of a scooter, for ways of 420 to 1,000 m. Whoever follows one can ride along.
+
+**Steered, not shifted.** What is ridden follows its lane like a real vehicle, with front wheels that cannot turn on the spot. No jump was seen in 25 seconds in each of them.
+
+**The bus of somebody of the city** now stops at a real stop: they walk there, it comes along the road, and it drives on after they have got off.
+
+**Nothing stands in the way.** On 169 km of ways that people of the city could ride, a bus used to touch 591 vehicles parked at the kerb and a rickshaw 86. Now it is none, on 152 km of ways by rickshaw or taxi and 18 km by bus from stop to stop. On a sample of 503 km of the real bus routes it was 136 even after the first repairs, and is none now; the 118 trees and lamps left on them, in streets that the map makes very narrow, are not drawn. People on the road step aside for the vehicle that the viewer rides in.
+
+| Measured (software renderer, 960x540, Andheri at 9 o'clock) | High | Low |
+|---|---|---|
+| Beside the station, before this level (four runs) | 203 to 242 ms | |
+| Beside the station, now (four runs) | 221 to 263 ms | 81 ms |
+| In a rickshaw | 187 ms | 69 ms |
+| On a scooter | 164 ms | 68 ms |
+
+What a browser loads to get in: 4 kB. The server chooses a stop in about 1 ms, only when somebody sets off for a long way.
+
+Weak: one cannot say where to go. The insides are our own design. Where no real stop is near a home, nobody there takes a bus: 16 of 119 long ways that were tried go by bus. In a few streets that the map leaves very narrow a bus still comes close to the houses. The steering of traffic that nobody rides in is as before. It was tried in a page without a real browser window and not on a real phone.

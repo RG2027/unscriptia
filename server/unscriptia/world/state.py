@@ -145,7 +145,7 @@ def _agent_edited(s, a, d, t, ev):
 def _walk(s, a, d, t, ev):
     _settle(a, t)
     a["act"] = dict(kind="walk", path=d["path"], speed=d["speed"], t0=t, until=d["until"], label=d["label"], place=d.get("place"),
-                    next=d.get("next") or [], **{k: d[k] for k in ("waits", "by") if d.get(k)})
+                    next=d.get("next") or [], **{k: d[k] for k in ("waits", "by", "lead") if d.get(k)})
     a["queue"] = d.get("queue", [])
 
 
@@ -491,7 +491,7 @@ _HANDLERS = {n[1:]: f for n, f in list(globals().items())
 PUBLIC_AGENT = ("id", "name", "sentence", "look", "gait", "house", "home", "job", "dream", "backstory", "traits",
                 "mood", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
 PUBLIC_EVENTS = {
-    "agent_added": ("agent",), "agent_removed": (), "walk": ("path", "speed", "until", "label", "place", "waits", "by", "next"),
+    "agent_added": ("agent",), "agent_removed": (), "walk": ("path", "speed", "until", "label", "place", "waits", "by", "lead", "next"),
     "act": ("kind", "x", "z", "face", "pose", "anim", "until", "label", "place", "with", "thing", "ride", "next"),
     "ticket": ("to", "from", "name", "fare", "used"), "offence": ("what", "text", "fine", "jail", "by"), "room": ("homeless",), "stopped": ("stopped",),
     "say": ("to", "text", "ai"), "mood": ("mood",), "money": ("from", "to", "amount", "why"), "ate": ("item",),

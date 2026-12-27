@@ -21,7 +21,7 @@ const WHY: Record<string, string> = { referee: 'judging something new', decide: 
 function tell(e: Entry): { kind: 'did' | 'thought' | 'money' | 'law' | 'ai'; head: string; body?: ReactNode } | null {
   const d = e.data, next = (list: string[] | string | undefined) => { const n = Array.isArray(list) ? list : list ? [list] : []; return n.length ? <span className="then">Next: {n.join(', then ')}</span> : undefined }
   switch (e.type) {
-    case 'walk': return { kind: 'did', head: (d.by === 'bus' ? 'By bus: ' : d.by === 'auto' ? 'By road: ' : d.by === 'ambulance' ? 'In an ambulance: ' : '') + (d.label || 'walking'), body: next(d.next) }
+    case 'walk': return { kind: 'did', head: (d.by === 'bus' ? 'By bus: ' : d.by === 'auto' || d.by === 'bike' ? 'By road: ' : d.by === 'ambulance' ? 'In an ambulance: ' : '') + (d.label || 'walking'), body: next(d.next) }
     case 'act': return d.label && d.kind !== 'stopped' ? { kind: 'did', head: d.label, body: next(d.next) } : null
     case 'mind': return { kind: 'thought', head: d.thought ? `“${d.thought}”` : 'Thought about what to do', body: <>{d.goal && <span className="then">Wants: {d.goal}</span>}{next(d.next)}</> }
     case 'say': return { kind: 'did', head: `Said to ${d.to}: “${d.text}”` }

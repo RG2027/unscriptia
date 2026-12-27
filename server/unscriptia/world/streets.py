@@ -18,6 +18,19 @@ def cross_wait(x, z, t, need):
     return 0.0 if s <= max(2.0, WALK - need) else CYCLE - s
 
 
+BUS, CAR = 1.85, .95  # half the width of a road that a bus needs, and a rickshaw or a taxi
+
+
+def least(road):
+    """Half the width that a road must have: `road` is that number, or True for any road with vehicles."""
+    return 0 if road is True else road or 0
+
+
+def lane(hw, wide):
+    """How far to the left of the middle of a road something drives that is `wide` metres from its middle to its side."""
+    return max(0.0, min(hw * .42, hw - wide))
+
+
 def edge(hw):
     """How far from the middle of a lane people walk. In a narrow one they use the middle."""
     return max(0.0, hw - .7) if hw >= 1.4 else 0.0
@@ -42,11 +55,12 @@ class Streets:
                 self.grid[int(x // 40), int(z // 40)].add(i)
 
     def nearest(self, q, road=False, rings=14):
-        """The closest point on any lane: (distance, edge, point). With road, only where vehicles can be."""
+        """The closest point on any lane: (distance, edge, point). With road, only where vehicles can be, or only on roads at least that wide (half, in metres)."""
+        wide = least(road)
         cx, cz, best = int(q[0] // 40), int(q[1] // 40), None
         for r in range(rings):
             for i in {i for x in range(cx - r, cx + r + 1) for z in range(cz - r, cz + r + 1) if max(abs(x - cx), abs(z - cz)) == r for i in self.grid.get((x, z), ())}:
-                if road and min(self.edges[i]) < self.rail:
+                if road and (min(self.edges[i]) < self.rail or wide and self.adj[self.edges[i][0]][self.edges[i][1]][1] < wide):
                     continue
                 a, b = (self.p[k] for k in self.edges[i])
                 dx, dz = b[0] - a[0], b[1] - a[1]
@@ -63,28 +77,28 @@ class Streets:
         """Metres from the lane of a rickshaw to the footpath on its left."""
         _, i, _ = self.nearest(p)
         hw = self.adj[self.edges[i][0]][self.edges[i][1]][1]
-        return edge(hw) - hw * .42
+        return edge(hw) - lane(hw, .6)
 
-    def drive_length(self, start, goal):
+    def drive_length(self, start, goal, road=True):
         """Metres that a vehicle drives between the streets next to two points, or 0 when no street joins them."""
-        a, b = self.nearest(start, True), self.nearest(goal, True)
-        legs = a and b and self.legs(a, b, True)
+        a, b = self.nearest(start, road), self.nearest(goal, road)
+        legs = a and b and self.legs(a, b, road)
         return sum(math.dist(x[0], x[1]) for x in legs) if legs else 0
 
-    def on_street(self, p):
+    def on_street(self, p, road=True):
         """Is this point of a way on foot beside a street with vehicles?"""
         d, e, _ = self.nearest(p)
         m, n = self.edges[e]
-        return min(m, n) >= self.rail and d < self.adj[m][n][1] + 2
+        return min(m, n) >= self.rail and self.adj[m][n][1] >= least(road) and d < self.adj[m][n][1] + 2
 
-    def alight(self, path):
+    def alight(self, path, road=True):
         """Where to leave a vehicle: the last point of a way on foot that is on a street. The street closest to a platform may be on the wrong side of the tracks."""
-        return next((p for p in reversed(path) if self.on_street(p)), None)
+        return next((p for p in reversed(path) if self.on_street(p, road)), None)
 
-    def boarding(self, path, goal):
+    def boarding(self, path, goal, road=True):
         """Which point of a way on foot is the first one on a street from where it is still worth to drive, or None."""
         for i, p in enumerate(path[:-1]):
-            if i and self.on_street(p) and self.drive_length(p, goal) > 300:
+            if i and self.on_street(p, road) and self.drive_length(p, goal, road) > 300:
                 return i
         return None
 
@@ -92,7 +106,7 @@ class Streets:
         """Nodes from one lane point to another by the shortest way. With road, never over a platform or a footbridge."""
         (_, ea, s), (_, eb, g) = start, goal
         ends = {n: math.dist(self.p[n], g) for n in self.edges[eb]}
-        best, prev, heap = {}, {}, []
+        best, prev, heap, wide = {}, {}, [], least(road)
         for n in self.edges[ea]:
             best[n] = math.dist(self.p[n], s)
             heapq.heappush(heap, (best[n] + math.dist(self.p[n], g), best[n], n, False))
@@ -108,13 +122,52 @@ class Streets:
                 continue
             if n in ends:
                 heapq.heappush(heap, (d + ends[n], d + ends[n], n, True))
-            for m, (w, _, _) in self.adj[n].items():
-                if road and m < self.rail:
+            for m, (w, hw, _) in self.adj[n].items():
+                if road and (m < self.rail or hw < wide):
                     continue
+                if wide == BUS and hw < 2.6:
+                    w *= 1.6  # a bus keeps to the big roads where it can
                 if d + w < best.get(m, 1e18):
                     best[m], prev[m] = d + w, n
                     heapq.heappush(heap, (d + w + math.dist(self.p[m], g), d + w, m, False))
         return None
+
+    def bus(self, start, goal, t, speed):
+        """The way of a bus from one stop to another, only on roads wide enough for it: (points, waits, the road it comes along, is each stop on its left), or None."""
+        a, b = self.nearest(start, BUS, 3), self.nearest(goal, BUS, 3)
+        if not a or not b or max(a[0], b[0]) > 16 or not (legs := self.legs(a, b, BUS)):
+            return None
+        path, waits = self._drive(start, goal, legs, t, speed, 1.3)
+        return path, waits, self._before(a[1], legs[0]), self._side(start, legs[0]) == 1, self._side(goal, legs[-1]) == 1
+
+    def _before(self, i, leg, metres=44):
+        """The road behind the first point of a drive, the farthest point first, or None where it ends."""
+        at, (ux, uz), out, last = leg[0], self._along(leg[0], leg[1]), [], None
+        n = min(self.edges[i], key=lambda n: (self.p[n][0] - at[0]) * ux + (self.p[n][1] - at[1]) * uz)
+        while metres > 0:
+            d = min(metres, math.dist(at, self.p[n]))
+            if d > .3:
+                bx, bz = self._along(self.p[n], at)
+                back = (at[0] - bx * d, at[1] - bz * d)
+                hw = self.adj[n][last][1] if last is not None else leg[2]
+                out += [self._shift((back, at), k, lane(hw, 1.3)) for k in ((d - min(3.0, d * .3),) if last is not None else ()) + (min(3.0, d * .3) if d < metres else 0,)]
+                metres, ux, uz = metres - d, bx, bz
+            at = self.p[n]
+            on = lambda m: (lambda v: -(v[0] * ux + v[1] * uz))(self._along(at, self.p[m]))  # 1 is straight on
+            arms = [m for m in self.adj[n] if m >= self.rail and m != last and self.p[m] != at and on(m) > .5]
+            far = max(arms, default=None, key=lambda m: on(m) + (self.adj[n][m][1] >= BUS))
+            if far is None:
+                if metres > 8:
+                    return None  # nobody knows how the road goes on
+                out.append(self._shift(((at[0] - ux * max(metres, .1), at[1] - uz * max(metres, .1)), at), 0, lane(leg[2], 1.3)))
+                break
+            last, n = n, far
+        return [[round(x, 2), round(z, 2)] for x, z in out[::-1]]
+
+    @staticmethod
+    def _along(p, q):
+        d = math.dist(p, q) or 1
+        return (q[0] - p[0]) / d, (q[1] - p[1]) / d
 
     def legs(self, start, goal, road=False):
         """The way as pieces of lane: (from, to, half width, traffic?, corner node at the end or None)."""
@@ -278,10 +331,10 @@ class Streets:
                     late += w
         return [[round(x, 2), round(z, 2)] for x, z in clean], waits
 
-    def _drive(self, start, goal, legs, t, speed):
+    def _drive(self, start, goal, legs, t, speed, wide=.6):
         pts, waits, dist, late = [], [], 0.0, 0.0
         for i, leg in enumerate(legs):
-            d, o = math.dist(leg[0], leg[1]), leg[2] * .42
+            d, o = math.dist(leg[0], leg[1]), lane(leg[2], wide)
             cut = min(3.0, d * .3)
             for k in (cut if i else 0, d - cut if i + 1 < len(legs) else d):
                 q = self._shift(leg, k, o)

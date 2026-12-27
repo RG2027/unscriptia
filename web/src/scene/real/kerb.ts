@@ -19,9 +19,14 @@ export function kerb({ X, Z, ways, solid, waters, greens, cut, keep, hub, points
   let houses = 0; for (let i = 0; i < solid.length;) { const n = solid[i + 1], r = solid.slice(i + 6, i + 6 + n * 2); fill(r, HOUSE); houses++; i += 6 + n * 2 } if (!houses && ways.length < 4) return out
   for (const r of waters) fill(r, WATER); for (const r of greens) fill(r, GREEN); for (let i = 0; i < cut.length; i += 3) disc(cut[i], cut[i + 1], Math.min(cut[i + 2] + 2, 400), KEEP)
   const walked = ways.filter(q => !q.y); for (const q of walked) for (let i = 2; i < q.r.length; i += 2) line(q.r[i - 2], q.r[i - 1], q.r[i], q.r[i + 1], q.c > 5 ? Math.max(1.2, q.w) : q.w, ROAD)
+  for (const q of ways) if (q.y) for (let i = 1; i < q.y.length; i++) if (Math.min(q.y[i - 1], q.y[i]) < 4.6) { const n = Math.ceil(Math.hypot(q.r[i * 2] - q.r[i * 2 - 2], q.r[i * 2 + 1] - q.r[i * 2 - 1])) || 1; for (let k = 0; k <= n; k++) { const t = k / n; if (q.y[i - 1] + (q.y[i] - q.y[i - 1]) * t < 4.6) disc(q.r[i * 2 - 2] + (q.r[i * 2] - q.r[i * 2 - 2]) * t, q.r[i * 2 - 1] + (q.r[i * 2 + 1] - q.r[i * 2 - 1]) * t, q.w, ROAD) } } // the low end of a ramp is a road too
   for (let i = 0; i < keep.length; i += 3) { // a door, and the straight way from it to the road
     const x = keep[i], z = keep[i + 1], r = keep[i + 2]; disc(x, z, r, KEEP); let best = 1e9, px = x, pz = z; for (const q of walked) for (let k = 2; k < q.r.length; k += 2) { const ax = q.r[k - 2], az = q.r[k - 1], bx = q.r[k] - ax, bz = q.r[k + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))), d = Math.hypot(ax + bx * t - x, az + bz * t - z); if (d < best) { best = d; px = ax + bx * t; pz = az + bz * t } } if (best < 40) line(x, z, px, pz, 1.1, KEEP)
   }
+  // Between tight houses the map leaves a street narrower than what drives there: trees and lamps move back to the wall.
+  const tight = walked.filter(q => q.c < 6 && q.w < (q.c > 4 ? 2.3 : 2.9)); for (const p of points.slice(0, 3)) if (p) for (let i = 0; i < p.length; i += 3) for (const q of tight) { const least = q.c > 4 ? 2.5 : 3.1; for (let k = 2; k < q.r.length; k += 2) {
+    const ax = q.r[k - 2], az = q.r[k - 1], bx = q.r[k] - ax, bz = q.r[k + 1] - az, t = ((p[i] - ax) * bx + (p[i + 1] - az) * bz) / (bx * bx + bz * bz || 1); if (t < 0 || t > 1) continue; const dx = p[i] - ax - bx * t, dz = p[i + 1] - az - bz * t, d = Math.hypot(dx, dz); if (d >= least || d < .05) continue
+    let to = least; while (to > d && map[cell(ax + bx * t + dx / d * to < -249 ? -249 : Math.min(249, ax + bx * t + dx / d * to)) + N * cell(Math.max(-249, Math.min(249, az + bz * t + dz / d * to)))] & (HOUSE | WATER)) to -= .25; to = Math.max(d, to); p[i] = ax + bx * t + dx / d * to; p[i + 1] = az + bz * t + dz / d * to } }
   points.forEach((p, k) => { if (p) for (let i = 0; i < p.length; i += 3) disc(p[i], p[i + 1], k === 4 ? 4 : k < 2 ? 1.6 : .9, USED) })
   const at = (x: number, z: number) => { const i = cell(x), j = cell(z); return i < 4 || j < 4 || i > N - 5 || j > N - 5 ? HOUSE : map[j * N + i] }
   /** Is a box of w by d metres free here? nx, nz: out of the road. */
@@ -31,7 +36,7 @@ export function kerb({ X, Z, ways, solid, waters, greens, cut, keep, hub, points
   const apart = (x: number, z: number) => { for (const k of [0, 1]) { const p = points[k]; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i] - x) < 8 && Math.hypot(p[i] - x, p[i + 1] - z) < 8) return false } return true }
   const town = Math.min(1, houses / 90), near = hub.length ? Math.hypot(hub[0], hub[1]) : 1e9
   for (const q of ways.slice().sort((a, b) => a.c - b.c)) {
-    if (q.y || q.c > 6 || q.L < 9 || (q.c > 5 && town < .8)) continue; const w = q.c > 5 ? Math.max(1.3, q.w) : q.w, lane = q.c > 5; const rnd = seeded(Math.abs(Math.round((q.r[0] + X) * 7 + (q.r[1] + Z) * 13)) % 99991 + 1), foot = q.w >= 3.5, big = q.c < 2
+    if (q.y || q.c > 6 || q.L < 9 || (q.c > 5 && town < .8)) continue; const w = Math.max(q.w, q.c > 5 ? 1.3 : q.c > 4 ? 2.3 : 2.9), lane = q.c > 5; const rnd = seeded(Math.abs(Math.round((q.r[0] + X) * 7 + (q.r[1] + Z) * 13)) % 99991 + 1), foot = q.w >= 3.5, big = q.c < 2
     for (const side of [1, -1]) {
       let d = 3 + rnd() * 4, i = 1, wall = 0, look = 0; while (d < q.L - 3) {
         while (i < q.s.length - 1 && q.s[i] < d) i++; const S = q.s[i] - q.s[i - 1] || 1, k = (d - q.s[i - 1]) / S, ux = (q.r[i * 2] - q.r[i * 2 - 2]) / S, uz = (q.r[i * 2 + 1] - q.r[i * 2 - 1]) / S, x = q.r[i * 2 - 2] + ux * k * S, z = q.r[i * 2 - 1] + uz * k * S, nx = uz * side, nz = -ux * side, face = Math.atan2(-nx, -nz)
@@ -56,15 +61,16 @@ export function kerb({ X, Z, ways, solid, waters, greens, cut, keep, hub, points
           d += 2 + rnd() * 5; continue
         }
         const stall = .23 * busy, deep = room > 3.3 ? 1.75 : 1.05
-        if (luck < .32 * (.3 + town)) { // a row of motorbikes, their noses to the road
-          const many = 2 + Math.floor(rnd() * 7), lean = (rnd() - .5) * .3; for (let n = 0; n < many && d < q.L - 3; n++, d += .78) { const a = q.r[i * 2 - 2] + ux * (d - q.s[i - 1]) + nx * (w + 1.3), b = q.r[i * 2 - 1] + uz * (d - q.s[i - 1]) + nz * (w + 1.3); if (d > q.s[i] || !free(a, b, nx, nz, .6, 2)) break; claim(a, b, nx, nz, .6, 2); out.push(K.bikes, a, b, face + lean + (rnd() - .5) * .16 + (rnd() < .06 ? Math.PI : 0), rnd(), room) } d += 1.5 + rnd() * 4; continue
+        const corner = d < 8 || d > q.L - 8 // nobody parks at a corner: long vehicles swing round it
+        if (!corner && luck < .32 * (.3 + town)) { // a row of motorbikes, their noses to the road
+          const many = 2 + Math.floor(rnd() * 7), lean = (rnd() - .5) * .3; const back = 1.3 + Math.max(0, 1.7 - w); for (let n = 0; n < many && d < q.L - 8; n++, d += .78) { const a = q.r[i * 2 - 2] + ux * (d - q.s[i - 1]) + nx * (w + back), b = q.r[i * 2 - 1] + uz * (d - q.s[i - 1]) + nz * (w + back); if (d > q.s[i] || !free(a, b, nx, nz, .6, 2)) break; claim(a, b, nx, nz, .6, 2); out.push(K.bikes, a, b, face + lean + (rnd() - .5) * .16 + (rnd() < .06 ? Math.PI : 0), rnd(), room) } d += 1.5 + rnd() * 4; continue
         }
         if (luck < .34 + stall) { // somebody sells something
           const S: [number, number, number][] = [[K.veg, 2.2, .17], [K.fruit, 2.2, .1], [K.snack, 2, .13], [K.chai, 1.9, .13], [K.chaat, 1.7, .07], [K.flowers, 1.8, .06], [K.cane, 1.9, .05], [K.paan, 1.6, .08], [K.news, 1.8, .04], [K.cobbler, 1.5, .03], [K.tailor, 1.7, .03], [K.covers, 1.6, .04], [K.cloth, 2.3, .05], [K.coconut, 2.1, .02]]; let v = sort, s = S[0]; for (const o of S) { s = o; if ((v -= o[2]) < 0) break }
           put(s[0], deep, s[1], 1.3); d += s[1] + .6 + rnd() * 2.5; if (rnd() < .5 * busy) d -= 1; continue
         }
         const r = (luck - .34 - stall) / Math.max(.05, .66 - stall)
-        if (r < .22) { if (put(K.car, 1.25, 4.4, 1.8, Math.PI / 2 + (rnd() < .15 ? Math.PI : 0))) d += 5; else d += 2 } else if (r < .3 && town > .4) { if (put(K.auto, 1, 2.9, 1.5, Math.PI / 2)) d += 3.2; else d += 2 }
+        if (r < .22) { if (!corner && put(K.car, 1.25, 4.4, 1.8, Math.PI / 2 + (rnd() < .15 ? Math.PI : 0))) d += 5; else d += 2 } else if (r < .3 && town > .4) { if (!corner && put(K.auto, 1, 2.9, 1.5, Math.PI / 2)) d += 3.2; else d += 2 }
         else if (r < .48) { if (tree(foot ? 1.1 : 1.5) && room > 4 && rnd() < .3) { const [a, b] = p(foot ? 1.1 : 1.5); out.push(K.ring, a, b, face, rnd(), room) } d += 4 + rnd() * 5 }
         else if (r < .55) { put(K.bench, 1.1, 1.8, .7); d += 4 + rnd() * 3 } else if (r < .64) { put(K.bins, .8, 1.2, .7); d += 4 } else if (r < .68) { put(K.box, .8, 1.2, .6); d += 4 } else if (r < .74) { put(K.talk, 1.2, 1.4, 1.4, rnd() * 6); d += 4 } else if (r < .79) { put(K.dog, 1.1, 1, 1, rnd() * 6); d += 3 } else if (r < .81) { put(K.cow, 1.5, 1, 2.2, rnd() < .5 ? 1.2 : -1.4); d += 4 } else d += 3 + rnd() * 8
       }

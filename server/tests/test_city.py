@@ -1,6 +1,7 @@
 """The real map and the rules of the city."""
 import asyncio
 import gzip
+import itertools
 import json
 import math
 import random
@@ -364,22 +365,54 @@ def test_far_ways_are_done_by_rickshaw_when_the_money_is_there(make):
 
 def test_who_counts_the_coins_takes_the_bus(make):
     e = make()
-    a = person(e, "goregaon", money=30)
-    x, z, _ = e.pos(a)
-    goal = max(((p["x"], p["z"]) for p in layout.PLACES.values() if p["area"] == "goregaon"), key=lambda q: math.dist(q, (x, z)))
+    places = [(x, p, q) for x in layout.AREAS for p in layout.PLACES.values() for q in layout.PLACES.values() if p["area"] == q["area"] == x["id"] and math.dist((p["x"], p["z"]), (q["x"], q["z"])) > 1100]
+    area, home, there = next(w for w in places if layout.bus_way(w[0], (w[1]["x"], w[1]["z"]), (w[2]["x"], w[2]["z"]), e.t, 5.5))
+    goal, (stop, end, *_) = (there["x"], there["z"]), layout.bus_way(area, (home["x"], home["z"]), (there["x"], there["z"]), e.t, 5.5)
+    a = person(e, area["id"], money=30)
+    a["act"].update(kind="idle", x=home["x"], z=home["z"])
     e.walk(a, *goal, "going far", [], None)
-    if not a["act"].get("by"):  # first to the street
-        until = a["act"]["until"]
-        run(e, a, lambda: e.t >= until + .5)
+    assert not a["act"].get("by") and a["act"]["label"] == f"walking to the bus stop {stop[0]}, going far" and math.dist(a["act"]["path"][-1], stop[1:]) < .1 and a["money"] == 30
+    until = a["act"]["until"]
+    run(e, a, lambda: e.t >= until + .5)
     act = a["act"]
-    assert act["by"] == "bus" and 28 <= a["money"] < 30 and act["label"].startswith("in a bus") and act["waits"][0] == [0, 7.0]
+    assert act["by"] == "bus" and 28 <= a["money"] < 30 and act["label"] == f"in a bus to {end[0]}, going far" and act["waits"][0] == [0, 7.0]
+    assert math.dist(act["path"][0], stop[1:]) < 18 and math.dist(act["path"][-1], end[1:]) < 18 and 30 < layout.length([*act["lead"], act["path"][0]]) < 60  # from one real stop to another
     until = act["until"]
     assert until - e.t > layout.length(act["path"]) / 5.5  # it stands for a while first
-    assert math.dist(act["path"][-1], goal) < 60 and a["queue"][0]["do"] == "walk"
+    assert a["queue"][0]["do"] == "walk"
     run(e, a, lambda: e.t >= until + .5)
-    assert math.dist(e.pos(a)[:2], goal) < 60 and a["money"] >= 28
+    assert math.dist(e.pos(a)[:2], end[1:]) < 60 and a["money"] >= 28
     # at night no bus runs, and a short way is done on foot
     assert e.bus(a, 800) == 0 and e.bus(dict(a, money=60), 5000) == 0 and e.bus(dict(a, money=5), 5000) == 0
+
+
+def test_who_has_few_coins_takes_the_back_seat_of_a_scooter(make):
+    e = make()
+    a = person(e, "goregaon", money=15)
+    assert e.pillion(a, 700) == 1 and e.pillion(a, 1500) == 0 and e.pillion(a, 300) == 0 and e.pillion(dict(a, money=40), 700) == 0 and e.pillion(dict(a, money=5), 700) == 0
+    lane, spots = layout.STREETS["goregaon"], [(p["x"], p["z"]) for p in layout.PLACES.values() if p["area"] == "goregaon"]
+    start, goal = next((p, q) for p in spots for q in spots if 500 < layout.length(lane.path(p, q)[0]) < 900 and lane.nearest(p, True)[0] < 8 and lane.drive_length(p, q) > 400)
+    a["act"].update(kind="idle", x=start[0], z=start[1])
+    e.walk(a, *goal, "going to eat", [], None)
+    act = a["act"]
+    assert act["by"] == "bike" and act["label"] == "on a scooter, going to eat" and a["money"] == 14 and a["queue"][0]["do"] == "walk"
+    run(e, a, lambda: e.t >= act["until"] + .5)
+    assert a["money"] == 14 and math.dist(e.pos(a)[:2], goal) < 60
+
+
+def test_a_bus_keeps_to_roads_that_are_wide_enough():
+    ways = 0
+    for area in layout.AREAS[::2]:
+        lane, spots = layout.STREETS[area["id"]], [(p["x"], p["z"]) for p in layout.PLACES.values() if p["area"] == area["id"]]
+        for p, q in itertools.product(spots[:5], spots[-5:]):
+            if way := layout.bus_way(area, p, q, 0, 5.5):
+                ways += 1
+                assert math.dist(way[0][1:], p) < 410 and math.dist(way[1][1:], q) < 410 and way[0] != way[1]
+                for x, z in (*way[4][1:], *way[2]):
+                    d, i, _ = lane.nearest((x, z), streets.BUS)
+                    m, n = lane.edges[i]
+                    assert d < max(3.4, lane.adj[m][n][1]), (area["id"], x, z)
+    assert ways > 12
 
 
 def test_vehicles_never_drive_on_platforms_or_footbridges(make, tmp_path):

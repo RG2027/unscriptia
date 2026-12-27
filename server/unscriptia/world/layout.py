@@ -3,6 +3,7 @@
 Units are metres: -x is north, +z is west, a face of 0 looks west, to the sea. Everything stands where it stands in Mumbai.
 tools/city makes suburbs.json (stations, lanes, homes) and extra.json (the famous places that no station has beside it).
 """
+import collections
 import functools
 import json
 import math
@@ -419,6 +420,34 @@ def path_between(start, goal, t=0.0, speed=1.3, ride=False, area=None):
         two, w2 = STREETS[there["id"]].path(corner, goal, t + streets.timeline(one, w1, speed), speed)
         return one + two[1:], w1 + [[round(length(one) + m, 2), s] for m, s in w2]
     return STREETS[here["id"]].path(start, goal, t, speed, ride)
+
+
+_HALTS = collections.defaultdict(list)
+for _h in json.loads((Path(__file__).parent / "halts.json").read_text()):
+    _HALTS[int(_h[1] // 500), int(_h[2] // 500)].append((_h[0], _h[1], _h[2]))
+
+
+def halts(p, reach=400):
+    """The bus stops around a point, the nearest first: [name, x, z]."""
+    cx, cz = int(p[0] // 500), int(p[1] // 500)
+    near = [(math.dist(p, h[1:]), h) for i in (cx - 1, cx, cx + 1) for j in (cz - 1, cz, cz + 1) for h in _HALTS.get((i, j), ())]
+    return [h for d, h in sorted(near) if d < reach]
+
+
+def bus_way(area, start, goal, t, speed, tries=12):
+    """From which stop to which one takes the bus: (stop, stop, points, waits, the road before the first stop), or None. One waits on the left of the road, and never walks 420 m to a stop or from it: from there on people hire a rickshaw."""
+    lane, here, there = STREETS[area["id"]], halts(start, 400)[:6], halts(goal, 400)[:5]
+    foot = functools.cache(lambda p, q: length(lane.path(p, q)[0]))
+    if here and math.dist(here[0][1:], start) < 4:
+        here = here[:1]  # he stands there already
+    second = None
+    for a, b in sorted(((a, b) for a in here for b in there if a is not b), key=lambda q: math.dist(q[0][1:], start) + math.dist(q[1][1:], goal))[:tries]:
+        if math.dist(a[1:], b[1:]) < 450 or not (way := lane.bus(a[1:], b[1:], t, speed)) or length(way[0]) < 600 or not way[2] or not way[3] or max(foot(start, a[1:]), foot(b[1:], goal)) > 410:
+            continue
+        if way[4]:
+            return a, b, *way[:3]
+        second = second or (a, b, *way[:3])
+    return second
 
 
 def length(path):

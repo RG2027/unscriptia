@@ -130,7 +130,7 @@ export function Rig() {
   /** The eyes of whoever rides along: they go with the vehicle, and on foot inside it. */
   const ridden = (dt: number, T: THREE.Vector3) => {
     const R = aboard.on!, at = aboard.at!, m = aboard.me, typed = (a: string, b: string) => keys.has(a) || keys.has(b) ? 1 : 0, f = typed('w', 'arrowup') - typed('s', 'arrowdown'), l = typed('a', 'arrowleft') - typed('d', 'arrowright')
-    if (f || l) { aboard.to = null; const n = 1.7 * dt / Math.hypot(f, l), s = Math.sin(m.yaw), k = Math.cos(m.yaw); [m.x, m.z] = R.step(m.x, m.z, (s * f + k * l) * n, (k * f - s * l) * n); m.high += (1.6 - m.high) * Math.min(1, dt * 4); aboard.place = 'walk' }
+    if ((f || l) && !R.seated) { aboard.to = null; const n = 1.7 * dt / Math.hypot(f, l), s = Math.sin(m.yaw), k = Math.cos(m.yaw); [m.x, m.z] = R.step(m.x, m.z, (s * f + k * l) * n, (k * f - s * l) * n); m.high += (1.6 - m.high) * Math.min(1, dt * 4); aboard.place = 'walk' }
     const to = aboard.to; if (to) { const k = 1 - Math.exp(-dt * 5); let d = to.yaw - m.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); m.x += (to.x - m.x) * k; m.z += (to.z - m.z) * k; m.high += (to.high - m.high) * k; m.yaw += d * k; m.tilt += (to.tilt - m.tilt) * k; if (Math.hypot(to.x - m.x, to.z - m.z) + Math.abs(d) < .01) aboard.to = null }
     qa.setFromEuler(eu.set(at.pitch, at.turn, at.roll, 'YXZ')); camera.position.set(m.x, R.floor + m.high, m.z).applyQuaternion(qa); camera.position.x += at.x; camera.position.y += at.y; camera.position.z += at.z
     camera.quaternion.copy(qa).multiply(qb.setFromEuler(eu.set(m.tilt, m.yaw + Math.PI, 0, 'YXZ'))); camera.getWorldDirection(v); T.copy(camera.position).addScaledVector(v, 9); aim.copy(T); lens.far = 9

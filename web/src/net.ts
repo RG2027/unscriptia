@@ -13,8 +13,10 @@ export type Act = {
   next?: string[]
   /** Stops at red lights on the way: [metres from the start, seconds]. */
   waits?: [number, number][]
+  /** The road that his bus comes along to the stop. */
+  lead?: [number, number][]
   /** Not on foot: in a rickshaw or an ambulance. */
-  by?: 'auto' | 'bus' | 'ambulance'
+  by?: 'auto' | 'bus' | 'bike' | 'ambulance'
 }
 export type Look = Record<string, any>
 export type Agent = {

@@ -324,31 +324,38 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         if by == "ambulance":
             speed = 9.0
             path, waits = layout.path_between(start, (x, z), self.t, speed, True, there)[0], []
-        elif not law and here is there and (fare := (line := self.bus(a, layout.length(path))) or self.rickshaw(a, here, layout.length(path))) and (out := (lane := layout.STREETS[here["id"]]).alight(path)) and lane.drive_length(start, out) > 300:
-            ride = "bus" if line else layout.cab(px, pz)
-            if lane.nearest(start, True)[0] > 15:  # on a platform or deep in a yard no vehicle comes: walk the usual way and hire one at the first street
-                stop = lane.boarding(path, out)
+        elif not law and here is there and (fare := self.bus(a, layout.length(path))) and (line := layout.bus_way(here, start, (x, z), self.t, 5.5)):
+            stop, end, way, halts, lead = line
+            rest = [dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)]
+            if math.dist(start, stop[1:]) > 4:  # first to the stop, on foot
+                path, waits = layout.path_between(start, stop[1:], self.t, speed, area=here)
+                return self.set_off(a, path, waits, speed, f"walking to the bus stop {stop[0]}, {label}", rest, None)
+            self.emit("money", a["id"], {"from": a["id"], "to": f"{here['id']}_station", "amount": fare, "why": "a bus ticket"})
+            # the bus comes to the stop, and people get in
+            return self.set_off(a, way, [[0, 7.0], *halts], 5.5, f"in a bus to {end[0]}, {label}", rest, None, "bus", lead)
+        elif not law and here is there and (fare := (seat := self.pillion(a, layout.length(path))) or self.rickshaw(a, here, layout.length(path))) and (out := (lane := layout.STREETS[here["id"]]).alight(path, room := True if seat else streets.CAR)) and lane.drive_length(start, out, room) > 300:
+            ride = "scooter" if seat else layout.cab(px, pz)
+            if lane.nearest(start, room)[0] > 15:  # on a platform or deep in a yard no vehicle comes: walk the usual way and hire one at the first street
+                stop = lane.boarding(path, out, room)
                 if stop:
                     path, far = path[:stop + 1], layout.length(path[:stop + 1])
                     waits = [w for w in waits if w[0] < far]
                     label, queue, place = f"walking to a {ride}, {label}", [dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)], None
                 return self.set_off(a, path, waits, speed, label, queue, place)
             till = f"{here['id']}_station"
-            self.emit("money", a["id"], {"from": a["id"], "to": till, "amount": fare, "why": "a bus ticket" if line else "a taxi" if ride == "taxi" else "an auto-rickshaw"})
-            speed, by = (5.5, "bus") if line else (7.0, "auto")
-            path, waits = layout.path_between(start, out, self.t, speed, True, here)
-            if line:
-                waits = [[0, 7.0], *waits]  # the bus comes to the stop, and people get in
+            self.emit("money", a["id"], {"from": a["id"], "to": till, "amount": fare, "why": "the back seat of a scooter" if seat else "a taxi" if ride == "taxi" else "an auto-rickshaw"})
+            speed, by = 7.0, "bike" if seat else "auto"
+            path, waits = layout.path_between(start, out, self.t, speed, room, here)
             ends = [dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)]
-            label, queue, place = f"in a {ride}, {label}", ends, None
+            label, queue, place = f"{'on' if seat else 'in'} a {ride}, {label}", ends, None
         elif waits and not by and not law and queue and self.tempted(a, .02):
             waits, queue = [], [dict(do="caught", what="crossing", then=queue)]
         self.set_off(a, path, waits, speed, label, queue, place, by)
 
-    def set_off(self, a, path, waits, speed, label, queue, place, by=None):
-        """On the way, on foot or with a driver."""
+    def set_off(self, a, path, waits, speed, label, queue, place, by=None, lead=None):
+        """On the way, on foot or with a driver. lead: the road that a bus comes along to its stop."""
         self.emit("walk", a["id"], dict(path=path, speed=speed, until=round(self.t + streets.timeline(path, waits, speed), 2), label=label, place=place, queue=queue,
-                                        **(dict(waits=waits) if waits else {}), **(dict(by=by) if by else {})))
+                                        **(dict(waits=waits) if waits else {}), **(dict(by=by) if by else {}), **(dict(lead=lead) if lead else {})))
 
     def pull_over(self, a):
         """The owner has something to say: the rickshaw or the bus stops at the kerb a little further on, away from the corners."""
@@ -390,7 +397,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
             d = math.dist(p, q) * 1.45
             if self.bus(a, d):
                 return d / 5.5 + 35
-            return d / speed + 10 if d < 420 or a["money"] < 20 else d / 7 + 25
+            return d / speed + 10 if d < 420 or a["money"] < 20 and not self.pillion(a, d) else d / 7 + 25
         if here is there or layout.meet(here, there, (px, pz), (x, z)):
             return local((px, pz), (x, z))
         stop = lambda area: (area["platform"]["x"], area["platform"]["z"])
@@ -1154,7 +1161,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         """Something new to do: whoever is free stops, listens and decides at once."""
         a = self.s["agents"][aid]
         busy = self.mem(aid)["busy"] or aid in self.talks or a["stopped"] or a["act"].get("by") or a["act"]["kind"] in ("ride", "jail", "hospital", "faint", "caught") or self.bound(a["queue"])
-        if a["act"].get("by") in ("auto", "bus") and not a["stopped"] and not self.bound(a["queue"]):
+        if a["act"].get("by") in ("auto", "bus", "bike") and not a["stopped"] and not self.bound(a["queue"]):
             self.pull_over(a)
         if not busy:
             if a["act"]["kind"] in ("sleep", "rough"):

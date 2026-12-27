@@ -1,6 +1,6 @@
 import { heard, rolls, sparkAt } from '../heard'
 import { wet } from '../weather'
-import { aboard, into } from '../aboard'
+import { aboard, aside, into } from '../aboard'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { get, now, onlyTaxis, world, type Agent, type Layout, type Line } from '../../net'
@@ -15,8 +15,9 @@ import { around, busy, inTrain, leg, platform, read, weekday, type Spot } from '
 import { festival } from './feast'
 import { Fronts, Plates, StopBoards } from './busboards'
 import { olden, PACE, REST, Way, Ways } from './busways'
-import { MARK, road, type BusNow } from '../road'
-import { lift } from '../lift'
+import { MARK, road, type BusNow, type CarNow } from '../road'
+import { busSide, lanes } from './lanes'
+import { hired, lift } from '../lift'
 import { ashore, MARKS, spotOf } from './landmarks'
 import { sees, Swarm, thin, view, weld } from './far'
 import { grown, schoolRun, type Stander } from './street'
@@ -145,7 +146,7 @@ export function ambulance() {
 const D2 = '#2b2d33'
 
 const at_ = { x: 0, z: 0, dx: 0, dz: 0, half: 4 }, A2 = { ...at_ }, B2 = { ...at_ }, BUS_CELLS = new Set(BUS.has.split(' ')), at = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }, ahead = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }
-type Car = { kind: number; own: number; e: Edge | null; way: 1 | -1; s: number; v: number; max: number; len: number; x: number; z: number; y: number; turn: number; tone: number; stuck: number; lane: number }
+type Car = { kind: number; own: number; e: Edge | null; way: 1 | -1; s: number; v: number; max: number; len: number; x: number; z: number; y: number; turn: number; tone: number; stuck: number; lane: number; /** Ridden by the viewer: its own clock, and the metres since he got in. */ t?: number; went?: number; /** Where he will turn at the next corner. */ next?: { e: Edge; way: 1 | -1 } | null }
 type Bus = { id: string; line: Way; s: number; v: number; rest: number; halt: number; x: number; z: number; y?: number; turn: number; gone: boolean; /** Ridden by the viewer: its own clock, and how many stops lie behind it. */ t?: number; stops?: number }
 export type Body = { x: number; z: number }
 /** Has the viewer just come to a new place? Then streets and platforms fill at once, before his eyes; otherwise people and cars come in from out of sight. */
@@ -155,6 +156,7 @@ class Arrival {
 }
 /** Width of the footpath inside a main road, as in the worker. */
 const FOOT = 1.4
+const TONES = ['#e8e4da', '#8fa39a', '#a33a4e', '#33506b', '#c9c4b8', '#4f5458', '#b5b9bb']
 const KINDS = ['auto', 'car', 'scooter', 'truck'] as const, LEN = [2.6, 4, 1.9, 6.6], RANGE = 240
 export class Traffic {
   group = new THREE.Group(); private fleets: Fleet[]; private cars: Car[] = []; private busy: Fleet; private cab: Fleet; private buses = new Map<string, Bus>(); private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private at = { x: 1e9, z: 0 }; private r = seeded(5); private ways = new Ways(BUS.cell); private old: Way[] | null = null; private asked = new Set<string>(); private askAt = 0; private passes: { way: Way; on: [number, number][] }[] | null = null; private passed = { x: 0, z: 0, v: -1 }; private done = new Set<string>(); private fronts = new Fronts(); private boards = new StopBoards(); private gone = false; private here = new Arrival(); beams: [number, number, number, number][] = []; private stops: Post[] = []
@@ -175,31 +177,55 @@ export class Traffic {
       P.set(at.x - this.base.x, 1, at.z - this.base.z); if (!first && d < 200) { cam.getWorldDirection(S); const dx = at.x - (cam.position.x), dz = at.z - cam.position.z; if (dx * S.x + dz * S.z > 0) continue }
       if (this.cars.some(o => o !== c && o.e && Math.hypot(o.x - at.x, o.z - at.z) < 7) || [...this.buses.values()].some(o => Math.hypot(o.x - at.x, o.z - at.z) < 11)) continue; c.e = e; c.way = e.one || this.r() < .5 ? 1 : -1; c.s = s; c.v = 3; c.stuck = 0; this.spot(c, 1); return }
   }
+  /** How far to the left of the middle of the road it drives. */
+  private offset(c: Car, e: Edge) { const hw = e.w >= 3.5 ? e.w - FOOT : e.w, wide = hw > 5 && !e.one; return e.one ? hw > 3 ? (c.lane < .5 ? -1 : 1) * hw * .42 : 0 : wide ? hw * (c.lane < .5 ? .3 : .7) : Math.max(.95, Math.min(hw * .5, hw - .9)) }
   private spot(c: Car, k: number) {
-    const e = c.e!; along(e, c.s, at); const dx = at.dx * c.way, dz = at.dz * c.way, hw = e.w >= 3.5 ? e.w - FOOT : e.w, wide = hw > 5 && !e.one, off = e.one ? hw > 3 ? (c.lane < .5 ? -1 : 1) * hw * .42 : 0 : wide ? hw * (c.lane < .5 ? .3 : .7) : Math.max(.95, Math.min(hw * .5, hw - .9))
+    const e = c.e!; along(e, c.s, at); const dx = at.dx * c.way, dz = at.dz * c.way, off = this.offset(c, e)
     const x = at.x + dz * off, z = at.z - dx * off, t = Math.atan2(dx, dz); let d = t - c.turn; d = Math.atan2(Math.sin(d), Math.cos(d)); if (k === 1) { c.x = x; c.z = z; c.turn = t } else { c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.turn += d * Math.min(1, k * .8) } c.y += (at.y - c.y) * (k === 1 ? 1 : .3)
   }
   private onward(c: Car) {
     const e = c.e!, n: Node = c.way > 0 ? e.b : e.a, list = n.e.filter(q => q !== e && Traffic.fit(q, c.kind) && !(q.one && q.b === n && q.a !== n)); along(e, c.way > 0 ? e.L : 0, at); const hx = at.dx * c.way, hz = at.dz * c.way
     let best: Edge | null = null, w = 0; for (const q of list) { const out = q.a === n ? 1 : -1; along(q, out > 0 ? 0 : q.L, ahead); const dot = (ahead.dx * hx + ahead.dz * hz) * out; if (dot < -.85) continue; const m = (dot > .8 ? 3 : 1) * [4, 4, 4, 3, 1.2, .5][q.c]; w += m; if (this.r() * w < m) best = q }
-    const over = c.way > 0 ? c.s - e.L : -c.s; if (!best) { if (list.length || e.one) { c.e = null; return } c.way = -c.way as 1; c.s = c.way > 0 ? over : e.L - over; return }
+    const over = c.way > 0 ? c.s - e.L : -c.s; if (!best) { if (c.t === undefined && (list.length || e.one)) { c.e = null; return } c.way = -c.way as 1; c.s = c.way > 0 ? over : e.L - over; return }
     c.e = best; c.way = best.a === n ? 1 : -1; c.s = c.way > 0 ? over : best.L - over
   }
   /** Room in front of something at x, z that looks along dx, dz. */
   private room(x: number, z: number, dx: number, dz: number, len: number, me: unknown, people: Body[]) {
     let free = 60; for (const o of this.cars) { if (o === me || !o.e) continue; const a = o.x - x, b = o.z - z, k = a * dx + b * dz; if (k < 0 || k > 32 || Math.abs(a * dz - b * dx) > 1.25 + k * .02) continue; if (Math.sin(o.turn) * dx + Math.cos(o.turn) * dz < -.5) continue; free = Math.min(free, k - (len + o.len) / 2 - .9) }
-    for (const o of [...this.buses.values(), ...this.lifts.values()]) { if (o === me) continue; const a = o.x - x, b = o.z - z, k = a * dx + b * dz; if (k < 0 || k > 32 || Math.abs(a * dz - b * dx) > 1.8 || Math.sin(o.turn) * dx + Math.cos(o.turn) * dz < -.3) continue; free = Math.min(free, k - (len + 10.6) / 2 - 1) }
+    for (const o of [...this.buses.values(), ...this.lifts.values(), ...this.left]) { if (o === me) continue; const a = o.x - x, b = o.z - z, k = a * dx + b * dz; if (k < 0 || k > 32 || Math.abs(a * dz - b * dx) > 1.8 || Math.sin(o.turn) * dx + Math.cos(o.turn) * dz < -.3) continue; free = Math.min(free, k - (len + 10.6) / 2 - 1) }
     for (const o of people) { const a = o.x - x, b = o.z - z, k = a * dx + b * dz; if (k > 0 && k < 16 && Math.abs(a * dz - b * dx) < 1.5) free = Math.min(free, k - len / 2 - 1.6) } return free
   }
+  /** The one that is ridden is steered like a real one: its front wheels look at a point of the lane a few metres ahead, round the corner too, and it turns no tighter than it can. */
+  private steer(c: Car, dt: number) {
+    const e = c.e!, left = c.way > 0 ? e.L - c.s : c.s, near = left < 14; if (near && c.next === undefined) { const k = { ...c }; this.onward(k); c.next = k.e && { e: k.e, way: k.way } } // decided before the corner
+    const look = 2.4 + c.v * .45 + c.len * .3, over = look - left, n = over > 0 && c.next ? c.next : null; if (n) this.lane(c, n.e, n.way > 0 ? Math.min(over, n.e.L) : Math.max(0, n.e.L - over), n.way); else this.lane(c, e, c.s + look * c.way, c.way)
+    const dx = this.aim.x - c.x, dz = this.aim.z - c.z; let d = Math.atan2(dx, dz) - c.turn; d = Math.atan2(Math.sin(d), Math.cos(d)); const tight = 1 / (c.len > 9 ? 7 : [2.4, 3.6, 1.9, 6][c.kind]), far = Math.max(1, Math.hypot(dx, dz)), bend = Math.abs(d) > 1.6 ? Math.sign(d) * tight * 1.5 : THREE.MathUtils.clamp(2 * Math.sin(d) / far, -tight, tight)
+    if (Math.abs(bend) > .12) c.v = Math.min(c.v, Math.max(1.8, c.v - 6 * dt, Math.sqrt(2.2 / Math.abs(bend)))); const go = c.v * dt; c.turn += bend * go; c.x += Math.sin(c.turn) * go; c.z += Math.cos(c.turn) * go; c.went = (c.went ?? 0) + go
+    this.lane(c, e, c.s, c.way); const on = (c.x - this.aim.x) * this.aim.dx + (c.z - this.aim.z) * this.aim.dz; c.s += c.way * Math.max(near ? go * .7 : -go, Math.min(on, go * 2)); c.s = c.way > 0 ? Math.max(0, c.s) : Math.min(e.L, c.s); c.y += (at.y - c.y) * Math.min(1, dt * 8)
+    if (c.way > 0 ? c.s >= e.L : c.s <= 0) { if (c.next) { c.e = c.next.e; c.way = c.next.way; c.s = c.way > 0 ? 0 : c.e.L } else this.onward(c); c.next = undefined }
+  }
+  private aim = { x: 0, z: 0, dx: 0, dz: 0 }
+  /** The middle of its lane at s, and which way it goes there. Past an end it goes straight on. */
+  private lane(c: Car, e: Edge, s: number, way: number) { const q = Math.max(0, Math.min(e.L, s)); along(e, q, at); const dx = at.dx * way, dz = at.dz * way, off = this.offset(c, e), more = (s - q) * way; this.aim = { x: at.x + dz * off + dx * more, z: at.z - dx * off + dz * more, dx, dz } }
+  /** One vehicle of the road drives on. False when it is out of sight or has nowhere to go. */
+  private move(c: Car, id: string, t: number, dt: number, people: Body[]) {
+    const e = c.e!, own = c.t !== undefined, dx = Math.sin(c.turn), dz = Math.cos(c.turn); let free = this.room(c.x, c.z, dx, dz, c.len, c, people); const end = c.way > 0 ? e.zb : e.za, left = c.way > 0 ? e.L - c.s : c.s, n = c.way > 0 ? e.b : e.a
+    if (end > .1) { const d = left - end - 2.9 - c.len / 2; if (d > -1.2 && signal(n.x, n.z, t) < WALK) free = Math.min(free, Math.max(0, d)) } else if (n.e.length > 2 && left < 9) free = Math.min(free, 3.4 + left) // slower into a corner
+    const behind = own ? undefined : this.rides.find(o => { if (o.v < 2) return false; const a = c.x - o.x, b = c.z - o.z, s = Math.sin(o.turn), q = Math.cos(o.turn), k = a * s + b * q; return k > 0 && k < 17 && Math.abs(a * q - b * s) < 1.7 && s * dx + q * dz > .5 }); if (behind) free = Math.max(free, 14) // an agent's ride is on its way by its own clock: who drives before it makes haste
+    if (own && c.stuck > 9) free = Math.max(free, 2.5) // whoever is ridden finds a gap in the end
+    const want = behind ? behind.v + 1.5 : Math.min(c.max * [1.25, 1.2, 1.1, 1, .72, .55][e.c], Math.sqrt(Math.max(0, 7.6 * Math.max(0, free - .3)))); c.v += THREE.MathUtils.clamp(want - c.v, -9 * dt, 2.6 * dt); if (free < .3) c.v = 0; c.stuck = c.v < .2 && !(end > .1 && signal(n.x, n.z, t) < WALK + 4) ? c.stuck + dt : 0; if (own) this.steer(c, dt); else { c.s += c.v * c.way * dt; if (c.s > e.L || c.s < 0) this.onward(c); if (c.e) this.spot(c, 1 - Math.exp(-dt * (2 + c.v))) } if (!c.e) return false
+    if (below(c.x, c.z)) return false; rolls(id, c.len > 9 ? 'bus' : KINDS[c.kind], c.x, c.y, c.z, c.turn, c.v, c.len, free < 3.2, dt); return true
+  }
   update(l: Layout, t: number, raw: number, x: number, z: number, people: Body[], cam: THREE.Camera, dark: number, hush: (x: number, z: number, w: number) => boolean) {
-    const dt = Math.min(raw, .08), fresh = this.here.now(x, z); this.gather(x, z); this.beams = []; [...this.fleets, this.busy, this.cab].forEach(f => f.begin()); const tones = ['#e8e4da', '#8fa39a', '#a33a4e', '#33506b', '#c9c4b8', '#4f5458', '#b5b9bb'], col = new THREE.Color()
+    const own = aboard.on?.seat.id ?? '', dt = Math.min(raw, .08), fresh = this.here.now(x, z); this.folk = people; this.gather(x, z); this.beams = []; [...this.fleets, this.busy, this.cab].forEach(f => f.begin()); const tones = TONES, col = new THREE.Color()
+    // Where the vehicles of agents are now. Other traffic makes room.
+    lanes.rides(world.agents.values(), x, z); this.rides = []; for (const a of world.agents.values()) { const by = a.act.by, o = by === 'auto' || by === 'bike' ? road.car(MARK + a.id) : by === 'bus' ? road.bus(MARK + a.id) : null; if (!o || Math.hypot(o.x - x, o.z - z) > 260 || below(o.x, o.z)) continue; const w = { x: o.x, z: o.z, turn: o.turn, v: o.v, len: by === 'bus' ? 10.6 : by === 'bike' ? 1.9 : 3.8 }; this.rides.push(w); for (const c of this.cars) if (c.e && c.t === undefined && by !== 'bus') { const [p, q] = into(o, c.x, c.z); if (Math.abs(p) < 1.5 && Math.abs(q) < (w.len + c.len) / 2) c.e = null } }
     let nr = 0; for (const c of this.cars) {
-      const id = 'c' + nr++; if (!c.e || !tiles.has(c.e.tile) || Math.hypot(c.x - x, c.z - z) > RANGE + 25 || c.stuck > 14) { const first = fresh || !c.e && c.v === 0; c.e = null; this.place(c, first, cam); if (!c.e) continue }
-      const e = c.e, dx = Math.sin(c.turn), dz = Math.cos(c.turn); let free = this.room(c.x, c.z, dx, dz, c.len, c, people); const end = c.way > 0 ? e.zb : e.za, left = c.way > 0 ? e.L - c.s : c.s, n = c.way > 0 ? e.b : e.a
-      if (end > .1) { const d = left - end - 2.9 - c.len / 2; if (d > -1.2 && signal(n.x, n.z, t) < WALK) free = Math.min(free, Math.max(0, d)) } else if (n.e.length > 2 && left < 9) free = Math.min(free, 3.4 + left) // slower into a corner
-      const want = Math.min(c.max * [1.25, 1.2, 1.1, 1, .72, .55][e.c], Math.sqrt(Math.max(0, 7.6 * Math.max(0, free - .3)))); c.v += THREE.MathUtils.clamp(want - c.v, -9 * dt, 2.6 * dt); if (free < .3) c.v = 0; c.stuck = c.v < .2 && !(end > .1 && signal(n.x, n.z, t) < WALK + 4) ? c.stuck + dt : 0; c.s += c.v * c.way * dt; if (c.s > e.L || c.s < 0) this.onward(c); if (!c.e) continue; this.spot(c, 1 - Math.exp(-dt * (2 + c.v))); if (below(c.x, c.z)) continue; rolls(id, KINDS[c.kind], c.x, c.y, c.z, c.turn, c.v, c.len, free < 3.2, dt)
+      const id = 'c' + nr++; if (!c.e || !tiles.has(c.e.tile) || Math.hypot(c.x - x, c.z - z) > RANGE + 25 || c.stuck > 14 && c.t === undefined) { const first = fresh || !c.e && c.v === 0; c.e = null; this.place(c, first, cam); if (!c.e) continue }
+      if (id === own) { if (dark > .3) this.beams.push([c.x + Math.sin(c.turn) * (c.len / 2 + 5), c.y + .13, c.z + Math.cos(c.turn) * (c.len / 2 + 5), c.turn]); continue } c.t = c.next = undefined; if (!this.move(c, id, t, dt, people)) continue // the one that is ridden has moved already (road.ts)
       if (hush(c.x, c.z, c.len / 2 + .7)) continue; const black = c.kind === 1 && c.tone === 5, f = black ? this.cab : this.fleets[c.kind], i = f.put(c.x, .07 + c.y, c.z, c.turn); if (!black && (c.kind === 1 || c.kind === 2)) f.tint(i, col.set(tones[c.tone])); if (dark > .05) this.beams.push([c.x + Math.sin(c.turn) * (c.len / 2 + 2.3), c.y + .13, c.z + Math.cos(c.turn) * (c.len / 2 + 2.3), c.turn])
     }
+    for (const a of world.agents.values()) { if (a.act.by !== 'bike') continue; const o = road.car(MARK + a.id); if (!o || Math.hypot(o.x - x, o.z - z) > 420 || below(o.x, o.z)) continue; rolls('a' + a.id, 'scooter', o.x, o.y, o.z, o.turn, o.v, 1.9, false, dt); if (own !== MARK + a.id && (get().sel === a.id || !hush(o.x, o.z, 1.6))) this.fleets[2].tint(this.fleets[2].put(o.x, .07 + o.y, o.z, o.turn), col.set(o.tone)) } // the back seat of a scooter: he himself is drawn in People.tsx
     this.runBuses(l, t, dt, x, z, people, dark, hush, fresh); [...this.fleets, this.busy, this.cab].forEach(f => f.end())
   }
   /** Loads the bus routes around the viewer, and finds out which of them pass close by, and where. */
@@ -209,7 +235,7 @@ export class Traffic {
       this.askAt = t + 700; for (const k of W.keys()) { const [a, b] = k.split('_').map(Number); if (Math.max(Math.abs((a + .5) * C - x), Math.abs((b + .5) * C - z)) > C / 2 + 1100) W.drop(k) }
       for (let a = Math.floor((x - 650) / C); a <= Math.floor((x + 650) / C); a++) for (let b = Math.floor((z - 650) / C); b <= Math.floor((z + 650) / C); b++) { const k = a + '_' + b; if (!BUS_CELLS.has(k) || W.has(k) || this.asked.has(k)) continue; this.asked.add(k); fetch(`/bus/${BUS.v}/${k}.json`).then(r => { if (!r.ok) throw 0; return r.json() }).then(c => { this.asked.delete(k); if (!this.gone) W.put(k, c) }).catch(() => setTimeout(() => this.asked.delete(k), 8000)) }
     }
-    if (this.passes && W.version === this.passed.v && Math.hypot(this.passed.x - x, this.passed.z - z) < 40) return this.passes; this.passed = { x, z, v: W.version }
+    lanes.buses(W.all.values(), W.version); if (this.passes && W.version === this.passed.v && Math.hypot(this.passed.x - x, this.passed.z - z) < 40) return this.passes; this.passed = { x, z, v: W.version }
     // Our own older lines drive only where the timetables know no bus.
     let list = [...W.all.values()]; if (!list.length && !this.asked.size) list = (this.old ??= olden(lines!.buses)).filter(w => { const p = w.parts[0]; return Math.hypot(p.x[0] - x, p.z[0] - z) < 3000 || Math.hypot(p.x[p.x.length - 1] - x, p.z[p.z.length - 1] - z) < 3000 })
     return this.passes = list.map(way => ({ way, on: way.near(x, z, 330) })).filter(q => q.on.length)
@@ -223,7 +249,7 @@ export class Traffic {
     const way = (s: number) => { const a = b.point(s + 3.2, A2), c = b.point(s - 3.2, B2), p = a && c ? [A2.x - B2.x, A2.z - B2.z] : a ? [A2.dx, A2.dz] : c ? [B2.dx, B2.dz] : null; return p ? Math.atan2(p[0], p[1]) : o.turn }, bend = (a: number, c: number) => Math.atan2(Math.sin(a - c), Math.cos(a - c)), now_ = way(o.s), soon = Math.max(Math.abs(bend(way(o.s + 9), now_)), Math.abs(bend(way(o.s + 4), now_)), Math.abs(bend(now_, o.turn))), most = soon > .9 ? 3 : soon > .35 ? 4.6 : 9
     if (o.rest > 0) { o.rest -= dt; o.v = 0 } else { const want = Math.min(most, Math.sqrt(Math.max(0, 6 * Math.max(0, free - .2)))); o.v += THREE.MathUtils.clamp(want - o.v, (free < 14 ? -8 : -2.4) * dt, 1.7 * dt); if (free < .2) o.v = 0 }
     if (!b.point(o.s + o.v * dt, at_)) { if (own && this.asked.size) { o.v = 0; return true } return false } o.s += o.v * dt // the next piece of its way is still being fetched
-    const to = way(o.s), ux = Math.sin(to), uz = Math.cos(to), side = this.side(at_.half), k = 1 - Math.exp(-dt * (.8 + o.v * .55)), d = THREE.MathUtils.clamp(bend(to, o.turn), -dt * 1.1 / Math.max(.001, k * .8), dt * 1.1 / Math.max(.001, k * .8)); o.x += (at_.x + uz * side - o.x) * k; o.z += (at_.z - ux * side - o.z) * k; o.turn += d * k * .8; o.y = deckAt(o.x, o.z, o.y ?? 0); rolls('b' + o.id, 'bus', o.x, 0, o.z, o.turn, o.v, 10.6, free < 3 && o.rest <= 0, dt); return true
+    const to = way(o.s), ux = Math.sin(to), uz = Math.cos(to), side = busSide(at_.half), k = 1 - Math.exp(-dt * (.8 + o.v * .55)), d = THREE.MathUtils.clamp(bend(to, o.turn), -dt * 1.1 / Math.max(.001, k * .8), dt * 1.1 / Math.max(.001, k * .8)); o.x += (at_.x + uz * side - o.x) * k; o.z += (at_.z - ux * side - o.z) * k; o.turn += d * k * .8; o.y = deckAt(o.x, o.z, o.y ?? 0); rolls('b' + o.id, 'bus', o.x, 0, o.z, o.turn, o.v, 10.6, free < 3 && o.rest <= 0, dt); return true
   }
   private beam(o: { x: number; y?: number; z: number; turn: number }) { this.beams.push([o.x + Math.sin(o.turn) * 7.6, .13 + (o.y ?? 0), o.z + Math.cos(o.turn) * 7.6, o.turn]) }
   private lean(o: Bus) { const y = o.y ?? 0; return y > .1 ? -Math.atan2(deckAt(o.x + Math.sin(o.turn) * 3, o.z + Math.cos(o.turn) * 3, y) - y, 3) : 0 }
@@ -233,28 +259,41 @@ export class Traffic {
   private tell(o: Bus): BusNow { const b = o.line, at = o.rest > 0 ? o.halt : b.halts.find(h => h > o.s - .5 && h !== o.halt && h > 1); return { id: o.id, x: o.x, y: o.y ?? 0, z: o.z, turn: o.turn, pitch: this.lean(o), v: o.v, ref: b.ref, to: b.to, next: at === undefined || at < 0 ? '' : this.stopName(b, at), far: at === undefined ? 0 : Math.max(0, at - o.s), rest: o.rest, stops: o.stops ?? 0 } }
   /** The buses that people of the city ride in, and the route on whose road each one drives. */
   private lifts = new Map<string, { t0: number; ref: string; to: string; x: number; z: number; y: number; turn: number }>()
+  private left: (Car & { ref: string; to: string; until: number })[] = []
+  /** Somebody has got off: his bus stands for a moment, then drives on along its road until it is out of sight. */
+  private goes(o: { ref: string; to: string; x: number; z: number; y: number; turn: number }, t: number) {
+    let e: Edge | null = null, best = 7, s = 0, way: 1 | -1 = 1; const ux = Math.sin(o.turn), uz = Math.cos(o.turn)
+    for (const q of this.roads) { if (q.w < 1.8 || q.c > 5 || Math.hypot(q.a.x - o.x, q.a.z - o.z) > q.L + 9) continue; for (let d = 1; d < q.L; d += 3) { along(q, d, at); const far = Math.hypot(at.x - o.x, at.z - o.z), dot = at.dx * ux + at.dz * uz; if (far < best && Math.abs(dot) > .8 && (dot > 0 || !q.one)) { best = far; e = q; s = d; way = dot > 0 ? 1 : -1 } } }
+    if (e) this.left.push({ kind: 1, own: 1, e, way, s, v: 0, max: 8, len: 10.6, x: o.x, z: o.z, y: o.y, turn: o.turn, tone: 0, stuck: 0, lane: .2, t, ref: o.ref, to: o.to, until: t })
+  }
   private carries(a: Agent, t: number): BusNow | null {
     const q = lift(a, t, 3.2, true); if (!q) return null; let o = this.lifts.get(a.id); if (!o || o.t0 !== a.act.t0) { this.lifts.set(a.id, o = { t0: a.act.t0, ref: '', to: '', x: q.x, z: q.z, y: deckAt(q.x, q.z), turn: q.turn }) }
     if (!o.ref && this.passes) { let best = 22; for (const { way, on } of this.passes) for (const [s0, s1] of on) for (let s = s0; s <= s1; s += 12) if (way.point(s, at_) && at_.dx * Math.sin(q.turn) + at_.dz * Math.cos(q.turn) > .75) { const d = Math.hypot(at_.x - q.x, at_.z - q.z); if (d < best) { best = d; o.ref = way.ref; o.to = way.to } } }
-    o.x = q.x; o.z = q.z; o.turn = q.turn; o.y = deckAt(q.x, q.z, o.y); return { id: MARK + a.id, x: q.x, y: o.y, z: q.z, turn: q.turn, pitch: 0, v: q.v, ref: o.ref, to: o.to, next: '', far: 0, rest: q.rest, stops: 0, note: a.act.label.replace(/^in a bus,? ?/, ''), until: q.left }
+    o.x = q.x; o.z = q.z; o.turn = q.turn; o.y = deckAt(q.x, q.z, o.y); return { id: MARK + a.id, x: q.x, y: o.y, z: q.z, turn: q.turn, pitch: 0, v: q.v, ref: o.ref, to: o.to, next: a.act.label.match(/^in a bus to (.+?)(?:, |$)/)?.[1] ?? '', far: 0, rest: q.rest, stops: 0, note: a.act.label.replace(/^in a bus(?: to .+?)?(?:, |$)/, ''), until: q.left }
   }
   /** What the inside of a bus asks (road.ts). */
   private open() {
     road.buses = () => [...this.buses.values()].map(o => this.tell(o)); road.bus = id => { if (id.startsWith(MARK)) { const a = world.agents.get(id.slice(MARK.length)); return a ? this.carries(a, aboard.on ? aboard.t : now()) : null } const o = this.buses.get(id); return o ? this.tell(o) : null }
-    road.drive = (id, t) => { const o = this.buses.get(id); if (!o) return; if (o.t === undefined) { o.t = t; return } const dt = get().paused ? 0 : Math.min(.1, t - o.t); if (t > o.t) o.t = t; if (dt > 0 && !this.drive(o, dt, t, this.folk)) this.buses.delete(id) }
+    road.cars = kind => this.cars.flatMap((c, i) => c.e && this.sort(c) === kind ? [this.see(c, i)] : [])
+    road.car = id => { if (id.startsWith(MARK)) { const a = world.agents.get(id.slice(MARK.length)), t = aboard.on ? aboard.t : now(), q = a && lift(a, t, 1.7); return a && q ? { id, kind: hired(a), x: q.x, y: deckAt(q.x, q.z), z: q.z, turn: q.turn, pitch: 0, v: q.v, tone: TONES[a.home % 7], went: q.went, note: a.act.label.replace(/^(in a (rickshaw|taxi)|on a scooter),? ?/, ''), until: q.left } : null } const i = Number(id.slice(1)), c = id[0] === 'c' ? this.cars[i] : null; return c?.e ? this.see(c, i) : null }
+    road.drive = (id, t) => { if (id[0] === 'c') { const c = this.cars[Number(id.slice(1))]; if (!c?.e) return; if (c.t === undefined) { c.t = t; c.went = 0; return } const dt = get().paused ? 0 : Math.min(.1, t - c.t); if (t > c.t) c.t = t; if (dt > 0 && !this.move(c, id, t, dt, this.folk)) c.e = null; return } const o = this.buses.get(id); if (!o) return; if (o.t === undefined) { o.t = t; return } const dt = get().paused ? 0 : Math.min(.1, t - o.t); if (t > o.t) o.t = t; if (dt > 0 && !this.drive(o, dt, t, this.folk)) this.buses.delete(id) }
   }
-  private folk: Body[] = []
+  private sort = (c: Car) => c.kind === 0 ? 'auto' : c.kind === 1 ? c.tone === 5 ? 'taxi' : 'car' : c.kind === 2 ? 'scooter' : 'truck'
+  private see(c: Car, i: number): CarNow { const nose = c.y > .1 ? deckAt(c.x + Math.sin(c.turn) * 2, c.z + Math.cos(c.turn) * 2, c.y) - c.y : 0; return { id: 'c' + i, kind: this.sort(c) as CarNow['kind'], x: c.x, y: c.y, z: c.z, turn: c.turn, pitch: -Math.atan2(nose, 2), v: c.v, tone: TONES[c.tone], went: c.went ?? 0 } }
+  private folk: Body[] = []; private rides: { x: number; z: number; turn: number; v: number; len: number }[] = []
   /** The buses: real numbers on the roads that they really take, as often as they really come. They stop at their stops and at red lights. */
   private runBuses(l: Layout, t: number, dt: number, x: number, z: number, people: Body[], dark: number, hush: (x: number, z: number, w: number) => boolean, fresh: boolean) {
-    const own = aboard.on?.seat.kind === 'bus' ? aboard.on.seat.id : ''; this.folk = people; const minute = (l.startHour * 60 + t / l.minute) % 1440; if (fresh) this.done.clear(); this.fronts.begin()
+    const own = aboard.on?.seat.kind === 'bus' ? aboard.on.seat.id : ''; const minute = (l.startHour * 60 + t / l.minute) % 1440; if (fresh) this.done.clear(); this.fronts.begin()
     for (const { way, on } of this.routes(x, z)) { if (!way.open(minute)) continue
       for (const [a, b] of on) for (let k = Math.ceil((t - way.shift - REST - b / PACE) / way.every); k * way.every + way.shift + REST + a / PACE <= t; k++) {
         const id = way.id + ':' + k; if (this.done.has(id) || this.buses.has(id) || this.buses.size >= this.busy.cap) continue; const d = (t - way.shift - REST - k * way.every) * PACE; if (!way.point(d, at_)) continue; const far = Math.hypot(at_.x - x, at_.z - z); if (far > 330 || (!fresh && far < 230)) continue // into a street that is in view it comes by driving
-        if ([...this.buses.values()].some(o => Math.hypot(o.x - at_.x, o.z - at_.z) < 14)) continue; for (const c of this.cars) if (c.e && Math.hypot(c.x - at_.x, c.z - at_.z) < 8) c.e = null; this.done.add(id); const side = this.side(at_.half); this.buses.set(id, { id, line: way, s: d, v: d < 1 ? 0 : 5, rest: d < 1 ? 9 : 0, halt: -1, x: at_.x + at_.dz * side, z: at_.z - at_.dx * side, y: deckAt(at_.x, at_.z), turn: Math.atan2(at_.dx, at_.dz), gone: false })
+        if ([...this.buses.values()].some(o => Math.hypot(o.x - at_.x, o.z - at_.z) < 14)) continue; for (const c of this.cars) if (c.e && Math.hypot(c.x - at_.x, c.z - at_.z) < 8) c.e = null; this.done.add(id); const side = busSide(at_.half); this.buses.set(id, { id, line: way, s: d, v: d < 1 ? 0 : 5, rest: d < 1 ? 9 : 0, halt: -1, x: at_.x + at_.dz * side, z: at_.z - at_.dx * side, y: deckAt(at_.x, at_.z), turn: Math.atan2(at_.dx, at_.dz), gone: false })
       }
     } if (this.done.size > 400) this.done = new Set([...this.done].slice(200))
-    for (const id of this.lifts.keys()) if (world.agents.get(id)?.act.by !== 'bus') this.lifts.delete(id)
-    for (const a of world.agents.values()) { if (a.act.by !== 'bus') continue; const o = this.carries(a, t); if (!o) continue; if (Math.hypot(o.x - x, o.z - z) > 480 || below(o.x, o.z)) { this.lifts.delete(a.id); continue } rolls('b' + o.id, 'bus', o.x, 0, o.z, o.turn, o.v, 10.6, false, dt); if (dark > .05) this.beam(o); for (const c of this.cars) if (c.e) { const [p, q] = into(o, c.x, c.z); if (Math.abs(p) < 1.9 && Math.abs(q) < 5.6 + c.len / 2) c.e = null } if (o.id === own || hush(o.x, o.z, 5.4)) continue; this.busy.put(o.x, .07 + o.y, o.z, o.turn); if (o.ref && Math.hypot(o.x - view.x, o.z - view.z) < 110 * view.fine) this.fronts.put(o.ref, o.to, o.x, .07 + o.y, o.z, o.turn, this.base) }
+    for (const [id, o] of this.lifts) if (world.agents.get(id)?.act.by !== 'bus') { this.lifts.delete(id); this.goes(o, t) }
+    for (const c of this.left) { const age = t - c.until; if (age > 3) { if (!this.move(c, 'l' + c.until, t, dt, people) || c.next?.e === c.e || age > 26 || age < 0 || Math.hypot(c.x - x, c.z - z) > 260) c.e = null } if (!c.e) continue; if (Math.hypot(c.x - view.x, c.z - view.z) > 6) { this.busy.put(c.x, .07 + c.y, c.z, c.turn); if (c.ref && Math.hypot(c.x - view.x, c.z - view.z) < 110 * view.fine) this.fronts.put(c.ref, c.to, c.x, .07 + c.y, c.z, c.turn, this.base) } if (dark > .05) this.beam(c) }
+    if (this.left.some(c => !c.e)) this.left = this.left.filter(c => c.e)
+    for (const a of world.agents.values()) { if (a.act.by !== 'bus') continue; const o = this.carries(a, t); if (!o) continue; if (Math.hypot(o.x - x, o.z - z) > 480 || below(o.x, o.z)) { this.lifts.delete(a.id); continue } rolls('b' + o.id, 'bus', o.x, 0, o.z, o.turn, o.v, 10.6, false, dt); if (dark > .05) this.beam(o); for (const c of this.cars) if (c.e) { const [p, q] = into(o, c.x, c.z); if (Math.abs(p) < 1.9 && Math.abs(q) < 5.6 + c.len / 2) c.e = null } if (o.id === own || get().sel !== a.id && hush(o.x, o.z, 5.4)) continue; this.busy.put(o.x, .07 + o.y, o.z, o.turn); if (o.ref && Math.hypot(o.x - view.x, o.z - view.z) < 110 * view.fine) this.fronts.put(o.ref, o.to, o.x, .07 + o.y, o.z, o.turn, this.base) }
     for (const o of [...this.buses.values()]) {
       if (Math.hypot(o.x - x, o.z - z) > 420) { this.buses.delete(o.id); continue }
       if (o.id === own) { if (dark > .05) this.beam(o); continue } o.t = undefined; const b = o.line; if (!this.drive(o, dt, t, people)) { this.buses.delete(o.id); continue } // the one that is ridden has moved already, and is drawn from inside (inside/bus.ts)
@@ -263,7 +302,6 @@ export class Traffic {
     this.fronts.end(); this.boards.update(() => this.ways.stops(), this.ways.version + state.version * 1e4, x, z, deckAt, this.base)
   }
   /** How far left of the middle of its road a bus drives. */
-  private side(half: number) { const hw = half >= 3.5 ? half - FOOT : half; return Math.max(.6, Math.min(hw - 1.45, hw * .6)) }
   /** For the crowd: is something driving close by? */
   near(x: number, z: number) { return this.cars.some(c => c.e && Math.hypot(c.x - x, c.z - z) < 4) }
   dispose() { this.gone = true; this.fronts.dispose(); this.boards.dispose(); this.fleets.forEach(f => f.dispose()); this.busy.dispose(); this.cab.dispose() }
@@ -345,7 +383,7 @@ export class Crowd {
         for (const p of named) { const dx = X - p.x, dz = Z - p.z, d = Math.hypot(dx, dz); if (d < 1) { const q = (1 - d) * .8 / Math.max(d, .01); X += dx * q; Z += dz * q } }
         if (below(X, Z)) return; [X, Z] = ashore(X, Z)
       } else return
-      if (Math.hypot(X - x, Z - z) < 40) close++; if (hush(X, Z, .75)) return; this.people.put(X, y, Z, w.turn, school && i % 3 === 0 && !w.stand ? PUPIL[i % PUPIL.length] : hour > 7 && hour < 18.5 ? w.who : grown(w.who), w.steps * 5.1 + i, walk)
+      if (Math.hypot(X - x, Z - z) < 40) close++; if (hush(X, Z, .75)) return; [X, Z] = aside(X, Z); this.people.put(X, y, Z, w.turn, school && i % 3 === 0 && !w.stand ? PUPIL[i % PUPIL.length] : hour > 7 && hour < 18.5 ? w.who : grown(w.who), w.steps * 5.1 + i, walk)
     })
     // Who sells, buys, sits and talks along the kerb (street.ts). In the rain they are fewer.
     let left = this.guests; for (const p of folk) { if (left < 1) break; if (hour < p.from || hour > p.to || (p.id * .37) % 1 < wet.value * .4 || p.idle && (p.id * .7548777 + p.beat) % 1 > .2 + much.street * 1.3) continue; const d = Math.hypot(p.x - x, p.z - z); if (d > 100 || hush(p.x, p.z, .6)) continue; left--; if (d < 40) close++; if (p.walk !== undefined) this.people.put(p.x, p.y ?? .05, p.z, p.turn, p.id, p.beat, p.walk, 0, p.size); else this.people.put(p.x, p.look === 1 ? .02 : .05, p.z, p.turn + Math.sin(t * .35 + p.beat) * .16, p.id, p.beat, 0, p.look, p.size) }

@@ -1,11 +1,14 @@
 import { aboard } from '../aboard'
+import { hired } from '../lift'
+import { MARK, road } from '../road'
+import { lanes } from './lanes'
 import { indoors } from '../rooms'
 import { rolls } from '../heard'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { aim, lens } from '../../camera/Rig'
-import { get, now, onlyTaxis, set, useStore, world, type Agent, type Layout } from '../../net'
+import { get, now, set, useStore, world, type Agent, type Layout } from '../../net'
 import { thingParts } from '../buildings'
 import { flatSeen } from '../People'
 import { cart } from '../city'
@@ -37,7 +40,7 @@ const PLAIN = { high: 260, medium: 130, low: 70 }
 const M = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3()
 /** While the camera follows somebody, nothing of the scenery passes right in front of the lens. */
 function inWay(cam: THREE.Camera, x: number, z: number, wide: number) {
-  if (!get().follow) return false
+  if (!get().follow || aboard.on) return false
   const dx = aim.x - cam.position.x, dz = aim.z - cam.position.z, n = Math.hypot(dx, dz); if (n > 14 || n < .5) return false
   const px = x - cam.position.x, pz = z - cam.position.z, along = (px * dx + pz * dz) / n, off = Math.abs(px * dz - pz * dx) / n; return along > -wide && along < n - .9 && off < wide + along * .12
 }
@@ -143,7 +146,7 @@ class City {
   update(dt: number, cam: THREE.Camera) {
     this.root.visible = !indoors.on; if (indoors.on) { if (gate.shut) gate.built = true; return }
     const x = aim.x, z = aim.z, t = aboard.on ? aboard.t : now(), n = night(), l = this.l, R = REACH[this.level]; uWet.value = wet.value; uPlain.value = PLAIN[this.level]; look(cam, aim, this.level); this.anchor(x, z); this.ground.position.x = x; this.ground.position.z = z; stream(l, x, z, R * (.55 + .45 * Math.min(1, lens.far / 90))); if (!lines) return
-    this.room = get().ready && !gate.shut ? Math.max(3, Math.min(14, dt * 120)) : 14; const free = show(gate.shut ? 1e3 : this.room / 3) && !state.busy, t0 = performance.now(); if (free) this.things(x, z); if (free && performance.now() - t0 < 4) this.marks.update(x, z, R); if (free && performance.now() - t0 < 4) this.boards.update(x, z); const clean = (a: number, b: number) => stationsNear(a, b, 12).every(f => { const [p, q] = f.in(a, b), s = f.s; return !s.booths.some(o => Math.hypot(o[0] - p, o[1] - q) < 3.4) && !s.bridge.z.some(o => Math.abs(q - o) < 2.6 && p < s.bridge.x + 2.5 && p > s.bridge.x - 17) }); this.props.update(x, z, state.version, clean); if (free) this.street.update(x, z, this.room / 3); this.parked.update(this.street, x, z); this.town(x, z, dt); for (const s of this.stations.values()) if (s.f.far(x, z) < 200) s.update()
+    this.room = get().ready && !gate.shut ? Math.max(3, Math.min(14, dt * 120)) : 14; const free = show(gate.shut ? 1e3 : this.room / 3) && !state.busy, t0 = performance.now(); if (free) this.things(x, z); if (free && performance.now() - t0 < 4) this.marks.update(x, z, R); if (free && performance.now() - t0 < 4) this.boards.update(x, z); const clean = (a: number, b: number) => !lanes.routed(a, b, .35) && stationsNear(a, b, 12).every(f => { const [p, q] = f.in(a, b), s = f.s; return !s.booths.some(o => Math.hypot(o[0] - p, o[1] - q) < 3.4) && !s.bridge.z.some(o => Math.abs(q - o) < 2.6 && p < s.bridge.x + 2.5 && p > s.bridge.x - 17) }); this.props.update(x, z, state.version + lanes.version * 1e6, clean); if (free) this.street.update(x, z, this.room / 3); this.parked.update(this.street, x, z); this.town(x, z, dt); for (const s of this.stations.values()) if (s.f.far(x, z) < 200) s.update()
     if (get().paused) dt = 0
     this.trains.update(l, t, x, z, R, cam); this.metro.update(l, this.metros, t, x, z, R); const people: { x: number; z: number }[] = []; for (const p of flatSeen.values()) if (Math.abs(p.x - x) < 260 && Math.abs(p.z - z) < 260) people.push(p)
     const hush = (a: number, b: number, w: number) => inWay(cam, a, b, w); this.traffic.update(l, t, dt, x, z, people, cam, n, hush)
@@ -151,7 +154,7 @@ class City {
     const left = new Map<Frame, Map<string, number>>(), away = (f: Frame, track: Ref) => { let q = left.get(f); if (!q) left.set(f, q = lastLeft(l, f, t)); return q.get(track.key) ?? 99 }
     const hour = (l.startHour + t / l.minute / 60) % 24; this.kids.update(world.agents, flatSeen, x, z, dt, t, hour); this.crowd.update(t, dt, x, z, l, people, away, hush, cam, [...this.kids.list, ...this.street.folk], hour); this.feasts(t, x, z, hour, cam); this.scenes?.update(t, x, z, hour, cam)
     // Agents in a rickshaw, a taxi or an ambulance.
-    this.autos.begin(); this.cabs.begin(); this.vans.begin(); for (const a of world.agents.values()) { const act = a.act; if (act.kind !== 'walk' || !act.by) continue; const p = flatSeen.get(a.id); if (!p || Math.abs(p.x - x) > 500 || Math.abs(p.z - z) > 500 || below(p.x, p.z)) continue; const cab = onlyTaxis(p.x, p.z); rolls('a' + a.id, act.by === 'ambulance' ? 'van' : cab ? 'taxi' : 'auto', p.x, 0, p.z, p.turn ?? 0, -1, act.by === 'ambulance' ? 4.6 : cab ? 4 : 2.6, false, dt); (act.by === 'ambulance' ? this.vans : cab ? this.cabs : this.autos).put(p.x, .07, p.z, p.turn ?? 0) } for (let i = 0, q = this.street.parked; i < q.length; i += 5) if (q[i] === 2 && !hush(q[i + 1], q[i + 2], 1.6)) this.autos.put(q[i + 1], .05, q[i + 2], q[i + 3]); this.autos.end(); this.cabs.end(); this.vans.end()
+    this.autos.begin(); this.cabs.begin(); this.vans.begin(); for (const a of world.agents.values()) { const act = a.act; if (act.kind !== 'walk' || act.by !== 'auto' && act.by !== 'ambulance' || aboard.on?.seat.id === MARK + a.id) continue; const p = act.by === 'auto' ? road.car(MARK + a.id) : flatSeen.get(a.id); if (!p || Math.abs(p.x - x) > 500 || Math.abs(p.z - z) > 500 || below(p.x, p.z)) continue; const cab = act.by === 'auto' && hired(a) === 'taxi'; rolls('a' + a.id, act.by === 'ambulance' ? 'van' : cab ? 'taxi' : 'auto', p.x, 0, p.z, p.turn ?? 0, -1, act.by === 'ambulance' ? 4.6 : cab ? 4 : 2.6, false, dt); (act.by === 'ambulance' ? this.vans : cab ? this.cabs : this.autos).put(p.x, .07, p.z, p.turn ?? 0) } for (let i = 0, q = this.street.parked; i < q.length; i += 5) if (q[i] === 2 && !hush(q[i + 1], q[i + 2], 1.6)) this.autos.put(q[i + 1], .05, q[i + 2], q[i + 3]); this.autos.end(); this.cabs.end(); this.vans.end()
     const beams = this.traffic.beams; (this.beams.material as THREE.MeshBasicMaterial).opacity = n * (.42 + wet.value * .2); this.beams.visible = n > .05; beams.slice(0, 130).forEach((b, i) => this.beams.setMatrixAt(i, M.compose(V.set(b[0] - this.base.x, b[1], b[2] - this.base.z), Q.setFromAxisAngle(UP, b[3]).multiply(FLAT), W.set(2.6, 5, 1)))); this.beams.count = Math.min(130, beams.length); this.beams.instanceMatrix.needsUpdate = true
     let k = 0; const col = new THREE.Color(); for (const tile of tiles.values()) { if (Math.abs(tile.x - x) > 470 || Math.abs(tile.z - z) > 470) continue; for (const p of tile.posts) { if (k > 456 || Math.hypot(p.x - x, p.z - z) > 190) continue; const s = signal(p.nx, p.nz, t), sn = Math.sin(p.face), cs = Math.cos(p.face), stop = s < WALK, soon = s > 56; for (const [y, c, back] of [[stop ? 3.7 : soon ? 3.4 : 3.1, stop ? '#ff3b2a' : soon ? '#ffb52a' : '#3dff7a', .13], [stop && s < WALK - 5 ? 2.22 : 2.47, stop && s < WALK - 5 ? '#3dff7a' : '#ff3b2a', .13]] as const) { this.lights.setMatrixAt(k, M.makeTranslation(p.x + sn * back - this.base.x, y, p.z + cs * back - this.base.z)); this.lights.setColorAt(k++, col.set(c)) } } } this.lights.count = k; this.lights.instanceMatrix.needsUpdate = true; if (this.lights.instanceColor) this.lights.instanceColor.needsUpdate = true
     if (performance.now() - this.poolAt > 1500) { this.poolAt = performance.now(); this.lamplight(x, z); this.boards.light(n) } (this.pools.material as THREE.MeshBasicMaterial).opacity = n * (.6 + wet.value * .25); this.pools.visible = this.halo.visible = n > .02; (this.halo.material as THREE.PointsMaterial).opacity = n * .8

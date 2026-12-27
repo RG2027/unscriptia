@@ -19,7 +19,7 @@ RULES = [
     ("Events", "Festivals, cricket and fairs are free. Parties and tournaments have an entry. Go if you like, stay away if you cannot pay."),
     ("Trains", "Buy a ticket at the window before you board. Without one, the ticket checker takes a fine of 10 coins."),
     ("Roads", "Cross on the zebra, and only when the signal has stopped the traffic. The fine is 3 coins."),
-    ("Rickshaws", "Long ways inside a suburb can be done by auto-rickshaw, in the old city south of Mahim and Sion by taxi. The meter is paid before the ride. The bus costs 1 or 2 coins and is slower."),
+    ("Rickshaws", "Long ways inside a suburb can be done by auto-rickshaw, in the old city south of Mahim and Sion by taxi. The meter is paid before the ride. The bus goes from one real bus stop to another, costs 1 or 2 coins and is slower, and for a shorter way the back seat of a scooter costs 1."),
     ("Stealing, cheating and violence", "The police come at once. You give back what you took, pay a fine and sit in the lock-up."),
     ("Noise", "No building work between ten at night and six in the morning."),
     ("Shops", "Shops close at eleven at night and open at six. Only the tea on the platforms goes on. Phoenix Marketcity is open from eleven in the morning to ten at night."),
@@ -313,6 +313,10 @@ class Law:
             return 0
         fare = min(6, 1 + round(path_length / 500))
         return fare if a["money"] >= fare + 16 else 0
+
+    def pillion(self, a, path_length):
+        """The fare for the back seat of a scooter: a shorter way than one takes the bus for, when a rickshaw is too dear."""
+        return 1 if 420 <= path_length < 1000 and 8 <= a["money"] < 24 else 0
 
     def bus(self, a, path_length):
         """The fare, for those who count their coins, on a way of a kilometre or more, while the buses run."""

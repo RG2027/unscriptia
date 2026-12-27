@@ -346,7 +346,9 @@ def test_a_bigger_business_gives_work_to_others(make):
     assert "business course" in e.mem(a["id"])["last"]
     assert e.hiring(o) is x and e.hiring(a) is None
     e.do_hired(o, dict(thing="x1"), [])
-    assert o["money"] == 17 and a["money"] == 153 and x["stock"] == 11
+    e.commit()
+    ride = sum(q["data"]["amount"] for q in e.store.events() if q["type"] == "money" and q["agent"] == o["id"] and "scooter" in q["data"]["why"])  # who has few coins may leave on the back seat of one
+    assert o["money"] == 17 - ride and ride <= 1 and a["money"] == 153 and x["stock"] == 11
     e.customers()
     assert a["money"] > 153 and x["stock"] < 11 and coins(e.s) == start, "ordinary people buy, and the city's till pays for them"
 
