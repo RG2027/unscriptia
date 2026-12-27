@@ -9,9 +9,9 @@ const LOOK: [Tint, string][] = [ // walls below in one strong colour, as in most
 ]
 const NTH = ['Nursery', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
 
-/** Rooms along a corridor that are no classrooms: what a hospital or an office says about itself (care.ts, firm.ts). */
+/** Rooms along a corridor that are no classrooms: what a hospital or an office says about itself (care.ts, firm.ts, inn.ts). */
 export type Wing = {
-  look: [Tint, string][]; tints: (t: Tint) => Tint[]; /** How long a room is about. */ len: number; /** The names of the special rooms of floor k, the most important first, and those of all others. */ jobs: (k: number, rooms: number, high: number, seed: number) => string[]; plain: (k: number, no: number, seed: number) => string
+  look: [Tint, string][]; tints: (t: Tint) => Tint[]; /** How long a room is about. */ len: number; /** The names of the special rooms of floor k, the most important first, and those of all others. */ jobs: (k: number, rooms: number, high: number, seed: number, /** Whether there is an entrance hall. */ hall: boolean) => string[]; plain: (k: number, no: number, seed: number) => string
   /** What a large part of the house that lies apart is, or nothing: as the others. */ more?: (k: number, size: number) => string | null
   /** Which of the tints a room has: 0 to 3. */ tone: (use: string) => number; pane: (use: string, seed: number) => number; /** Furnishes a room. False: as in a school (stairs and toilets). */ room: (c: Cell) => boolean; corridor: (s: Site, hall: Box, blind: (0 | 2)[], k: number, seed: number, high: number) => void
 }
@@ -25,7 +25,7 @@ export function makeWing(q: Order, k = 0, S_: Wing | null = null): Plan {
   if (v1 - v0 > 21) { if (Math.abs(bv - v0) < Math.abs(bv - v1)) v1 = v0 + 19; else v0 = v1 - 19 } if (u1 - u0 > 72) { u0 = Math.max(u0, Math.min(u1 - 70, bu - 35)); u1 = u0 + 70 } // of a very large building one wing, the one behind the door
   const L = u1 - u0, W = v1 - v0
   const toneOf = S_?.tone ?? ((use: string) => use === 'toilets' ? 1 : /Principal|Library|Staff|Office/.test(use) ? 2 : 0); s.tints = S_ ? S_.tints(tint) : [tint, { wall: '#f6f3ea', dado: '#dfe7e6', floor: '#c3ccca', floorF: 8 }, { wall: '#efe6d2', dado: '#8a6a4a', floor: '#b98a5a', floorF: 1 }, { wall: tint.wall, dado: tint.dado, floor: '#b9b0a0', floorF: 8 }]
-  const high = q.what === 'office' ? Math.min(8, deskFloors(q.h)) : floorsIn(q.h), side: 0 | 2 = Math.abs(bv - v0) < Math.abs(bv - v1) ? 0 : 2, end = Math.min(Math.abs(bu - u0), Math.abs(bu - u1)) < 1.2 && Math.min(Math.abs(bv - v0), Math.abs(bv - v1)) > 1.2
+  const high = q.what === 'office' || q.what === 'hotel' ? Math.min(8, deskFloors(q.h)) : floorsIn(q.h), side: 0 | 2 = Math.abs(bv - v0) < Math.abs(bv - v1) ? 0 : 2, end = Math.min(Math.abs(bu - u0), Math.abs(bu - u1)) < 1.2 && Math.min(Math.abs(bv - v0), Math.abs(bv - v1)) > 1.2
   // --- the corridor: in the middle of a deep house, along the street of a narrow one, none in a very narrow one ---
   const cw = W > 12.4 ? Math.min(2.8, 1.8 + W * .05) : W > 7.4 ? 1.9 : 0, both = W > 12.4, c0 = !cw ? 0 : both ? (v0 + v1 - cw) / 2 : side === 0 ? v0 : v1 - cw, c1 = c0 + cw, len = S_?.len ?? (college ? 8.4 : 7.2)
   let door = Math.max(u0 + 1.2, Math.min(u1 - (both && !end ? L > 15 ? 7 : L > 9 ? 4.6 : 1.2 : 1.2), bu)); const dw = Math.min(2.4, Math.max(1.2, L * .06)), gaps: Record<number, [number, number, number][]> = { 0: [], 1: [], 2: [], 3: [] }, floorNo = (n: number) => `${k + 1}${String(n).padStart(2, '0')}`
@@ -36,7 +36,7 @@ export function makeWing(q: Order, k = 0, S_: Wing | null = null): Plan {
     const from = both ? S === side : true, x0 = u0, x1 = L > 15 && from ? u1 - st - 2.4 : L > 9 && from ? u1 - (high > 1 ? st : 2.4) : u1; if (a !== null && k === 0) { cut(x0, a, to, V0, V1); rows.push({ b: [a, V0, Math.min(x1, a + 4), V1], to, open: true, use: 'hall' }); if (x1 - a - 4 > 2) cut(a + 4, x1, to, V0, V1) } else cut(x0, x1, to, V0, V1)
     if (x1 < u1) { if (high > 1) rows.push({ b: [x1, V0, x1 + st, V1], to, open: true, use: 'stairs' }); const r = high > 1 ? x1 + st : x1; if (u1 - r > 1.6) rows.push({ b: [r, V0, u1, V1], to, use: 'toilets' }) } }
   // --- who gets which room ---
-  const plain = rows.filter(r => !r.use), jobs = S_ ? S_.jobs(k, plain.length, high, seed) : k === 0 ? college ? ['Principal', 'Office', 'Library', 'Staff room'] : ['Principal', 'Office', 'Staff room', 'Library'] : k === 1 ? college ? ['Computer room', 'Physics lab', 'Lecture hall'] : ['Science lab', 'Computer room'] : college ? ['Chemistry lab', 'Lecture hall'] : k === 2 ? ['Art room', 'Science lab'] : ['Music room'], order = [...plain].sort((a, b) => Math.abs((a.b[0] + a.b[2]) / 2 - door) - Math.abs((b.b[0] + b.b[2]) / 2 - door))
+  const plain = rows.filter(r => !r.use), jobs = S_ ? S_.jobs(k, plain.length, high, seed, rows.some(r => r.use === 'hall')) : k === 0 ? college ? ['Principal', 'Office', 'Library', 'Staff room'] : ['Principal', 'Office', 'Staff room', 'Library'] : k === 1 ? college ? ['Computer room', 'Physics lab', 'Lecture hall'] : ['Science lab', 'Computer room'] : college ? ['Chemistry lab', 'Lecture hall'] : k === 2 ? ['Art room', 'Science lab'] : ['Music room'], order = [...plain].sort((a, b) => Math.abs((a.b[0] + a.b[2]) / 2 - door) - Math.abs((b.b[0] + b.b[2]) / 2 - door))
   for (const [i, j] of jobs.entries()) if (order.length > jobs.length || i < order.length - 1) { const r = order[i]; if (r && !r.use) r.use = j } let no = 0; for (const r of plain) if (!r.use) { no++; r.use = S_ ? S_.plain(k, no, seed) : college ? `Room ${floorNo(no)}` : `Class ${NTH[1 + (k * 3 + no + seed) % 10]} ${'ABCD'[Math.floor((no + k) / 3) % 4]}` }
   // --- the outside, with windows ---
   const face = (e: 0 | 1 | 2 | 3): [number, number, number, number] => e === 0 ? [u0, v0, u1, v0] : e === 1 ? [u1, v0, u1, v1] : e === 2 ? [u0, v1, u1, v1] : [u0, v0, u0, v1]

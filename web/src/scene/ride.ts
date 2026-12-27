@@ -1,6 +1,7 @@
 import type { Layout, Line } from '../net'
 import { out, type Place, type Ride, type Seat } from './aboard'
 import { COACH, coachAt, corridors, inside, LONG, stationsNear, trainAt, trainsNear, type Running } from './rails'
+import { holdOn } from './grips'
 import { runFrom, startOf } from './timetable'
 
 // The inside of a local train: which trains run now, what is inside a coach, where people stand and sit in it, and where the viewer can go. No three.js here: the tests read this file too.
@@ -41,6 +42,8 @@ export function coachFor(id: string, coach: number) { const good = (c: number) =
 
 /** Somebody in a coach. look: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in the door. much: how full the train is when somebody is there for sure. door: the one he uses. */
 export type Spot = { x: number; z: number; face: number; look: number; much: number; door: number }
+/** Rails under the ceiling with their handles: x, z. */
+export function handles(coach: number) { const cab = cabOf(coach), out: [number, number][] = []; for (const s of [-1, 1]) for (let i = 0; i < 33; i++) { const z = -9.6 + i * .6; if (cab && z * cab > 7.8 || kindOf(coach) === 'A' && Math.abs(z - IN.wall) < .25) continue; out.push([s * .46, z]) } for (const d of IN.doors) for (const x of [-1.1, -.8, .8, 1.1]) for (const e of [-1, 1]) if (!(cab && (d + e * .72) * cab > 7.8) && !(kindOf(coach) === 'A' && Math.abs(d + e * .72 - IN.wall) < .35)) out.push([x, d + e * .72]); return out }
 const spots = new Map<number, Spot[]>()
 /** All places for people in a coach, the ones that are taken first at the front of the list: benches, then the doors, then the straps, then wherever there is room. */
 export function spotsIn(coach: number): Spot[] {
@@ -61,7 +64,7 @@ export function spotsIn(coach: number): Spot[] {
   for (const q of out) if (q.look !== 1) q.much *= .82 // at the worst hour nobody finds room to turn
   // In first class the benches fill as well, and fewer stand.
   if (first) for (const q of out) if (q.z > IN.wall && q.look !== 1) q.much = q.much * .75 + .38
-  spots.set(coach, out); return out
+  const box = solids(coach); holdOn(out, [...handles(coach).map(([x, z]) => ({ x, z })), ...IN.doors.filter(d => !(cab && d * cab > 7.8)).map(z => ({ x: 0, z, pole: true }))], true, (x, z) => Math.abs(x) < 1.3 && Math.abs(z) < 9.8 && !box.some(b => x > b[0] - .1 && x < b[1] + .1 && z > b[2] - .1 && z < b[3] + .1)); spots.set(coach, out); return out
 }
 const mix = (a: number, b: number) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296 }
 /** The number of whoever is at spot i between two stops, or -1. Most stay for the whole way, others change at each station. `seed`: the train and the coach. */

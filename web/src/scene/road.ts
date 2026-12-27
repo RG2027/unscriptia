@@ -1,5 +1,6 @@
 import type { Layout } from '../net'
 import type { News, Place, Ride, Seat, View } from './aboard'
+import { holdOn } from './grips'
 import type { Spot } from './ride'
 
 // Riding along on the road: the bus, and what is inside it. The traffic itself (real/moving.ts) lives in the browser and tells here what drives near the viewer. No three.js here: the tests read this file too.
@@ -31,13 +32,16 @@ export const BUS_PLACES: Place[] = [
   { id: 'front', name: 'Look out at the front', x: .36, z: 3.9, yaw: -.05, tilt: -.1, high: 1.6 },
   { id: 'crowd', name: 'Stand at the back', x: 0, z: -3.9, yaw: 0, tilt: -.06, high: 1.62 },
 ]
+/** Where the straps of a bus hang: x, z. */
+export const BUS_STRAPS: [number, number][] = [-1, 1].flatMap(s => Array.from({ length: 17 }, (_, i) => [s * .3, 3.0 - i * .43] as [number, number]))
 /** Where people sit and stand in a bus: seats at the windows first, then the others, then the aisle from the middle door on. */
 export const BUS_SPOTS: Spot[] = (() => {
   const o: Spot[] = []; let n = 0; const luck = () => (++n * .6180340) % 1, near = (z: number) => z > 1.9 ? B.doors[0] : B.doors[1]
   const put = (x: number, z: number, face: number, look: number, a: number, b: number) => o.push({ x, z, face, look, much: a + (b - a) * luck(), door: near(z) })
   for (const [x, z] of PAIRS) { const s = Math.sign(x); put(s * .95, z - .06, 0, 1, .03, .5); put(s * .53, z - .06, 0, 1, .16, .62) } for (const x of [-.94, -.47, 0, .47, .94]) put(x, LAST + .06, 0, 1, .1, .6)
   for (let i = 0; i < 17; i++) { const z = 2.95 - i * .43, s = i % 2 ? 1 : -1; put(s * .13, z, s * (i % 3 ? 1.45 : .5), 2, .48, .98) }
-  put(.86, B.doors[1] + .1, 1.5, 2, .45, .7); put(.72, B.doors[1] - .3, 1.9, 0, .6, .95); put(.6, B.doors[0] - .2, 1.2, 2, .55, .9); return o
+  put(.86, B.doors[1] + .1, 1.5, 2, .45, .7); put(.72, B.doors[1] - .3, 1.9, 0, .6, .95); put(.6, B.doors[0] - .2, 1.2, 2, .55, .9)
+  holdOn(o, [...BUS_STRAPS.map(([x, z]) => ({ x, z })), ...B.doors.flatMap(d => [-1, 1].flatMap(e => [B.x - .06, .4].map(x => ({ x, z: d + e * (B.dw / 2 + .02), pole: true }))))], false, (x, z) => Math.abs(x) < 1.05 && z < 4.6 && z > B.back + .3 && freeIn(x, z)); return o
 })()
 /** The way of a passenger from his place through his door to the footpath. */
 export function leaves(q: Spot): [number, number][] { const seat = q.look === 1, a: [number, number] = [q.x, q.z]; return [a, ...(seat && Math.abs(q.x) > .2 ? [[Math.sign(q.x) * .08, q.z] as [number, number]] : []), [.1, q.door + (q.z > q.door ? .1 : -.1)], [1.1, q.door], [2.1, q.door], [2.9, q.door + (q.z > q.door ? 1.1 : -1.1)]] }

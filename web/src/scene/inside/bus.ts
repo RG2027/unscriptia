@@ -4,7 +4,7 @@ import type { Pose, Ride } from '../aboard'
 import { Parts, uNight } from '../geo'
 import { bulb, driver, rod } from '../vehicles'
 import { weekday } from '../real/busy'
-import { BUS_IN as B, BUS_SPOTS, inBus, LAST, leaves, PAIRS, road } from '../road'
+import { BUS_IN as B, BUS_SPOTS, BUS_STRAPS, inBus, LAST, leaves, PAIRS, road } from '../road'
 import { Riders } from './riders'
 import { cabinMat, FONT, Shell } from './shape'
 
@@ -13,8 +13,6 @@ const F = B.floor, R = B.roof, X = B.x, RED = '#c5281f', WALL = '#dcd9cc', STEEL
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1)
 /** Windows: the middle of each pane, and the sides that have them. The left side is open at the doors. */
 const PANES = [-4.32, -3.16, -2.0, -.84, .32, 1.48, 2.64, 4.32], WIN: [number, number] = [1.62, 2.58], PANE = 1.06, LEFT = [-4.32, -3.16, -1.98, .58, 1.74, 2.88]
-/** Where the straps hang: x, z. */
-const STRAPS: [number, number][] = [-1, 1].flatMap(s => Array.from({ length: 17 }, (_, i) => [s * .3, 3.0 - i * .43] as [number, number]))
 function body(k: Parts) {
   const L = 10.4, T = .06, wx = X + T / 2, wall = (s: number, y0: number, y1: number, z0: number, z1: number) => { if (z1 - z0 < .02) return; k.slab(T, y1 - y0, z1 - z0, RED, [s * wx, (y0 + y1) / 2, (z0 + z1) / 2]); k.slab(.012, y1 - y0, z1 - z0, WALL, [s * (X - .004), (y0 + y1) / 2, (z0 + z1) / 2]) }
   k.slab(X * 2, .08, L, '#5d5f62', [0, F - .04, 0]); k.slab(X * 2, .05, L, '#f4f2e8', [0, R + .025, 0]); k.box(2.44, .16, L + .7, '#e9e2d2', [0, R + .13, .2], undefined, .06)
@@ -57,7 +55,7 @@ export class BusInside extends Shell {
   constructor(private l: Layout, private ride: Ride, level: 'low' | 'medium' | 'high') {
     super(); this.group.name = 'bus'; const k = new Parts(91); body(k); driver(k, [-.62, F + .55, 4.02]); this.build(k, this.group, cabinMat)
     const w = new Parts(92); w.add(new THREE.TorusGeometry(.23, .016, 6, 22), N, {}); for (let i = 0; i < 3; i++) w.slab(.03, .22, .014, '#3a3d43', [Math.sin(i * 2.094) * .11, Math.cos(i * 2.094) * .11, 0], [0, 0, -i * 2.094]); w.cyl(.05, .05, .03, '#3a3d43', [0, 0, 0], [Math.PI / 2, 0, 0], 10); this.build(w, this.wheel, cabinMat); this.wheel.position.set(-.62, F + .92, 4.6); this.wheel.rotation.order = 'YXZ'; this.group.add(this.wheel)
-    const s = new Parts(93); s.slab(.03, .2, .006, '#3a3c42', [0, -.1, 0]); const tri: [number, number][] = [[0, -.19], [-.075, -.32], [.075, -.32]]; tri.forEach((p, i) => { const q = tri[(i + 1) % 3]; rod(s, [0, p[1], p[0]], [0, q[1], q[0]], .0105, .0105, '#e0b23a', 5) }); const g = s.merged('solid')!; this.straps = new THREE.InstancedMesh(g, cabinMat, STRAPS.length); this.straps.frustumCulled = false; this.group.add(this.straps); this.dead.push(() => { g.dispose(); this.straps.dispose() })
+    const s = new Parts(93); s.slab(.03, .2, .006, '#3a3c42', [0, -.1, 0]); const tri: [number, number][] = [[0, -.19], [-.075, -.32], [.075, -.32]]; tri.forEach((p, i) => { const q = tri[(i + 1) % 3]; rod(s, [0, p[1], p[0]], [0, q[1], q[0]], .0105, .0105, '#e0b23a', 5) }); const g = s.merged('solid')!; this.straps = new THREE.InstancedMesh(g, cabinMat, BUS_STRAPS.length); this.straps.frustumCulled = false; this.group.add(this.straps); this.dead.push(() => { g.dispose(); this.straps.dispose() })
     const fine = level === 'low' ? .5 : 1; this.lit = this.signs(fine); this.led = this.board(fine); let seed = 7; for (const c of ride.seat.id) seed = (seed * 31 + c.charCodeAt(0)) | 0
     this.riders = new Riders({ spots: BUS_SPOTS, most: { high: 70, medium: 46, low: 24 }[level], seed, floor: F, size: [1.2, 5.2], down: true, pace: [.3, 3, 4, 4.5], way: leaves }); this.riders.side = 1; this.dead.push(() => this.riders.dispose())
   }
@@ -78,7 +76,7 @@ export class BusInside extends Shell {
     const o = road.bus(this.ride.seat.id), { l } = this; this.group.position.set(at.x, at.y, at.z); this.group.rotation.set(at.pitch, at.turn, at.roll, 'YXZ')
     const acc = dt > 0 ? (at.moving - this.was) / dt : 0; this.was = at.moving; if (Math.abs(acc) < 9) this.pull += (acc - this.pull) * Math.min(1, dt * 3); const s = Math.min(1, at.moving / 9)
     if (dt > 0) { const d = this.turn > 1e8 ? 0 : at.turn - this.turn, w = Math.atan2(Math.sin(d), Math.cos(d)) / dt; this.spin += (Math.max(-1, Math.min(1, w)) - this.spin) * Math.min(1, dt * 3) } this.turn = at.turn; this.wheel.rotation.set(-.95, Math.PI, this.spin * 3.4)
-    STRAPS.forEach(([x, z], i) => { const a = i * 1.7, w = -this.spin * .35 + s * (.05 * Math.sin(t * 3.7 + a) + .03 * Math.sin(t * 6.1 + a * 2)), f = this.pull * .1 + s * .05 * Math.sin(t * 2.9 + a * 1.3); this.straps.setMatrixAt(i, M.compose(P.set(x, R - .24, z), Q.setFromEuler(E.set(f, 0, w)), ONE)) }); this.straps.instanceMatrix.needsUpdate = true; this.lit.emissiveIntensity = .08 + uNight.value * .5
+    BUS_STRAPS.forEach(([x, z], i) => { const a = i * 1.7, w = -this.spin * .35 + s * (.05 * Math.sin(t * 3.7 + a) + .03 * Math.sin(t * 6.1 + a * 2)), f = this.pull * .1 + s * .05 * Math.sin(t * 2.9 + a * 1.3); this.straps.setMatrixAt(i, M.compose(P.set(x, R - .24, z), Q.setFromEuler(E.set(f, 0, w)), ONE)) }); this.straps.instanceMatrix.needsUpdate = true; this.lit.emissiveIntensity = .08 + uNight.value * .5
     const beat = Math.floor(t / 3.5) % 3; if (o) this.write(beat === 2 ? `BUS ${o.ref}${o.to ? ' TO ' + o.to.toUpperCase() : ''}` : !o.next ? `BUS ${o.ref}` : o.rest > 0 || beat ? o.next.toUpperCase() : 'NEXT STOP')
     const h = (l.startHour + t / l.minute / 60) % 24, much = inBus(h, weekday(l, t)), n = o?.stops ?? 0; if (this.stop < 0 || o && n !== this.stop) { this.riders.change(n, much, t, this.stop < 0); this.stop = n }
     this.riders.draw(t, at, cam, agents, s); this.heads = this.riders.heads

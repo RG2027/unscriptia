@@ -9,7 +9,7 @@ const web = path.resolve(import.meta.dirname, '../../web'), need = createRequire
 let bad = 0; const ok = (name, yes, note = '') => { if (!yes) bad++; console.log(yes ? 'ok  ' : 'BAD ', name, note) }, f = v => v.toFixed(2)
 const l = JSON.parse(fs.readFileSync(0, 'utf8')), S = web + '/src/scene/'
 try {
-  const all = 'virtual:all', stub = { name: 'stub', resolveId: q => q === all ? all : null, load: q => q === all ? ['ride', 'aboard', 'rails', 'timetable', 'real/busy'].map(n => `export * from ${JSON.stringify(S + n + '.ts')}`).join('\n') : q.endsWith('/src/net.ts') ? 'export const now = () => 0, get = () => ({}), set = () => {}, world = { agents: new Map() }' : null }
+  const all = 'virtual:all', stub = { name: 'stub', resolveId: q => q === all ? all : null, load: q => q === all ? ['ride', 'grips', 'aboard', 'rails', 'timetable', 'real/busy'].map(n => `export * from ${JSON.stringify(S + n + '.ts')}`).join('\n') : q.endsWith('/src/net.ts') ? 'export const now = () => 0, get = () => ({}), set = () => {}, world = { agents: new Map() }' : null }
   await build({ input: all, output: { file: dir + '/t.mjs', format: 'esm' }, plugins: [stub], logLevel: 'silent' }); const T = await import(pathToFileURL(dir + '/t.mjs').href)
   const raw = fs.readFileSync(`${web}/public/city/${l.city.v}/lines.json`); T.useLines(JSON.parse(raw[0] === 31 ? gunzipSync(raw) : raw)); T.unpack(l)
 
@@ -17,6 +17,7 @@ try {
   for (let c = 0; c < 12; c++) {
     const q = T.spotsIn(c), box = T.solids(c), stands = q.filter(s => s.look !== 1), near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z); let least = 9, pair = ''; q.forEach((a, i) => q.forEach((b, j) => { if (j > i && near(a, b) < least) { least = near(a, b); pair = `${f(a.x)} ${f(a.z)} / ${f(b.x)} ${f(b.z)}` } }))
     ok(`coach ${c}: nobody stands in somebody else`, least > .3, `${q.length} places, the closest two ${f(least)} m apart at ${pair}`); ok(`coach ${c}: nobody stands in a bench or a wall`, stands.every(s => !box.some(b => s.x > b[0] + .02 && s.x < b[1] - .02 && s.z > b[2] + .02 && s.z < b[3] - .02)), JSON.stringify(stands.find(s => box.some(b => s.x > b[0] + .02 && s.x < b[1] - .02 && s.z > b[2] + .02 && s.z < b[3] - .02)) ?? ''))
+    { const S = q.filter(s => s.look > 13), G = [...T.handles(c), ...T.IN.doors.map(z => [0, z])]; ok(`coach ${c}: who holds on has a hand at a handle or a pole`, S.length > 20 && S.every(s => { const [x, z] = T.handOf(s); return G.some(g => Math.hypot(g[0] - x, g[1] - z) < .01) }), `${S.length} people`) }
     ok(`coach ${c}: everybody is inside`, q.every(s => Math.abs(s.x) < 1.5 && Math.abs(s.z) < 10)); ok(`coach ${c}: room for a crowd`, q.length > (T.cabOf(c) ? 85 : 110))
   }
   ok('the first class is only in some coaches', [...T.FORM].filter(k => k === 'A').length === 4 && T.kindOf(T.coachFor('first', 4)) === 'A' && T.kindOf(T.coachFor('door', 5)) !== 'A')

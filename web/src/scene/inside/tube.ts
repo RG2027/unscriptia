@@ -5,7 +5,7 @@ import { Parts, uNight } from '../geo'
 import { metroLineOf } from '../metros'
 import { weekday } from '../real/busy'
 import { festival } from '../real/feast'
-import { BENCHES, cabIn, carsOf, doorsAt, hourOf, inTube, TUBE, tubeNews, tubePose, tubeSpots, tubeWay } from '../tube'
+import { BENCHES, cabIn, carsOf, doorsAt, hourOf, inTube, STRAPS, TUBE, tubeNews, tubePose, tubeSpots, tubeWay } from '../tube'
 import { bulb, driver, rod } from '../vehicles'
 import { Riders } from './riders'
 import { cabinMat, FONT, Shell } from './shape'
@@ -15,8 +15,6 @@ type P3 = [number, number, number]
 const F = TUBE.floor, R = TUBE.roof, X = TUBE.x, H = TUBE.z, PI = Math.PI, WALL = '#e4e7e8', STEEL = '#c4c9cc', DARK = '#33373d', M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1)
 /** Dull paint: the sky must not shine back from the walls. */
 const tubeMat = cabinMat.clone(); tubeMat.onBeforeCompile = (s, r) => { cabinMat.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('roughnessFactor = .24 - .1 * uWet;', 'roughnessFactor = .6;') }
-/** Handles: x, z. */
-const STRAPS: [number, number][] = [-1, 1].flatMap(s => BENCHES.flatMap(([a, b]) => Array.from({ length: 6 }, (_, i): [number, number] => [s * .56, a + .3 + i * (b - a - .6) / 5])))
 /** The shell of a car with what is fixed in it. cab: which end has the cab. */
 function body(cab: number, color: string) {
   const k = new Parts(121), D = TUBE.door, from = -H, to = H, sill = F + .92, top = F + 1.86; k.slab(X * 2 + .1, .05, H * 2, '#7e858a', [0, F - .025, 0]); k.slab(.5, .006, H * 2, '#8f969b', [0, F + .003, 0]); k.slab(X * 2 - .2, .05, H * 2, '#f0f2f2', [0, R + .02, 0]); for (const s of [-1, 1]) {

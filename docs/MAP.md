@@ -266,6 +266,8 @@ Tests: `test_city.py` (with `rides.mjs` for the browser's part), `test_busy.py` 
 
 **Hospitals and offices.** A house with the board of a hospital with beds (`beds` in `scene/tall.ts`; doctors with one room, dentists, eye doctors and vets are behind the fronts of the shops) and every office house of the map that is no hotel, mall or hall. `inside/care.ts` and `inside/firm.ts` say which rooms a floor has. An office is called what the board high on its wall says, else "Office building".
 
+**Hotels.** A house of at least 80 m² with a board whose letter is z (`tradedata.ts`), unless the name is that of an eating house, a class, an office or a street (`scene/inns.ts`). In towers with homes, and where many other shops have their boards, a hotel keeps its one room behind the front. `inside/inn.ts` makes the floors: a lodge, a usual or a large hotel, by the name and the size of the house.
+
 The ones that people of the city use are in `server/unscriptia/world/doors.json` with the letters H and O (`tools/city/rooms.mjs`, then `tools/city/eating.py`). After a new build of the city run both, then `node server/tests/care.mjs doors`: it names a hospital that has no bed on its ground floor, and that name goes into `BARE` in `eating.py`.
 
 **The malls.** They are open from eleven to ten: people buy, eat, sit and work there. The ways inside are lanes of the walking graph, so everybody finds the way as in the street; `test_inside.py` walks to every bed, chair and shelf and lets nobody through a wall or a table. The server knows all of Phoenix, and of each other mall that a lane reaches the ground floor with about ten shops (`slim()`). What only viewers see stands in `rooms.json` beside the plans: the upper floors, and the malls that no lane reaches.

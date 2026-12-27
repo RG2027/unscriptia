@@ -2,6 +2,7 @@ import type { Act, Layout } from '../net'
 import { type Pose, type Ride, type Seat } from './aboard'
 import { METRO_REST, metroLineOf, metroRide, metroStarts, type Shuttle } from './metros'
 import { clock } from './road'
+import { holdOn } from './grips'
 import type { Spot } from './ride'
 
 // The metro from inside: which trains run now, where each car is, where people sit and stand in it, and where the viewer can go. No three.js here: the tests read this file too.
@@ -49,6 +50,8 @@ export function open(c: number, cars: number, x: number, z: number) {
   const cab = cabIn(c, cars), door = TUBE.doors.some(d => Math.abs(z - d) < TUBE.door - .16); if (z * cab > TUBE.cab - .3 || Math.abs(z) > 9.95 || Math.abs(x) > (door ? 1.2 : 1.12)) return false; return !(Math.abs(x) > .72 && BENCHES.some(([a, b]) => z > a - .12 && z < b + .12))
 }
 export function tubeStep(c: number, cars: number, x: number, z: number, dx: number, dz: number): [number, number] { if (open(c, cars, x + dx, z + dz)) return [x + dx, z + dz]; if (open(c, cars, x + dx, z)) return [x + dx, z]; if (open(c, cars, x, z + dz)) return [x, z + dz]; return [x, z] }
+/** Where the straps hang: x, z. */
+export const STRAPS: [number, number][] = [-1, 1].flatMap(s => BENCHES.flatMap(([a, b]) => Array.from({ length: 6 }, (_, i): [number, number] => [s * .56, a + .3 + i * (b - a - .6) / 5])))
 const kept = new Map<number, Spot[]>()
 /** All places for people in a car: the benches first, then the corners at the doors, then the poles and straps. */
 export function tubeSpots(cab: number): Spot[] {
@@ -58,7 +61,7 @@ export function tubeSpots(cab: number): Spot[] {
     for (const d of TUBE.doors) for (const e of [-1, 1]) { put(s * 1.06, d + e * .44, s * Math.PI / 2 + e * .5, 0, .22, .62); put(s * .62, d + e * .62, s * 1.3, 2, .4, .85) }
     for (const [a, b] of BENCHES) for (let i = 0; i < 5; i++) put(s * .3, a + .35 + i * (b - a - .7) / 4 + s * .16, s * Math.PI / 2, 2, .34, .95) }
   for (const d of TUBE.doors) { put(.14, d + .2, 1.2, 2, .3, .8); put(-.16, d - .26, -1.4, 2, .45, .9); put(.05, d - .7, 2.9, 0, .7, 1.02) } for (const e of [-1, 1]) { put(.5, e * 9.4, e > 0 ? 2.6 : .5, 0, .4, .9); put(-.5, e * 9.6, e > 0 ? 3.6 : -.4, 0, .5, .95) }
-  kept.set(cab, out); return out
+  holdOn(out, [...STRAPS.map(([x, z]) => ({ x, z })), ...TUBE.doors.map(z => ({ x: 0, z, pole: true })), ...[-1, 1].flatMap(s => BENCHES.flatMap(b => b.map(z => ({ x: s * (TUBE.x - .47), z, pole: true }))))], false, (x, z) => Math.abs(x) < 1.1 && z * cab < TUBE.cab - .45 && !(Math.abs(x) > .6 && BENCHES.some(([a, b]) => z > a - .15 && z < b + .15))); kept.set(cab, out); return out
 }
 /** The way of a passenger from his place through the door to the platform. */
 export function tubeWay(q: Spot, side: number): [number, number][] { const e = q.z > q.door ? .25 : -.25; return [[q.x, q.z], ...(q.look === 1 || Math.abs(q.z - q.door) > .8 ? [[Math.sign(q.x) * .34, q.z] as [number, number], [side * .3, q.door + e] as [number, number]] : []), [side * 1.36, q.door + e], [side * 2.7, q.door + e * 4]] }

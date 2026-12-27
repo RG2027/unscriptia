@@ -6,7 +6,7 @@ import { bulb, rod } from '../vehicles'
 import { emu, emuMat } from '../real/moving'
 import { inTrain, leg } from '../real/busy'
 import { festival } from '../real/feast'
-import { cabOf, IN, kindOf, news, platformSide, runIn, seedOf, spotsIn, type Spot } from '../ride'
+import { cabOf, handles, IN, kindOf, news, platformSide, runIn, seedOf, spotsIn, type Spot } from '../ride'
 import { Riders } from './riders'
 import { Shell } from './shape'
 import { LINE } from '../tracks'
@@ -14,8 +14,6 @@ import { LINE } from '../tracks'
 // A coach of a local train from inside: the shell that all trains have, and in it what only a passenger sees. Benches, racks with bags, handles that swing, fans, notices, the map of the line, the lamp board with the next station, and people who get on and off. Our own design after the coaches that run in Mumbai.
 const F = IN.floor, R = IN.roof, X = IN.x, STEEL = '#c3c4c0', BAR = '#e2e0d6'
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1)
-/** Rails under the ceiling with their handles: x, z. */
-export function handles(coach: number) { const cab = cabOf(coach), out: [number, number][] = []; for (const s of [-1, 1]) for (let i = 0; i < 33; i++) { const z = -9.6 + i * .6; if (cab && z * cab > 7.8 || kindOf(coach) === 'A' && Math.abs(z - IN.wall) < .25) continue; out.push([s * .46, z]) } for (const d of IN.doors) for (const x of [-1.1, -.8, .8, 1.1]) for (const e of [-1, 1]) if (!(cab && (d + e * .72) * cab > 7.8) && !(kindOf(coach) === 'A' && Math.abs(d + e * .72 - IN.wall) < .35)) out.push([x, d + e * .72]); return out }
 const FANS = [-8.4, -5.2, -1.75, 1.75, 5.2, 8.4]
 function fittings(k: Parts, coach: number) {
   const cab = cabOf(coach), first = kindOf(coach) === 'A', open = (z: number) => !cab || z * cab < 7.9, H = 10.1
@@ -64,7 +62,7 @@ export class Coach extends Shell {
     const shell = emu(cab, kindOf(coach) === 'B', cab < 0 ? 'LOCAL 12' : '', true); fittings(shell, coach)
     this.build(shell)
     // handles: a strap and a ring that hang from the rails
-    const s = new Parts(3); s.slab(.028, .2, .006, '#4a4c50', [0, -.1, 0]); s.box(.05, .035, .05, '#5a5c60', [0, 0, 0], undefined, .01); const tri: [number, number][] = [[0, -.19], [-.085, -.335], [.085, -.335]]; tri.forEach((p, i) => { const q = tri[(i + 1) % 3]; rod(s, [0, p[1], p[0]], [0, q[1], q[0]], .0105, .0105, '#f0ede2', 5) }); const strap = s.merged('solid')!
+    const s = new Parts(3); s.slab(.028, .42, .006, '#4a4c50', [0, -.21, 0]); s.box(.05, .035, .05, '#5a5c60', [0, 0, 0], undefined, .01); const tri: [number, number][] = [[0, -.41], [-.085, -.555], [.085, -.555]]; tri.forEach((p, i) => { const q = tri[(i + 1) % 3]; rod(s, [0, p[1], p[0]], [0, q[1], q[0]], .0105, .0105, '#f0ede2', 5) }); const strap = s.merged('solid')!
     this.bars = handles(coach); this.straps = new THREE.InstancedMesh(strap, emuMat, this.bars.length); this.straps.frustumCulled = false; this.group.add(this.straps); this.dead.push(() => { strap.dispose(); this.straps.dispose() })
     const f = new Parts(4); for (let i = 0; i < 3; i++) f.slab(.17, .006, .07, '#8b8f92', [Math.cos(i * 2.094) * .1, 0, Math.sin(i * 2.094) * .1], [.3, -i * 2.094, 0]); f.cyl(.03, .03, .03, '#5a5c60', [0, 0, 0], undefined, 8); const fan = f.merged('solid')!, fans = FANS.filter(z => !cab || z * cab < 7.9); this.blades = new THREE.InstancedMesh(fan, emuMat, fans.length); this.blades.userData.z = fans; this.blades.frustumCulled = false; this.group.add(this.blades); this.dead.push(() => { fan.dispose(); this.blades.dispose() })
     this.signs(coach, line, level === 'low' ? .5 : 1)

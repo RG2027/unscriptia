@@ -453,6 +453,21 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 45: hotels from the lobby to the last guest room, and a hand at the strap (28 Dec)
+New: 1,908 hotels, lodges and guest houses of the real map can be entered. The board on the house is theirs; which room lies where is our own design.
+
+- **Three sorts:** a lodge has a desk with keys, simple rooms and now and then a dormitory with bunks. A usual hotel has a restaurant with a kitchen as well, an office and a room for meetings. A large one has a carpet in the corridors, a bar, a coffee shop, halls for weddings with a stage and round tables, a spa, a gym, lounges and a suite on top.
+- **Guest rooms:** a made bed or two single ones, a bath of its own behind a door, wardrobe, desk, television, sofa at the window, curtains. The number on the door says the floor.
+- **People by the hour:** guests sleep at night, have breakfast at half past eight, eat at one and at nine, and sit in the bar until midnight. Weddings begin at half past seven in the evening. Maids push their cart in the morning.
+- **From the street:** a wide glass front under the board, where one looks into the lobby.
+- **To find them:** in the list of places, "Hotels near here", and by the door on foot.
+- **A hand at the strap:** in the local trains, the metro and the buses whoever stands holds a strap or a pole that is there. Before, some held the air (`scene/grips.ts`). The straps of the trains hang a little lower for that.
+- **Name boards of the metro:** they stand before the pillars now, so that nothing hides the name.
+
+`scene/inns.ts` says which houses are hotels, `inside/inn.ts` what stands in them. The rooms are made in the browser when somebody opens the door. The server does not know them.
+
+Weak: the inside is not that of the real hotel. The people of the city do not stay there yet. Where two houses of the map lie over each other, the front of a hotel can be hidden.
+
 ## Level 44: the people of the city take the metro (28 Dec)
 New: whoever has to go from Andheri to Ghatkopar, or from anywhere on the Western line to the Central line north of Kurla and back, takes metro line 1 where it is the quickest way. That is a quarter of an hour. By way of Dadar it took 37 minutes.
 

@@ -35,9 +35,9 @@ export class Riders {
     // Beside the door one goes down to the ground.
     const step = (x: number) => -Math.max(0, Math.min(1, (Math.abs(x) - wide * .7) / (wide * .35))) * (F - .15)
     const deep = (x: number) => this.r.down ? step(x) : 0
-    this.r.spots.forEach((q, i) => { const p = this.seats[i]; if (!p) return; const luck = Math.abs(Math.sin(p.id * 1.37 + i)) % 1, a = q.look === 1 ? 0 : (luck - .5) * .14, b = q.look === 1 ? 0 : (luck * 13 % 1 - .5) * .16
+    this.r.spots.forEach((q, i) => { const p = this.seats[i]; if (!p) return; const luck = Math.abs(Math.sin(p.id * 1.37 + i)) % 1, a = q.look === 1 || q.look > 13 ? 0 : (luck - .5) * .14, b = q.look === 1 || q.look > 13 ? 0 : (luck * 13 % 1 - .5) * .16
       if (p.way === 1) { if (t < p.at) return; const d = 1 - (t - p.at) * 1.15 / this.walk(q, this.side || 1, 0)[3]; if (d > 0) { const w = this.walk(q, this.side || 1, d); return put(w[0], w[1], w[2] + Math.PI, p.id, t * 6 + i, 1, 0, deep(w[0])) } p.way = 0 }
-      put(q.x + a, q.z + b, q.face + (q.look === 1 ? 0 : (luck - .5) * .9) + shake * .02 * Math.sin(t * 1.9 + i), p.id, luck * 6 + t * .4, 0, q.look === 3 && luck < .35 ? 0 : q.look) })
+      put(q.x + a, q.z + b, q.face + (q.look === 1 || q.look > 13 ? 0 : (luck - .5) * .9) + shake * .02 * Math.sin(t * 1.9 + i), p.id, luck * 6 + t * .4, 0, q.look === 3 && luck < .35 ? 0 : q.look) })
     this.going = this.going.filter(p => { if (t < p.at) { put(p.x, p.z, p.face, p.id, 0, 0, p.spot.look); return true } const d = (t - p.at) * 1.15 / this.walk(p.spot, p.side, 0)[3]; if (d >= 1) return false; const w = this.walk(p.spot, p.side, d); put(w[0], w[1], w[2], p.id, t * 6 + p.from, 1, 0, deep(w[0])); return true })
     C.end(); this.heads = heads
   }

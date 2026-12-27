@@ -201,6 +201,8 @@ export function metroLine(p: [number, number, number?][]) {
   const xs = p.map(q => q[0]), zs = p.map(q => q[1]); return { group: out, total, at, points: p, pillars: rects, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], /** Only what is near the viewer. */ show: (x: number, z: number, reach: number) => { for (const o of bits) { const b = o instanceof THREE.InstancedMesh ? o.boundingSphere! : o.geometry.boundingSphere!; o.visible = Math.hypot(b.center.x + ox - x, b.center.z + oz - z) < reach + b.radius } }, dispose: () => bits.forEach(o => { o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose() }) }
 }
 export type Metro = ReturnType<typeof metroLine>
+/** Where the name of a metro station stands on its platforms, metres from the middle: between two pillars of the roof, and before them, so that nothing hides it. */
+const BOARDS = [-42, -18, 6, 30, 54]
 /** A station of the metro over the road: two platforms beside the viaduct, a roof, the hall below them, and stairs to both footpaths. */
 export class MetroStop {
   group = new THREE.Group(); pools: [number, number, number, number][] = []; private dead: (() => void)[] = []
@@ -209,7 +211,7 @@ export class MetroStop {
     for (const s of [-1, 1]) {
       k.slab(4.4, .3, L, '#b9b4a8', [s * 5.82, top - .15, 0]); k.slab(.42, .02, L, '#f0c02c', [s * 4.35, top + .012, 0]); k.slab(.06, 1.5, L, glass, [s * 7.98, top + .75, 0]); k.slab(.1, .1, L, color, [s * 7.98, top + 1.54, 0]); k.slab(.3, 1.5, L, pale, [s * 7.98, top - .75, 0]); k.slab(3.6, .1, L, '#a8a498', [s * 6.2, H - .4, 0])
       for (let z = -60; z <= 60; z += 12) { k.slab(.28, 4.4, .28, dark, [s * 7.6, top + 2.2, z]); k.slab(.2, .22, 1, dark, [s * 7.6, top + 3.7, z]); k.slab(5.4, .16, .2, dark, [s * 5.3, top + 4.95, z], [0, 0, -s * .2]); k.slab(.12, .06, 1.6, '#fff1d0', [s * 5.6, top + 4.3, z + 6], undefined, 'glow') }
-      k.slab(6.1, .08, L + 3, '#b8c2c6', [s * 5.5, top + 5.08, 0], [0, 0, -s * .2]); k.slab(.12, .5, L + 3, color, [s * 8.5, top + 4.5, 0]); for (const z of [-40, -8, 26]) { k.slab(.5, .07, 1.9, '#8a9aa0', [s * 7.2, top + .45, z]); for (const q of [-.7, .7]) k.slab(.4, .42, .07, dark, [s * 7.2, top + .21, z + q]) }
+      k.slab(6.1, .08, L + 3, '#b8c2c6', [s * 5.5, top + 5.08, 0], [0, 0, -s * .2]); k.slab(.12, .5, L + 3, color, [s * 8.5, top + 4.5, 0]); for (const z of BOARDS) { k.slab(.06, 1.17, 3.72, dark, [s * 7.47, top + 2.6, z]); for (const q of [-1.5, 1.5]) k.slab(.08, 3.1, .08, dark, [s * 7.55, top + 1.55, z + q]) } for (const z of [-34, -6, 30]) { k.slab(.5, .07, 1.9, '#8a9aa0', [s * 7.2, top + .45, z]); for (const q of [-.7, .7]) k.slab(.4, .42, .07, dark, [s * 7.2, top + .21, z + q]) }
       // The lifts from the hall to the platform: a glass shaft in a frame of steel, its cabin above, its door to the track.
       for (const e of [-1, 1]) { const z = e * 10, x = s * 7.05, high = top + 2.75; for (const a of [-.78, .78]) for (const b of [-.78, .78]) k.slab(.1, high - hall, .1, dark, [x + a, (high + hall) / 2, z + b]); for (const y of [top - .02, top + 2.35, high]) for (const a of [-.78, .78]) { k.slab(1.66, .1, .1, dark, [x, y, z + a]); k.slab(.1, .1, 1.66, dark, [x + a, y, z]) }
         k.slab(1.66, .1, 1.66, pale, [x, high + .06, z]); for (const a of [-.78, .78]) k.slab(1.5, high - hall - .2, .03, glass, [x, (high + hall) / 2, z + a]); k.slab(.03, high - hall - .2, 1.5, glass, [x + s * .78, (high + hall) / 2, z]); for (const b of [-.4, .4]) k.slab(.05, 2.2, .76, '#b9c0c4', [x - s * .78, top + 1.13, z + b]); k.slab(.06, .3, .9, color, [x - s * .8, top + 2.52, z]); k.slab(.03, .24, .12, '#e8e4da', [x - s * .82, top + 1.15, z + .98]) }
@@ -220,7 +222,7 @@ export class MetroStop {
     }
     k.slab(15.4, .3, 46.4, '#b9b4a8', [0, hall - .02, 0]); for (const e of [-1, 1]) k.slab(15.2, 2.8, .14, pale, [0, hall + 1.55, e * 23.1]); for (let z = -56; z <= 56; z += 14) { k.slab(13.6, .7, 1.5, '#c9c3b8', [0, H - 2.2, z]); for (const s of [-1, 1]) k.slab(4.6, .6, 1.3, '#c9c3b8', [s * 5.6, H - 1.6, z], [0, 0, s * .28]) } for (const z of [-20, 0, 20]) k.slab(2.2, hall, 1.8, '#c9c3b8', [0, hall / 2, z])
     const t = nameBoard(h.name.toUpperCase(), title.toUpperCase(), color), mat = signMat(t), geo = new THREE.PlaneGeometry(3.6, 1.05); this.dead.push(() => { t.dispose(); mat.dispose(); geo.dispose() }); const put = (x: number, y: number, z: number, turn: number, big = 1) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(big); G.add(o) }
-    for (const s of [-1, 1]) { for (const z of [-44, 0, 44]) put(s * 7.9, top + 2.5, z, -s * Math.PI / 2); put(s * 7.86, hall + 1.9, 0, s * Math.PI / 2, 1.5); put(0, hall + 1.6, s * 23.2, s > 0 ? 0 : Math.PI, 2) }
+    for (const s of [-1, 1]) { for (const z of BOARDS) put(s * 7.42, top + 2.6, z, -s * Math.PI / 2); put(s * 7.86, hall + 1.9, 0, s * Math.PI / 2, 1.5); put(0, hall + 1.6, s * 23.2, s > 0 ? 0 : Math.PI, 2) }
     for (const [q, m] of [['solid', solidMat], ['glow', glowMat]] as const) for (const g of k.cells(q, 60)) { const o = new THREE.Mesh(g, m); o.castShadow = q === 'solid'; o.receiveShadow = true; G.add(o); this.dead.push(() => g.dispose()) }
     const c = Math.cos(h.turn), n = Math.sin(h.turn); for (const p of this.pools) [p[0], p[2]] = [h.x + p[0] * c + p[2] * n, h.z - p[0] * n + p[2] * c]
   }

@@ -4,6 +4,7 @@ import { byDoor, open, within, type Room } from './rooms'
 import { famous, hallRoom, homeOf, officeOf, worship, type Lived } from './worship'
 import { read } from './real/busy'
 import { hosts, units } from './units'
+import { inns } from './inns'
 import { booked, booking } from './booking'
 
 // The houses of worship, the schools and the colleges that one can go into: every building of the map that carries the name of one. Their doors are worked out here from what the city has loaded anyway, and their rooms are made when somebody opens one (inside/make.ts). Nothing about them is stored, and nothing is asked from the server.
@@ -13,8 +14,9 @@ let trades: Record<string, string> | null = null
 import('./tradedata').then(m => { trades = m.TRADES }, () => { /* the city stands without its shops */ })
 /** The rooms of a tile. `all` false: those behind shop boards only if they are known already, for many tiles are asked at once. */
 const of = (t: Tile, all = true): Room[] => {
-  let out = known.get(t); if (out && (!all || (out as { done?: boolean }).done)) return out; const on = hosts(t.boards, t.houses, t.x, t.z); if (!out) known.set(t, out = worship(t.boards, t.houses, t.x, t.z, on))
-  if (trades && all) { const own = out.slice(); out.push(...units(t.boards, trades[t.key] ?? '', t.houses, t.x, t.z, hallRoom, on).filter(r => !own.some(q => q.name === r.name && Math.hypot(q.x - r.x, q.z - r.z) < 30) && !booked(r.cx, r.cz) && !booked(r.x, r.z)), ...booking.filter(r => r.x >= t.x - 250 && r.x < t.x + 250 && r.z >= t.z - 250 && r.z < t.z + 250)); (out as { done?: boolean }).done = true } return out
+  let out = known.get(t); if (out && ((all ? (out as { done?: boolean }).done : (out as { inns?: boolean }).inns || !trades))) return out; const on = hosts(t.boards, t.houses, t.x, t.z); if (!out) known.set(t, out = worship(t.boards, t.houses, t.x, t.z, on))
+  if (trades && !(out as { inns?: boolean }).inns) { (out as { inns?: boolean }).inns = true; for (const q of inns(t.boards, trades[t.key] ?? '', t.houses, t.x, t.z, out, on)) if (!booked(q.room.x, q.room.z)) { out.push(q.room); doorOf.set(q.house, null) } }
+  if (trades && all) { const own = out.slice(), beds = own.filter(r => r.hall!.what === 'hotel'); out.push(...units(t.boards, trades[t.key] ?? '', t.houses, t.x, t.z, hallRoom, on).filter(r => !own.some(q => q.name === r.name && Math.hypot(q.x - r.x, q.z - r.z) < 30) && !booked(r.cx, r.cz) && !booked(r.x, r.z) && !(r.hall!.trade === 'z' && beds.some(q => within(q.outline, r.cx, r.cz)))), ...booking.filter(r => r.x >= t.x - 250 && r.x < t.x + 250 && r.z >= t.z - 250 && r.z < t.z + 250)); (out as { done?: boolean }).done = true } return out
 }
 /** The rooms of one tile, or nothing while they are still to be found: `may` says whether there is time for that now. */
 export function shopsOf(t: Tile, may: boolean): Room[] | null { const out = known.get(t) as (Room[] & { done?: boolean }) | undefined; return out?.done ? out : may && trades ? of(t) : null }
@@ -38,7 +40,7 @@ byDoor.list = (x, z) => halls(x, z, 1600).map(r => ({ r, d: Math.hypot(r.cx - x,
 /** Is somebody of the city in this house now? Pupils and teachers are in their school; who prays stands at the door for all who see them from the street, and inside for those who look in. */
 export function visits(r: Room, place: string | undefined) {
   const p = place ? get().layout?.places[place] : undefined; if (!p || !r.hall) return false; if (p.trade) return r.hall.what === (p.trade === 'H' ? 'hospital' : p.trade === 'O' ? 'office' : 'shop') && Math.hypot(p.x - r.x, p.z - r.z) < 1.5
-  return (r.hall.what === 'school' || r.hall.what === 'college' ? /school|college/ : r.hall.what === 'hospital' ? /_clinic$/ : r.hall.what === 'office' ? /_office$/ : r.hall.what === 'shop' ? /^$/ : /_(temple|steps|church|mosque|mandir)$|temple|dargah/).test(place!) && Math.hypot(p.x - r.x, p.z - r.z) < 34
+  return (r.hall.what === 'school' || r.hall.what === 'college' ? /school|college/ : r.hall.what === 'hospital' ? /_clinic$/ : r.hall.what === 'office' ? /_office$/ : r.hall.what === 'shop' || r.hall.what === 'hotel' ? /^$/ : /_(temple|steps|church|mosque|mandir)$|temple|dargah/).test(place!) && Math.hypot(p.x - r.x, p.z - r.z) < 34
 }
 /** The restaurant or shop in a street that somebody is in, opened for the viewer who follows them. */
 export function behind(act: { kind: string; place?: string } | undefined): string | null {
