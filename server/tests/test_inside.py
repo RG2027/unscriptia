@@ -275,3 +275,12 @@ def test_people_dress_for_a_house_of_worship():
         pytest.skip("node or the packages of the page are not installed")
     r = subprocess.run([node, str(Path(__file__).with_name("attire.mjs"))], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
+def test_every_home_can_be_entered_and_lived_in():
+    """A sample of the houses of the map: one walks from the front door into every room, and each home has a place to cook, to wash and to sleep."""
+    node = shutil.which("node")
+    if not node or not (ROOT / "web" / "node_modules" / "rolldown").exists():
+        pytest.skip("node or the packages of the page are not installed")
+    r = subprocess.run([node, str(Path(__file__).with_name("homes.mjs")), "240", "5"], capture_output=True, text=True, timeout=200)
+    assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))

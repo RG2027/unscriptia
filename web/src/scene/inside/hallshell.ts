@@ -13,6 +13,7 @@ export function mergeHall(plan: Plan): ReturnType<typeof mergeRoom> {
   sheet(ground, -.05, plan.outline.map((v, i) => { const c = i % 2 ? cz : cx; return c + (v - c) * grow }), [], true, '#a9a296', F.tile); sheet(ground, 0, plan.outline, [], true, L.floor, L.floorF)
   for (const [k, ...o] of L.floors ?? []) sheet(ground, .006, o, [], true, L.tints![k].floor, L.tints![k].floorF)
   for (const [ax, az, bx, bz, lo, hi, sort, one = 0, two = one] of plan.walls) {
+    if (sort === 12) continue // a railing, drawn with the furniture
     if (sort === 11) { // between two rooms: each side in the colours of its own
       const w = Math.hypot(bx - ax, bz - az); if (w < .03) continue; const mx = (ax + bx) / 2, mz = (az + bz) / 2, t = Math.atan2(-(bz - az), bx - ax), q = at('w', mx, mz).at(mx, mz, t); for (const [s, c] of [[1, L.tints![one]], [-1, L.tints![two]]] as const) { if (lo < .9) q.box(0, lo, s * .03, w + .06, .9 - lo, .06, c.dado, F.plaster); q.box(0, Math.max(.9, lo), s * .03, w + .06, hi - Math.max(.9, lo), .06, c.wall, F.plaster) } if (lo < .5) cap.at(mx, mz, t).flat(0, 0, 0, w + .12, .12, '#4c4038', F.plain); continue
     } // outside the wall stands on the outline, inside it is painted in two colours

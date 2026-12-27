@@ -12,7 +12,7 @@ import { boatOf, ferryBeside, ferryChoices, ferrySeat, inFerry } from '../scene/
 import { hourOf, inTube, tube, tubeBeside, tubeChoices, tubeSeat } from '../scene/tube'
 import { busBeside, clock, busesNear, carBeside, hail, inBus, NAMES, type Small } from '../scene/road'
 import { board, seatWith } from '../scene/RideView'
-import { byDoor, floorsOf, indoors, open, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
+import { byDoor, floorsOf, indoors, open, ordinal, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
 import { whereIs } from '../where'
 import { Icon, Sheet } from './ui'
 
@@ -27,10 +27,10 @@ const ICONS = { home: 'home', mall: 'shop', hall: 'temple' } as const, ICON = { 
 type Near = { name: string; seat: Seat; who: boolean } | null
 /** At a place that one can go into, or beside a train that stands: the way in. Inside: where one is, how one looks, and the way out. */
 export function Doorway() {
-  const room = useStore(s => s.room), sel = useStore(s => s.sel), seat = useStore(s => s.aboard), [near, setNear] = useState<Room | null>(null), [ride, setRide] = useState<Near>(null), [open, setOpen] = useState(false), [eye, setEye] = useState(false), [told, setTold] = useState<News | null>(null), [place, setPlace] = useState('')
+  const room = useStore(s => s.room), sel = useStore(s => s.sel), seat = useStore(s => s.aboard), [near, setNear] = useState<Room | null>(null), [home, setHome] = useState<Room | null>(null), [ride, setRide] = useState<Near>(null), [open, setOpen] = useState(false), [eye, setEye] = useState(false), [told, setTold] = useState<News | null>(null), [place, setPlace] = useState('')
   useEffect(() => {
     const i = setInterval(() => {
-      const close = lens.far < 170 && flight.to === null, l = get().layout, s = get(); setNear(close ? roomNear(aim.x, aim.z, 38) : null); setOpen(!!indoors.on); setEye(indoors.eye)
+      const close = lens.far < 170 && flight.to === null, l = get().layout, s = get(); const at = close ? roomNear(aim.x, aim.z, 38) : null, own = close && lens.far < 130 && !s.room && !s.aboard ? byDoor.home?.(aim.x, aim.z, 24) ?? null : null; setNear(at); setHome(own && !(at && at.kind !== 'home' && Math.hypot(at.x - own.x, at.z - own.z) < 3) ? own : null); setOpen(!!indoors.on); setEye(indoors.eye)
       setTold(aboard.on?.news(aboard.t) ?? null); setPlace(aboard.place); if (s.aboard || s.room || !l) return setRide(null)
       const his = s.follow ? seatWith(s.sel) : null, a = his && world.agents.get(s.sel!); if (his && a) return setRide(q => q?.who && q.seat.id === his.id ? q : { name: a.name.split(' ')[0], seat: his, who: true })
       const w = close && !s.sel ? waiting(l, now(), aim.x, aim.z) ?? tubeBeside(aim.x, aim.z, now()) ?? ferryBeside(l, aim.x, aim.z, now()) ?? busBeside(aim.x, aim.z) ?? carBeside(aim.x, aim.z) : null; setRide(q => w ? q?.seat.id === w.seat.id && q.seat.part === w.seat.part ? q : { ...w, who: false } : null)
@@ -44,12 +44,12 @@ export function Doorway() {
       <button className="main" onClick={() => { aboard.along = false; set({ aboard: null, follow: false }) }}><Icon n="back" s={17} /> Get off</button></div> }
   const floors = r ? floorsOf(r) : []
   if (r) return <div className={'doorbar' + side} role="status">
-    {floors.length > 1 && <span className="floors" role="group" aria-label="Floors">{floors.map(q => <button key={q.id} aria-pressed={q.id === r.id} aria-label={FLOOR[q.floor] ?? `Floor ${q.floor}`} title={FLOOR[q.floor] ?? `Floor ${q.floor}`} onClick={() => set({ room: q.id, sel: null, follow: false })}>{q.floor < 0 ? 'P' : q.floor || 'G'}</button>)}</span>}
-    <span className="what"><Icon n={r.hall && !(r.hall.what in FAITH) ? 'school' : ICONS[r.kind]} s={18} /><b>{r.name}</b>{!open && <small>Opening the door…</small>}</span>
+    {floors.length > 1 && <span className="floors" role="group" aria-label="Floors">{floors.map(q => { const n = q.level ?? q.floor, name = FLOOR[n] ?? `${ordinal(n)[0].toUpperCase()}${ordinal(n).slice(1)} floor`; return <button key={q.id} aria-pressed={q.id === r.id} aria-label={name} title={name} onClick={() => set({ room: q.id, sel: null, follow: false })}>{n < 0 ? 'P' : n || 'G'}</button> })}</span>}
+    <span className="what"><Icon n={r.hall?.what === 'home' ? 'home' : r.hall && !(r.hall.what in FAITH) ? 'school' : ICONS[r.kind]} s={18} /><b>{r.name}</b>{!open && <small>Opening the door…</small>}</span>
     {open && !sel && <button className="soft" onClick={() => { indoors.shot = { id: r.id, eye: !eye } }}>{eye ? 'See from above' : 'Stand inside'}</button>}
     <button className="main" onClick={() => set({ room: null, follow: false })}><Icon n="back" s={17} /> Go outside</button></div>
   if (ride) return <div className={'doorbar' + side}><button className="main" onClick={() => getIn(ride.seat, ride.who)}><Icon n={ICON[ride.seat.kind]} s={18} /> {ride.who ? `Ride along with ${ride.name}` : `Get in: ${ride.name}`}</button></div>
-  return near && !sel ? <div className="doorbar"><button className="main" onClick={() => enter(near)}><Icon n="door" s={18} /> Look inside: {near.name}</button></div> : null
+  return (near || home) && !sel ? <div className="doorbar">{near && <button className="main" onClick={() => enter(near)}><Icon n="door" s={18} /> Look inside: {near.name}</button>}{home && <button className={near ? 'soft' : 'main'} onClick={() => enter(home)}><Icon n="home" s={18} /> {(home.tall ?? 1) > 1 ? 'See the homes in this house' : 'Step into this home'}</button>}</div> : null
 }
 /** The local trains that one can get into now, wherever they are. */
 function Trains() {

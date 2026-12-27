@@ -453,6 +453,31 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 34: every home, inside and outside (27 Dec)
+New: every house of the map where people live can be entered, 1,211,000 of them: 634,000 small houses, 566,000 blocks of flats, 11,000 towers. Come close to one and "Step into this home" or "See the homes in this house" appears; inside one goes from floor to floor. In a high house one can choose eight floors: the lowest, some between and the highest.
+
+- **What lies on a floor** follows from the real outline and height. A hut is one room with everything in it. A long low house is a chawl, one room beside the other along a gallery. Blocks have flats left and right of the stairs, deep ones and towers have a passage with homes on both sides. Large houses have several wings, each with its own stairs. Homes have from one room to four bedrooms, with kitchen, bath, toilet, passage, sometimes a study or a balcony.
+- **No two are alike:** the colours of walls and floors, furniture, curtains, beds, pictures and the small shrine differ from home to home. The same home always looks the same.
+- **Somebody lives there:** a made-up family sleeps at night, cooks in the morning and in the evening, sits before the television, and children do their homework. They have nothing to do with the people of the city or with who really lives there.
+- **Outside** each of these houses has its own front door where the way in is: a painted door of wood, a hall with letter boxes and stairs behind a folding gate, or a lobby behind glass, with a lamp at night. It is in the wall that looks to the nearest road, and not against the house next door. One comes in just behind it.
+- **Windows** of all rooms, also of schools and houses of worship, now show the houses across the street: under the sky by day, with their lights at night. Before they were white at every hour.
+- Furniture and doors have the grain of wood in one piece instead of short planks.
+
+Nothing is stored per home and the server is not asked: a floor is made from the outline when somebody opens the door (13 ms in the middle of the sample, the slowest under a quarter of a second). The front doors are painted by the walls themselves, so a street has no more shapes than before.
+
+| Typical time for one picture, in software on a test computer, High | |
+|---|---|
+| A street in Andheri, three runs each, before and now | 194 to 200 and 183 to 222 ms |
+| Dadar station, before and now | 263 and 232 ms |
+| A floor of flats in the evening, by eye and from above | 109 and 97 ms |
+| The street before that house | 213 ms |
+
+So streets cost what they cost before, within what two runs of the same version differ by.
+
+`server/tests/homes.mjs` walks from the front door into every room. In 21,000 floors, one tile in twenty, each room can be reached and each home has a place to cook, to wash and to sleep; every test run looks at one tile in 240.
+
+Weak: all plans, furniture and families are our own design; only place, outline and height are real. Of very large houses the wings next to the door have homes, the rest stays empty. The view from a window is painted, not the real one. The people of the city themselves can only go into the six homes where they live.
+
 ## Level 33: schools and colleges from inside, and the right clothes for prayer (27 Dec)
 New: every school and college whose name stands on a building of the map can be entered, 5,647 of them with 20,879 floors. "Look inside" appears at the door, "Places" names the nearest ones with their number of floors, and inside one goes up and down floor by floor. On the ground floor lie the entrance with the cups, the office, the principal's room, the library and a staff room; above them classes along a corridor, laboratories, a computer room, stairs, water and toilets. Classes are full in the two shifts of the day and empty on Sundays. Colleges have lecture halls and older students.
 

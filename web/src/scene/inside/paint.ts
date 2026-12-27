@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { uTime } from '../geo'
+import { uDark, uTime } from '../geo'
 import { share } from '../light'
 
 // The paint of everything indoors: one material, and a number for each thing that says what it is made of. Goods on shelves and clothes on rails are painted, not built: a shelf has six faces.
@@ -12,15 +12,15 @@ const NOISE = `float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += do
 export function paint() {
   const m = new THREE.MeshStandardMaterial({ roughness: .82, metalness: 0 })
   m.onBeforeCompile = s => {
-    share(s); s.uniforms.uCut = uCut; s.uniforms.uTime = uTime
+    share(s); s.uniforms.uCut = uCut; s.uniforms.uTime = uTime; s.uniforms.uDark = uDark
     s.vertexShader = 'attribute vec2 aU; attribute vec4 aC; varying vec2 vU; flat varying vec4 vC; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vC = aC; vP = position;')
-    s.fragmentShader = 'uniform float uCut, uTime; varying vec2 vU; flat varying vec4 vC; varying vec3 vP; vec3 gGlow = vec3(0.); float gRough = .82;\n' + NOISE + '\n' + s.fragmentShader.replace('#include <color_fragment>', `bool whole = vC.w > 63.5; if (!whole && vP.y > uCut) discard;
+    s.fragmentShader = 'uniform float uCut, uTime, uDark; varying vec2 vU; flat varying vec4 vC; varying vec3 vP; vec3 gGlow = vec3(0.); float gRough = .82;\n' + NOISE + '\n' + s.fragmentShader.replace('#include <color_fragment>', `bool whole = vC.w > 63.5; if (!whole && vP.y > uCut) discard;
       vec3 c = vC.rgb / 255.; int f = int(vC.w + .5); if (whole) f -= 64; vec2 u = vU; float wide = max(fwidth(u.x), fwidth(u.y)), fine = 1. - smoothstep(.015, .09, wide), n = mild(vP.xz * 1.3 + vP.y);
       if (f == 1) { vec2 q = vec2(u.x / 1.1 + floor(u.y / .14) * .37, u.y / .14); float g = mild(vec2(u.x * 1.2, u.y * 34.)); c *= mix(1., (.82 + .26 * dice(floor(q))) * (.86 + .24 * g) * (1. - .35 * joint(q, .03)), fine); gRough = .55; }
       else if (f == 2) { vec2 q = u / 1.2, i = floor(q); float v = abs(mild(u * .9 + i * 3.7) + .5 * mild(u * 2.3 + i) - .75); c *= .95 + .07 * dice(i); c = mix(c, c * vec3(.88, .84, .79), (1. - smoothstep(.0, .035, v)) * .45 * fine); c *= 1. - .22 * joint(q, .006 + wide * .3) * fine; gRough = .2; }
       else if (f == 3) { c *= .95 + .07 * n; c *= mix(.86, 1., smoothstep(0., .5, vP.y)); }
       else if (f == 4) { c *= .84 + .22 * mild(u * vec2(9., 3.)) + .06 * dice(floor(u * 160.)) * fine; gRough = .95; }
-      else if (f == 5) { c *= .9 + .2 * mild(vec2(u.x * 2., u.y * 40.)); gRough = .32; }
+      else if (f == 5) { c *= .95 + .09 * mild(vec2(u.x * 2., u.y * 40.)); gRough = .32; }
       else if (f == 6) gGlow = c * 1.35;
       else if (f == 7) { float g = u.x / .062, k = floor(g), x = fract(g), a = dice(vec2(k, vC.x)), y = u.y, len = .62 + .1 * floor(a * 3.) + .03 * dice(vec2(k, 5.)); if (y < 1.62 - len || (y > 1.52 && abs(x - .5) > .5 - (1.62 - y) * 4.)) discard; // clothes on hangers, seen from the side: thin, close together, their hems nearly in line
         vec3 d = mix(mix(c, dye(floor(a * 7.) * .143), .6), vec3(.93, .9, .84), step(.72, fract(a * 13.))); float crease = mild(vec2(g * 5., y * 2.5 + a * 9.)); if (fract(a * 17.) > .74) d *= .7 + .35 * step(.5, fract(y * 14. + a)); c = d * (.66 + .3 * crease + .16 * x) * (x < .1 ? .45 : 1.); gRough = .95; }
@@ -43,13 +43,18 @@ export function paint() {
         d *= smoothstep(0., .05, e) * smoothstep(1., .95, e); if (u.y < .07 || u.y > .93) d = vec3(.01); c = d * .9; gGlow = c * 1.1; }
       else if (f == 19) { vec2 q = u / .085, i = floor(q); q = fract(q) - .5; float r = length(q); vec3 d = mix(c, dye(dice(floor(i / vec2(6., 40.)) + vC.x) * .35 + .02), .55); c = d * (1.15 - 1.3 * r * r) * (r > .5 ? .45 : 1.); }
       else if (f == 21) { // coloured glass: petals round the middle of each field, dark lead between the pieces
-        vec2 q = u / .55, i = floor(q), e = fract(q) - .5; float r = length(e), a = floor((atan(e.y, e.x) / 6.2832 + .5) * 8.), k = r < .16 ? 0. : r < .42 ? 1. + mod(a, 2.) : 3.; vec3 d = k < .5 ? vec3(1., .86, .4) : k < 1.5 ? c : k < 2.5 ? c.brg : vec3(.62, .78, .92) * (.8 + .3 * dice(i)); float t = fract((atan(e.y, e.x) / 6.2832 + .5) * 8.), lead = step(abs(r - .16), .02) + step(abs(r - .42), .02) + step(min(t, 1. - t), .05 / max(r * 6., .4)) * step(.16, r) * step(r, .42) + joint(q, .02); c = mix(d, vec3(.08), min(1., lead) * fine); gGlow = c * 1.05; }
+        vec2 q = u / .55, i = floor(q), e = fract(q) - .5; float r = length(e), a = floor((atan(e.y, e.x) / 6.2832 + .5) * 8.), k = r < .16 ? 0. : r < .42 ? 1. + mod(a, 2.) : 3.; vec3 d = k < .5 ? vec3(1., .86, .4) : k < 1.5 ? c : k < 2.5 ? c.brg : vec3(.62, .78, .92) * (.8 + .3 * dice(i)); float t = fract((atan(e.y, e.x) / 6.2832 + .5) * 8.), lead = step(abs(r - .16), .02) + step(abs(r - .42), .02) + step(min(t, 1. - t), .05 / max(r * 6., .4)) * step(.16, r) * step(r, .42) + joint(q, .02); c = mix(d, vec3(.08), min(1., lead) * fine); gGlow = c * mix(1.05, .22, uDark); }
       else if (f == 22) { // stone laid into stone: stars and small tiles, never the same twice
         vec2 q = u / .5, i = floor(q), e = abs(fract(q) - .5); float star = max(e.x + e.y * .42, e.y + e.x * .42), in_ = 1. - smoothstep(.0, .02 + wide, star - .36), core = 1. - smoothstep(0., .02 + wide, length(e) - .13); vec3 pale = mix(c, vec3(.96, .94, .88), .72); c = mix(pale, c * (.8 + .2 * dice(i)), in_); c = mix(c, vec3(.88, .7, .32), core); c *= 1. - .25 * joint(q, .012 + wide * .5) * fine; gRough = .25; }
       else if (f == 23) { // one place for each who prays: a border, an arch, plain wool between
         vec2 e = vec2(abs(fract(u.x / .62) - .5) * .62, fract(u.y / 1.2) * 1.2); float top = .92 - pow(e.x / .2, 1.6) * .22, line = step(.285, e.x) + step(e.y, .035) + step(1.13, e.y), in_ = step(e.x, .2) * step(.12, e.y) * step(e.y, top), rim_ = step(e.x, .225) * step(.09, e.y) * step(e.y, top + .045); vec3 g = vec3(.86, .7, .38); c = mix(c, c * .72, in_); c = mix(c, g, (rim_ - in_ * rim_) * fine); c = mix(c, g * .92, min(1., line) * (.35 + .65 * fine)); c *= .88 + .22 * dice(floor(u * 80.)) * fine; gRough = 1.; }
       else if (f == 24) { // a lattice of stone with the day behind it
-        vec2 q = u / .2; q.x += .5 * mod(floor(q.y), 2.); vec2 e = fract(q) - .5; float hole = step(length(e * vec2(1., 1.1)), .34); vec3 d = vec3(.93, .9, .82); c = mix(d, c, hole); gGlow = c * mix(.1, 1.15, hole) * fine + c * .5 * (1. - fine); }
+        vec2 q = u / .2; q.x += .5 * mod(floor(q.y), 2.); vec2 e = fract(q) - .5; float hole = step(length(e * vec2(1., 1.1)), .34); vec3 d = vec3(.93, .9, .82); c = mix(d, c * mix(1., .12, uDark), hole); gGlow = c * mix(.1, mix(1.15, .3, uDark), hole) * fine + c * .5 * (1. - fine) * (1. - .7 * uDark); }
+      else if (f == 25) { // what one sees through a window: the houses across the street under the sky, at night their lights; a window that is frosted shows only light
+        float t = clamp((vP.y - .95) / 1.45, 0., 1.), x = vP.x * .9 + vP.z * 1.1; vec3 day = mix(vec3(.93, .95, .94), vec3(.72, .86, .97), t), dark = mix(vec3(.16, .17, .25), vec3(.05, .07, .15), t); if (vC.x < 218.) { float k = floor(x / .46), a = dice(vec2(k, 3.)); if (t < .22 + .5 * a) { vec2 q = vec2(fract(x / .46) * 3., t * 13.), i = floor(q); q = abs(fract(q) - .5); float w = step(q.x, .27) * step(q.y, .3), on = step(.55, dice(i + k * 5.)); day = mix(day, mix(vec3(.9, .84, .74), vec3(.74, .8, .82), a) * mix(1., .72, w * fine), .62); dark = mix(vec3(.07, .08, .13), mix(vec3(1., .78, .45), vec3(.75, .88, 1.), step(.8, dice(i + 9.))), w * on * .8 * fine); } }
+        c = mix(day, dark, uDark); gGlow = c * mix(1.22, .8, uDark); gRough = .15; }
+      else if (f == 26) { // wood in one piece, as furniture and doors have it: grain, a few darker bands, no joints
+        float g = mild(vec2(u.x * 38., u.y * 1.6)), b = mild(vec2(u.x * 6. + mild(u * 1.5) * 1.4, u.y * .5 + vC.x)); c *= mix(.95, (.88 + .13 * g) * (.88 + .2 * b), fine); gRough = .5; }
       diffuseColor.rgb = c * c * 1.06;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow * gGlow;')
   }
   return m

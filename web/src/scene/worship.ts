@@ -1,7 +1,7 @@
 import { faith, read, worldly } from './real/busy'
 import { MARKS, spotOf } from './real/landmarks'
 import type { Faith, Order } from './inside/hall'
-import { floorsIn } from './tall'
+import { floorsIn, storeys } from './tall'
 import type { Room } from './rooms'
 
 // Which buildings of the map are houses of worship, schools or colleges that one can go into: those that carry the name of one. The tests read this file too.
@@ -25,6 +25,15 @@ export function worship(boards: Board[], houses: House[], X: number, Z: number):
   }
   return out
 }
+/** Houses with homes: small ones, flats and towers, and the workshops and homes of a lane. The front door is where the wall shows it (tile.worker.ts); the rooms between the houses of a lane have theirs in the longest wall. */
+export type Lived = House & { sort: number; seed: number; wall: number; col: number }
+export function homeOf(h: Lived, X: number, Z: number): Room | null {
+  const r = h.r, m = r.length; let sum = 0; for (let i = 0, j = m - 2; i < m; j = i, i += 2) sum += r[j] * r[i + 1] - r[i] * r[j + 1]; let e = (h.wall - 1) * 2, most = 1.3; if (e < 0) { for (let i = 0; i < m; i += 2) { const L = Math.hypot(r[(i + 2) % m] - r[i], r[(i + 3) % m] - r[i + 1]); if (L > most) { most = L; e = i } } if (e < 0) return null }
+  const a = sum > 0 ? (e + 2) % m : e, b = sum > 0 ? e : (e + 2) % m, L = Math.hypot(r[b] - r[a], r[b + 1] - r[a + 1]), t = h.col ? (h.col - .5) / Math.max(1, Math.round(L / 2.7 + 1e-4)) : .5, x = r[a] + (r[b] - r[a]) * t, z = r[a + 1] + (r[b + 1] - r[a + 1]) * t
+  const o = hallRoom('A home', 'home', Array.from(r, (v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), h.h, x + X, z + Z, Math.atan2(-(r[b + 1] - r[a + 1]), r[b] - r[a])); o.hall!.sort = h.sort; o.hall!.seed = h.seed; o.tall = Math.min(8, storeys(h.h)); o.id = o.base = 'home' + o.id; return o
+}
+/** All of them in one tile, for the tests. */
+export const homes = (houses: Lived[], X: number, Z: number) => houses.filter(h => h.sort < 3).map(h => homeOf(h, X, Z)).filter(r => r !== null)
 /** Famous ones that stand in the city as buildings of their own (real/landmarks.ts): width, depth, height, and how far the front lies before the middle. The sizes are estimates. The last number turns the door to another side: one does not enter a mosque through the wall that faces Mecca. */
 const FAMOUS: Record<string, [Faith, number, number, number, number?]> = { siddhivinayak: ['temple', 17, 20, 7], mahalaxmi: ['temple', 17, 22, 7], hajiali: ['mosque', 21, 21, 8, Math.PI], mountmary: ['church', 17, 32, 9], iskcon: ['temple', 34, 30, 8], jivdani: ['temple', 18, 24, 7], chaitya: ['vihar', 15, 15, 7], pagoda: ['vihar', 84, 84, 9] }
 export const famous: Room[] = MARKS.filter(m => FAMOUS[m.id]).map(m => { const [what, w, d, h, by = 0] = FAMOUS[m.id], [x, z] = spotOf(m.lat, m.lon), face = m.turn + by, c = Math.cos(face), s = Math.sin(face), at = (a: number, b: number) => [x + a * c + b * s, z - a * s + b * c], ring = m.id === 'pagoda' ? Array.from({ length: 28 }, (_, i) => { const t = i / 28 * Math.PI * 2; return at(Math.sin(t) * w / 2, Math.cos(t) * d / 2) }).flat() : [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].flatMap(([a, b]) => at(a, b)), [dx, dz] = at(0, d / 2); return hallRoom(m.name, what, ring, h, dx, dz, face) })
