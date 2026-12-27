@@ -48,6 +48,7 @@
 | Light of early morning and evening (`skygold.webp`) | Poly Haven, [belfast_sunset_puresky](https://polyhaven.com/a/belfast_sunset_puresky) | CC0 1.0 |
 | Light of a covered sky (`skygrey.webp`) | Poly Haven, [overcast_soil_puresky](https://polyhaven.com/a/overcast_soil_puresky) | CC0 1.0 |
 | Light of a night with clouds (`skynight.webp`) | Poly Haven, [kloppenheim_07_puresky](https://polyhaven.com/a/kloppenheim_07_puresky) | CC0 1.0 |
+| Fronts of the shops (`fronts1.webp`) | Pictures of our own rooms (`scene/inside/shop.ts`), taken in the program itself | ours, as the code |
 | The weather of Mumbai now | "Based on data from MET Norway": [Locationforecast 2.0](https://api.met.no/weatherapi/locationforecast/2.0/documentation) of the Norwegian Meteorological Institute, made simpler for this city | CC BY 4.0 and NLOD 2.0; their terms of service are kept in `world/outside.py` |
 | Rooms, furniture, shops and their names (`tools/city/inside.py`, `tools/city/malls.py`, `web/src/scene/inside/`) | Our own design, no floor plan was copied | Same as this project |
 | The inside of the city bus, its notices and advertisements (`web/src/scene/inside/bus.ts`) | Our own design, no photo or drawing was copied | Same as this project |

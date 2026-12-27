@@ -1,15 +1,25 @@
 import { get } from '../net'
 import { tiles, type Tile } from './real/tiles'
 import { byDoor, within, type Room } from './rooms'
-import { famous, homeOf, worship, type Lived } from './worship'
+import { famous, hallRoom, homeOf, worship, type Lived } from './worship'
 import { read } from './real/busy'
+import { hosts, units } from './units'
 
 // The houses of worship, the schools and the colleges that one can go into: every building of the map that carries the name of one. Their doors are worked out here from what the city has loaded anyway, and their rooms are made when somebody opens one (inside/make.ts). Nothing about them is stored, and nothing is asked from the server.
 const known = new WeakMap<Tile, Room[]>()
-const of = (t: Tile): Room[] => { let out = known.get(t); if (!out) known.set(t, out = worship(t.boards, t.houses, t.x, t.z)); return out }
+/** What is sold behind the boards. It comes a moment after the city, in a file of its own. */
+let trades: Record<string, string> | null = null
+import('./tradedata').then(m => { trades = m.TRADES }, () => { /* the city stands without its shops */ })
+/** The rooms of a tile. `all` false: those behind shop boards only if they are known already, for many tiles are asked at once. */
+const of = (t: Tile, all = true): Room[] => {
+  let out = known.get(t); if (out && (!all || (out as { done?: boolean }).done)) return out; const on = hosts(t.boards, t.houses, t.x, t.z); if (!out) known.set(t, out = worship(t.boards, t.houses, t.x, t.z, on))
+  if (trades && all) { const own = out.slice(); out.push(...units(t.boards, trades[t.key] ?? '', t.houses, t.x, t.z, hallRoom, on).filter(r => !own.some(q => q.name === r.name && Math.hypot(q.x - r.x, q.z - r.z) < 30))); (out as { done?: boolean }).done = true } return out
+}
+/** The rooms of one tile, or nothing while they are still to be found: `may` says whether there is time for that now. */
+export function shopsOf(t: Tile, may: boolean): Room[] | null { const out = known.get(t) as (Room[] & { done?: boolean }) | undefined; return out?.done ? out : may && trades ? of(t) : null }
 /** All of them that lie within `far` metres, as far as the city around is loaded. */
 export function halls(x: number, z: number, far: number): Room[] {
-  const out = famous.filter(r => Math.hypot(r.cx - x, r.cz - z) < far + r.r); for (const t of tiles.values()) if (Math.abs(t.x - x) < 250 + far && Math.abs(t.z - z) < 250 + far) for (const r of of(t)) if (Math.hypot(r.cx - x, r.cz - z) < far + r.r) out.push(r); return out
+  const out = famous.filter(r => Math.hypot(r.cx - x, r.cz - z) < far + r.r); for (const t of tiles.values()) if (Math.abs(t.x - x) < 250 + far && Math.abs(t.z - z) < 250 + far) for (const r of of(t, far < 300)) if (Math.hypot(r.cx - x, r.cz - z) < far + r.r) out.push(r); return out
 }
 byDoor.near = (x, z, far) => { let best: Room | null = null, d = far; for (const r of halls(x, z, far)) { const e = within(r.outline, x, z) ? 0 : Math.hypot(x - r.x, z - r.z); if (e < d) { d = e; best = r } } return best && { r: best, d } }
 /** Houses that are something else, by the boards on them. A shop on the ground floor of a high house leaves the homes above it. */

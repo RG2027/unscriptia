@@ -453,6 +453,23 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 37: the shops, restaurants, banks and clinics of the streets, from inside (28 Dec)
+New: behind some 40,000 name boards of the city lies a room that one can step into, and one looks into it from the street.
+
+- **25 kinds:** restaurants with a kitchen, snack counters, cafes, bars, sweet shops, hotel lobbies; clothes, shoes, jewellery, phones, hardware, groceries, general goods, medicines, spectacles; salons, clinics, laundries, gyms, garages, showrooms; banks, cash machines, offices and play zones. Each has the furniture of its trade, several arrangements and colours, and people who serve, wait, choose, sit and eat there.
+- **The room fits the house:** its width comes from the boards beside it and its depth from the outline of the house. No two rooms lie in each other.
+- **Hours:** shops open and close, restaurants fill at lunch and in the evening, banks rest on Sunday. A closed shop has its shutter down or stands dark behind its glass.
+- **Fronts on the street:** under each board one sees into the shop, with depth as one walks by. Lit at night.
+- **From inside** one sees the street through the open front: the houses opposite, cars and people, by day and at night.
+- **"Places you can step into"** lists the shops around, each kind once, with the distance and whether they are open.
+- Front doors of homes no longer stand under the board of a shop, where the wall has room elsewhere.
+
+Everything is worked out in the browser when somebody comes near; the server is not asked. The letters of what each board sells are 41 kB, the picture of the fronts 235 kB, both fetched after the first street stands. All fronts are drawn in one go. Measured on the same computer before and after: as many draws and triangles as before on two busy streets, within what the measuring itself wavers.
+
+`server/tests/shops.mjs` makes the rooms of a part of the map: they lie in their houses and not in each other, hold what fits the trade, everybody in them stands where one can walk to, and each is ready at once.
+
+Weak: the insides are our own design. What a shop sells is told from its category and name in the free map, which can be wrong or old; its hours are our guess. About one board in eight hangs on a wall too short or a house too flat for a room. The front on the street is a picture of a typical room of that trade, not of the very room behind it, and shows no people. Agents do not go into these shops yet.
+
 ## Level 36: the people of the city go to a match and to the cinema (28 Dec)
 New: the matches in the stadiums are on the list of events, and people go there by themselves or because somebody sends them.
 

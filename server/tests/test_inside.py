@@ -3,6 +3,7 @@ import asyncio
 import gzip
 import json
 import math
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -293,3 +294,24 @@ def test_the_stadiums_and_their_matches():
         pytest.skip("node or the packages of the page are not installed")
     r = subprocess.run([node, str(Path(__file__).with_name("stadiums.mjs"))], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
+def test_the_rooms_behind_the_name_boards_of_the_shops():
+    """Shops, restaurants, banks and clinics: each room lies in its house and in no other room, holds what fits its trade, can be walked through, and is ready at once."""
+    node = shutil.which("node")
+    if not node or not (ROOT / "web" / "node_modules" / "rolldown").exists():
+        pytest.skip("node or the packages of the page are not installed")
+    r = subprocess.run([node, str(Path(__file__).with_name("shops.mjs")), "40"], capture_output=True, text=True, timeout=200)
+    assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
+def test_every_trade_has_its_front_on_the_street():
+    """The letters of the shops, their names and hours, and the pictures of their fronts belong together."""
+    scene = ROOT / "web" / "src" / "scene"
+    front = re.search(r"LETTERS = '([a-z]+)'", (scene / "real" / "fronts.ts").read_text(encoding="utf-8")).group(1)
+    table = (scene / "units.ts").read_text(encoding="utf-8").split("TRADE:", 1)[1].split("\n}\n", 1)[0]
+    trades = set(re.findall(r"\b([a-z]): \['", table))
+    used = set(re.sub(r"\d+,", "", "".join(re.findall(r'":\s*"([^"]*)"', (scene / "tradedata.ts").read_text(encoding="utf-8")))))
+    assert len(front) == len(set(front)) == len(trades) and set(front) == trades
+    assert used - {".", "?"} <= trades and len(used & trades) > 20
+    assert (ROOT / "web" / "public" / "tex" / "fronts1.webp").stat().st_size < 400_000
