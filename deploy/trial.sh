@@ -23,8 +23,11 @@ printf '[Service]\nUser=rahul\nWorkingDirectory=/home/rahul/apps/dynavids/backen
 systemctl daemon-reload; systemctl start dynavids-api
 cert() { mkdir -p "$1"; openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$1/privkey.pem" -out "$1/fullchain.pem" -subj "/CN=$2" -addext "subjectAltName=DNS:$2,DNS:www.$2" 2>/dev/null; }
 cert "$work/other" other.test; cert "$work/ours" unscriptia.com
+# Some machines of GitHub keep port 443 of another address of their own (127.0.0.2) for themselves. There the web server of this rehearsal takes 443 on the usual address only.
+systemctl stop nginx || true
+at=; if [ -n "$(ss -Hltn 'sport = :443')" ]; then at=127.0.0.1:; sed -i 's/listen 443 ssl/listen 127.0.0.1:443 ssl/' "$repo/deploy/nginx/https.conf"; echo "port 443 is held on $(ss -Hltn 'sport = :443' | awk '{print $4}' | xargs); using 127.0.0.1:443"; fi
 cat >/etc/nginx/sites-available/other.conf <<END
-server { listen 80; listen 443 ssl; server_name other.test; ssl_certificate $work/other/fullchain.pem; ssl_certificate_key $work/other/privkey.pem; location / { return 200 "the other site"; } }
+server { listen 80; listen ${at}443 ssl; server_name other.test; ssl_certificate $work/other/fullchain.pem; ssl_certificate_key $work/other/privkey.pem; location / { return 200 "the other site"; } }
 END
 rm -f /etc/nginx/sites-enabled/default; ln -s /etc/nginx/sites-available/other.conf /etc/nginx/sites-enabled/other.conf
 # On a fresh machine port 80 can still be held for a moment by the nginx that the installation started.
