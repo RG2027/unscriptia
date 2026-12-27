@@ -311,3 +311,5 @@ The server does nothing more than before. Weak: 14 of the 101 buildings have no 
 | Tasks that were finished, no AI (`bench_tasks.py`) | | 172 of 183 |
 
 A train stood at the platform in the first new round of the station; without it High needs 734 ms. Rain costs 4 to 14 % more than before.
+
+**The finished page is checked too.** The first build of this release stayed blank for everybody: two of its files needed each other in a circle, and one ran before the other was there. The source had been tested, the packed page had not. Now `web/vite.config.ts` puts all libraries in one file and refuses any build whose files go in a circle, and the finished page was opened on high, medium, low, as the flat map and as the admin page before it went up.
