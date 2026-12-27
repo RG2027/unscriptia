@@ -313,3 +313,23 @@ The server does nothing more than before. Weak: 14 of the 101 buildings have no 
 A train stood at the platform in the first new round of the station; without it High needs 734 ms. Rain costs 4 to 14 % more than before.
 
 **The finished page is checked too.** The first build of this release stayed blank for everybody: two of its files needed each other in a circle, and one ran before the other was there. The source had been tested, the packed page had not. Now `web/vite.config.ts` puts all libraries in one file and refuses any build whose files go in a circle, and the finished page was opened on high, medium, low, as the flat map and as the admin page before it went up.
+
+## Level 21: missing houses (27 Dec)
+**Houses.** 200,000 more, 86,000 of them in 600 tiles along the edge that were not built before (all of Kalamboli, Taloja). Most of the others are small. Which outline of a machine is a house was measured, not guessed: `MAP.md`, "Houses that nobody has drawn". A lane no longer deletes the houses on both sides of it. Of the new houses, 109,400 come from Google Open Buildings, 67,700 were in the map all along (left out at a lane, or behind the edge), 23,100 are seen only by the height picture, 160 were drawn by people in December. **Places.** 7,228 named shops, hospitals, banks and houses of worship that OpenStreetMap has and Overture does not pass on. 22 more station areas have their real college, school or temple; none that was there moved. **Night.** Whoever came to the city in the evening goes home at eleven, while there is still a train.
+
+**No pause for a shader.** A tester's PC stood still for 1.8 seconds at Dadar on High, and drew only a tenth of Andheri. Both fit one cause: the graphics chip was still building shaders when the picture opened, or when the test began. We cannot see that chip, so this is a conclusion. Now what has no shader yet stays out of the picture until it is there, the shaders of a station are kept when one leaves it (each arrival built two again), and `/?speed` waits for the finished picture.
+
+| Measured | Before | Level 21 |
+|---|---|---|
+| Houses | 1,074,735 | 1,273,950 |
+| Spots with a building in the picture of 2023 that have one here, whole city / middle of 129 areas | 94.6 / 94.4 % | 96.1 / 95.9 % |
+| Outlines of 9 to 40 m2 that stand, in the 129 areas | 76 % | 83 % |
+| Outlines that stand in each other by more than an eighth | 16,202 | 4,494 |
+| Spots along small lanes with a house inside the width of the lane | 2.7 % | 1.8 % |
+| Map that a browser loads around a station, middle / most | 278 / 514 kB | 296 / 553 kB |
+| All tiles / index of the search | 34.9 / 2.6 MB | 39.7 / 2.7 MB |
+| Time per frame on the tour of `/?speed`, software renderer, 960x540: High / Medium / Low | 650 / 426 / 232 ms | 591 / 434 / 244 ms |
+| Memory of the page on that tour, High / Low | 102 / 93 MB | 103 / 98 MB |
+| 50 viewers, 63 people (`load.py`) | 0.8 % of one core, 352 MB | 0.7 % of one core, 352 MB |
+
+The times differ by 5 to 10 % from one round to the next. Weak: 98,800 outlines stay out because fewer than 7 in 10 like them are houses, and some of them are surely real. Houses that only the height picture shows have a rough outline. Bare land beside the towns still looks too much like paving.

@@ -1,6 +1,6 @@
 # The real map
 
-Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar and Kalyan-Dombivli, and the land along the lines to Asangaon and Panvel: 1,818 km2, 1,075,000 buildings, 7,261 tiles, 35 MB. 82 real stations on three lines:
+Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar and Kalyan-Dombivli, and the land along the lines to Asangaon and Panvel: 1,965 km2, 1,274,000 buildings, 7,861 tiles, 40 MB. 82 real stations on three lines:
 
 | Line | From, to | Stations | Tracks |
 |---|---|---|---|
@@ -13,6 +13,7 @@ All 83 stations are frozen in `kept.json.gz`. Not built: the branch from Kalyan 
 
 ```
  tools/city/overture.py fetch    ->  ../overture/*.parquet   raw map of the whole final area (Colaba, Virar, Asangaon, Panvel), 215 MB, not in git
+ tools/city/bbbike.py fetch      ->  ../overture/bbbike.json.gz   what people drew since that release, floors, and named points; 27 MB, not in git (needs osmium besides)
  tools/city/openb.py fetch       ->  ../openbuildings/       footprints that Overture lacks and the height picture of 2023, 350 MB, not in git (needs duckdb and rasterio besides)
  tools/city/overture.py convert  ->  .cache/osm/raw/overture the part inside REGIONS, in the words of OpenStreetMap
  tools/city/corridors.py             (part of build.py) follows the rails of Central and Harbour: a centre line and the offset of each track
@@ -47,11 +48,12 @@ The server never sends 3D. The browser builds every house from its outline.
 python -m venv .cache/geo && .cache/geo/bin/pip install numpy shapely pyarrow
 .cache/geo/bin/python tools/city/keep.py              only if the last part is live
 .cache/geo/bin/python tools/city/overture.py fetch    5 minutes, once
+.cache/geo/bin/python tools/city/bbbike.py fetch      1 minute, once
 .cache/geo/bin/python tools/city/openb.py fetch       5 minutes, once
 .cache/geo/bin/python tools/city/overture.py convert  7 minutes, 8 GB of memory
 .cache/geo/bin/python tools/city/build.py --try .cache/try
 .cache/geo/bin/python tools/city/build.py             9 minutes
-.cache/geo/bin/python tools/city/study.py
+.cache/geo/bin/python tools/city/study.py --as=<suburbs.json of the live version, from git>
 .cache/geo/bin/python tools/city/touch.py
 node tools/city/outline.mjs && node server/tests/find.mjs
 .cache/geo/bin/python tools/city/check.py
@@ -98,7 +100,16 @@ Big roads have the width of their real number of lanes (table `WIDE`; the map ha
 The search (`web/src/find/search.ts`) knows words that mean the same (mandir, temple, devalay), letters that sound the same (Baiganwadi, Bainganwadi), words written together or apart (sakinaka, saki naka), one wrong letter, Hindi and Marathi letters, and a part of the city in the question ("hanuman mandir kurla"). When nothing fits it says so and shows what comes closest. `node server/tests/visits.mjs --list` shows every search that misses.
 
 ## Houses that nobody has drawn
-`unseen` in `tools/city/openb.py`: spots of at least 6 by 6 m where the height picture of 2023 is 62 % sure of a building and no footprint of any source lies. A high patch becomes one house, a low dense one becomes rooms of about 6 by 8 m. Their outline is rough (the picture has spots of 2 m).
+Three of four outlines are not drawn by people. In this order they fill the map, each only where the ones before it have nothing:
+
+1. **OpenStreetMap** by way of Overture, and what people have drawn since that release (`tools/city/bbbike.py`, 503 houses).
+2. **The footprints of Google and Microsoft in Overture.**
+3. **The footprints of Google that Overture left out** (`missing` in `tools/city/openb.py`), down to 9 m2, and the wings of houses of which only a part is drawn.
+4. **The height picture of 2023** (`unseen`): spots of at least 6 by 6 m where it is 55 % sure of a building over 2.5 m and no footprint of any source lies. A high patch becomes one house, a low dense one becomes rooms of about 6 by 8 m. Their outline is rough (the picture has spots of 2 m).
+
+**Which footprint is a house?** This was measured where people have drawn nearly every house (880 cells of 200 m, 54,000 footprints): how many footprints lie on a drawn house, by size, by Google's own confidence and by what the height picture says there. A sort is taken when at least 7 in 10 like it are houses. Under 45 m2 the picture must be 30 % sure. From 90 m2 on, a confidence of .8 is enough by itself. So 98,800 free footprints stay out, a quarter of them under 25 m2. Some of them are surely real houses; which ones, no source tells.
+
+**Lanes.** A machine often takes the houses on both sides of a lane for one. `build.py` keeps the whole width of the lane open and keeps each side that is still a house. Before, such a footprint was dropped as a whole. Of the spots along small lanes, 1.8 % have a house inside their width (before: 2.7 %). Two footprints that stand in each other are cut to one.
 
 ## How a house looks
 `tools/city/looks.py`. The paint reads the look of a house from one number in the tile, so a style is a list of numbers and costs the browser nothing. It is chosen by the kind, size and height of the house, by how many houses stand on a hectare around it, by what the map says (colour and sort of a roof: 17,840 houses) and by the zone: `deco` (Marine Drive, Oval, Shivaji Park, Matunga, Cuffe Parade: pale smooth plaster with bands), `fort` (stone fronts), `bazaar` (Kalbadevi, Girgaon, Dongri, Byculla: old plaster, wood, tiled roofs), `mills` (chawls with galleries). Where more than 62 small houses stand on a hectare, the roofs are tin and blue plastic and the walls brick, blocks, sheets or paint; a long low outline there is drawn as the rooms of that row. Villages have clay tiles. This is what such areas look like; which house has which roof is ours, unless the map says it.
@@ -109,74 +120,72 @@ The search (`web/src/find/search.ts`) knows words that mean the same (mandir, te
 Names in Devanagari only are written in Latin letters.
 
 ## How true is it?
-`python tools/city/check.py`, before (tiles 8c7774e27a) and after (501c46a468):
+`python tools/city/check.py`, before (tiles 501c46a468) and after (fe87cbb061):
 
 | | Before | After |
 |---|---|---|
-| worship, outline on the map: its name within 25 m (500) | 99.0 % | 99.0 % |
-| worship, outline on the map: a house of worship within 25 m (500) | 98.2 % | 98.2 % |
-| worship, point, at least 77 % sure: its name within 25 m (1,266) | 95.7 % | 92.8 % |
-| worship, point, at least 77 % sure: a house of worship within 25 m (1,266) | 97.6 % | 94.7 % |
-| worship, point, 50 to 77 % sure: its name within 25 m (2,495) | 94.2 % | 94.2 % |
-| worship, point, 50 to 77 % sure: a house of worship within 25 m (2,495) | 96.5 % | 95.6 % |
-| named buildings of the map: the name hangs on that building (14,558) | 97.0 % | 97.7 % |
-| hospital, point of a place, 77 % sure: its name within 40 m (1,765) | 84.4 % | 80.3 % |
-| hospital, the same, or its name on the house at the point (1,765) | 86.7 % | 83.5 % |
-| school or college, point of a place, 77 % sure: its name within 40 m (1,563) | 87.7 % | 84.5 % |
-| school or college, the same, or its name on the house at the point (1,563) | 91.3 % | 88.5 % |
-| mall or cinema, point of a place, 77 % sure: its name within 40 m (424) | 83.0 % | 76.4 % |
-| mall or cinema, the same, or its name on the house at the point (424) | 92.7 % | 85.6 % |
-| search, temples, mosques, churches: in the index within 100 m (1,500) | 85.9 % | 98.0 % |
-| search, hospitals: in the index within 100 m (1,500) | 51.0 % | 96.7 % |
-| search, schools and colleges: in the index within 100 m (1,500) | 48.4 % | 94.9 % |
-| search, societies and apartments: in the index within 100 m (1,500) | 29.7 % | 94.6 % |
-| search, markets and malls: in the index within 100 m (1,440) | 49.2 % | 84.7 % |
-| search, parks and grounds: in the index within 100 m (1,500) | 39.6 % | 85.9 % |
-| search, police, post, fire: in the index within 100 m (487) | 37.2 % | 97.3 % |
-| search, halls: in the index within 100 m (1,110) | 18.8 % | 96.9 % |
-| search, shops, food, hotels, at least 77 % sure: in the index within 100 m (1,500) | 96.7 % | 95.9 % |
-| buildings of Overture, sample of the whole city (40,000) | 99.2 % | 99.2 % |
-| buildings of Overture, all within 700 m of a station (124,433) | 98.3 % | 98.3 % |
-| spots with a building in the picture of 2023, the whole city (10,716) | 89.5 % | 94.6 % |
-| spots with a building in the picture of 2023, within 700 m of a station (3,688) | 90.7 % | 95.3 % |
-| spots with a building in the picture of 2023, within 700 m of andheri (2,878) | 85.9 % | 93.8 % |
-| spots with a building in the picture of 2023, within 700 m of rammandir (3,134) | 89.5 % | 97.2 % |
-| spots with a building in the picture of 2023, within 700 m of goregaon (3,113) | 87.5 % | 95.8 % |
-| spots with a building in the picture of 2023, within 700 m of dadar2 (3,322) | 87.8 % | 93.9 % |
-| spots with a building in the picture of 2023, within 700 m of kurla (3,064) | 88.1 % | 94.0 % |
-| spots with a building in the picture of 2023, within 700 m of thane (3,340) | 91.0 % | 94.5 % |
-| height within 5 m of the measured one, houses over 120 m2 (23,531) | 95.8 % | 95.6 % |
-| towers (measured over 45 m) that stand over 30 m (806) | 96.0 % | 96.3 % |
-| road length drawn within 1.5 m of its line (29,512) | 99.7 % | 99.7 % |
-| the same, motorway, trunk and primary (18,701) | 99.5 % | 99.5 % |
-| joints of big roads that are drawn joined (7,865) | 99.8 % | 99.8 % |
-| joints of big roads at one height (7,865) | 99.8 % | 99.8 % |
-| ends of bridges and ramps for cars that touch the ground or a road (4,623) | 99.5 % | 99.5 % |
-| road bridges over the railway with 6 m for the trains (172) | 98.3 % | 98.3 % |
-| places where one road passes over another, 4.5 m apart (1,353) | 97.8 % | 97.8 % |
-| bridges and ramps for cars no steeper than 8 % (2,975) | 97.1 % | 97.1 % |
+| worship, outline on the map: its name within 25 m (506) | 99.0 % | 99.2 % |
+| worship, outline on the map: a house of worship within 25 m (506) | 98.2 % | 98.0 % |
+| worship, point, at least 77 % sure: its name within 25 m (1,277) | 92.8 % | 92.7 % |
+| worship, point, at least 77 % sure: a house of worship within 25 m (1,277) | 94.7 % | 95.0 % |
+| worship, point, 50 to 77 % sure: its name within 25 m (2,522) | 94.2 % | 94.1 % |
+| worship, point, 50 to 77 % sure: a house of worship within 25 m (2,522) | 95.6 % | 95.7 % |
+| named buildings of the map: the name hangs on that building (14,653) | 97.7 % | 97.7 % |
+| hospital, point of a place, 77 % sure: its name within 40 m (1,785) | 80.3 % | 80.8 % |
+| hospital, the same, or its name on the house at the point (1,785) | 83.5 % | 84.0 % |
+| school or college, point of a place, 77 % sure: its name within 40 m (1,578) | 84.5 % | 85.0 % |
+| school or college, the same, or its name on the house at the point (1,578) | 88.5 % | 89.0 % |
+| mall or cinema, point of a place, 77 % sure: its name within 40 m (424) | 76.4 % | 76.7 % |
+| mall or cinema, the same, or its name on the house at the point (424) | 85.6 % | 85.4 % |
+| search, temples, mosques, churches: in the index within 100 m (1,500) | 98.0 % | 98.4 % |
+| search, hospitals: in the index within 100 m (1,500) | 96.7 % | 97.0 % |
+| search, schools and colleges: in the index within 100 m (1,500) | 94.9 % | 94.7 % |
+| search, societies and apartments: in the index within 100 m (1,500) | 94.6 % | 93.9 % |
+| search, markets and malls: in the index within 100 m (1,457) | 84.7 % | 84.6 % |
+| search, parks and grounds: in the index within 100 m (1,500) | 85.9 % | 85.9 % |
+| search, police, post, fire: in the index within 100 m (495) | 97.3 % | 97.6 % |
+| search, halls: in the index within 100 m (1,118) | 96.9 % | 97.0 % |
+| search, shops, food, hotels, at least 77 % sure: in the index within 100 m (1,500) | 95.9 % | 97.3 % |
+| buildings of Overture, sample of the whole city (40,000) | 99.2 % | 99.5 % |
+| buildings of Overture, all within 700 m of a station (124,433) | 98.3 % | 98.5 % |
+| spots with a building in the picture of 2023, the whole city (11,597) | 94.6 % | 96.1 % |
+| spots with a building in the picture of 2023, within 700 m of a station (3,688) | 95.3 % | 96.3 % |
+| spots with a building in the picture of 2023, within 700 m of andheri (2,878) | 93.8 % | 95.7 % |
+| spots with a building in the picture of 2023, within 700 m of rammandir (3,134) | 97.2 % | 98.3 % |
+| spots with a building in the picture of 2023, within 700 m of goregaon (3,114) | 95.8 % | 96.7 % |
+| spots with a building in the picture of 2023, within 700 m of dadar2 (3,322) | 93.9 % | 95.7 % |
+| spots with a building in the picture of 2023, within 700 m of kurla (3,065) | 94.0 % | 95.8 % |
+| spots with a building in the picture of 2023, within 700 m of thane (3,340) | 94.5 % | 95.3 % |
+| height within 5 m of the measured one, houses over 120 m2 (23,121) | 95.6 % | 95.4 % |
+| towers (measured over 45 m) that stand over 30 m (812) | 96.3 % | 96.2 % |
+| road length drawn within 1.5 m of its line (29,470) | 99.7 % | 99.6 % |
+| the same, motorway, trunk and primary (18,237) | 99.5 % | 99.4 % |
+| joints of big roads that are drawn joined (8,326) | 99.8 % | 99.8 % |
+| joints of big roads at one height (8,326) | 99.8 % | 99.8 % |
+| ends of bridges and ramps for cars that touch the ground or a road (4,686) | 99.5 % | 99.6 % |
+| road bridges over the railway with 6 m for the trains (175) | 98.3 % | 98.3 % |
+| places where one road passes over another, 4.5 m apart (1,402) | 97.8 % | 97.9 % |
+| bridges and ramps for cars no steeper than 8 % (3,154) | 97.1 % | 97.2 % |
 | platforms of the stations that lie on those of the source (235) | 97.0 % | 97.0 % |
 
-Four rows went down, for two reasons. "A house of worship within 25 m": the old map built a temple for every Ganpati mandal ("... cha Raja"), for societies named after a saint and for temples of other cities that the source lists here. The mandals are now festival places in the search, without a temple. "Its name within 40 m" for hospitals, schools and malls: the name now hangs once, over the side to the road of one house, often 40 to 60 m from the point; before it hung at the point itself. A cinema in a mall, or the second of two schools in one house, may have no board of its own. The search finds them.
+`python tools/city/table.py` asks the same for 129 areas one by one, and counts the houses, the small ones, the lanes and the names: the middle area went from 94.4 to 95.9 % of the spots on a house. Of all outlines of 9 to 40 m2 that any source has, 83 % stand (before: 76 %). No area lost any, but naigaon one. Lanes: 98.7 % in arnala, 100 % everywhere else. The areas that were the weakest:
 
-`python tools/city/table.py` asks the same for 129 areas one by one: the middle one went from 89.6 to 94.4 % of the spots on a house, and from 54 to 65 % of the names on a board within 40 m. No area got worse. The weakest:
+| Area | On a house, before | After | Houses, before | After | Small outlines that stand, before | After |
+|---|---|---|---|---|---|---|
+| gorai | 72.5 % | 82.4 % | 200 | 219 | 88 % | 91 % |
+| kalamboli | 77.7 % | 96.1 % | 1,795 | 2,640 | 47 % | 80 % |
+| shivajinagar | 87.9 % | 94.3 % | 9,299 | 12,101 | 66 % | 88 % |
+| diva | 89.2 % | 95.5 % | 1,610 | 1,874 | 67 % | 71 % |
+| titwala | 89.9 % | 92.6 % | 2,025 | 2,194 | 79 % | 83 % |
+| charkop | 89.9 % | 94.6 % | 4,809 | 6,216 | 72 % | 81 % |
+| borivali2 | 90.5 % | 94.2 % | 2,120 | 2,377 | 79 % | 82 % |
+| vasaifort | 90.5 % | 93.4 % | 987 | 1,033 | 88 % | 90 % |
+| khandeshwar | 90.8 % | 93.4 % | 378 | 428 | 74 % | 80 % |
+| arnala | 90.9 % | 91.9 % | 1,229 | 1,306 | 79 % | 84 % |
+| palava | 91.1 % | 92.6 % | 1,779 | 2,010 | 72 % | 77 % |
+| uttan | 91.3 % | 92.7 % | 2,581 | 2,823 | 77 % | 82 % |
 
-| Area | On a house, before | After | Names, before | After |
-|---|---|---|---|---|
-| gorai | 64.7 % | 72.5 % | 100 % | 100 % |
-| kalamboli | 75.7 % | 77.7 % | 45 % | 50 % |
-| shivajinagar | 83.3 % | 87.9 % | 62 % | 74 % |
-| diva | 75.1 % | 89.2 % | 45 % | 61 % |
-| titwala | 84.6 % | 89.9 % | 65 % | 75 % |
-| charkop | 83.6 % | 89.9 % | 38 % | 52 % |
-| borivali | 83.2 % | 90.5 % | 55 % | 63 % |
-| vasaifort | 88.6 % | 90.5 % | 67 % | 100 % |
-| khandeshwar | 77.5 % | 90.8 % | 71 % | 76 % |
-| arnala | 89.2 % | 90.9 % | 40 % | 80 % |
-| palava | 82.1 % | 91.1 % | 61 % | 72 % |
-| uttan | 88.6 % | 91.3 % | 57 % | 79 % |
-
-In Kalamboli, and in Gorai with its 51 spots, the picture sees buildings where no source has an outline and our own rule (at least 6 by 6 m, 62 % sure) finds none either. Nobody has looked at these spots yet.
+100 % cannot be reached. The picture has spots of 2 m and blurs: of the spots without a house, 95 in 100 lie within 5 m of one. Kalamboli was cut in half by the edge of what was built; the edge now runs behind it and behind Taloja, and takes in every other place where houses went on right behind it. Bhiwandi, Ambernath and Badlapur are towns of their own and are still not built. In Gorai the last 9 of 51 spots are such edges.
 
 350 searches of visitors (`server/tests/visits.mjs`: names of real places drawn at random, spelled as people do, half with the area, and 50 famous places): the right place comes first in 86 % (before: 57 %), among the first five in 95 % (65 %); the famous ones 86 and 100 % (74 and 86 %). A search takes 5 ms (before: 73 ms), the index is 2.6 MB (before: 1.8 MB).
 

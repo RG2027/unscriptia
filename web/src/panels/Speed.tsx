@@ -1,6 +1,7 @@
 import { addAfterEffect, addEffect } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import { chip, get, set } from '../net'
+import { gate } from '../scene/gate'
 import { pace } from '../scene/Pace'
 import { stands, state } from '../scene/real/tiles'
 
@@ -16,15 +17,17 @@ export function Speed() {
   useEffect(() => {
     let gone = false, t0 = 0, work: number[] = []; const undo = [addEffect(() => { t0 = performance.now() }), addAfterEffect(() => { work.push(performance.now() - t0) })], town = () => (window as unknown as { town?: Town }).town
     const run = async () => {
-      while (!gone && !(get().ready && town())) await rest(200); first.current = Math.round(performance.now()); pace.hold = true; await rest(1500)
-      for (const [id, v, view] of PLACES) {
-        const a = get().layout!.areas.find(q => q.id === id); if (gone || !a) continue; const x = a.x, z = a.platform.z, name = a.name; say(`Flying to ${name}`); window.dispatchEvent(new Event('wheel')); set({ follow: false, sel: null, director: null })
+      while (!gone && !(get().ready && town())) await rest(200); first.current = Math.round(performance.now()); pace.hold = true; let level = '', got: Row[] = []
+      for (let i = 0; i < PLACES.length; i++) {
+        // It measures the finished picture: never while shaders are still being built, and from the start again when the quality was changed.
+        for (const t = performance.now(); !gone && performance.now() - t < 20000 && (gate.shut || gate.late || gate.seen < 60);) await rest(150); if (!i || level !== get().level) { level = get().level; i = 0; got = []; add(got); await rest(1500) }
+        const [id, v, view] = PLACES[i], a = get().layout!.areas.find(q => q.id === id); if (gone || !a) continue; const x = a.x, z = a.platform.z, name = a.name; say(`Flying to ${name}`); window.dispatchEvent(new Event('wheel')); set({ follow: false, sel: null, director: null })
         const L = Math.hypot(v[0] - v[3], v[2] - v[5]), turn = Math.atan2(v[0] - v[3], v[2] - v[5]), go = (d: number) => view === 'street' ? town()!.look(x + v[0], v[1], z + v[2], x + v[0] - Math.sin(turn + d) * L, v[4], z + v[2] - Math.cos(turn + d) * L) : town()!.look(x + v[3] + Math.sin(turn + d) * L, v[1], z + v[5] + Math.cos(turn + d) * L, x + v[3], v[4], z + v[5])
-        pace.frames = []; pace.keep = true; go(0); const from = performance.now(); let calm = 0; while (!gone && performance.now() - from < 15000 && calm < 6) { await rest(150); calm = stands(get().layout!, x, z) && !state.waiting ? calm + 1 : 0 } const jerk = Math.max(0, ...pace.frames), wait = performance.now() - from
+        pace.frames = []; pace.keep = true; go(0); const from = performance.now(); let calm = 0; while (!gone && performance.now() - from < 15000 && calm < 6) { await rest(150); calm = stands(get().layout!, x, z) && !state.waiting && !gate.shut && !gate.late ? calm + 1 : 0 } const jerk = Math.max(0, ...pace.frames), wait = performance.now() - from
         say(`Measuring ${name}`); pace.frames = []; work = []; const info = town()!.gl.info; info.autoReset = false; let n = 0, k = 0, calls = 0; const t1 = performance.now()
         await new Promise<void>(end => { const step = () => { const t = performance.now() - t1; k += info.render.triangles; calls += info.render.calls; info.reset(); n++; if (gone || t > 5000) return end(); go(t / 5000 * .9); requestAnimationFrame(step) }; info.reset(); requestAnimationFrame(step) }); info.autoReset = true
-        const f = pace.frames.slice(2).sort((a, b) => a - b); pace.keep = false; if (gone || !f.length) continue
-        add(r => [...r, { name, view, mid: 1000 / at(f, .5), low: 1000 / at(f, .98), jerk, work: at([...work].sort((a, b) => a - b), .5), k: k / n / 1000, calls: calls / n, wait: wait / 1000 }])
+        const f = pace.frames.slice(2).sort((a, b) => a - b); pace.keep = false; if (gone || !f.length || level !== get().level || gate.shut) { if (!gone) i--; continue }
+        add(got = [...got, { name, view, mid: 1000 / at(f, .5), low: 1000 / at(f, .98), jerk, work: at([...work].sort((a, b) => a - b), .5), k: k / n / 1000, calls: calls / n, wait: wait / 1000 }])
       }
       pace.hold = false; if (!gone) { say('Done'); end(true) }
     }; run()

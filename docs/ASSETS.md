@@ -5,6 +5,7 @@
 | Young Serif (font) | npm `@fontsource/young-serif` 5.3.1 | SIL Open Font License 1.1 |
 | Figtree (font) | npm `@fontsource-variable/figtree` 5.3.1 | SIL Open Font License 1.1 |
 | Map of Churchgate to Virar | OpenStreetMap, © OpenStreetMap contributors, by way of [Overture Maps](https://overturemaps.org), release 2026-12-16 | Open Database License (ODbL) 1.0 |
+| The newest houses, floors and named shops, hospitals, banks and places of worship of the same map | OpenStreetMap, © OpenStreetMap contributors, weekly extract of Mumbai by [BBBike](https://download.bbbike.org/osm/bbbike/Bombay/), of 20 December 2026 | Open Database License (ODbL) 1.0 |
 | Outlines of buildings that nobody has drawn yet | Google Open Buildings and Microsoft Global ML Building Footprints, by way of Overture Maps | Open Database License (ODbL) 1.0 |
 | Shops, offices and their PIN codes | Overture Maps places (Meta, Microsoft, Foursquare, AllThePlaces and others) | CDLA-Permissive-2.0; Foursquare part Apache-2.0; AllThePlaces CC0 |
 | Houses that Overture left out, and heights measured from above in 2023 | [Google Open Buildings](https://sites.research.google/open-buildings/) v3 and 2.5D Temporal: an open data set, not Google Maps | CC BY 4.0 (also ODbL 1.0) |

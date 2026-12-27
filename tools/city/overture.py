@@ -4,6 +4,7 @@
   python tools/city/overture.py convert   -> .cache/osm/raw/overture/{buildings,ways,areas,points}-<n>.json and .cache/osm/divisions.json
 Needs pyarrow and shapely.
 """
+import collections
 import concurrent.futures as cf
 import hashlib
 import io
@@ -23,6 +24,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import shapely
 
+import bbbike
 import openb
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -215,6 +217,8 @@ def convert():
     out = ROOT / ".cache" / "osm" / "raw" / "overture"
     out.mkdir(parents=True, exist_ok=True)
     bld, ways, areas, points, shapes = [], [], [], [], []
+    newer = bbbike.read()
+    floors, known, drawn = bbbike.floors(newer), set(), []
 
     parts = {}
     for r, g in rows("building_part", box, here):
@@ -230,6 +234,9 @@ def convert():
             t["height"] = str(round(h, 1))
         if r["num_floors"]:
             t["building:levels"] = str(r["num_floors"])
+        record = (src["record_id"] or "").split("@")[0]
+        for k, v in floors.get(record, {}).items():
+            t.setdefault(k, v)
         if r["is_underground"]:
             t["location"] = "underground"
         if r["roof_material"] == "roof_tiles" or r["roof_material"] == "metal":
@@ -238,8 +245,17 @@ def convert():
             t["roofc"] = r["roof_color"]
         if src["dataset"] != "OpenStreetMap":
             t["src"] = "open"  # a footprint seen by a machine: it gives way to roads, water and rails
+        else:
+            known.add(record)
+            drawn.append(g)
         bld.append(area(num(r["id"]), g, t))
         shapes.append(g)
+    n = 0
+    for g, t in bbbike.houses(newer, np.array(drawn, dtype=object), here, known):  # drawn by people since the last release
+        bld.append(area(num("bb", g.wkb), g, t))
+        shapes.append(g)
+        n += 1
+    print("houses of the newer map", n, flush=True)
     if (openb.SAVE / "footprints.parquet").exists():
         for g, c in openb.missing(np.array(shapes, dtype=object), here):
             bld.append(area(num("ob", g.wkb), g, {"building": "yes", "src": "seen"}))
@@ -315,6 +331,11 @@ def convert():
     for i, t, x, z in more:
         lon, lat = back(x, z)
         points.append(dict(type="node", id=num(i), tags=t, lon=float(lon), lat=float(lat)))
+    taken = [(t.get("name:en") or t["name"], e.get("lon") or e["geometry"][0]["lon"], e.get("lat") or e["geometry"][0]["lat"]) for e in (*points, *ways, *(b for b in bld if b["type"] == "way")) if (t := e["tags"]).get("name") and "highway" not in t]
+    taken += [(e["tags"].get("name:en") or e["tags"]["name"], e["members"][0]["geometry"][0]["lon"], e["members"][0]["geometry"][0]["lat"]) for e in (*areas, *(b for b in bld if b["type"] != "way")) if e["tags"].get("name")]
+    new, why = bbbike.points(newer, taken, here)
+    print("places of the newer map:", dict(why), dict(collections.Counter(next(f"{k}={v}" for k, v in t.items()) for _, t, _, _ in new).most_common(40)), flush=True)
+    points += [dict(type="node", id=num("bb", i), tags=t, lon=lon, lat=lat) for i, t, lon, lat in new]
     n = len(more)
     (out.parent.parent / "folk.json").write_text(json.dumps(folk, ensure_ascii=False), encoding="utf8")
 

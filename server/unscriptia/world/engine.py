@@ -201,8 +201,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         return aid
 
     def is_new(self, a):
-        """In their first hour here, people whom somebody brought are too curious to sleep."""
-        return bool(a["owner"]) and self.t - a["born"] < 3600
+        """In their first hour here, people whom somebody brought are too curious to sleep. Late at night half of that is enough: the last trains home leave soon."""
+        return bool(a["owner"]) and self.t - a["born"] < (1800 if self.hour >= 23 or self.hour < 5 else 3600)
 
     def greeters(self):
         """Residents who could go and say hello now, out of bed if need be. Never somebody else's agent."""

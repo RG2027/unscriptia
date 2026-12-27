@@ -6,7 +6,7 @@ import { chosenMat, personMat } from './geo'
 import { origin } from './bend'
 import { below, stationFloor } from './rails'
 import { deckAt } from './real/tiles'
-import { Figure } from './character'
+import { Figure, spare } from './character'
 import './forge'
 import { whereIs, type Spot } from '../where'
 export { whereIs }
@@ -95,5 +95,5 @@ function Person({ id }: { id: string }) {
 }
 export function People() {
   useStore(s => s.people)
-  return <>{[...world.agents.keys()].map(id => <Person key={id} id={id} />)}</>
+  const first = useMemo(spare, []); return <><primitive object={first} />{[...world.agents.keys()].map(id => <Person key={id} id={id} />)}</>
 }

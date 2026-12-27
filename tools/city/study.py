@@ -1,9 +1,9 @@
 """Where people can study and pray: gives every station area the college, the school and the house of worship that really stand near its lanes.
 
-  python tools/city/study.py [folder of tiles] [suburbs.json]      run it after build.py; it may run twice
+  python tools/city/study.py [folder of tiles] [suburbs.json] [--as=<suburbs.json that is live>]      run it after build.py; it may run twice
 
 Names and positions are the boards of the finished tiles, so the name hangs where people go. Places get new ids only (<area>_college), or fill a gap; a wrong name (a tower called "... Mansion" as the temple) is
-corrected, and the place moves with it. All others stay as they are: saved worlds know them.
+corrected, and the place moves with it. All others stay as they are: saved worlds know them. With --as, every college, school and temple that is live stays where it is, as long as no house stands on the spots where its people stand.
 """
 import gzip
 import json
@@ -33,6 +33,8 @@ PLACE = 45  # metres from the lane to the board
 
 def main():
     root = keep.ROOT
+    live = {a["id"]: a for v in sys.argv if v.startswith("--as=") for a in json.loads(Path(v[5:]).read_text(encoding="utf8"))["areas"]}
+    sys.argv = [v for v in sys.argv if not v.startswith("--as=")]
     server = json.loads((Path(sys.argv[2]) if len(sys.argv) > 2 else keep.SERVER).read_text(encoding="utf8"))
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else keep.CITY / server["city"]["v"]
     tiles = keep.read(folder)
@@ -119,6 +121,14 @@ def main():
         have = a["places"]
         name = lambda k: have.get(f"{sid}_{k}", {}).get("name", "")
         for kind, match, no, known in (("college", COLLEGE, NO, None), ("school", SCHOOL, re.compile(NO.pattern + "|college|vidyapeeth", re.I), None), ("temple", GOD, NOT_GOD, KNOWN.get(sid))):
+            key = f"{sid}_{kind}"
+            if key in live.get(sid, {}).get("places", ()):
+                q = live[sid]
+                if not len(ht.query([Point(s["x"], s["z"]) for s in q["visit"][key] + q["work"][key]], "dwithin", distance=.3)[0]):
+                    a["places"][key], a["visit"][key], a["work"][key] = q["places"][key], q["visit"][key], q["work"][key]
+                    full.extend((s["x"], s["z"]) for s in q["visit"][key] + q["work"][key])
+                    continue
+                print("a house stands where people stood", key)
             old = name(kind)
             good = old and (match.search(old) and not (NOT_GOD if kind == "temple" else NO).search(old)) if kind != "college" else bool(old)
             if kind == "school" and old and (SCHOOL.search(old) or COLLEGE.search(old)) and not re.search(r"ground|cricket", old, re.I):

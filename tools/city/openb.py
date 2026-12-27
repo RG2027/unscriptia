@@ -125,7 +125,7 @@ def unseen(have, here):
     for f in sorted((SAVE / "heights").glob("*.npz")):
         d = np.load(f)
         x0, y0, h, p = float(d["x0"]), float(d["y0"]), d["h"], d["p"]
-        m = (p > 124) & (h > 5)  # 62 % sure, over 2.5 m
+        m = (p > 110) & (h > 5)  # 55 % sure, over 2.5 m
         thick = m.copy()  # only what is at least 6 m wide on both sides
         for a, b in ((0, 1), (0, -1), (1, 1), (1, -1)):
             thick &= np.roll(m, b, a)
@@ -155,7 +155,7 @@ def unseen(have, here):
         a, b = np.where(cut)[0], np.concatenate([np.where(cut)[0][1:], [len(i)]]) - 1
         bars = shapely.box(x0 + j[a] * 2 - .01, y0 - i[a] * 2 - 2.01, x0 + j[b] * 2 + 2.01, y0 - i[a] * 2 + .01)
         for g in shapely.get_parts(shapely.union_all(bars)):
-            if g.area < 44:
+            if g.area < 40:
                 continue
             near = tree.query(g, "dwithin", distance=.7)
             if len(near):
@@ -213,24 +213,32 @@ def missing(have, here):
     old, new = flat(have), flat(g)
     old, new = np.where(shapely.is_valid(old), old, shapely.buffer(old, 0)), np.where(shapely.is_valid(new), new, shapely.buffer(new, 0))
     size, over = shapely.area(new), np.zeros(len(new))
-    k = np.where((size > 25) & (shapely.get_type_id(new) == 3))[0]
+    k = np.where((size > 9) & (shapely.get_type_id(new) == 3))[0]
     i, j = STRtree(old).query(new[k], "intersects")
     np.add.at(over, k[i], shapely.area(shapely.intersection(new[k][i], old[j])))
     # a house of which one wing is drawn: the rest of it
-    part = k[(over[k] >= size[k] * .12) & (over[k] < size[k] * .62) & (size[k] > 90) & (c[k] >= .72)]
+    part = k[(over[k] >= size[k] * .12) & (over[k] < size[k] * .8) & (size[k] > 50)]
     tree, rest = STRtree(old), []
     for n in part:
         q = new[n].difference(shapely.union_all(old[tree.query(new[n], "intersects")]).buffer(.4, join_style="mitre"))
-        q = max((v for v in shapely.get_parts(q) if v.geom_type == "Polygon"), key=lambda v: v.area, default=None)
-        if q is not None and q.area > 45:
-            q = q.buffer(-1.9, join_style="mitre").buffer(1.9, join_style="mitre")
-            q = shapely.simplify(max(shapely.get_parts(q), key=lambda v: v.area), .4) if not q.is_empty else q
-            if q.area > 45 and q.geom_type == "Polygon" and not q.interiors:
-                rest.append((n, q))
+        for v in shapely.get_parts(q):
+            if v.geom_type != "Polygon" or v.area < 28:
+                continue
+            for v in shapely.get_parts(v.buffer(-1.9, join_style="mitre").buffer(1.9, join_style="mitre")):  # no thin strip along a wall: two drawings of one house never fit exactly
+                v = shapely.simplify(v, .4)
+                if v.geom_type == "Polygon" and not v.interiors and v.area > 28:
+                    q = v.minimum_rotated_rectangle.exterior.coords
+                    if min(np.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), np.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1])) > 4.4:
+                        rest.append((n, v))
     unflat = lambda v: shapely.transform(v, lambda q: q / (105100, 110690))
-    k = k[(over[k] < size[k] * .12) & ((c[k] >= .7) | (size[k] > 45))]
+    k = k[over[k] < size[k] * .12]
     m = measure(g[k])
-    k = k[(m[:, 2] > np.where((over[k] > size[k] * .02) | (c[k] < .7), .5, .3)) & (m[:, 0] > 1.5)]
+    # What is sure enough. Measured where people have drawn nearly every house (880 cells of 200 m, 54,000 outlines): of the outlines taken here, at least 7 in 10 of every sort are houses there, and 9 in 10 of all.
+    z, v = size[k], c[k]
+    least = np.where(z >= 90, np.select([v >= .8, v >= .75, v >= .7], [0, .1, .2], .3), np.where(z >= 45, np.select([v >= .8, v >= .7], [.1, .2], .3), .3))
+    ok = m[:, 2] > np.where(over[k] > z * .02, np.maximum(least, .4), least)
+    print("free footprints under 25 m2 taken", int((ok & (size[k] < 25)).sum()), "left out because fewer than 7 in 10 like them are houses", int((~ok & (size[k] < 25)).sum()), "| larger ones", int((ok & (size[k] >= 25)).sum()), int((~ok & (size[k] >= 25)).sum()), flush=True)
+    k = k[ok]
     if rest:
         q = unflat(np.array([v for _, v in rest], dtype=object))
         m = measure(q)

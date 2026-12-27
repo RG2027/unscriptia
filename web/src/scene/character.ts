@@ -461,8 +461,10 @@ prop('serve', () => [[new THREE.CylinderGeometry(.045, .036, .09, 12), '#fbf5e8'
 export type Pose = { kind: string; pose?: string | null; anim?: string | null; speaking: boolean; mood: string; walked: number; speed: number; t: number; dt: number; phase: number }
 const SAD = new Set(['sad', 'worried', 'lonely', 'tired']), GLAD = new Set(['happy', 'amused', 'hopeful', 'proud', 'content'])
 
-/** Nobody has a body before somebody looks at him. */
-const NOBODY = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3))
+/** Nobody has a body before somebody looks at him. It has the same sorts of numbers as a body, so that the shader for it is made with all the others at the start. */
+const NOBODY = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]] as const) NOBODY.setAttribute(k, new THREE.BufferAttribute(k === 'skinIndex' ? new Uint16Array(3 * n) : new Float32Array(3 * n), n))
+/** Stands in the scene, never seen, so that its shader is made at the start and not when the first person comes near. */
+export function spare() { const b = new THREE.Bone(), m = new THREE.SkinnedMesh(NOBODY, personMat); m.add(b); m.bind(new THREE.Skeleton([b])); m.visible = false; m.receiveShadow = m.castShadow = true; return m }
 /** Who puts the bodies together: forge.ts hands it to a worker. */
 export const maker = { body: async (look: Look, q: number): Promise<THREE.BufferGeometry | null> => buildBody(look, q) }
 export class Figure {

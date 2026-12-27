@@ -645,28 +645,74 @@ def main():
     over = collections.Counter()
     for i, j in near.T:
         over[i] += extra[i].intersection(houses[j][0]).area
-    lanes = [LineString(r["p"]).buffer(1.4 if r["c"] < 5 else .9 if not r.get("y") else r["w"] / 2 + .6, cap_style="flat") for r in roads if r["c"] < 6 or r.get("y")]
-    minor = [r["c"] >= 5 for r in roads if r["c"] < 6 or r.get("y")]
+    # A road through a footprint: a machine took the houses on both sides of a lane for one, or drew a house a step too far. The lane stays open, and each side that is still a house stays.
+    # First the whole width of the lane is kept free. Where that would eat the house, only the middle of it is: then the map has the lane, or the house, a little off.
+    ground_roads = [r for r in roads if r["c"] < 8]
+    middles = [LineString(r["p"]) for r in ground_roads]
+    whole_lane = [m.buffer(r["w"] / 2 + (.6 if r.get("y") else .15), cap_style="flat", quad_segs=2) for m, r in zip(middles, ground_roads)]
     on = collections.defaultdict(list)
-    for i, j in STRtree(lanes).query(np.array(extra, dtype=object), "intersects").T if extra else ():
-        if not minor[j] or extra_tags[i].get("src") == "seen":
-            on[int(i)].append(lanes[j])
+    for i, j in STRtree(whole_lane).query(np.array(extra, dtype=object), "intersects").T if extra else ():
+        on[int(i)].append(int(j))
+
+    def sides(p, cut):
+        return sorted((g if len(g.interiors) == len(p.interiors) else Polygon(g.exterior) for g in polys(p.difference(unary_union(cut))) if g.area > max(9, min(20, p.area * .45)) and not g.buffer(-1.2).is_empty), key=lambda g: -g.area)
     hits = set()
-    for i, ls in on.items():  # a road through a footprint: the footprint gives way, and goes when little is left
-        q = max(polys(extra[i].difference(unary_union(ls))), key=lambda g: g.area, default=None)
-        if q is not None and q.area > max(20, extra[i].area * .6):
-            extra[i] = q
-        else:
-            hits.add(i)
+    for i, js in list(on.items()):
+        p = extra[i]
+        q = sides(p, [whole_lane[j] for j in js])
+        if sum(g.area for g in q) < .6 * p.area:
+            js = [j for j in js if (r := ground_roads[j])["c"] < 5 or r.get("y") or r["c"] == 5 and extra_tags[i].get("src") == "seen"]
+            js = [ground_roads[j]["y"] and whole_lane[j] if ground_roads[j].get("y") else middles[j].buffer(1.4 if ground_roads[j]["c"] < 5 else .9, cap_style="flat") for j in js]
+            js = [g for g in js if g.intersects(p)]
+            if not js:
+                continue
+            q = sides(p, js)
+            if not q or sum(g.area for g in q) < p.area * .3:
+                hits.add(i)
+                continue
+        extra[i] = q[0]
+        for g in q[1:]:
+            over[len(extra)] = sum(g.intersection(houses[j][0]).area for j in tree.query(g, "intersects")) if over[i] else 0
+            extra.append(g), extra_tags.append(extra_tags[i])
+        if over[i]:
+            over[i] = sum(q[0].intersection(houses[j][0]).area for j in tree.query(q[0], "intersects"))
     aloft = STRtree([LineString(line(e)) for e in ways.values() if e["tags"].get("railway") in ("subway", "monorail", "light_rail") and not e["tags"].get("tunnel") and len(e["geometry"]) > 1])
     hits |= {int(i) for i in aloft.query(np.array(extra, dtype=object), "dwithin", distance=4)[0] if extra_tags[i].get("src") == "seen"} if extra else set()  # what looks like a house along a metro line is the line
     shapely.prepare(corridor)
     rails = STRtree([LineString(line(e)) for e in ways.values() if e["tags"].get("railway") == "rail" and not e["tags"].get("tunnel") and len(e["geometry"]) > 1])
     hits |= {int(i) for i in rails.query(np.array(extra, dtype=object), "dwithin", distance=1.2)[0]} if extra else set()
+    # A footprint of a machine over a house that people have drawn: what sticks out of it by a room or more stays, as a wing of its own.
+    wings = 0
+    for i in [i for i, a in over.items() if i not in hits and extra[i].area * .12 <= a < extra[i].area * .75 and extra[i].area > 45]:
+        q = extra[i].difference(unary_union([houses[j][0] for j in tree.query(extra[i], "intersects")]).buffer(.4, join_style="mitre")).buffer(-1.9, join_style="mitre").buffer(1.9, join_style="mitre")
+        q = max(polys(q), key=lambda g: g.area, default=None)
+        if q is not None and q.area > 28 and not q.interiors:
+            extra[i], over[i] = shapely.simplify(q, .3), 0
+            wings += 1
+    log("wings beside drawn houses", wings)
+    # Two footprints of machines over each other: the smaller one goes, or loses what lies in the larger one.
+    et, twice = STRtree(extra), collections.defaultdict(list)
+    for i, j in et.query(np.array(extra, dtype=object), "intersects").T if extra else ():
+        if (extra[i].area, i) < (extra[j].area, j) and i not in hits and j not in hits:
+            twice[int(i)].append(int(j))
+    double = set()
+    for i, js in twice.items():
+        a = extra[i].intersection(unary_union([extra[j] for j in js])).area
+        if a > .4 * extra[i].area:
+            double.add(i)
+        elif a > .04 * extra[i].area:
+            q = max(polys(extra[i].difference(unary_union([extra[j] for j in js]).buffer(.05))), key=lambda g: g.area, default=None)
+            if q is not None and q.area > max(9, extra[i].area * .5) and not q.interiors:
+                extra[i] = shapely.simplify(q, .1)
+    left = collections.Counter()
     for i, p in enumerate(extra):
-        if over[i] < p.area * .12 and i not in hits and not water.contains(p.centroid) and not corridor.intersects(p):
+        why = "a double" if i in double else "a drawn house stands there" if over[i] >= p.area * .12 else "on a lane, a rail or a metro line" if i in hits else "in water" if water.contains(p.centroid) else "on the tracks" if corridor.intersects(p) else None
+        if why is None:
             houses.append((p, extra_tags[i]))
             more += 1
+        else:
+            left[why, "under 40 m2" if p.area < 40 else "larger"] += 1
+    log("footprints left out", dict(left))
     extra.clear(), extra_tags.clear(), on.clear()
     log("buildings from OpenStreetMap", n_osm, "and open footprints", more)
 
@@ -740,6 +786,10 @@ def main():
         stats[("small", "flats", "tower", "office", "shed", "public", "temple", "frame")[kind]] += 1
         q = shapely.simplify(p, .12 if t.get("cut") else (.35 if p.area < 400 else .6) if len(walls.query(p, "dwithin", distance=1)) else .5 if p.area < 400 else .8)
         q = q if q.geom_type == "Polygon" and q.area > 4 else p
+        r5 = Polygon([(round(x * 20) / 20, round(z * 20) / 20) for x, z in q.exterior.coords], [i.coords for i in q.interiors])  # as the tile will hold it
+        if not r5.is_valid and (fair := max(polys(shapely.make_valid(r5)), key=lambda g: g.area, default=None)) is not None and fair.area > .8 * q.area:  # a needle at a corner, which a wall cannot have
+            q = fair
+            stats["corners put right"] += 1
         ring = list(shapely.geometry.polygon.orient(q).exterior.coords)[:-1]
         if len(ring) > 60:
             ring = list(shapely.simplify(q, 2.5).exterior.coords)[:-1]
