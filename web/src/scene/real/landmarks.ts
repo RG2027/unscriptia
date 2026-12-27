@@ -4,6 +4,7 @@ import type { Layout } from '../../net'
 import { farTree, foliage } from '../foliage'
 import { glowMat, leafMat, signTexture, solidMat } from '../geo'
 import type { SignAt } from './shapes'
+import { ARENAS } from './arenalist'
 
 // Famous places of the real city, each at its true position (OpenStreetMap or Overture outline, checked against public coordinates). The builders are in marks.ts; a worker puts them together (forge.ts).
 /** lat, lon: the middle. turn: where the front looks, 0 west, PI / 2 south, PI east. radius: how far it reaches. cut: circles [x, z, r] from the middle where the plain houses of the map are left out; without it one circle of `radius`. */
@@ -17,6 +18,8 @@ const STRIPS = RUNWAYS.slice(2).flatMap(([a, b, c, d]) => { const L = Math.hypot
 export const TRACK = [-398, -350, -68, 108, -6, 151, 25, 161, 76, 164, 121, 158, 138, 152, 161, 137, 181, 117, 202, 85, 211, 47, 206, 4, 67, -576, 51, -613, 18, -646, -6, -664, -36, -678, -74, -688, -120, -690, -169, -676, -309, -607, -342, -585, -369, -540, -398, -440]
 const COURSE = TRACK.flatMap((x, i) => { if (i % 2) return []; const z = TRACK[i + 1], a = TRACK[(i + 2) % TRACK.length], b = TRACK[(i + 3) % TRACK.length], L = Math.hypot(a - x, b - z), n = Math.max(1, Math.round(L / 22)), nx = (b - z) / L * -13, nz = (a - x) / L * 13; return Array.from({ length: n }, (_, j): [number, number, number] => { const X = x + (a - x) * j / n, Z = z + (b - z) * j / n, s = Math.hypot(X + nx + 90, Z + nz + 262) < Math.hypot(X + 90, Z + 262) ? 1 : -1; return [X + nx * s, Z + nz * s, 16] }) })
 const n = (...q: Parameters<typeof m>): Mark => ({ ...m(...q), more: true })
+/** Circles over the field and along the stands of a stadium. */
+function bare(a: typeof ARENAS[number]) { const R = Math.min(a.wide, a.long) / 2, u = Math.sin(a.turn), v = Math.cos(a.turn), off = Math.max(0, (a.long - a.wide) / 2), out: [number, number, number][] = [[0, 0, R]]; if (off > 8) out.push([u * off, v * off, R], [-u * off, -v * off, R]); for (const s of a.stands) for (let i = 0; i < s.a.length; i += 6) { const x = s.a[i], z = s.a[i + 1], X = s.b[i], Z = s.b[i + 1]; out.push([(x + X) / 2, (z + Z) / 2, Math.hypot(X - x, Z - z) / 2 + 2]) } for (let i = 0; i < a.gone.length; i += 2) out.push([a.gone[i], a.gone[i + 1], 7]); return out }
 export const MARKS: Mark[] = [
   // --- north ---
   m('pagoda', 'Global Vipassana Pagoda', 19.22819, 72.80596, 0, 150, [[0, 0, 30], [-70, -27, 9], [78, 36, 9], [-47, 88, 7], [-16, 101, 7], [-95, 76, 9]]),
@@ -27,7 +30,7 @@ export const MARKS: Mark[] = [
   m('vasai', 'Vasai Fort', 19.32900, 72.81446, 0, 560, [[-165, -119, 30], [-102, -57, 24]]), m('arnala', 'Arnala Fort', 19.46577, 72.73247, 0, 140), m('jivdani', 'Jivdani Temple', 19.46635, 72.82749, 0, 470, [[0, 0, 335], [-60, -110, 380]]),
   // --- south ---
   m('gateway', 'Gateway of India', 18.92196, 72.83456, 2.234, 32, [[0, 0, 14]]), m('taj', 'Taj Mahal Palace', 18.92190, 72.83305, 2.723, 90, [[0, 0, 40]]), m('csmt', 'Chhatrapati Shivaji Maharaj Terminus', 18.93986, 72.83540, .097, 70, [[-28, -10, 30], [28, -10, 30], [-37, 22, 20], [37, 22, 20]]), m('bmc', 'Municipal Corporation Building', 18.94068, 72.83422, 0, 60, [[0, -7, 25]]),
-  m('rajabai', 'Rajabai Clock Tower', 18.92967, 72.83003, 0, 44, [[0, 0, 8], [-7, -16, 14]]), m('wankhede', 'Wankhede Stadium', 18.93892, 72.82581, 0, 115, [[0, 0, 60]]), m('mumbaicentral', 'Mumbai Central Terminus', 18.96958, 72.81940, Math.PI, 60, [[0, 0, 30]]), m('siddhivinayak', 'Siddhivinayak Temple', 19.01688, 72.83040, .607, 24, [[0, 0, 10]]),
+  m('rajabai', 'Rajabai Clock Tower', 18.92967, 72.83003, 0, 44, [[0, 0, 8], [-7, -16, 14]]), m('mumbaicentral', 'Mumbai Central Terminus', 18.96958, 72.81940, Math.PI, 60, [[0, 0, 30]]), m('siddhivinayak', 'Siddhivinayak Temple', 19.01688, 72.83040, .607, 24, [[0, 0, 10]]),
   m('hajiali', 'Haji Ali Dargah', 18.98280, 72.80890, 0, 60, [[0, 0, 45]]), m('mahalaxmi', 'Mahalaxmi Temple', 18.97737, 72.80604, .26, 28, [[0, 0, 12]]), m('racecourse', 'Mahalaxmi Racecourse Stand', 18.98146, 72.81912, -1.345, 130, [[0, 0, 60], [29, 72, 14], [28, -52, 30], [-15, -226, 26]]), m('planetarium', 'Nehru Planetarium', 18.99009, 72.81477, 0, 46, [[0, 0, 14]]), m('nehrucentre', 'Nehru Centre', 18.98832, 72.81546, .29, 40, [[0, 0, 16]]),
   m('tallhouse', 'Altamount Road Tower', 18.96809, 72.80959, -1.08, 40, [[0, 0, 16]]), m('worldone', 'World One', 19.00235, 72.82644, 0, 45, [[4, -2, 24]]), m('shivajipark', 'Shivaji Park', 19.02782, 72.83726, 0, 12, []), m('worlifort', 'Worli Fort', 19.02374, 72.81684, 0, 26, [[0, 0, 28]]), m('bandrafort', 'Bandra Fort', 19.04188, 72.81851, 0, 50, [[0, 0, 24]]), m('mountmary', 'Mount Mary Church', 19.04657, 72.82264, -.07, 40, [[0, 0, 14]]),
   m('sealink', 'Bandra-Worli Sea Link', 19.03645, 72.81730, -.2425, 330, []), m('sealink_worli', 'Bandra-Worli Sea Link', 19.02050, 72.81322, -.2425, 140, []),
@@ -39,6 +42,8 @@ export const MARKS: Mark[] = [
   n('shoe', 'Kamala Nehru Park', 18.95502, 72.80488, 0, 12, [[0, 0, 11]]), n('hanging', 'Hanging Gardens', 18.95661, 72.80482, 0, 20, [[0, 0, 19]]), n('chaitya', 'Chaitya Bhoomi', 19.0250, 72.8339, 0, 40, [[0, 0, 24]]), n('museum', 'Chhatrapati Shivaji Maharaj Vastu Sangrahalaya', 18.92688, 72.83266, 0, 50, [[0, 0, 22]]), n('townhall', 'Asiatic Society Town Hall', 18.93183, 72.83614, 0, 50, [[0, 0, 14]]), n('flora', 'Flora Fountain', 18.93249, 72.8315, 0, 12, [[0, 0, 12]]), n('bse', 'Stock Exchange', 18.92986, 72.8333, 0, 26, [[0, 0, 14]]), n('nmacc', 'Arts Centre', 19.0640, 72.8670, 0, 200, [[-146, 0, 22]]),
   n('beach0', 'Juhu Beach', 19.0978, 72.8262, 0, 60, [], 14), n('beach1', 'Girgaon Chowpatty', 18.9546, 72.81285, 0, 60, [], 12), n('beach2', 'Aksa Beach', 19.1757, 72.7955, 0, 50, [], 6), n('beach3', 'Versova Beach', 19.1318, 72.8128, 0, 40, [], 5), n('racetrack', 'Mahalaxmi Racecourse', 18.9835, 72.8175, 0, 700, COURSE),
   { ...n('elephanta', 'Elephanta Island', 18.96221, 72.93312, 0, 1000, []), seen: 3400 }, { ...n('battery', 'Middle Ground Coastal Battery', 18.91876, 72.84785, 0, 70, [[0, 0, 100]]), seen: 1800 },
+  // The stadiums: arenalist.ts and bowl.ts. No plain house, tree or bench on the field and where the stands are.
+  ...ARENAS.map((a, i): Mark => ({ ...n('arena' + i, a.name, 18.88 - (a.x + 1000) / 110690, 72.85 - (a.z + 2494.4) / (111320 * Math.cos(19.28 * Math.PI / 180)), 0, 120, bare(a), i) })),
   // Marine Drive, piece by piece along the sea wall.
   ...[[18.93315, 72.82323, -.3], [18.93645, 72.8239, -.09], [18.93981, 72.82385, .13], [18.94307, 72.82298, .34], [18.94612, 72.8215, .55], [18.94888, 72.81943, .64], [18.9515, 72.81715, .71]].map(([a, b, t], i) => m('marinedrive' + i, 'Marine Drive', a, b, t, 200, [], i)),
 ]

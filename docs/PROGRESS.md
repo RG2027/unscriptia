@@ -453,6 +453,32 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 35: stadiums, with a crowd and a match (27 Dec)
+New: nine stadiums and grounds of the city stand with their stands, seats, roofs and floodlights, and teams play there: Wankhede, Brabourne, DY Patil, the Dadoji Konddev Stadium in Thane, the Mumbai Football Arena in Andheri, the Mahindra Hockey Stadium, the Cooperage, the University Sports Pavilion and the stadium of Mumbra. Come close and "Take a seat" appears; "Places" lists all nine with who plays now or next.
+
+- **Five places to watch from:** a seat in the lower stand, the upper stand, a long lens that follows the ball as on television, the edge of the field, and the middle of it.
+- **The stands** follow the real outlines of the map: rows with seats and steps, one tier or two, the roof where there is one, light masts, a scoreboard that shows the true score of the match, and banners with invented names.
+- **The crowd** comes before the match, fills the stands by how much the match draws, stands up and cheers at a four, a six, a wicket or a goal, and goes home afterwards. Wankhede has 26,207 seats in our model.
+- **The match** is worked out ball by ball from the clock: eight invented teams, twenty overs a side, runs, wickets, bowlers who change ends, fielders who run after the ball and throw it in; football and hockey with passes, shots and goals. Everybody who looks sees the same ball at the same moment.
+- **Sound:** a murmur that grows to a roar, and the crack of the bat.
+
+Nothing of this is stored and the server is not asked: fixture, score and every step follow from the time. The code comes when somebody is within 420 m of a stadium.
+
+| Typical time for one picture, in software on a test computer | High, before and now | Low, before and now |
+|---|---|---|
+| The street before Wankhede | 205 and 241 ms | 93 and 73 ms |
+| Above Wankhede in a match | 220 and 227 ms | 62 and 74 ms |
+| In a seat, full house | 228 ms | 83 ms |
+| Through the long lens | 200 ms | 79 ms |
+| A street in Andheri, before and now | 223 and 207 ms | |
+| Dadar station, before and now | 281 and 241 ms | |
+
+Also better: the hair of all people of the city is closed at the top of the head.
+
+`server/tests/stadiums.mjs` looks at all seats, at every fixture of four town days, at the scores and at the steps of all players: nobody jumps, no two matches at once in one stadium.
+
+Weak: only the place and the outlines of stands and fields are real. Tiers, heights, colours, roofs, masts, teams and matches are our own design. The people of the city do not go to a match yet.
+
 ## Level 34: every home, inside and outside (27 Dec)
 New: every house of the map where people live can be entered, 1,211,000 of them: 634,000 small houses, 566,000 blocks of flats, 11,000 towers. Come close to one and "Step into this home" or "See the homes in this house" appears; inside one goes from floor to floor. In a high house one can choose eight floors: the lowest, some between and the highest.
 

@@ -284,3 +284,12 @@ def test_every_home_can_be_entered_and_lived_in():
         pytest.skip("node or the packages of the page are not installed")
     r = subprocess.run([node, str(Path(__file__).with_name("homes.mjs")), "240", "5"], capture_output=True, text=True, timeout=200)
     assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
+def test_the_stadiums_and_their_matches():
+    """Seats, fixtures, scores, and everybody on the field, as the browser works them out."""
+    node = shutil.which("node")
+    if not node or not (ROOT / "web" / "node_modules" / "rolldown").exists():
+        pytest.skip("node or the packages of the page are not installed")
+    r = subprocess.run([node, str(Path(__file__).with_name("stadiums.mjs"))], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))

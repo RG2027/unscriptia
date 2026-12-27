@@ -61,8 +61,8 @@ export class Parts {
     this[to].push(geo)
   }
   /** Everything painted inside fn stands in floodlight after dark: a landmark. The mark travels in the colour and is read back in solidMat. */
-  flood(fn: () => void) {
-    const n = this.solid.length; fn(); for (const g of this.solid.slice(n)) { const a = g.attributes.color.array as Float32Array; for (let i = 0; i < a.length; i++) a[i] += 4 }
+  flood(fn: () => void, /** 8: the bright white light of a stadium. */ mark = 4) {
+    const n = this.solid.length; fn(); for (const g of this.solid.slice(n)) { const a = g.attributes.color.array as Float32Array; for (let i = 0; i < a.length; i++) a[i] += mark }
   }
   /** A flat painted strip on the ground. */
   paint(x0: number, x1: number, z0: number, z1: number, color: string, y = .05) {
@@ -167,17 +167,19 @@ solidMat.onBeforeCompile = s => {
     vLow = vec2(position.y, normal.y);
     #endif`)
   s.fragmentShader = LIES + 'uniform float uNight, uWet; vec3 gRib = vec3(0.);\n' + s.fragmentShader
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef SHADOWMAP_TYPE_BASIC\n if (gRib != vec3(0.)) normal = normalize(normal + (viewMatrix * vec4(gRib, 0.)).xyz);\n#endif').replace('#include <color_fragment>', `float flood = step(3., vColor.r); vec3 paint = vColor.rgb - flood * 4.; float steel = step(3., paint.b), wet_ = uWet * step(.6, UP_); paint.b -= steel * 4.;
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef SHADOWMAP_TYPE_BASIC\n if (gRib != vec3(0.)) normal = normalize(normal + (viewMatrix * vec4(gRib, 0.)).xyz);\n#endif').replace('#include <color_fragment>', `float stage = step(7., vColor.r), flood = step(3., vColor.r) - stage; vec3 paint = vColor.rgb - flood * 4. - stage * 8.; float steel = step(3., paint.b), wet_ = uWet * step(.6, UP_); paint.b -= steel * 4.;
       #ifdef SHADOWMAP_TYPE_BASIC
       vec3 step_ = fwidth(vAt); if (steel > .5 && vLie.y > .7) { vec2 down = vLie.xz / max(length(vLie.xz), .02), side = length(vLie.xz) > .02 ? vec2(-down.y, down.x) : vec2(1., 0.); float a = dot(vAt.xz, side), w = max(step_.x, step_.z), rib = sin(a * 41.9), near = 1. - smoothstep(.02, .07, w), sheet = fract(sin(floor(a / 1.05) * 12.99) * 43758.5), run = .5 + .5 * sin(a * 9. + 2. * sin(a * 2.3)) * sin(dot(vAt.xz, down) * .9 + a * .7); // ribbed sheets, side by side, rain has washed streaks down them
         gRib = vec3(side.x, 0., side.y) * rib * .5 * near; paint *= (1.05 + .22 * sheet) * (.86 + .2 * run) * (1. - .18 * near * (.5 - .5 * rib)); paint = mix(paint, vec3(.36, .24, .16), .5 * smoothstep(.86, 1., sheet * run + .12)); }
+      if (stage > .5 && vLie.y > .9 && paint.g > paint.r * 1.15 && paint.g > paint.b * 1.3) { vec2 g = vAt.xz; float w = max(step_.x, step_.z), a = fract(sin(dot(floor(g * 38.), vec2(12.99, 78.2))) * 43758.5), b = fract(sin(dot(floor(g * vec2(9., 61.)), vec2(39.3, 11.1))) * 27183.), big = sin(g.x * 1.3 + sin(g.y * .9)) * sin(g.y * 1.1 + 2. * sin(g.x * .5)); paint *= 1. + .05 * big + (.34 * (a - .5) + .24 * (b - .5)) * (1. - smoothstep(.006, .03, w)); } // blades of mown grass, close by
       #endif
       diffuseColor.rgb *= paint * (1. - .3 * wet_);`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(roughness, .36, steel), .2, wet_ * .8);').replace('#include <metalnessmap_fragment>', `float metalnessFactor = 0.;
       #ifdef USE_ENVMAP
       metalnessFactor = steel * .5;
       #endif`)
-    .replace('#include <emissivemap_fragment>', `if (flood > .5) { vec3 up = (vec4(normal, 0.) * viewMatrix).xyz;
+    .replace('#include <emissivemap_fragment>', `if (stage > .5) totalEmissiveRadiance += paint * vec3(.96, 1., 1.02) * uNight * (.62 + .3 * max(0., (vec4(normal, 0.) * viewMatrix).y));
+      if (flood > .5) { vec3 up = (vec4(normal, 0.) * viewMatrix).xyz;
       totalEmissiveRadiance += paint * vec3(1., .8, .52) * uNight * mix(.62, .26, smoothstep(1., 46., HIGH_)) * (.45 + .55 * clamp(dot(up, vec3(.5, -.4, .77)), 0., 1.)) * (1. - .6 * max(up.y, 0.)); }`)
 }
 /** Vehicles: lacquer and glass that mirror the sky, but dull rubber. */

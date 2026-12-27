@@ -3,6 +3,7 @@ import { banyan, palm } from '../city'
 import type { Parts, V3 } from '../geo'
 import { APRONS, T1, T2, TAXI } from './airfield'
 import { ISLE, RUNWAYS, spotOf, TRACK, woods } from './landmarks'
+import { arena } from './bowl'
 import { PIER, STEPS, tread } from './isle'
 import { arcade, bush, chhatri, crag, dome, flat, hill, hip, lamp, lathe, panes, row, shikhara, sign, type Make } from './marks'
 
@@ -176,4 +177,4 @@ const battery: Make = (k, s) => {
   for (const [x, z, w, d, t] of [[10, 30, 26, 9, .1], [-14, 26, 18, 8, .1], [24, -20, 24, 9, 1.5], [6, -36, 14, 8, 1.5]]) k.at([x, 4.7, z], t, () => { k.slab(w, 4, d, CREAM, [0, 2, 0]); hip(k, w + 1.4, d + 1.4, 2.2, TILE, [0, 4, 0]); for (const f of [0, PI]) k.at([0, 0, 0], f, () => { for (let i = 0; i < w / 4 - 1; i++) flat(k, 1.1, 1.4, LIT, [-w / 2 + 3 + i * 4, 2.2, d / 2 + .02], undefined, 'glow') }) }); for (let i = 0; i < 16; i++) { const a = i * 2.4, q = Math.sqrt(i + .5) * 8; woods.push([6 + Math.cos(a) * q, 4.6, 4 + Math.sin(a) * q * .8, k.rand(.6, 1)]) } for (const [x, z] of [[-24, 8], [30, 10], [34, -40], [0, 48]]) k.at([0, 4.6, 0], 0, () => palm(k, x, z, 1))
   k.cyl(.9, 1.2, 9, WHITE, [36, 9, 34], undefined, 14); k.cyl(1.3, 1.3, .3, RED, [36, 13.6, 34], undefined, 14); k.ball(.7, '#ffe2a8', [36, 14.4, 34], undefined, 'glow', 10); k.cyl(.9, .1, .9, RED, [36, 15.4, 34], undefined, 12); void s
 }
-export const make: Record<string, Make> = { film_village, film_temple, film_town, film_helipad, aarey_unit, aarey_dairy, aarey_lake, airfield, terminal_two: terminal2, terminal_one: terminal1, crawford, dhobighat, sassoon, kumbharwada, shoe, hanging, chaitya, museum, townhall, flora, bse, nmacc, beach, racetrack, elephanta, battery }
+export const make: Record<string, Make> = { arena, film_village, film_temple, film_town, film_helipad, aarey_unit, aarey_dairy, aarey_lake, airfield, terminal_two: terminal2, terminal_one: terminal1, crawford, dhobighat, sassoon, kumbharwada, shoe, hanging, chaitya, museum, townhall, flora, bse, nmacc, beach, racetrack, elephanta, battery }

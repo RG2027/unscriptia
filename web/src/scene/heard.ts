@@ -10,6 +10,8 @@ export const heard = {
   camera: null as Camera | null,
   /** Strangers within 40 metres of the middle of the picture. */
   crowd: 0,
+  /** A stadium near by: how loud its crowd is, how much it shouts, and the last ball that met a bat. */
+  arena: { much: 0, shout: 0, crack: null as null | { x: number; z: number; n: number } },
   /** Seconds until the next lightning, while it rains. */
   storm: 6,
   /** Brightness of a flash of lightning, 0 to 1. */

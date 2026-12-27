@@ -133,7 +133,7 @@ function thunder(far: number, t: number) {
   const near = 1 / (1 + far / 700), c = ctx!; if (far < 900) puff(master, 'highpass', 1200, 300, .3, .5, .5 * near, t, .002)
   for (let i = 0; i < 5; i++) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), at = t + i * (.35 + Math.random() * .7), len = 2.5 + Math.random() * 3; s.buffer = buf.deep; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(110 + 520 * near / (i + 1), at); f.frequency.exponentialRampToValueAtTime(55, at + len); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime((1.5 - i * .2) * (.35 + near), at + .06 + i * .1); g.gain.exponentialRampToValueAtTime(.001, at + len); s.connect(f).connect(g); g.connect(master); g.connect(hall); s.start(at, Math.random() * 3); s.stop(at + len + .1) } count('thunder')
 }
-let sparked = 0
+let sparked = 0, cracked = 0
 const steps = { x: 0, z: 0, run: 0, id: '' }
 /** Where the sea can be heard. */
 const SHORE = ['promenade', 'beach', 'gateway', 'dock', 'dadar_beach', 'bandstand', 'carter', 'juhu'], WALLS = MARKS.filter(m => /^(marinedrive|versova|hajiali|worlifort|bandrafort|madh|arnala)/.test(m.id)).map(m => spotOf(m.lat, m.lon))
@@ -141,6 +141,8 @@ const SHORE = ['promenade', 'beach', 'gateway', 'dock', 'dadar_beach', 'bandstan
 function life(t: number, dark: number, wet: number, hour: number) {
   const l = get().layout!, x = aim.x, z = aim.z, sea = Math.min(...WALLS.map(p => Math.hypot(p[0] - x, p[1] - z) - 120), ...SHORE.map(k => l.places[k]).filter(Boolean).map(p => Math.hypot(p.x - x, p.z - z))), away = Math.max(0, 1 - lens.far / 150), st = stationsNear(ear.x, ear.z, 10)[0], roof = !!st && ear.y < 6 && onPlatform(ear.x, ear.z)
   level('crowd', Math.min(.5, heard.crowd * .012) * (.25 + .75 * away)); level('rain', wet * .2); level('drops', wet * (.12 + .3 * away)); level('roof', roof ? wet * .55 : 0); level('wind', .035 + .02 * Math.sin(t * .23) + Math.min(.12, lens.far * .0006) + wet * .05, 1.5); hall.gain.setTargetAtTime(roof ? .85 : .42, t, .6)
+  // A stadium: the murmur of thousands, and the roar when something happens.
+  const A = heard.arena; level('roar', Math.min(.75, A.much * .16 + A.shout * .75), A.shout > .1 ? .12 : .7); if (A.crack && A.crack.n !== cracked) { cracked = A.crack.n; const p = here(A.crack.x, 1, A.crack.z, 40, 1, .5); tone(p, 'triangle', [[0, 1150], [1, 520]], .05, .5, t + .01, .001, .04); puff(p, 'bandpass', 2300, 900, 1.2, .05, .7, t + .01, .001); count('bat') }
   level('crickets', dark > .6 && wet < .3 ? .03 + (st ? 0 : .03) : 0, 1.5); level('water', sea > 260 ? 0 : .5 / (1 + Math.max(0, sea - 40) / 14) * (.75 + .25 * Math.sin(t * .7) * Math.sin(t * .31)), .6)
   // The oil of the nearest food stall.
   let stall: { x: number; z: number } | null = null, sd = 34; for (const p of Object.values(l.places)) if (p.style === 'stall') { const d = Math.hypot(p.x - x, p.z - z); if (d < sd) { sd = d; stall = p } } level('sizzle', stall && (hour > 6.5 && hour < 23.5) ? .11 * (1 - sd / 34) * away : 0)
@@ -173,7 +175,7 @@ function build() {
       const wet = c.createGain(); wet.gain.value = .3; out.connect(pan).connect(master); pan.connect(wet).connect(hall); rails.push({ of: '', pan, out, roll: mk(buf.deep, 'lowpass', 340, .6), hiss: mk(buf.white, 'bandpass', 1500, .4), hum, o, squeal: sq, v: 0, pull: 0, click: 0 }) } }
   const parts: Record<string, () => void> = {
     echo: () => { const v = c.createConvolver(); v.buffer = buf.echo; hall.connect(v).connect(master) },
-    soft: () => { bed('wind', buf.soft, 'lowpass', 420); bed('water', buf.soft, 'bandpass', 700); bed('roof', buf.soft, 'bandpass', 620, .7); bed('road', buf.soft, 'bandpass', 300, .6) }, white: () => { bed('rain', buf.white, 'highpass', 2200, .3); makers() }, deep: wheels,
+    soft: () => { bed('wind', buf.soft, 'lowpass', 420); bed('water', buf.soft, 'bandpass', 700); bed('roof', buf.soft, 'bandpass', 620, .7); bed('road', buf.soft, 'bandpass', 300, .6); bed('roar', buf.soft, 'bandpass', 950, .55) }, white: () => { bed('rain', buf.white, 'highpass', 2200, .3); makers() }, deep: wheels,
     sizzle: () => bed('sizzle', buf.sizzle, 'highpass', 1800), drops: () => bed('drops', buf.drops, 'highpass', 500), crickets: () => bed('crickets', buf.crickets, 'highpass', 2500), babble: () => { bed('crowd', buf.babble, 'lowpass', 3400); all = true },
   }
   let all = false; const w = new Worker(new URL('./sound/worker.ts', import.meta.url), { type: 'module' })
