@@ -15,6 +15,7 @@ import { roofAt, sight, stands } from '../scene/real/tiles'
 import { indoors, roomOf, type Room } from '../scene/rooms'
 import { aboard, out } from '../scene/aboard'
 import { air } from '../scene/air'
+import { tube, tubeNews } from '../scene/tube'
 import { road } from '../scene/road'
 import { choices } from '../scene/ride'
 
@@ -100,7 +101,7 @@ const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.V
 export function Rig() {
   const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), stood = useRef({ on: false, p: new THREE.Vector3(), t: new THREE.Vector3() }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel)
   // A small handle for tests and screenshots: town.look(camera x, y, z, target x, y, z)
-  useEffect(() => { Object.assign(window, { town: { aboard, air, road, rides: () => choices(get().layout!, now()), fly: flyTo, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
+  useEffect(() => { Object.assign(window, { town: { aboard, air, tube: { get plans() { return tube.plans }, news: tubeNews }, road, rides: () => choices(get().layout!, now()), fly: flyTo, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
   useEffect(() => {
     camera.position.set(...HOME[0]); controls.current?.target.set(...HOME[1])
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')

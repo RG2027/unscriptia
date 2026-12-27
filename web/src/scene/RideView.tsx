@@ -11,6 +11,7 @@ import { whereIs } from '../where'
 import { seatIn, trainRide } from './ride'
 import { busRide, MARK, road, seatOf, smallRide } from './road'
 import { planeRide } from './air'
+import { tubeRide } from './tube'
 import { hired } from './lift'
 
 // Riding along. The inside of a vehicle comes when somebody gets in, and goes when he gets off. Once a frame, before anything else moves, this file says where the vehicle is: everything else reads it there.
@@ -19,6 +20,7 @@ export interface Cabin { group: Group; crowd?: Group; heads: number; update(t: n
 const small = { ride: smallRide, cabin: () => import('./inside/small').then(m => (l: Layout, r: Ride, level: 'low' | 'medium' | 'high') => new m.SmallInside(l, r, level)) }
 const KINDS: Record<Kind, { ride: (l: Layout, s: Seat) => Ride | null; cabin: () => Promise<(l: Layout, r: Ride, level: 'low' | 'medium' | 'high') => Cabin> }> = {
   plane: { ride: planeRide, cabin: () => import('./inside/jet').then(m => (l, r, level) => new m.JetInside(l, r, level)) },
+  metro: { ride: tubeRide, cabin: () => import('./inside/tube').then(m => (l, r, level) => new m.TubeInside(l, r, level)) },
   auto: small, taxi: small, scooter: small,
   bus: { ride: busRide, cabin: () => import('./inside/bus').then(m => (l, r, level) => new m.BusInside(l, r, level)) },
   train: { ride: trainRide, cabin: () => import('./inside/coach').then(m => (l, r, level) => new m.Coach(l, r, level)) },

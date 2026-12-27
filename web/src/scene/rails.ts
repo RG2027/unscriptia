@@ -1,7 +1,7 @@
 import { now, type Act, type Layout, type Line } from '../net'
 import { aboard } from './aboard'
 import { runFrom, startOf, unpack } from './timetable'
-import { halts, tidy, type Halt } from './metros'
+import { halts, served, tidy, type Halt } from './metros'
 import { COACH, corridors, DECK, inside, LONG, PLAT, platform, setLines, STAIR, stationsNear, type Corridor, type Frame, type Lines, type Ref } from './tracks'
 export * from './tracks'
 
@@ -9,7 +9,7 @@ export * from './tracks'
 let asked: Promise<Lines> | null = null
 /** The stations of the metro. */
 export let metroHalts: Halt[] = []
-export function useLines(d: Lines) { d.metro = tidy(d.metro); metroHalts = halts(d, d.metro); return setLines(d) }
+export function useLines(d: Lines) { const all = tidy(d.metro); [d.metro, metroHalts] = served(all, halts(d, all)); return setLines(d) }
 export const loadLines = (l: Layout) => asked ??= fetch(`/city/${l.city.v}/lines.json`).then(r => { if (!r.ok) throw new Error('no lines'); unpack(l); return r.json() }).then(useLines).catch(e => { asked = null; throw e })
 /** Metres done after `at` of the t seconds that a run of d metres takes. */
 function moved(d: number, t: number, pull: number, at: number) {

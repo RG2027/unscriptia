@@ -8,7 +8,7 @@ export type Station = { id: string; area?: string; name: string; corr?: string; 
 export type Lines = {
   stations: Station[]
   buses: { at: number; side: number; ref: string; to: string; real: boolean; path: [number, number][]; half: number; halts: number[] }[]
-  metro: [number, number][][]; tracks: { x0: number; step: number; z: number[][]; y?: number[] }; sidings: [number, number][][]
+  metro: [number, number, number?][][]; tracks: { x0: number; step: number; z: number[][]; y?: number[] }; sidings: [number, number][][]
   /** The other lines: the middle every `step` metres, and there how far each of four tracks lies to its left, in decimetres. Where only two are laid, 2 and 3 repeat them. y: metres above the ground, on bridges and viaducts. */
   corridors?: Record<string, { n: number; step: number; p: [number, number][]; o: number[][]; y?: number[] }>
   /** Stations of the metro: name, x, z, the way the track runs, and the number of the line. */

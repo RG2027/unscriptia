@@ -6,6 +6,8 @@ import { toss } from './arrive'
 import { uNight } from '../geo'
 import { CASTS, MIRRORED, share } from '../light'
 import { cuts, rise } from './landmarks'
+import { lines, metroHalts } from '../rails'
+import { metroIn } from './viaduct'
 import { HOLY } from './spots'
 import { layers, NAMED } from './photos'
 import { deckMat, houseMat, landMat, pathMat, roadMat, stoneMat, waterMat } from './materials'
@@ -107,13 +109,16 @@ function drop(t: Tile) {
 const grounds = (l: Layout, tx: number, tz: number) => (l.city.grounds ?? []).filter(g => Math.abs(g[0] - tx) < 265 && Math.abs(g[1] - tz) < 265).flatMap(g => [g[0] - tx, g[1] - tz, Math.min(15, g[2])])
 /** The worker is called as soon as the code is there: it loads while the map is still on its way. */
 export function hire() { if (!worker) { worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = e => { asked.delete(e.data.key); if (e.data.error) failed.set(e.data.key, performance.now() + 6000); else ready.push(e.data) } } }
+let since: number | undefined
 /** Called every frame. reach: how far around the viewer the city is loaded. */
 export function stream(l: Layout, x: number, z: number, reach: number) {
   hire(); have ??= new Set(l.city.has.split(' '))
   const far = (k: string) => { const [a, b] = k.split('_').map(Number); return Math.hypot(Math.max(0, Math.abs(a * 500 + 250 - x) - 250), Math.max(0, Math.abs(b * 500 + 250 - z) - 250)) }
   for (const t of [...tiles.values()]) if (far(t.key) > reach + 260) drop(t); else if (t.yard) t.yard.visible = far(t.key) < Math.min(YARD, reach * .7)
   const want: [number, string][] = []; for (let a = Math.floor((x - reach) / 500); a <= Math.floor((x + reach) / 500); a++) for (let b = Math.floor((z - reach) / 500); b <= Math.floor((z + reach) / 500); b++) { const k = a + '_' + b; if (have.has(k) && !tiles.has(k) && !asked.has(k) && !ready.some(r => r.key === k) && (failed.get(k) ?? 0) < performance.now()) { const d = far(k); if (d < reach) want.push([d, k]) } }
-  want.sort((p, q) => p[0] - q[0]); for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker!.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: [...cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), ...grounds(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250)], holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), keep: keep(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), hub: hub(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
+  // The houses make room for the metro, so its lines come first; if they are late, the houses do not wait for ever.
+  const now = performance.now(); since ??= now; const early = !lines && now < since + 6000
+  want.sort((p, q) => p[0] - q[0]); if (!early) for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker!.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: [...cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), ...grounds(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250)], holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), keep: keep(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), hub: hub(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), metro: metroIn(lines?.metro ?? [], metroHalts, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
   state.full = Math.min(reach - 40, ...want.map(q => q[0]), ...[...asked.keys(), ...ready.map(r => r.key)].map(far)); state.waiting = want.length + asked.size + ready.length + (queue.length ? 1 : 0)
   // Never more than a few milliseconds of work in one frame.
   const t0 = performance.now(); sent = 0; while (performance.now() - t0 < (gate.shut ? 12 : 3) && (sent < 1e6 || gate.shut) && (queue.length || ready.length)) { if (queue.length) queue.shift()!(); else { const r = ready.shift()!; if (!tiles.has(r.key) && far(r.key) < reach + 260) add(r.key, r.tile) } }

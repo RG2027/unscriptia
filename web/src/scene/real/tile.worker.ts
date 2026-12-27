@@ -1,4 +1,5 @@
 import { Earcut } from 'three/src/extras/Earcut.js'
+import { aside, lower, type Metro } from './viaduct'
 import { garden, mall, plus, room, school, worship } from './looks'
 import { kerb } from './kerb'
 import { frame, inside, yard, type Work } from './sites'
@@ -30,7 +31,7 @@ const AAREY = spots([19.1770, 72.8700, 19.1740, 72.8990, 19.1330, 72.8990, 19.12
 /** Outlines and boxes of the houses that stand, for finding free ground. */
 function solidBoxes(d: number[]) { const out: { a: number; b: number; c: number; d: number; r: number[] }[] = []; for (let i = 0; i < d.length;) { const n = d[i + 1]; out.push({ a: d[i + 2], b: d[i + 3], c: d[i + 4], d: d[i + 5], r: d.slice(i + 6, i + 6 + n * 2) }); i += 6 + n * 2 } return out }
 /** holy: places of worship [kind, x, z]. cut: circles x, z, r in which a landmark stands instead of the plain houses. */
-function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, number][] = [], X = 0, Z = 0, keep: number[] = [], hub: number[] = []) {
+function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, number][] = [], X = 0, Z = 0, keep: number[] = [], hub: number[] = [], metro: Metro = { way: [], stops: [] }) {
   const v = new DataView(buf); let o = 0
   const u8 = () => v.getUint8(o++), u16 = () => { o += 2; return v.getUint16(o - 2, true) }, i16 = () => { o += 2; return v.getInt16(o - 2, true) / 20 }
   const ring = (n: number) => { const r = new Array<number>(n * 2); for (let i = 0; i < n * 2; i++) r[i] = i16(); return r }
@@ -45,6 +46,7 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
     for (let i = kh >> 4; i > 0; i--) rings.push(ring(u8()))
     let cx = 0, cz = 0; for (let i = 0; i < n * 2; i += 2) { cx += rings[0][i] / n; cz += rings[0][i + 1] / n }
     let gone = false; for (let i = 0; i < cut.length; i += 3) if (Math.hypot(cx - cut[i], cz - cut[i + 1]) < cut[i + 2]) gone = true; if (gone) { lost.push(rings[0]); continue }
+    if (metro.way.length || metro.stops.length) { const q = aside(metro, rings, cx, cz, kind === 5); if (q === true) { lost.push(rings[0]); continue } if (q) h = Math.min(h, q); cx = cz = 0; for (let i = 0; i < n * 2; i += 2) { cx += rings[0][i] / n; cz += rings[0][i + 1] / n } }
     if (kind === 1 && h < 24 && inside(DHARAVI, cx + X, cz + Z) && Math.abs(area(rings[0])) < 1100) { kind = 0; h = 3.4 + seed % 3 * 2.7 + seed % 7 * .1 } // workshops and homes of one to three floors
     whole.push(rings[0]); if (kind === 7) { const r = rings[0], xs = r.filter((_, i) => !(i % 2)), zs = r.filter((_, i) => i % 2); frame(raw, r, h, seed, Earcut.triangulate(r, undefined as any, 2), cx, cz); works.push({ r, h, seed, cx, cz }); solid.push(h, n, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), ...r); continue } // not finished yet: see sites.ts
     { // houses of worship and malls have a look of their own
@@ -79,7 +81,8 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
   const roads: Road[] = []
   for (let k = 0; k < nR; k++) {
     const c = u8(), f = u8(), w = u8() / 10, n = u8(), r = ring(n), y = f & 2 ? Array.from({ length: n }, () => u8() / 10) : null, s = [0]
-    for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(r[i * 2] - r[i * 2 - 2], r[i * 2 + 1] - r[i * 2 - 1])); roads.push({ c, f, w: w / 2, r, y, s, L: s[n - 1], za: 0, zb: 0 })
+    for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(r[i * 2] - r[i * 2 - 2], r[i * 2 + 1] - r[i * 2 - 1])); 
+    if (y && metro.way.length) lower(metro, r, y, w / 2); roads.push({ c, f, w: w / 2, r, y, s, L: s[n - 1], za: 0, zb: 0 })
   }
   const wide = new Map<string, number>(), arms = new Map<string, number>(), key = (x: number, z: number) => Math.round(x * 20) + ',' + Math.round(z * 20)
   for (const q of roads) if (!q.y) for (const i of [0, q.r.length - 2]) { const k = key(q.r[i], q.r[i + 1]); wide.set(k, Math.max(wide.get(k) ?? 0, q.w)) }
@@ -173,11 +176,11 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
 }
 export type Shape = ReturnType<typeof pack>
 export type Built = ReturnType<typeof build>
-self.onmessage = async (e: MessageEvent<{ key: string; url: string; cut?: number[]; holy?: [string, number, number][]; keep?: number[]; hub?: number[] }>) => {
-  const { key, url, cut, holy, keep, hub } = e.data
+self.onmessage = async (e: MessageEvent<{ key: string; url: string; cut?: number[]; holy?: [string, number, number][]; keep?: number[]; hub?: number[]; metro?: Metro }>) => {
+  const { key, url, cut, holy, keep, hub, metro } = e.data
   try {
     const r = await fetch(url); if (!r.ok) throw new Error(String(r.status))
-    const t = build(await r.arrayBuffer(), cut, holy, +key.split('_')[0] * 500 + 250, +key.split('_')[1] * 500 + 250, keep, hub), move: ArrayBuffer[] = []
+    const t = build(await r.arrayBuffer(), cut, holy, +key.split('_')[0] * 500 + 250, +key.split('_')[1] * 500 + 250, keep, hub, metro), move: ArrayBuffer[] = []
     for (const s of [...t.walls, t.walk, t.tar, t.deck, t.extra, t.land, t.water, t.raw, t.yards]) for (const a of Object.values(s)) move.push(a.buffer as ArrayBuffer)
     for (const a of [t.along, t.solid, t.edges, t.tanks, t.rooms, t.posts, ...t.points]) move.push(a.buffer as ArrayBuffer)
     ;(self as unknown as Worker).postMessage({ key, tile: t }, [...new Set(move)])

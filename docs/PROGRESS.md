@@ -422,3 +422,17 @@ Not yet: nobody of the city flies, their lives are in Mumbai; the cabin is one k
 | At the window | 143 ms | 40 ms |
 
 What a browser loads to get in: 7 kB, then about 80 kB for each 4 km of the way. The server does nothing for it but hand out these files.
+
+## Level 27: the metro from inside (27 Dec)
+New: one can ride every metro line that runs above the ground: 1, 2A, 7, 9, 2B and the one of Navi Mumbai. At the door, in the middle, on a bench, on the other side, or in front beside the cab. Doors slide open on the side of the platform, the map over each door lights up the stations, the board says the next one, people hold the straps, get in and out, and wait on the platforms until their train comes. The cars are as full as the line and the hour ask for.
+
+Outside: 95 houses no longer stand in the stations of the metro (most were the station itself, which the map draws as a house), houses that touched the line stand beside it, and the tangle of viaducts over the depots is gone. The track is smooth, lies along its platforms (0.2 m at most, before up to 3 m), and climbs over the flyovers of the highway; six stations stand above a flyover, with footbridges to stairs beside it. At one place a road ran through the train.
+
+| Typical time for one picture, in software on a test computer | High | Low |
+|---|---|---|
+| Beside the station | 244 ms | 99 ms |
+| In the metro at nine, 84 and 42 people in view | 264 ms | 103 ms |
+
+The server does nothing for it.
+
+Weak: nobody of the city takes the metro yet, they go by local train. Line 3 below the ground cannot be ridden. The cars, the posters and the platforms are our own design, the same for every line, without the glass doors that real platforms have. The heights over the flyovers are worked out, not measured. Not tried on a real phone.

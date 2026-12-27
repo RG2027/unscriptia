@@ -8,8 +8,9 @@ import { glowMat, lacquerMat, Parts, seeded } from '../geo'
 import { below, COACH, coachAt, inside, lines, LONG, metroHalts, PLAT, stationsNear, trainsNear, type Frame, type Ref } from '../rails'
 import { cabFront, car, carriage, crowdGeometry, crowdMaterial, crowdShadow, plate, rickshaw, rod, scooter, taxi, words } from '../vehicles'
 
-import { METRO_REST, metroRide, metroStarts, shuttles, type Shuttle } from '../metros'
-import { METRO, type Metro } from './station'
+import { metroLineOf, shuttles } from '../metros'
+import { car as metroCar, CAR, carsOf, hourOf, inTube, lately, plan, progress, tube, TUBE, waiter } from '../tube'
+import type { Metro } from './station'
 import { BUS } from './busmap'
 import { around, busy, inTrain, leg, platform, read, weekday, type Spot } from './busy'
 import { festival } from './feast'
@@ -79,20 +80,26 @@ export class Trains {
   }
   dispose() { for (const f of this.fleets) f.dispose(); this.names.dispose(); this.people.dispose() }
 }
-function metroCoach() { const k = new Parts(71), L = 21; k.box(2.9, 2.9, L, '#dfe5e8', [0, 1.95, 0], undefined, .2); k.slab(2.94, .28, L - .1, '#2d7fb8', [0, 1.15, 0]); k.slab(2.5, .4, L - .6, '#33363b', [0, .4, 0]); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) k.slab(.05, .95, i % 2 ? 1.5 : 1.9, '#dff0ff', [s * 1.46, 2.3, -8.7 + i * 2.5], undefined, 'glow'); for (const z of [-1, 1]) k.slab(2.2, 1.2, .05, '#22303a', [0, 2.5, z * (L / 2 + .01)]); return k }
+function metroCoach(color: string) {
+  const k = new Parts(71), L = 21.1, W = '#e6eaec', G = '#22303a', D = [-7.8, -2.6, 2.6, 7.8]; k.box(2.88, 2.7, L, W, [0, 2.1, 0], undefined, .22); k.slab(2.92, .26, L - .1, color, [0, 1.2, 0]); k.slab(2.92, .1, L - .1, color, [0, 3.06, 0]); k.slab(2.5, .5, L - .6, '#33363b', [0, .5, 0]); k.slab(1.8, .2, 14, '#b9bfc2', [0, 3.5, 0]); for (const z of [-7.4, 7.4]) k.slab(2.1, .5, 2.6, '#26282c', [0, .3, z])
+  for (const s of [-1, 1]) { for (const z of D) { k.slab(.04, 2.02, 1.4, '#cdd4d8', [s * 1.445, 2.0, z]); for (const e of [-1, 1]) k.slab(.05, .95, .46, '#dff0ff', [s * 1.45, 2.35, z + e * .34], undefined, 'glow'); k.slab(.06, 2.02, .03, '#5a6166', [s * 1.45, 2, z]) } for (const z of [-5.2, 0, 5.2]) k.slab(.05, .95, 3.3, '#dff0ff', [s * 1.445, 2.35, z], undefined, 'glow'); for (const e of [-1, 1]) k.slab(.05, .95, 1, '#dff0ff', [s * 1.445, 2.35, e * 9.5], undefined, 'glow') }
+  for (const z of [-1, 1]) { k.slab(2.2, 1.2, .05, G, [0, 2.5, z * (L / 2 + .01)]); for (const s of [-1, 1]) k.slab(.3, .1, .06, '#fff2d8', [s * .95, 1.5, z * (L / 2 + .01)], undefined, 'glow') } return k
+}
 export class MetroTrains {
-  private plans: { s: Shuttle; T: number; starts: Record<1 | -1, number[]>; D: Record<1 | -1, number[]> }[] | null = null; fleet: Fleet; group = new THREE.Group(); constructor(base: THREE.Vector3) { this.fleet = new Fleet(metroCoach(), 60, base, undefined, 11, [[60, .2]]); this.group.add(...this.fleet.m) }
-  /** The trains of every line that is open, on their real stations, as often as the real ones and only while those run. */
-  update(l: Layout, list: Metro[], t: number, x: number, z: number, reach: number) {
-    this.fleet.begin(); if (!list.length) return this.fleet.end(); const day = l.minute * 1440
-    this.plans ??= shuttles(metroHalts).map(s => { const total = list[s.way].total, D = { 1: s.at, [-1]: s.at.map(d => total - d).reverse() } as Record<1 | -1, number[]>; return { s, D, T: s.at.reduce((q, d, i) => i ? q + metroRide(d - s.at[i - 1]) + METRO_REST : 0, METRO_REST), starts: { 1: metroStarts(s.line, s.ends[0], l.startHour, day), [-1]: metroStarts(s.line, s.ends[1], l.startHour, day) } as Record<1 | -1, number[]> } })
-    for (const { s: line, T, starts, D: both } of this.plans) { const m = list[line.way]; if (m.box[0] > x + reach || m.box[1] < x - reach || m.box[2] > z + reach || m.box[3] < z - reach) continue
-      for (const way of [1, -1] as const) { const D = both[way]
-        for (const from of starts[way]) { let s = ((t - from) % day + day) % day, i = 0; if (s > T) continue; s -= METRO_REST; let d = D[0]; while (s > 0 && i < D.length - 1) { const g = D[++i] - D[i - 1], r = metroRide(g); if (s < r) { const u = s / r; d = D[i - 1] + u * u * (3 - 2 * u) * g; break } d = D[i]; s -= r + METRO_REST }
-          for (let c = 0; c < 6; c++) { const e = d - (c - 2.5) * 21.6; if (e < 0 || e > m.total) continue; const q = m.at(way > 0 ? e : m.total - e); if (Math.abs(q.x - x) + Math.abs(q.z - z) > reach * 1.4) continue; this.fleet.put(q.x + Math.cos(q.turn) * 2.05 * way, METRO + .16, q.z - Math.sin(q.turn) * 2.05 * way, q.turn) } } }
-    } this.fleet.end()
+  private fleets: Map<string, Fleet>; group = new THREE.Group(); private made: Metro[] | null = null; private folk: People
+  constructor(base: THREE.Vector3) { this.folk = new People(150, base); this.fleets = new Map(['1', '2A', '7', 'N1'].map(q => [metroLineOf(q).color, new Fleet(metroCoach(metroLineOf(q).color), q === 'N1' ? 12 : 30, base, undefined, 11, [[60, .2]])])); this.group.add(...[...this.fleets.values()].flatMap(f => f.m), this.folk.group) }
+  /** The trains of every line that is open, on their real stations, as often as the real ones and only while those run. The car that the viewer rides in, and those beside it, are drawn from inside (inside/tube.ts). */
+  update(l: Layout, list: Metro[], t: number, x: number, z: number, reach: number, cam: THREE.Camera) {
+    for (const f of this.fleets.values()) f.begin(); if (list.length && this.made !== list) { this.made = list; tube.plans = shuttles(metroHalts).map(s => plan(l, s, list[s.way].total, list[s.way].at)) }
+    const own = aboard.on?.seat.kind === 'metro' ? aboard.on.seat : null
+    tube.plans.forEach((p, i) => { const m = list[p.s.way]; if (!m || m.box[0] > x + reach || m.box[1] < x - reach || m.box[2] > z + reach || m.box[3] < z - reach) return; const f = this.fleets.get(metroLineOf(p.s.line).color) ?? [...this.fleets.values()][0], cars = carsOf(p.s.line)
+      for (const way of [1, -1] as const) p.starts[way].forEach((from, n) => { const q = progress(p, way, from, t); if (!q) return; const mine = own && own.id === `${i} ${way} ${n}`; for (let c = 0; c < cars; c++) { if (mine && Math.abs(c - own.part) < 2) continue; const e = metroCar(p, way, q.d, c, cars); if (Math.abs(e.x - x) + Math.abs(e.z - z) > reach * 1.4) continue; f.put(e.x, e.y, e.z, e.turn, e.pitch) } }) })
+    for (const f of this.fleets.values()) f.end()
+    // People on the platforms near by. They come one after another, and walk to the doors when their train is in.
+    this.folk.begin(cam); let left = 150; const h = hourOf(l, t), day = festival(t) ? 0 : weekday(l, t); for (const p of tube.plans) { const m = list[p.s.way], near = p.s.at.findIndex(d => { const q = m.at(d); return Math.hypot(q.x - x, q.z - z) < 150 }); if (near < 0) continue; const cars = carsOf(p.s.line), doors = Array.from({ length: cars }, (_, c) => TUBE.doors.map(d => d - (c - (cars - 1) / 2) * CAR)).flat(), much = inTube(p.s.line, h, day)
+      for (const way of [1, -1] as const) { const stop = way > 0 ? near : p.s.at.length - 1 - near; if (stop === p.s.at.length - 1) continue; const q = lately(p, way, stop, t), o = m.at(p.s.at[near]), c = Math.cos(o.turn), s = Math.sin(o.turn); for (let n = 0; n < 60 && left > 0; n++) { const w = waiter(n + (way > 0 ? 0 : 97) + near * 13, q, much, doors); if (!w) continue; left--; const X = w.out * way, Z = w.along * way; this.folk.put(o.x + X * c + Z * s, o.y + 1.14, o.z - X * s + Z * c, o.turn - Math.PI / 2 * way + w.look, w.id, w.walk ? t * 6 + n : n % 6 + t * .4, w.walk ? 1 : 0) } } } this.folk.end()
   }
-  dispose() { this.fleet.dispose() }
+  dispose() { tube.plans = []; this.folk.dispose(); for (const f of this.fleets.values()) f.dispose() }
 }
 
 /** The red city bus. */
