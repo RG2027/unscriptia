@@ -411,6 +411,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
 
     def go(self, a, place, label, make_queue, options=None):
         """Walk to a free spot of a place, then carry on with the queue."""
+        if layout.PLACES.get(place, {}).get("style") != "home" and "inside" in layout.PLACES.get(place, {}) and not self.open_now(place):
+            return self.fail(a, f"{layout.PLACES[place]['name']} is closed. The mall is open from eleven in the morning to ten at night.")
         spot = self.free_spot(options or layout.VISIT[place], a)
         if not spot:
             self.fail(a, f"{layout.PLACES[place]['name'] if place in layout.PLACES else 'The taxi stand'} is full.")
@@ -474,6 +476,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
 
     def start_rest(self, a, target, d):
         place = self.near_place(a, target)
+        if (target.lower() in ("home", "at home") or place not in layout.SEATS and self.r.random() < .5) and self.at_home(a, "resting at home", self.r.uniform(60, 150)):
+            return
         if place not in layout.SEATS:
             place = self.nearby(a, layout.REST)
         name = layout.PLACES[place]["name"]
@@ -487,7 +491,11 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
             seats = [s for s in layout.VISIT[place] if s["pose"] == "sit"]
             spot = self.free_spot(seats, a) or seats[0]
             return self.walk(a, spot["x"], spot["z"], "looking for a bench for the night", [dict(do="rough", spot=spot, place=place)], place)
-        x, z = layout.HOMES[a["home"]]["door"]
+        home = layout.HOMES[a["home"]]
+        if home.get("beds"):  # one can go into this home: to a bed that is free, or to the edge of one
+            bed = self.free_spot(home["beds"], a) or home["beds"][0]
+            return self.walk(a, bed["x"], bed["z"], "going home to bed", [dict(do="sleep", bed=bed)], "home")
+        x, z = home["door"]
         self.walk(a, x, z, "going home", [dict(do="sleep")], "home")
 
     def do_rough(self, a, q, rest):
@@ -504,7 +512,22 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         nap, night = max(240, min(4200, tired * 36)), (self.hour - a["owl"]) % 24
         if night >= 21 or night < 5:  # the night lasts until the morning, not until the first yawn is gone
             nap = ((6 - night) % 24 + self.r.uniform(-.6, .8)) * 60 * self.minute
-        self.act(a, "sleep", "asleep at home", self.until_hungry(a, nap), place="home")
+        self.act(a, "sleep", "asleep at home", self.until_hungry(a, nap), self.morning(a) if q.get("bed") else (), spot=q.get("bed"), place="home")
+
+    def morning(self, a):
+        """What somebody does who gets up in a home that one can look into: tea first."""
+        h = layout.HOMES[a["home"]]
+        tea = dict(do="act", kind="look", label="making the first tea of the day", seconds=25, spot=h["stove"], anim="serve", place="home")
+        return [dict(do="walk", x=h["stove"]["x"], z=h["stove"]["z"], label="getting up", queue=[tea], place="home")]
+
+    def at_home(self, a, label, seconds):
+        """Somewhere to sit in one's own home, if it is one that can be entered and lies in this part of the city."""
+        h = layout.HOMES[a["home"]]
+        seats = [s for s in layout.VISIT[h["inside"]] if s["pose"] == "sit"] if h.get("inside") and not a["homeless"] and h["area"] == self.area(a)["id"] else []
+        spot = self.free_spot(seats, a) if seats else None
+        if spot:
+            self.walk(a, spot["x"], spot["z"], "going home for a while", [dict(do="act", kind="sit", label=label, seconds=seconds, spot=spot, place="home")], "home")
+        return bool(spot)
 
     def until_hungry(self, a, nap):
         """An empty stomach wakes people up, long before they faint."""
@@ -534,8 +557,9 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         far = lambda w: layout.PLACES.get(w[0], {}).get("area", area["id"]) != area["id"]
         if a["money"] < 20 and far(places[0]):  # two tickets would eat the wage: stay in this suburb
             places = [w for w in places if not far(w)]
+        places = [w for w in places if self.can_work(w[0])] or [w for w in places if "inside" not in layout.PLACES[w[0]]] or places
         if not places or a["money"] < 4 and a["unpaid"] >= 2:  # broke, and the own trade does not pay: a day's help wherever there is money in the till
-            paying = [(w, j) for j in layout.JOBS for w in layout.workplaces(j, here) if not far(w) and self.s["shops"][w[2]]["till"] >= 3 and self.free_spot(layout.WORK[w[0]], a)]
+            paying = [(w, j) for j in layout.JOBS for w in layout.workplaces(j, here) if not far(w) and self.can_work(w[0]) and self.s["shops"][w[2]]["till"] >= 3 and self.free_spot(layout.WORK[w[0]], a)]
             if not paying and not places and state.needs_at(a, self.t)["food"] < 30 and self.kitchen(a):
                 return
             places = places or layout.workplaces(a["job"], base)
@@ -545,6 +569,10 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         place, label, shop = next((w for w in places if self.free_spot(layout.WORK[w[0]], a)), places[0])
         self.go(a, place, "going to work", lambda spot: [dict(do="act", kind="work", label=label, seconds=self.r.uniform(90, 200), spot=spot, anim=anim, place=place),
                                                         dict(do="wage", shop=shop)], layout.WORK[place])
+
+    def can_work(self, place):
+        """A shop in a mall has work only while the mall is open; everywhere else there is always something to do."""
+        return "inside" not in layout.PLACES[place] or self.open_now(place)
 
     def do_wage(self, a, q, rest):
         shop, s = q["shop"], self.s["shops"][q["shop"]]
@@ -599,7 +627,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         if target not in self.s["things"] and not self.s["shops"].get(target, {}).get("item"):
             return self.fail(a, "Nothing is sold there.")
         if target not in self.s["things"] and not self.open_now(target):
-            return self.fail(a, "The shop is closed. Shops open at six in the morning.")
+            return self.fail(a, "The shop is closed. " + ("The mall is open from eleven in the morning to ten at night." if "inside" in layout.PLACES[target] else "Shops open at six in the morning."))
         self.buy_at(a, target, False)
 
     def buy_at(self, a, seller, eat):

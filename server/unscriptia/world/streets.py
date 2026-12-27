@@ -27,7 +27,8 @@ class Streets:
     def __init__(self, area):
         g = area["graph"]
         self.p = list(zip(g["n"][::2], g["n"][1::2]))
-        self.rail = g["road"]  # the first nodes are the footbridge and the platforms
+        self.rooms = g.get("in", 0)  # the very first nodes lie inside buildings
+        self.rail = g["road"]  # the next ones are the footbridge and the platforms
         self.corner = dict(zip(g["j"][::2], (d / 10 for d in g["j"][1::2])))
         self.adj, self.edges = collections.defaultdict(dict), []
         for a, b, w in zip(*[iter(g["e"])] * 3):
@@ -139,7 +140,7 @@ class Streets:
         start, goal = (float(start[0]), float(start[1])), (float(goal[0]), float(goal[1]))
         plain = [[round(v, 2) for v in start], [round(v, 2) for v in goal]]
         a, b = self.nearest(start, ride), self.nearest(goal, ride)
-        if not a or not b or math.dist(start, goal) < 3:
+        if not a or not b or math.dist(start, goal) < (3 if min(*self.edges[a[1]], *self.edges[b[1]]) >= self.rooms else .7):
             return plain, []
         legs = self.legs(a, b, ride)
         if not legs:

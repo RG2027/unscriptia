@@ -22,7 +22,7 @@ RULES = [
     ("Rickshaws", "Long ways inside a suburb can be done by auto-rickshaw, in the old city south of Mahim and Sion by taxi. The meter is paid before the ride."),
     ("Stealing, cheating and violence", "The police come at once. You give back what you took, pay a fine and sit in the lock-up."),
     ("Noise", "No building work between ten at night and six in the morning."),
-    ("Shops", "Shops close at eleven at night and open at six. Only the tea on the platforms goes on."),
+    ("Shops", "Shops close at eleven at night and open at six. Only the tea on the platforms goes on. Phoenix Marketcity is open from eleven in the morning to ten at night."),
     ("Public goods", "Taxes and fines go to the Ward Office, which pays for schools, clinics and clean streets."),
     ("Community kitchen", "Whoever has nothing left gets one free plate of khichdi a day. It is small, and the line is long."),
 ]
@@ -209,7 +209,9 @@ class Law:
 
     # --- streets ---
     def open_now(self, key):
-        """Shops sleep from eleven to six. The tea on the platforms does not."""
+        """Shops sleep from eleven to six. The tea on the platforms does not. A mall opens at eleven and closes at ten."""
+        if layout.PLACES.get(key, {}).get("inside") and layout.PLACES[key]["style"] != "home":
+            return 11 <= self.hour < 22
         return 6 <= self.hour < 23 or layout.PLACES.get(key, {}).get("style") == "station"
 
     def quiet_hours(self):

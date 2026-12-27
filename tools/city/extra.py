@@ -1,6 +1,6 @@
 """The places that everybody knows and that no station has beside it: Marine Drive, the Gateway, Juhu Beach. Also the shops of the older worlds.
 
-  python tools/city/extra.py [folder of tiles]    -> server/unscriptia/world/extra.json
+  python tools/city/extra.py [folder of tiles] [--all]    -> server/unscriptia/world/extra.json
 
 Reads the finished tiles, so run it after build.py. For every place it looks for free ground beside a lane, clear of houses, water and roads, and it joins
 the lanes between there and the nearest station to the walking graph. Positions are from the map (find.json); nothing here moves what build.py made.
@@ -59,15 +59,18 @@ P = {
     "pavbhaji": ("Juhu Pav Bhaji", -25000, -120, "stall", ("pav bhaji", 5, 18, 70), 4, 4, 2, ()),
     "studio": ("Chandni Film Studio", -25560, -1560, "house", ("signed photo", 4, 20, 70), 0, 3, 3, ()),
     "forest": ("National Park Gate", -39890, -3950, "road", ("toy train ride", 2, 20, 70), 6, 5, 4, ((-39908, -3985, 12),)),
+    "phoenix_gate": ("Phoenix Marketcity Gate", -23793, -6593, "road", None, 0, 5, 2, ()),
     "poha": ("Park Poha Corner", -39790, -3890, "stall", ("poha", 3, 24, 70), 4, 3, 2, ()),
 }
+LATER = {"phoenix_gate": "vidyavihar"}  # places that were added when all lines stood: the station whose lanes lead there
 r2 = lambda v: round(float(v), 2)
 turned = lambda f: round(math.remainder(f, math.tau), 3)
 
 
 def main():
     server = json.loads((WORLD / "suburbs.json").read_text(encoding="utf8"))
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "web" / "public" / "city" / server["city"]["v"]
+    args = [a for a in sys.argv[1:] if a != "--all"]
+    folder = Path(args[0]) if args else ROOT / "web" / "public" / "city" / server["city"]["v"]
     close = lambda x, z: any(math.hypot(x - q[1], z - q[2]) < 4200 for q in P.values())
     tiles = {k: T for k, T in keep.read(folder).items() if close(k[0] * keep.TILE + 250, k[1] * keep.TILE + 250)}
     houses = [Polygon(b[2][0]).buffer(0) for T in tiles.values() for b in T["b"]]
@@ -107,7 +110,9 @@ def main():
 
     # --- the stations: which one a place belongs to, and how far every lane of its graph is from the trains ---
     A = {a["id"]: a for a in server["areas"] if a.get("corr", "W") == "W"}  # these places were given to Western stations before the other lines came, and saved worlds know them so
-    home = lambda x, z: min(A.values(), key=lambda a: math.hypot(a["x"] - x, a["z"] - z))
+    A |= {a["id"]: a for a in server["areas"] if a["id"] in LATER.values()}
+    later = [(P[k][1], P[k][2], A[v]) for k, v in LATER.items()]
+    home = lambda x, z: next((a for u, w, a in later if math.hypot(u - x, w - z) < 400), None) or min((a for a in A.values() if a.get("corr", "W") == "W"), key=lambda a: math.hypot(a["x"] - x, a["z"] - z))
     taken = {}
 
     def start(a):
@@ -261,6 +266,9 @@ def main():
         j = [v for n, i in names.items() if len(G[n]) > 2 and any(c <= 3 for _, _, c in G[n].values()) for v in (i, round(10 * max(hw for _, hw, _ in G[n].values())))]
         paths[sid] = dict(n=[r2(v) for n in names for v in (old[n][1] if n in old else n)], e=e, j=j)  # a lane that the station knows already keeps its very numbers
     f = WORLD / "extra.json"
+    if "--all" not in sys.argv and f.exists():  # places that people know stay exactly where they are: only new ones are added
+        old = json.loads(f.read_text(encoding="utf8"))
+        out, paths = {k: old["places"].get(k, v) for k, v in out.items()}, {k: old["lanes"].get(k, v) for k, v in paths.items()}
     f.write_text(json.dumps(dict(places=out, lanes=paths), separators=(",", ":"), ensure_ascii=False), encoding="utf8")
     print(f.stat().st_size // 1024, "kB", {k: len(v["n"]) // 2 for k, v in paths.items()})
 

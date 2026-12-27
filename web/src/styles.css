@@ -169,3 +169,11 @@ button, a, summary, label { -webkit-tap-highlight-color: transparent; }
   .evs { bottom: 0; z-index: 4; } .evs.beside { display: none; } .evs .soft, .evs .main { min-height: 44px; } .evs .chips { flex-wrap: nowrap; overflow-x: auto; padding: 2px 12px 9px; } .evs .chips.tight button { flex: none; padding: 0 11px; } #root:has(.evs:not(.beside)) :is(.dock, .news, .zoom) { display: none; }
 }
 @media (max-width: 760px) { .brand .air b { display: inline; margin-left: 8px; font-weight: 600; } }
+/* The way into a place, and the way out again. */
+.doorbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--b) + 64px); display: flex; align-items: center; gap: 8px; pointer-events: auto; max-width: calc(100vw - 24px); } .doorbar .main, .doorbar .soft { white-space: nowrap; box-shadow: 0 3px 14px rgba(43, 30, 30, .22); } .doorbar > .main:only-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.doorbar[role=status] { bottom: var(--b); background: var(--paper); border-radius: 16px; padding: 7px; box-shadow: 0 3px 14px rgba(43, 30, 30, .22); } .doorbar[role=status] .main, .doorbar[role=status] .soft { box-shadow: none; } .doorbar .what { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; min-width: 0; } .doorbar .what svg { flex: none; } .doorbar .what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .doorbar .what small { white-space: nowrap; color: var(--soft); }
+.doors li button > svg { flex: none; }
+@media (max-width: 760px) { .roomy { display: none; } .doorbar[role=status] { flex-wrap: wrap; justify-content: center; } .doorbar .what { width: 100%; justify-content: center; } .doorbar.beside { bottom: auto; top: calc(var(--t) + 58px); } .doorbar.beside .what { display: none; } }
+@media (min-width: 761px) { .doorbar.beside { left: calc((100vw - 392px) / 2); } }
+.hud.finding .doorbar { display: none; }
+@media (max-width: 1100px) { .hud:has(.doorbar[role=status]) .news { display: none; } }

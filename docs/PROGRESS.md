@@ -333,3 +333,22 @@ A train stood at the platform in the first new round of the station; without it 
 | 50 viewers, 63 people (`load.py`) | 0.8 % of one core, 352 MB | 0.7 % of one core, 352 MB |
 
 The times differ by 5 to 10 % from one round to the next. Weak: 98,800 outlines stay out because fewer than 7 in 10 like them are houses, and some of them are surely real. Houses that only the height picture shows have a rough outline. Bare land beside the towns still looks too much like paving.
+
+## Level 22: going inside, and crowds that fit the place (27 Dec)
+**Inside.** Six homes and the ground floor of Phoenix Marketcity can be entered, by the people of the city and by whoever watches. Each home is another kind of home, and somebody has lived there from the first day: they sleep in their bed, make tea in the morning and rest at home. The mall has 28 open shops where people buy, eat, sit and work, from eleven to ten. The buildings are real, the rooms and all names of shops are our own design: `MAP.md`, "Going inside". Whoever follows somebody through a door goes in with them. One looks from above, with the walls cut, or stands inside and walks around.
+
+**More doors later.** A line in `tools/city/inside.py` opens another house or mall; the rest comes from the outline on the map.
+
+**Crowds.** How many people are drawn now follows the place, the hour and the day: Dadar is the fullest, offices fill in the morning, malls and beaches in the evening. It is a model from the map and the timetable, not a count: `MAP.md`, "How many people are about".
+
+| Measured | Before | Level 22 |
+|---|---|---|
+| Picture at Andheri / Dadar, High, software renderer, 960x540 | 197 / 228 ms | 183 / 189 ms |
+| The same, Low, two rounds | 68 to 70 / 76 to 80 ms | 61 to 70 / 72 to 83 ms |
+| A home from above, High / Low | | 65 / 17 ms |
+| The mall from above, High / Low | | 125 / 44 ms |
+| People drawn on High: Dadar platform at 9, Dadar at 19, Kharghar at 9 | 98, 180, 115 | 172, 242, 72 |
+| What a browser loads to look in: code / plan of a home / of the mall | | 15 / 0.7 / 18 kB |
+| 50 viewers, 63 people (`load.py`) | 0.7 % of one core, 352 MB | 0.7 % of one core, 354 MB |
+
+Weak: 65 shops of the mall are still closed and have empty rooms; only its ground floor can be entered. Kalyan, Thane, Dombivli and Vashi are probably fuller than the model says. Nobody walks on the footbridges yet. The flat map does not show rooms. The new buttons were tried in a page without a real browser window.

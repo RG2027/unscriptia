@@ -20,6 +20,8 @@ import { Real } from './real/Real'
 import { Way } from './real/Way'
 import { Things } from './Things'
 import { night, wet } from './weather'
+import { Rooms } from './RoomView'
+import { indoors } from './rooms'
 import { hire, state } from './real/tiles'
 
 hire()
@@ -40,7 +42,7 @@ function Frame({ children }: { children: ReactNode }) {
   const ref = useRef<THREE.Group>(null!), camera = useThree(s => s.camera), scene = useThree(s => s.scene), m = useRef(new THREE.Matrix4())
   useLayoutEffect(() => { const g = ref.current; scene.matrixAutoUpdate = false; g.add(camera); camera.lookAt = ((x: THREE.Vector3 | number, y?: number, z?: number) => { const t = typeof x === 'number' ? new THREE.Vector3(x, y, z) : x; camera.quaternion.setFromRotationMatrix(m.current.lookAt(camera.position, t, camera.up)) }) as typeof camera.lookAt; return () => { g.remove(camera) } }, [camera])
   useFrame((_, dt) => {
-    uTime.value += Math.min(dt, .1); const n = night(); glowMat.emissiveIntensity = .02 + n * 1.5; uNight.value = n
+    uTime.value += Math.min(dt, .1); const n = indoors.on ? 0 : night(); glowMat.emissiveIntensity = .02 + n * 1.5; uNight.value = n
     if (Math.hypot(aim.x - origin.x, aim.z - origin.z) > 1500) { origin.x = Math.round(aim.x / 100) * 100; origin.z = Math.round(aim.z / 100) * 100 } const g = ref.current, P = g.position; if (P.x !== -origin.x || P.z !== -origin.z || g.matrixAutoUpdate) { P.set(-origin.x, 0, -origin.z); g.matrixAutoUpdate = false; g.updateMatrix(); g.updateMatrixWorld(true) } // whatever stands still is moved only here
   }, -1)
   return <group ref={ref}>{children}</group>
@@ -61,7 +63,7 @@ function Finish({ level, composer }: { level: 'low' | 'medium' | 'high'; compose
   useEffect(() => () => grade.dispose(), [grade]); useEffect(() => () => { extra?.shade.dispose(); extra?.mirror.dispose(); extra?.mist.dispose(); extra?.corners.dispose() }, [extra])
   useEffect(() => { let gone = false; const go = (n = 0) => { finer().then(() => { if (!gone) came(1) }, () => { if (n < 4) setTimeout(() => { if (!gone) go(n + 1) }, 3000) }) }; if (level === 'high' && !fine) go(); return () => { gone = true } }, [level])
   useFrame(() => {
-    const h = hour(), w = wet.value; grade.mood(h, w, stage.grey); if (!extra || gate.shut) return
+    const h = hour(), w = wet.value; if (indoors.on) { grade.mood(12.5, 0, 0); if (extra) { extra.corners.enabled = pace.ease < 2; extra.mist.ease(false); extra.mist.amount = 0; extra.mirror.off() } return } grade.mood(h, w, stage.grey); if (!extra || gate.shut) return
     const ease = pace.ease; extra.shade.update(gl, aim.x, aim.z); extra.corners.enabled = ease < 2; extra.mist.ease(ease > 0); extra.mist.amount = ease < 2 ? hazeOf(h, w, stage.grey) : 0
     if (extra.tick++ % 12 === 0) { const c = camera.position, n = night() * (.35 + extra.mist.amount), near = n > .02 ? stage.lamps.filter(p => Math.hypot(p[0] - c.x, p[2] - c.z) < 90).sort((a, b) => Math.hypot(a[0] - c.x, a[2] - c.z) - Math.hypot(b[0] - c.x, b[2] - c.z)) : []; extra.mist.lamps.forEach((v, i) => { const p = near[i]; if (p) v.set(p[0] - origin.x, p[1], p[2] - origin.z, n * .06); else v.w = 0 }) }
     const water = state.water-- > 0; if (ease < 2 && (w > .06 || water)) extra.mirror.draw(gl, scene, camera as THREE.PerspectiveCamera, water, ease ? .7 : 1); else extra.mirror.off()
@@ -72,6 +74,8 @@ function Finish({ level, composer }: { level: 'low' | 'medium' | 'high'; compose
     {level === 'low' ? <></> : <Bloom intensity={.5} luminanceThreshold={1.05} luminanceSmoothing={.25} mipmapBlur {...level === 'medium' ? { levels: 6, ref: half } : {}} />}<primitive object={grade} />{level === 'low' ? <></> : <SMAA />}
   </EffectComposer>
 }
+/** What belongs to the open air. It is not drawn while the viewer is in a room. */
+function Out({ children }: { children: ReactNode }) { const ref = useRef<THREE.Group>(null!); useFrame(() => { ref.current.visible = !indoors.on }); return <group ref={ref}>{children}</group> }
 export function Scene() {
   const l = useStore(s => s.layout), level = useStore(s => s.level), composer = useRef<Composer>(null), [dpr, setDpr] = useState(() => dots(level, 1)), smooth = useRef(level === 'low' && phone).current // the effects smooth edges themselves: only a picture that starts without them needs a canvas that does, which takes four times the memory
   if (!l) return null
@@ -80,7 +84,7 @@ export function Scene() {
     <Canvas shadows={{ type: level === 'high' ? THREE.BasicShadowMap : THREE.PCFShadowMap }} dpr={dpr} camera={{ fov: 38, near: .3, far: 900, position: [-6905, 34, 420] }}
       gl={{ stencil: true, antialias: smooth, powerPreference: 'high-performance', preserveDrawingBuffer: false }} aria-label="Live 3D view of the city">
       <Pace composer={composer} /><Tone post={post} />
-      <Frame><Where l={l} /><Sky /><Things /><Birds /><People /><Effects l={l} /><Way /><Rig />{/* After the camera has moved: these leave out what it does not see. */}<Real l={l} /><Cricket /><Gate composer={composer} post={post} dots={setDpr} /></Frame>
+      <Frame><Where l={l} /><Sky /><Out><Things /><Birds /><Effects l={l} /><Way /></Out><People /><Rig /><Rooms />{/* After the camera has moved: these leave out what it does not see. */}<Real l={l} /><Out><Cricket /></Out><Gate composer={composer} post={post} dots={setDpr} /></Frame>
       {post && <Finish key={level} level={level} composer={composer} />}
     </Canvas>
   )

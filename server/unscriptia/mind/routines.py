@@ -181,12 +181,28 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
     poor = a["money"] < 14 or a["debt"] > 0  # first the rent and the next meal, then everything else
     if poor and 6 <= hour < 22 and r.random() < .75:
         return dict(action="work")
+    # Whoever has come to a mall looks around for a while: a shop or two, something to eat, a seat under the palms.
+    mall = layout.inside_of(layout.act_at(a["act"]))
+    if mall and not 11 <= hour < 21.5:  # it closes at ten
+        return dict(action="walk", target=f"{here['id']}_station")
+    if mall and hour < 21 and r.random() < .78:
+        shops = layout.shops_in(mall)
+        goods = [k for k in shops if (x := s["shops"].get(k)) and x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"] - 16]
+        meals = [k for k in shops if k in food_places]
+        pick = r.choices(("look", "buy", "eat", "sit"), (3, 1.6 if goods else 0, 1.6 if meals and needs["food"] < 80 and a["money"] > 14 else 0, 1.2))[0]
+        if pick == "buy":
+            return dict(action="buy", target=r.choice(goods))
+        if pick == "eat":
+            return dict(action="eat", target=r.choice(meals))
+        if pick == "sit":
+            return dict(action="rest", target=r.choice([k for k in (mall, *shops) if k in layout.SEATS]))
+        return dict(action="walk", target=r.choice(shops))
     # What is in another suburb costs two tickets and half a day. Whoever cannot pay, is hungry or would come back in the night does not think of it.
     away = needs["food"] > 55 and 6 <= hour < 15 and a["money"] > 18
     can = lambda area: away or area == here["id"]
     meetings = [m for m in s["meetings"].values() if m["at"] <= t < m["until"] and not m["price"] and a["id"] not in m["guests"] and can(layout.PLACES[m["place"]]["area"])] if t is not None else []
     odds = [("work", (5 if working else .6) * (1.5 if a.get("project") else 1)), ("walk", 2.4), ("rest", 1.6), ("talk", (1.2 + (100 - needs["company"]) / 25) if free_people else 0),
-            ("outing", .5 if away and a["money"] > 30 else 0), ("visit", 1.5 if s["things"] else 0), ("meeting", 1.2 if meetings else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0)]
+            ("outing", .5 if away and a["money"] > 30 else 0), ("mall", 1.3 if away and hour >= 9 and a["money"] > 40 else 0), ("visit", 1.5 if s["things"] else 0), ("meeting", 1.2 if meetings else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0)]
     things = [k for k, x in s["things"].items() if can(x["area"])]
     odds = [o for o in odds if (o[0] != "visit" or things) and (o[0] != "meeting" or meetings)]
     pick = r.choices([o[0] for o in odds], [o[1] for o in odds])[0]
@@ -200,6 +216,8 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
         far = layout.RAIL.hops(here["id"])
         goal = r.choices([x for x in far if x != here["id"]], [1 / max(1, d) ** 1.5 for x, d in far.items() if x != here["id"]])[0]
         return dict(action="walk", target=r.choice([k for k in layout.STROLL if layout.PLACES[k]["area"] == goal] or [layout.CLINIC[goal]]))
+    if pick == "mall":
+        return dict(action="walk", target=r.choice(layout.MALLS))
     if pick == "visit":
         return dict(action="walk", target=near(r, a, s, things, 60))
     if pick == "meeting":

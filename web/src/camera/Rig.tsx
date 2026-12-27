@@ -12,6 +12,7 @@ import { origin } from '../scene/bend'
 import { seen, whereIs } from '../scene/People'
 import { inside, lines, onTrain, PLAT, stationsNear } from '../scene/rails'
 import { roofAt, sight, stands } from '../scene/real/tiles'
+import { indoors, roomOf, type Room } from '../scene/rooms'
 
 /** Is the camera above the roof or the footbridge that somebody stands under? Then the height of that station above the ground (a viaduct), else -1. */
 function roofed(from: THREE.Vector3, to: THREE.Vector3) {
@@ -68,7 +69,7 @@ export function flyAbove(x: number, z: number, toX: number, toZ: number) { const
 function placeView(x: number, z: number, w: number[]) {
   const r = Math.hypot(w[3], w[5]), y0 = Math.max(2.4, Math.min(40, roofAt(x, z) + 1.5)); let best = w, most = -1e9
   for (const [i, up] of [1, 1.45, 2].entries()) for (let k = 0; k < 16; k++) {
-    const a = .74 + k * Math.PI / 8, d = r * [1, .85, .6][i], cx = Math.sin(a) * d, cz = Math.cos(a) * d, cy = w[4] * up, X = x + cx, Z = z + cz; if (roofAt(X, Z) > cy - 3) continue
+    const a = Math.atan2(w[3], w[5]) + k * Math.PI / 8, d = r * [1, .85, .6][i], cx = Math.sin(a) * d, cz = Math.cos(a) * d, cy = w[4] * up, X = x + cx, Z = z + cz; if (roofAt(X, Z) > cy - 3) continue
     let n = -i * 1.2 - Math.min(k, 16 - k) * .04; for (const [p, q, h, v] of [[0, 0, y0, 3], [cx / d * 4, cz / d * 4, 1.5, 2], [cx / d * 9, cz / d * 9, 1, 1.2], [-cz / d * 9, cx / d * 9, 2.4, .8], [cz / d * 9, -cx / d * 9, 2.4, .8]]) if (sight(x + p, h, z + q, X, cy, Z) > Math.hypot(X - x - p, cy - h, Z - z - q) - .6) n += v
     if (n > most + .01) { most = n; best = [w[0], w[1], w[2], cx, cy, cz] }
   }
@@ -82,16 +83,22 @@ const START = [[-6420, 150, 1010], [-7300, 10, 120]], HOME: [number, number, num
 export const aim = new THREE.Vector3(...HOME[1])
 /** How far the camera is from that point. Sounds get quieter with it. */
 export const lens = { far: 160 }
+/** The first look into a room: from above over its door, or from the door with the eyes of a visitor. Target, then camera. */
+function roomView(r: Room, eye: boolean, tall: number): [number, number, number, number, number, number] {
+  const sx = Math.sin(r.face), sz = Math.cos(r.face), at = (d: number): [number, number] => [r.x + sx * d, r.z + sz * d]
+  if (r.kind === 'home') { if (eye) { const [x, z] = at(-2.5), [cx, cz] = at(-1.15); return [x, 1.52, z, cx, 1.62, cz] } const d = (r.r * 1.3 + 3.6) * tall; return [r.cx + sx * .3, .5, r.cz + sz * .3, r.cx + sx * d * .62, d * .86, r.cz + sz * d * .62] }
+  const [x, z] = at(eye ? -10.4 : -30), [cx, cz] = at(eye ? -9 : 16); return eye ? [x, 1.72, z, cx, 1.68, cz] : [x, 0, z, cx, 50 * Math.min(1.5, tall), cz]
+}
 const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.Vector3(), side = new THREE.Vector3()
 
 export function Rig() {
-  const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel)
+  const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), stood = useRef({ on: false, p: new THREE.Vector3(), t: new THREE.Vector3() }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel)
   // A small handle for tests and screenshots: town.look(camera x, y, z, target x, y, z)
-  useEffect(() => { Object.assign(window, { town: { fly: flyTo, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
+  useEffect(() => { Object.assign(window, { town: { fly: flyTo, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
   useEffect(() => {
     camera.position.set(...HOME[0]); controls.current?.target.set(...HOME[1])
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')
-    const down = (e: KeyboardEvent) => { if (typing() || e.ctrlKey || e.metaKey) return; keys.add(e.key.toLowerCase()); if (/^(w|a|s|d|q|e|arrow)/.test(e.key.toLowerCase())) { touched.current = true; flight.to = null; stop(); loose(); if (!/^(q|e)$/.test(e.key)) set({ follow: false }) } if (e.key === 'Escape') set({ sel: null, dialog: null, follow: false }) }
+    const down = (e: KeyboardEvent) => { if (typing() || e.ctrlKey || e.metaKey) return; keys.add(e.key.toLowerCase()); if (/^(w|a|s|d|q|e|arrow)/.test(e.key.toLowerCase())) { touched.current = true; flight.to = null; stop(); loose(); if (!/^(q|e)$/.test(e.key)) set({ follow: false }) } if (e.key === 'Escape') set(s => ({ sel: null, dialog: null, follow: false, room: s.sel || s.dialog ? s.room : null })) }
     const up = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase()), blur = () => keys.clear()
     addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', blur)
     return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', blur) }
@@ -118,6 +125,14 @@ export function Rig() {
     const c = controls.current; if (!c) return
     const dt = Math.min(raw, .1), T = c.target as THREE.Vector3, { sel, follow } = get() // the store itself: what the page has drawn can be a frame old
     if (get().director) touched.current = true // the opening shot is over
+    const R = roomOf(indoors.on), shotIn = indoors.shot, wish = shotIn && roomOf(shotIn.id); if (R && !follow && flight.to !== null) set({ room: null }) // whoever flies away leaves the room
+    if (shotIn && wish && (shotIn.out ? !R : R?.id === wish.id)) { indoors.shot = null; indoors.eye = !!R && shotIn.eye; stood.current.on = false; touched.current = true; flight.to = null; cut(); const p = follow && sel && !shotIn.out ? seen.get(sel) : null
+      if (p) { const f = wish.face; T.set(p.x, 1.1, p.z); camera.position.set(p.x + Math.sin(f) * 5, 7.4, p.z + Math.cos(f) * 5); wanted.current = 0 }
+      else if (shotIn.out) { const d = wish.doors[0], fx = d[2] - d[0], fz = d[3] - d[1], n = Math.hypot(fx, fz) || 1, home = wish.kind === 'home', k = home ? 9 : 24, view = [0, home ? 1.6 : 4, 0, fx / n * k, home ? 3.4 : 9, fz / n * k]; T.set(d[0], view[1], d[1]); camera.position.set(d[0] + view[3], view[4], d[1] + view[5]); Object.assign(flight, { spot: true, over: false, to: d[0], z: d[1], view, k: -1, best: null, late: 0 }) }
+      else { const w = roomView(wish, shotIn.eye, Math.max(1, 1.35 * size.height / size.width)); T.set(w[0], w[1], w[2]); camera.position.set(w[3], w[4], w[5]) } }
+    if (!R || follow) indoors.eye = false; const E = indoors.eye
+    c.maxDistance = E ? 1.6 : R ? R.kind === 'home' ? 24 : 170 : 460; c.minDistance = R ? 1.2 : 2.2; c.maxPolarAngle = E ? 2.3 : 1.53; c.rotateSpeed = E ? -.32 : .6; c.panSpeed = E ? 4.5 : 1
+    if (c.mouseButtons.LEFT !== (E ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN)) { c.mouseButtons = E ? { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN } : { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; c.touches = E ? { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN } : { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE } } // in a room one looks around by dragging, as in a street view
     if (travel(dt, T, camera.position, cut)) { touched.current = true; wanted.current = 0; flight.to = null } else if (flight.to !== null) {
       touched.current = true; wanted.current = 0; if (flight.k < 0) {
         // To another part of the line it is too far to fly: cut to a place close by, and fly the last bit.
@@ -136,9 +151,9 @@ export function Rig() {
       side.copy(camera.position).sub(T).applyAxisAngle(UP, Math.max(0, intro.current - 8) * .004); camera.position.copy(T).add(side)
     } else {
       const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0), r = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0), u = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)
-      camera.getWorldDirection(v); v.y = 0; v.normalize(); side.set(-v.z, 0, v.x); const speed = camera.position.distanceTo(T) * .85 * dt
+      camera.getWorldDirection(v); v.y = 0; v.normalize(); side.set(-v.z, 0, v.x); const speed = (E ? 3.6 : camera.position.distanceTo(T) * .85) * dt
       if (f || r) { v.multiplyScalar(f * speed).addScaledVector(side, r * speed); T.add(v); camera.position.add(v) }
-      if (u) camera.position.y = THREE.MathUtils.clamp(camera.position.y + u * speed, 1, 320)
+      if (u && !E) camera.position.y = THREE.MathUtils.clamp(camera.position.y + u * speed, 1, 320)
       const who = follow && sel ? seen.get(sel) : null, D = get().director
       if (!D) shot.current = 0
       else if (!D.who) { // a view over the city, turning slowly
@@ -171,6 +186,7 @@ export function Rig() {
         const r = a?.act.ride ? onTrain(get().layout!, a.act, now()) : null, R = ride.current
         if (r) { W.by = 0; W.at = clock + .3; if (R.t0 !== a!.act.t0) { R.t0 = a!.act.t0; R.end = clock + 2.6; wanted.current = 0 } if (clock < R.end) { const n = size.width < 760 ? 6.4 : 5; v.set(r.dx * n + Math.sin(r.face) * 1.9, .6, r.dz * n + Math.cos(r.face) * 1.9); side.copy(camera.position).sub(T).lerp(v, 1 - Math.exp(-dt * 3.2)); camera.position.copy(T).add(side) } }
         else if (R.t0) { R.t0 = 0; wanted.current = innerWidth > 760 ? 6.8 : 8.6 }
+        if (R) { W.by = 0; W.at = clock + .3 } // in a room the walls go down instead (scene/RoomView.tsx)
         if (held.current) { W.by = 0; W.at = clock + 5 } // whoever turns the view by hand keeps it for a while
         if (clock > W.at) {
           W.at = clock + .3; W.by = 0; side.copy(camera.position).sub(T)
@@ -182,14 +198,19 @@ export function Rig() {
         }
         else if (D && !r) W.by += dt * (D.n % 2 ? .03 : -.03) // a slow turn keeps the picture alive
         if (Math.abs(W.by) > .01) { const q = W.by * (1 - Math.exp(-dt * 3)); W.by -= q; side.copy(camera.position).sub(T).applyAxisAngle(UP, q); camera.position.copy(T).add(side) }
-        if (wanted.current) { side.copy(camera.position).sub(T); const d = side.length(), n = THREE.MathUtils.lerp(d, wanted.current, 1 - Math.exp(-dt * 3)); side.multiplyScalar(n / d); if (side.y > n * .5) side.y = THREE.MathUtils.lerp(side.y, n * .3, dt * 2); camera.position.copy(T).add(side); if (Math.abs(d - wanted.current) < .15) wanted.current = 0 }
+        if (wanted.current) { side.copy(camera.position).sub(T); const d = side.length(), n = THREE.MathUtils.lerp(d, wanted.current, 1 - Math.exp(-dt * 3)); side.multiplyScalar(n / d); if (side.y > n * .5 && !R) side.y = THREE.MathUtils.lerp(side.y, n * .3, dt * 2); camera.position.copy(T).add(side); if (Math.abs(d - wanted.current) < .15) wanted.current = 0 }
       }
     }
-    const C = get().layout?.city, x = C ? THREE.MathUtils.clamp(T.x, C.x1 + 60, C.x0 - 60) : T.x, z = C ? THREE.MathUtils.clamp(T.z, C.z0 + 60, C.z1 - 60) : T.z; camera.position.x += x - T.x; camera.position.z += z - T.z; T.x = x; T.z = z; T.y = THREE.MathUtils.clamp(T.y, -1, 30)
+    const C = get().layout?.city, x = C ? THREE.MathUtils.clamp(T.x, C.x1 + 60, C.x0 - 60) : T.x, z = C ? THREE.MathUtils.clamp(T.z, C.z0 + 60, C.z1 - 60) : T.z; camera.position.x += x - T.x; camera.position.z += z - T.z; T.x = x; T.z = z; if (R && !(follow && sel)) { const o = R.outline, x0 = Math.min(...o.filter((_, i) => !(i % 2))), x1 = Math.max(...o.filter((_, i) => !(i % 2))), z0 = Math.min(...o.filter((_, i) => i % 2)), z1 = Math.max(...o.filter((_, i) => i % 2)), a = THREE.MathUtils.clamp(T.x, x0, x1), b = THREE.MathUtils.clamp(T.z, z0, z1); camera.position.x += a - T.x; camera.position.z += b - T.z; T.x = a; T.z = b } T.y = THREE.MathUtils.clamp(T.y, -1, 30)
     // Under the roof of a platform the camera stays below it, and it never ends up inside a house.
-    const P = camera.position; const roof = follow && sel ? roofed(P, T) : -1; if (roof >= 0) P.y += (roof + PLAT + 3.9 - P.y) * Math.min(1, dt * 5); const top = (!follow || !sel) && P.y < 190 ? roofAt(P.x, P.z) : 0; if (top > P.y - 1.5) P.y += (top + 2 - P.y) * Math.min(1, dt * 6); if (camera.position.y < .5) camera.position.y = .5
-    c.update(); aim.copy(T); lens.far = camera.position.distanceTo(T)
-    const eyes = camera as THREE.PerspectiveCamera, close = THREE.MathUtils.clamp(lens.far * .02, .3, 4); if (Math.abs(eyes.near - close) > .04 * close || eyes.far !== 2200) { eyes.near = close; eyes.far = 2200; eyes.updateProjectionMatrix() }
+    const P = camera.position; const roof = follow && sel && !R ? roofed(P, T) : -1; if (roof >= 0) P.y += (roof + PLAT + 3.9 - P.y) * Math.min(1, dt * 5); const top = !R && (!follow || !sel) && P.y < 190 ? roofAt(P.x, P.z) : 0; if (top > P.y - 1.5) P.y += (top + 2 - P.y) * Math.min(1, dt * 6); if (camera.position.y < .5) camera.position.y = .5
+    c.update()
+    const L = stood.current; if (!E) L.on = false; else if (!L.on) L.on = true; else { // whoever stands in a room turns on the spot, and walks through doors but not through walls
+      side.copy(T).sub(L.t).add(L.p).sub(P); P.add(side); T.add(side); const x0 = L.p.x, z0 = L.p.z, dx = P.x - x0, dz = P.z - z0, far = Math.hypot(dx, dz), s = (ax: number, az: number, bx: number, bz: number, u: number, w: number) => (bx - ax) * (w - az) - (bz - az) * (u - ax)
+      if (far > 1e-4) { const x = P.x + dx / far * .35, z = P.z + dz / far * .35; if (indoors.walls?.some(([px, pz, qx, qz]) => s(px, pz, qx, qz, x0, z0) * s(px, pz, qx, qz, x, z) < 0 && s(x0, z0, x, z, px, pz) * s(x0, z0, x, z, qx, qz) < 0)) { P.x -= dx; P.z -= dz; T.x -= dx; T.z -= dz } } T.y += 1.66 - P.y; P.y = 1.66
+    } if (E) { L.p.copy(P); L.t.copy(T) }
+    aim.copy(T); lens.far = camera.position.distanceTo(T)
+    const eyes = camera as THREE.PerspectiveCamera, close = THREE.MathUtils.clamp(lens.far * .02, R ? .12 : .3, 4), angle = E ? R!.kind === 'home' ? 62 : 50 : 38; if (Math.abs(eyes.fov - angle) > .05) { eyes.fov += (angle - eyes.fov) * Math.min(1, dt * 8); eyes.updateProjectionMatrix() } if (Math.abs(eyes.near - close) > .04 * close || eyes.far !== 2200) { eyes.near = close; eyes.far = 2200; eyes.updateProjectionMatrix() }
     // Keep the chosen person in the free part of the screen, beside or above the panel.
     const wide = size.width > 760, open = !!get().sel && !get().replay && !get().director, find = open || get().replay || get().director ? '' : useFind.getState().open, left = /place|way|search/.test(find), tx = !wide ? 0 : open ? 190 : left ? -190 : 0, ty = wide ? 0 : open ? size.height * .2 : /place|way/.test(find) ? size.height * .17 : 0, s = shift.current, k = Math.min(1, dt * 5); s[0] += (tx - s[0]) * k; s[1] += (ty - s[1]) * k
     const cam = camera as THREE.PerspectiveCamera; if (Math.abs(s[0]) + Math.abs(s[1]) > .5) cam.setViewOffset(size.width, size.height, s[0], s[1], size.width, size.height); else if (cam.view?.enabled) cam.clearViewOffset()

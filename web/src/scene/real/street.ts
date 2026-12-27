@@ -21,7 +21,7 @@ function barred(x: number, z: number, wide: number) {
 function* sift(t: Tile): Generator<void> { const a = t.along, out: number[] = []; for (let i = 0; i < a.length; i += STEP) { const x = t.x + a[i + 1], z = t.z + a[i + 2], k = a[i], edge = Math.max(Math.abs(a[i + 1]), Math.abs(a[i + 2])) > 236; if (!barred(x, z, k === K.car || k === K.wall ? 1.4 : .6) && !(edge && roofAt(x, z) > 0)) out.push(k, x, z, a[i + 3], a[i + 4], a[i + 5]); yield } t.clear = new Float32Array(out) }
 type Half = { mesh: THREE.Mesh<THREE.BufferGeometry>; near: number; at: THREE.Vector3 }
 /** Somebody who stays: x, z, turn, number, pose (as in moving.ts), size, and from when to when. */
-export type Stander = { x: number; z: number; turn: number; id: number; look: number; size: number; from: number; to: number; beat: number; walk?: number; y?: number }
+export type Stander = { x: number; z: number; turn: number; id: number; look: number; size: number; from: number; to: number; beat: number; walk?: number; y?: number; /** He sells nothing: he buys, sits or talks here, and stays away when the street is empty. */ idle?: boolean }
 export class Street {
   group = new THREE.Group(); /** Bikes, cars and rickshaws that are parked: kind, x, z, turn, luck. */ parked: number[] = []; folk: Stander[] = []; version = 0
   private halves: Half[] = []; private on = 0; private at = new THREE.Vector3(1e9, 0, 0); private seen = -1; private when = 0; private job: Generator<void> | null = null; private reach: number; private fine: number; private some: number; private most: [number, number]; private key = ''; private look = 0; /** What hangs from the lamps in a festival: set when events.ts is there. */ hang: ((id: string) => { m: Mould[]; gate: Mould; y: number; out: number } | null) | null = null
@@ -53,7 +53,7 @@ export class Street {
       const kind = a[i], X = a[i + 1], Z = a[i + 2], turn = a[i + 3], luck = a[i + 4], deep = a[i + 5]
       let off = false; for (let k = 0; k < busy.length; k += 2) if (Math.hypot(busy[k] - X, busy[k + 1] - Z) < (kind === K.wall || kind === K.gate ? 13 : 16)) off = true; if (off) continue
       if (kind <= K.auto) { parked.push(kind, X, Z, turn, luck); continue }
-      if (kind !== K.wall && kind !== K.gate && (luck * 37.7) % 1 > this.some) continue; people(folk, kind, X, Z, turn, luck, deep)
+      if (kind !== K.wall && kind !== K.gate && (luck * 37.7) % 1 > this.some) continue; { const from = folk.length; people(folk, kind, X, Z, turn, luck, deep); for (let q = from + (kind >= K.veg && kind <= K.coconut ? 1 : 0); q < folk.length; q++) folk[q].idle = true }
       const pair = shapeOf(kind, Math.min(5, Math.floor(luck * 6))); if (!pair) continue; const m: Mould = pair[d < this.fine ? 0 : 1]; if (v + m.n > this.most[0] || n + m.m > this.most[1]) continue
       copy(m, X, .02, Z, turn); if (d < Math.min(SHADE, this.fine * 1.6)) near = n; yield
     }

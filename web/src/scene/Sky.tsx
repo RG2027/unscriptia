@@ -13,13 +13,14 @@ import { REACH } from './real/Real'
 import { heard } from './heard'
 import { murk, night, wet as wetGround } from './weather'
 import { aim, lens } from '../camera/Rig'
+import { indoors, roomOf } from './rooms'
 
 // hour, top, horizon, sun colour, sun strength, sky fill, ground fill, fill strength
 const KEYS: [number, string, string, string, number, string, string, number][] = [
   [0, '#121a30', '#39435a', '#9db0d8', .95, '#6a7ea6', '#4f4b4c', 1.6], [5, '#28305a', '#7a6a86', '#a9a8dc', .75, '#757ab2', '#544c5a', 1.5], [6.4, '#6f8fc0', '#f7c39c', '#ffc08c', 2.1, '#b4bbdc', '#8a7a6c', 1.35],
   [8.5, '#4f97d0', '#e9e6d4', '#fff0d8', 3.1, '#c3dbf5', '#a0927e', 1.85], [13, '#3f8ccc', '#d8e8ea', '#fff8ea', 3.3, '#c6e0fa', '#a59782', 1.95], [16.6, '#5b98cc', '#f8dcb2', '#ffe0b0', 3.3, '#c8d4ee', '#a28d74', 1.9],
   [18.3, '#5f7db4', '#f8b183', '#ffb070', 2.9, '#aab0d0', '#8c7264', 1.5], [19.6, '#33436c', '#a8787a', '#b4a4c0', .95, '#828cae', '#62555c', 1.6], [21, '#151f38', '#454e66', '#9db0d8', .95, '#6c80a8', '#514c4e', 1.6], [24, '#121a30', '#39435a', '#9db0d8', .95, '#6a7ea6', '#4f4b4c', 1.6]]
-const A = new THREE.Color(), C = new THREE.Color(), GREY = new THREE.Color('#8d97a0'), OPEN = new THREE.Color('#e9ebe8'), SIDE = new THREE.Vector3(), OVER = new THREE.Vector3()
+const A = new THREE.Color(), C = new THREE.Color(), GREY = new THREE.Color('#8d97a0'), OPEN = new THREE.Color('#e9ebe8'), SIDE = new THREE.Vector3(), OVER = new THREE.Vector3(), WALL = new THREE.Color('#aebbc0')
 
 export function Sky() {
   const { scene, gl, camera } = useThree(), domeRef = useRef<THREE.Mesh>(null!), weather = useStore(s => s.weather), much = useStore(s => s.air?.much ?? 1), level = useStore(s => s.level), sun = useRef<THREE.DirectionalLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!), rain = useRef<THREE.LineSegments>(null!), wet = useRef(0), grey = useRef(0)
@@ -53,18 +54,21 @@ export function Sky() {
     dome.uniforms.top.value.copy(mix(1).lerp(dull, g).lerp(C.copy(dull).lerp(OPEN, .45 * light), murk.value * .8)); dome.uniforms.low.value.copy(mix(2).lerp(dull, g * .9)); fog.color.copy(dome.uniforms.low.value); const far = REACH[level] * (.55 + .45 * Math.min(1, lens.far / 90)); fog.near = far * (.48 - g * .24) * (1 - murk.value * .85); fog.far = far * (1.02 - g * .3) * (1 - murk.value * .5); wetGround.value = wet.current
     // Lightning brightens the clouds and, for a moment, the street.
     const flash = heard.flash; if (flash > .01) { dome.uniforms.top.value.lerp(C.set('#c9d4ff'), flash * .5); dome.uniforms.low.value.lerp(C.set('#e4e9ff'), flash * .55) }
-    const day01 = day ? (h - 5.6) / 13.7 : ((h < 12 ? h + 24 : h) - 19.3) / 10.3, ang = Math.PI * (day01 * .84 + .08); dir.set(Math.cos(ang) * .85, Math.sin(ang) * .82 + .12, .62 - .22 * Math.sin(ang)).normalize()
+    const day01 = day ? (h - 5.6) / 13.7 : ((h < 12 ? h + 24 : h) - 19.3) / 10.3, ang = Math.PI * (day01 * .84 + .08); dir.set(Math.cos(ang) * .85, Math.sin(ang) * .82 + .12, .62 - .22 * Math.sin(ang)).normalize(); const room = !!indoors.on; if (room) dir.set(.36, .86, .37).normalize() // in a room the light comes from its lamps, high above
     dome.uniforms.sun.value.copy(dir); dome.uniforms.glow.value.copy(mix(3)).multiplyScalar((1 - g) * (day ? 1 : .35)); dome.uniforms.stars.value = (1 - light * 2.5 > 0 ? 1 - light * 2.5 : 0) * (1 - g)
     // The sunlight follows the camera, in steps of one shadow pixel as the sun sees it, so that shadows do not shimmer.
     const S = sun.current, step = 92 / (level === 'high' ? 2048 : 1024), side = SIDE.set(dir.z, 0, -dir.x).normalize(), up = OVER.copy(dir).cross(side), a1 = aim.x * side.x + aim.z * side.z, b1 = aim.x * up.x + aim.z * up.z, a2 = Math.round(a1 / step) * step - a1, b2 = Math.round(b1 / step) * step - b1, tx = aim.x + side.x * a2 + up.x * b2, ty = up.y * b2, tz = aim.z + side.z * a2 + up.z * b2
     S.color.copy(mix(3)); S.intensity = (a[4] + (b[4] - a[4]) * f) * (1 - g * .72) * (1 - murk.value * .45); S.position.set(tx + dir.x * 80, ty + dir.y * 80, tz + dir.z * 80); S.target = goal; goal.position.set(tx, ty, tz)
     hemi.current.color.copy(mix(5)); hemi.current.groundColor.copy(mix(6)); hemi.current.intensity = (a[7] + (b[7] - a[7]) * f) * (1 + g * .25 + g * .8 * (1 - wet.current) - wet.current * .24) * (1 + night() * .85) * (1 + flash * 1.3) // a city of this size is never quite dark; and thin clouds spread the light into the shade
     domeRef.current.position.copy(camera.position); dome.uniforms.grey.value = g; dome.uniforms.cloud.value.copy(mix(2)).lerp(C.set('#ffffff'), .6 * light).lerp(dull, g * .8).multiplyScalar(.42 + .58 * light)
+    domeRef.current.visible = !room; if (room !== !!scene.background) scene.background = room ? WALL : null
+    const late = room && (h >= 22.5 || h < (roomOf(indoors.on)?.kind === 'mall' ? 10.4 : 5.8)) ? .5 : 1 // only a few lamps are on at night
+    if (room) { S.color.set('#fff7ea'); S.intensity = 1.55 * late; hemi.current.color.set('#ffffff'); hemi.current.groundColor.set('#cdc4ba'); hemi.current.intensity = 1.9 * late; fog.near = 5e3; fog.far = 6e3 }
     // The sky as a mirror: windows, cars and wet roads show it. It is taken again only when the light has changed.
-    mirror.current.age += dt; const M = mirror.current, now = h * 3 + g * 6 + murk.value * 2; if (level === 'low') { if (scene.environment) scene.environment = null } else { const real = skies.want(skyOf(h, g)); if (((!M.tex || Math.abs(now - M.at) > .5) && (!M.tex || M.age > 3)) || (skies.moving && M.age > 1)) { skies.step(); M.at = now; M.age = 0; const world = new THREE.Scene(), ball = new THREE.Mesh(ballGeo, real ? skies.mat : dome), floor = new THREE.Mesh(floorGeo, floorMat); floorMat.color.copy(hemi.current.groundColor).multiplyScalar(.55 * (.25 + .75 * light)); floor.position.y = -6; world.add(ball, floor); const next = pmrem.fromScene(world, .02, .1, 700); M.tex?.dispose(); M.tex = next } scene.environment = M.tex!.texture; scene.environmentIntensity = 1; hemi.current.intensity *= .72 }
+    mirror.current.age += dt; const M = mirror.current, now = h * 3 + g * 6 + murk.value * 2; if (level === 'low') { if (scene.environment) scene.environment = null } else { const real = skies.want(skyOf(h, g)); if (((!M.tex || Math.abs(now - M.at) > .5) && (!M.tex || M.age > 3)) || (skies.moving && M.age > 1)) { skies.step(); M.at = now; M.age = 0; const world = new THREE.Scene(), ball = new THREE.Mesh(ballGeo, real ? skies.mat : dome), floor = new THREE.Mesh(floorGeo, floorMat); floorMat.color.copy(hemi.current.groundColor).multiplyScalar(.55 * (.25 + .75 * light)); floor.position.y = -6; world.add(ball, floor); const next = pmrem.fromScene(world, .02, .1, 700); M.tex?.dispose(); M.tex = next } scene.environment = M.tex!.texture; scene.environmentIntensity = room ? .22 : 1; if (!room) hemi.current.intensity *= .72 }
     // What the effects read, and the low haze of the plainer levels: there it is a part of the ordinary fog.
-    stage.dir.copy(dir); stage.glow.copy(S.color).multiplyScalar(S.intensity); stage.sky.copy(dome.uniforms.low.value); stage.grey = g; uLight.uHaze.value.set(level === 'high' ? 0 : Math.max(0, hazeOf(h, wet.current, g) - .05) * .0032 / (1 + Math.max(0, camera.position.y) / DEEP), 1 / DEEP, 0, 0)
-    rain.current.visible = wet.current > .02; rainMat.opacity = wet.current * .42; { const k = Math.min(1, 20 / Math.max(1, camera.position.distanceTo(aim))), c = camera.position; rain.current.position.set(c.x + (aim.x - c.x) * k, Math.max(0, c.y + (aim.y - c.y) * k - 11), c.z + (aim.z - c.z) * k) } // the rain falls right before the viewer, also high up
+    stage.dir.copy(dir); stage.glow.copy(S.color).multiplyScalar(S.intensity); stage.sky.copy(dome.uniforms.low.value); stage.grey = g; uLight.uHaze.value.set(level === 'high' || room ? 0 : Math.max(0, hazeOf(h, wet.current, g) - .05) * .0032 / (1 + Math.max(0, camera.position.y) / DEEP), 1 / DEEP, 0, 0)
+    rain.current.visible = wet.current > .02 && !room; rainMat.opacity = wet.current * .42; { const k = Math.min(1, 20 / Math.max(1, camera.position.distanceTo(aim))), c = camera.position; rain.current.position.set(c.x + (aim.x - c.x) * k, Math.max(0, c.y + (aim.y - c.y) * k - 11), c.z + (aim.z - c.z) * k) } // the rain falls right before the viewer, also high up
     gl.toneMappingExposure = 1.06
   })
   return (

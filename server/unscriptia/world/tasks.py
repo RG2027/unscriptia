@@ -65,7 +65,7 @@ for _k, _p in layout.PLACES.items():
     NAMES_OF.setdefault(_p["name"].lower(), []).append(_k)
 _LONGEST = sorted(NAMES_OF, key=lambda n: -len(n))
 STYLES = {"beach": ["beach", "juhu", "dadar_beach"], "sea": ["promenade", "beach", "juhu"], "marine drive": ["promenade"], "sea wall": ["promenade"], "cinema": ["cinema"], "market": ["market", "bazaar"], "bookshop": ["books"], "gateway": ["gateway"], "film city": ["studio"], "national park": ["forest"],
-          "chowpatty": ["beach"], "azad maidan": ["maidan"], "shivaji park": ["park"], "bandstand": ["bandstand"]}
+          "chowpatty": ["beach"], "azad maidan": ["maidan"], "shivaji park": ["park"], "bandstand": ["bandstand"], "phoenix": ["phoenix"], "phoenix mall": ["phoenix"], "market city": ["phoenix"], "marketcity": ["phoenix"]}
 KINDS_OF_PLACE = {"park": "_park", "garden": "_park", "temple": "_temple", "mandir": "_temple", "station": "_station", "mall": "_mall", "college": "_college", "school": "_school", "hospital": "_clinic", "clinic": "_clinic", "police station": "_police", "tea stall": "_chai", "office": "_office"}
 
 
@@ -485,6 +485,8 @@ class Tasks:
     # each of these begins one action, or answers False when it has to wait
     def task_go(self, a, k, x):
         if x["target"] == "home":
+            if self.at_home(a, "at home at last", 20):
+                return None
             px, pz = layout.HOMES[a["home"]]["door"]
             return self.walk(a, px, pz, "going home", [dict(do="act", kind="look", label="at home at last", seconds=20, place="home")], "home")
         self.start_walk(a, x["target"], {})
@@ -534,7 +536,7 @@ class Tasks:
         if o["ai"] and social.bond(self.s, a["id"], o["id"]) not in ("friends", "close") or not 8 <= self.hour < 20 or not 8.5 <= there < 21 or self.date_of(a["id"]) or self.date_of(o["id"]) or social.bond(self.s, a["id"], o["id"]) == "rivals":
             return False
         area = self.area(o)["id"]
-        place = self.nearby(o, [k for k in layout.VISIT if layout.PLACES[k]["area"] == area and not k.endswith(("_police", "_clinic"))], 500)
+        place = self.nearby(o, [k for k in layout.VISIT if layout.PLACES[k]["area"] == area and not k.endswith(("_police", "_clinic")) and layout.meeting_place(k)], 500)
         spot = layout.PLACES[place]
         at = self.t + self.travel_time(a, spot["x"], spot["z"]) * 1.5 + 80
         self.promise(a, o, dict(place=place, at=at, words=f"at {self.time_of(at)}", called=True))

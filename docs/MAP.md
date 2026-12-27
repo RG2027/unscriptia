@@ -22,6 +22,8 @@ All 83 stations are frozen in `kept.json.gz`. Not built: the branch from Kalyan 
  tools/city/study.py             ->  suburbs.json            adds the college, school and house of worship near every station, from the boards of the tiles; run it after build.py
  tools/city/places.py            (part of overture.py convert)  what is a real public place, what the addresses say about names of areas, houses and roads -> .cache/osm/folk.json
  tools/city/looks.py             (part of build.py)          how each house looks, and facts about 100 well-known buildings
+ tools/city/inside.py            ->  server/unscriptia/world/insides.json, web/public/inside/<version>/   the homes and the mall that one can go into; run it after build.py and extra.py
+  tools/city/busy.py              ->  web/src/scene/real/busydata.ts   how full each station and train is, and what each tile is made of
  tools/city/table.py                                         the same questions as check.py, for 129 areas one by one
  tools/city/visits.py            ->  server/tests/visits.json   300 searches of visitors and 50 famous places, drawn from the raw map with a fixed seed
  tools/city/check.py                                         how true the result is: tiles against the raw source, in degrees, with samples of a fixed seed
@@ -208,6 +210,8 @@ Open grounds for cricket and festivals (`tools/city/grounds.py`, `grounds.json`)
 | Colours, windows, shop fronts | our own drawing |
 | Ticket windows, police posts, name boards, benches | ours, at every station |
 | Timetable | modelled on what Western and Central Railway publish: trains per hour, where they begin and end, stops of slow and fast trains, first and last train. Not a copy: no train numbers, no times of single trains |
+| How full streets, stations and trains are | a model from the map and the timetable, not a count |
+| Rooms that one can go into | the building, its outline, its place and its number of floors are real; rooms, furniture, shops and their names are our own design |
 | Metro | real lines, stations, first and last trains; minutes between trains published for lines 1 and 3, ours for the others |
 | Aircraft | real while adsb.lol answers; between two answers their way is an estimate |
 
@@ -222,9 +226,30 @@ Why no copy: the two railways publish their timetables as documents without an o
 
 **Buses.** `tools/city/buses.py` reads the feed of the bus companies, finds the way of 1,393 routes over our roads (one-way roads, stops on the left, no turning on the spot) and writes 273 files of 2 km, 0.9 MB in all. A browser loads one to four of them, 22 kB at most. Buses carry their number and goal; 8,200 stops have a board with the name and the numbers. `tools/city/stops.json` lists the stops (name, x, z, numbers) for whoever wants them in the search. Run the tool after `build.py`, because it follows the roads of the tiles.
 
+**How many people are about.** `scene/real/busy.ts` says for a point, an hour and a day of the week how full the street, the platform and the trains are, each from 0 to 1, where 1 is Dadar in the rush hour; `scene/real/moving.ts` draws that share of the most that a quality level allows. Nobody comes or goes in sight, and the server has nothing to do with it.
+We found no table of passengers for each station with a licence that lets us pass it on: the railways name single stations in answers to the press, and the open tables stop at whole lines. So **the levels are a model, not a count**. `tools/city/busy.py` makes it from what the map and the timetable know:
+1. Homes and jobs: the floor space of all houses by kind, and the named shops, offices and banks. Each belongs to its nearest station, the less the further away.
+2. Trips from the homes to the jobs on the quickest way by the trains that really run, with the wait and the walk of every change. That fills Dadar, Kurla and Andheri, and tells which way a train is full: to the city in the morning, back in the evening.
+3. That is set against the number of trains that stop there in an hour; both count the same. Metro lines and bus routes at the door add up to 30 %.
+
+How much floor one person needs, how far people walk and what a change costs are ours, at the top of the file. So are the hours in `busy.ts`: when offices, schools, malls, markets, parks and beaches fill, and when each faith comes together (puja and evening aarti, the five prayers and Friday noon, Sunday mass, langar, and so on). The order was held against public statements about the most crowded stations, as a check only: Dadar comes first, then Kurla and Andheri; Borivali, Churchgate, Thane, Ghatkopar, CSMT, Nallasopara, Virar, Kalyan and Dombivli are in the upper third. What the model does not know: long-distance trains, people from Badlapur, Karjat and Kasara who are in the train before our map begins, and the line between Thane and Vashi. So Kalyan, Thane, Dombivli and Vashi are probably too low.
+
+Away from the stations each street is as busy as what stands there: flats, offices, workshops and lanes of small houses in tiles of 500 m (`busydata.ts`, 40 kB, 13 kB packed), and the places on the name boards of the tiles around. The town has no calendar: its days are counted, and every seventh, when the city cup is played, is its Sunday; a festival keeps the hours of a Sunday. Run `busy.py` again after `build.py`, `buses.py` or a change of `service.py`. `node server/tests/busy.mjs --table < layout.json`, with the answer of `/api/layout`, prints all stations at four hours.
+
 **Aircraft.** `server/unscriptia/flights.py` asks adsb.lol for everybody at once, at most every 216 seconds and 400 times a day, only while somebody watches, and waits longer after errors. `scene/real/skyway.ts` flies them on. Who comes in low in line with a runway lands on it. Military aircraft and those whose owners ask for privacy are left out. Without an answer for nine minutes the modelled aircraft are back.
 
-Tests: `test_city.py` (with `rides.mjs` for the browser's part) and `test_flights.py`, which never asks the real service.
+Tests: `test_city.py` (with `rides.mjs` for the browser's part), `test_busy.py` (with `busy.mjs`) and `test_flights.py`, which never asks the real service.
+
+## Going inside
+`tools/city/inside.py` opens a house or a mall. A line in `HOUSES` or `MALLS` is all that a new place needs; the rest follows from its outline on the map.
+
+**What is real.** The outline, the place in the city and the number of floors. **What is ours:** everything behind the walls. Nobody publishes a floor plan of these buildings with a free licence, so none was copied or traced. Phoenix Marketcity has its real outline and, as published, round halls with palms, daylight from above, moving stairs and stone floors; where its corridors and shops lie is our design, and all names of shops are invented.
+
+**Homes.** Six to begin with, each another kind of home of this city, and each one with somebody who has lived there from the first day, so that there is life in it: a fisherman's house, a painter's cottage, a flat with one bedroom, an old family flat, a mechanic's house and a house of one room. The door moves along its wall to where a room fits behind it. Whoever lives there sleeps in the bed, makes tea in the morning and rests on the sofa.
+
+**The mall.** The ground floor has 93 shops, of which 28 are open: people buy, eat, sit and work there. It is open from eleven to ten. The ways inside are lanes of the walking graph, so everybody finds the way as in the street; `test_inside.py` walks to every bed, chair and shelf and lets nobody through a wall or a table.
+
+**In the browser** nothing of it is loaded until somebody looks in: then the code (20 kB) and the plan (under 1 kB for a home, 18 kB for the mall). While a room is open, the city outside is neither drawn nor moved, so a room is lighter than a street. From above the walls are cut like those of a doll's house; standing inside, one looks around by dragging and walks through doors, not walls. The shoppers of the mall are scenery like the crowd in the street, as many as fit the hour (`scene/real/busy.ts`).
 
 ## Look at it
 `node server/tests/panels.mjs http://localhost:8000/ <picture folder> [file with the admin key]` walks through the page on a computer and two phones.

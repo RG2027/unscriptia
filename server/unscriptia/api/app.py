@@ -985,6 +985,17 @@ def create_app(config=None):
             return JSONResponse(dict(detail="Not found."), 404)
         return FileResponse(routes / version / name, media_type="application/json", headers={"Content-Encoding": "gzip", "Cache-Control": "public, max-age=31536000, immutable"})
 
+    # --- the rooms that one can go into: a small packed plan each, made by tools/city/inside.py ---
+    rooms, plan_name = ROOT / "web" / "public" / "inside", re.compile(r"[0-9a-f]{10}/[a-z_]{2,40}\.json")
+    if not rooms.exists():
+        rooms = ROOT / "web" / "dist" / "inside"
+
+    @app.get("/inside/{version}/{name}")
+    async def inside(version: str, name: str):
+        if not plan_name.fullmatch(f"{version}/{name}") or not (rooms / version / name).is_file():
+            return JSONResponse(dict(detail="Not found."), 404)
+        return FileResponse(rooms / version / name, media_type="application/json", headers={"Content-Encoding": "gzip", "Cache-Control": "public, max-age=31536000, immutable"})
+
     # --- photo textures of walls and roads (CC0, listed in docs/ASSETS.md) ---
     photos, photo_name = ROOT / "web" / "public" / "tex", re.compile(r"[a-z]{1,12}(-[ns])?\.webp")
     if not photos.exists():

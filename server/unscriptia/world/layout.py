@@ -15,8 +15,9 @@ MAIN = "churchgate"  # where a new world begins, and the first choice of whoever
 
 FOOD = {"vada pav": 45, "bun maska": 40, "chai": 14, "thali": 70, "bhel": 38, "mango": 28, "platform tea": 14, "fish": 45, "bread": 42, "soup": 55, "fruit": 26,
         "cake": 45, "pie": 48, "tea": 18, "coffee": 18, "dosa": 50, "idli": 40, "biryani": 65, "samosa": 34, "kulfi": 26, "lassi": 26, "juice": 20,
-        "misal": 50, "tiffin": 60, "pav bhaji": 62, "coconut water": 18, "poha": 44}
-FUN = {"book": 15, "film ticket": 22, "play ticket": 22, "boat ride": 20, "print": 14, "bangles": 10, "marigolds": 9, "signed photo": 12, "toy train ride": 20}
+        "misal": 50, "tiffin": 60, "pav bhaji": 62, "coconut water": 18, "poha": 44, "pizza": 62, "sandwich": 44, "mithai": 32}
+FUN = {"book": 15, "film ticket": 22, "play ticket": 22, "boat ride": 20, "print": 14, "bangles": 10, "marigolds": 9, "signed photo": 12, "toy train ride": 20,
+       "arcade game": 20, "toy": 12, "flute": 16, "perfume": 12, "saree": 20, "kurta": 16, "shirt": 14, "jeans": 14, "children's clothes": 14, "chappals": 12, "cricket bat": 20, "bag": 14, "watch": 20, "sunglasses": 14, "headphones": 18}
 
 JOBS = {  # job: place, animation, label, shop that pays and is restocked
     "chaiwala": ("chai", "serve", "pouring cutting chai", "chai"),
@@ -79,7 +80,9 @@ PLACES, SHOPS, VISIT, WORK, HOMES, PLOTS, NOOKS, BENCHES, AREAS = {}, {}, {}, {}
 # --- the real map, both sides of the line, from OpenStreetMap ---
 _load = lambda name: json.loads((Path(__file__).parent / name).read_text(encoding="utf8"))
 _REAL, _EXTRA = _load("suburbs.json"), _load("extra.json")
-CITY = _REAL["city"]
+_INSIDE = _load("insides.json")  # the homes and the mall that one can go into (tools/city/inside.py)
+MALLS = [k for k, p in _INSIDE["places"].items() if p["kind"] == "mall"]
+CITY = dict(_REAL["city"], inside=_INSIDE["v"])
 STREETS = {}
 # What people do there for a living: kind of place, trade, words, and who pays (the office pays for schools and clinics).
 _TRADES = [("chai", "chaiwala", "pouring chai at {}", "chai"), ("food", "street cook", "cooking at {}", "food"), ("food", "cook", "serving at {}", "food"), ("office", "programmer", "fixing a program at {}", "office"),
@@ -150,10 +153,79 @@ def _join(g, more):
                 j=g["j"] + [v for i, w in zip(more["j"][::2], more["j"][1::2]) if at[i] not in known for v in (at[i], w)])
 
 
+def _open(g, links):
+    """The ways inside a building for the walking graph of an area. They count as platforms do: nobody drives there. Each way begins outside, where it meets the nearest lane."""
+    pts = list(zip(g["n"][::2], g["n"][1::2]))
+    new, edges, old = {}, [], [list(e) for e in zip(*[iter(g["e"])] * 3)]
+    for q in links:
+        ids = [new.setdefault(tuple(p), len(new)) for p in q["p"]]
+        edges += [(a, b, q["hw"]) for a, b in zip(ids, ids[1:]) if a != b]
+    k, joints = len(new), []
+    for way in {tuple(q["p"][0]) for q in links if q.get("street")}:
+        best = None
+        for e in old:
+            (ax, az), (bx, bz) = pts[e[0]], pts[e[1]]
+            if min(e[0], e[1]) < g["road"]:
+                continue
+            dx, dz = bx - ax, bz - az
+            f = max(0.0, min(1.0, ((way[0] - ax) * dx + (way[1] - az) * dz) / (dx * dx + dz * dz or 1)))
+            d = math.dist(way, (ax + dx * f, az + dz * f))
+            if best is None or d < best[0]:
+                best = d, e, (round(ax + dx * f, 2), round(az + dz * f, 2))
+        _, e, c = best
+        near = min((e[0], e[1]), key=lambda n: math.dist(pts[n], c))
+        if math.dist(pts[near], c) > 1:  # a corner of its own in that lane
+            pts.append(c)
+            near = len(pts) - 1
+            old += [[near, e[1], e[2]]]
+            e[1] = near
+        joints.append((new[way], k + near, 24))
+    return dict(g, n=[v for p in (*new, *pts) for v in p], e=[v for e in (*edges, *joints) for v in e] + [v for a, b, w in old for v in (a + k, b + k, w)],
+                road=g["road"] + k, **{"in": len(new)}, j=[v if i % 2 else v + k for i, v in enumerate(g["j"])])
+
+
+def _ways(area):
+    """What of this area can be entered: the pieces of way inside, the ones that begin at a street marked."""
+    return [dict(q, p=[tuple(c) for c in q["p"]], street=tuple(q["p"][0]) in {tuple(d) for d in _begins(p)}) for p in _INSIDE["places"].values() if p["area"] == area for q in p["links"]]
+
+
+def _begins(p):
+    """Where the ways of a place begin: in front of its doors."""
+    return [d[2:] for d in p["doors"]] if p["kind"] == "mall" else [p["links"][0]["p"][0]]
+
+
+def _add_inside(k, p):
+    """A home or a mall that can be entered. A shop in a mall is a place of its own."""
+    base = dict(area=p["area"], inside=k)
+    PLACES[k] = dict(base, name=p["name"], x=p["x"], z=p["z"], w=8, d=8, face=p["face"], style=p["kind"], r=p["r"], outline=p["outline"], doors=p.get("doors") or [[p["x"], p["z"], *p["door"]]])
+    VISIT[k], WORK[k] = p["visit"], p["work"] or p["visit"][-1:]
+    if p["kind"] == "home":
+        HOMES[p["home"]].update(x=p["x"], z=p["z"], face=p["face"], door=p["door"], inside=k, beds=p["beds"], stove=p["stove"])
+        return
+    SHOPS[k] = ("", 0, 0, 140)
+    ALSO.setdefault("watchman", []).append((k, f"watching the doors of {p['name']}", k))
+    for i, q in p["shops"].items():
+        PLACES[i] = dict(base, name=q["name"], x=q["x"], z=q["z"], w=q["w"], d=q["d"], face=q["face"], style="shop")
+        VISIT[i], WORK[i] = q["visit"], q["work"]
+        SHOPS[i] = (q["item"], q["price"], 40, 90)
+        ALSO.setdefault(q["job"], []).append((i, q["words"], i))
+    STROLL.append(k)
+    SEATS.extend([k, *(i for i, q in p["shops"].items() if any(s["pose"] == "sit" for s in q["visit"]))])
+    REST.append(k)
+
+
+def _graph(a):
+    g = _join(a["graph"], _EXTRA["lanes"][a["id"]]) if a["id"] in _EXTRA["lanes"] else a["graph"]
+    ways = _ways(a["id"])
+    return _open(g, ways) if ways else g
+
+
 for _area in _REAL["areas"]:
-    _add_real(dict(_area, graph=_join(_area["graph"], _EXTRA["lanes"][_area["id"]]) if _area["id"] in _EXTRA["lanes"] else _area["graph"]))
+    _add_real(dict(_area, graph=_graph(_area)))
 for _k, _q in _EXTRA["places"].items():
     _add_famous(_k, _q)
+for _k, _q in _INSIDE["places"].items():
+    _add_inside(_k, _q)
 MAX_HOMES = len(HOMES)
 SITES = {"plot": PLOTS, "nook": NOOKS}
 AREA = {a["id"]: a for a in AREAS}
@@ -297,11 +369,41 @@ def in_train(area, spot):
     return dx * math.cos(area["ang"]) - dz * math.sin(area["ang"])
 
 
+def before(k):
+    """A spot in front of the door of a place that can be entered."""
+    p = _INSIDE["places"][k]
+    return dict(x=p["door"][0], z=p["door"][1], face=p["face"], pose="stand")
+
+
+def meeting_place(k):
+    """Can two people who hardly know each other meet there? Not in a home; in a mall they meet in its halls."""
+    return PLACES[k].get("inside", k) == k and PLACES[k]["style"] != "home"
+
+
+def shops_in(mall):
+    """The open shops of a mall."""
+    return list(_INSIDE["places"][mall]["shops"])
+
+
+def inside_of(at):
+    """The mall that a point lies in, or None. A home is no matter: its rooms are no places."""
+    x, z = at
+    for k, p in _INSIDE["places"].items():
+        if p["kind"] != "mall" or math.dist(at, (p["x"], p["z"])) > p["r"] * 2.2:
+            continue
+        o = p["outline"]
+        c = list(zip(o[::2], o[1::2]))
+        if sum((c[i][1] > z) != (c[i - 1][1] > z) and x < (c[i - 1][0] - c[i][0]) * (z - c[i][1]) / (c[i - 1][1] - c[i][1]) + c[i][0] for i in range(len(c))) % 2:
+            return k
+    return None
+
+
 def around(at, most=44):
-    """The places that somebody at a point would think of: their own part of the city, its neighbours, and every station."""
+    """The places that somebody at a point would think of: their own part of the city, its neighbours, and every station. Of a mall its shops only for those who are in it."""
     far = lambda p: math.dist(at, (p["x"], p["z"]))
+    here = inside_of(at)
     near = {a["id"] for a in sorted(AREAS, key=lambda a: far(a["platform"]))[:3]}
-    return sorted((k for k, p in PLACES.items() if p["area"] in near or p["style"] == "station"), key=lambda k: far(PLACES[k]))[:most]
+    return sorted((k for k, p in PLACES.items() if (p["area"] in near or p["style"] == "station") and (p.get("inside", k) in (k, here))), key=lambda k: far(PLACES[k]))[:most]
 
 
 def act_at(act):

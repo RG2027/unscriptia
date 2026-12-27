@@ -1,0 +1,41 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useRef, useState } from 'react'
+import { aim, flight } from '../camera/Rig'
+import { get, set, toast, useStore, world } from '../net'
+import { heard } from './heard'
+import { stage } from './light'
+import { look } from './real/far'
+import { seen } from './People'
+import { indoors, roomAt, roomOf, within } from './rooms'
+import type { WebGLRenderTarget } from 'three'
+import type { Inside } from './inside/room'
+
+// The door between the city and a room. The code and the plan of a room come when somebody looks in, and go when nobody does. As long as a room is open the city outside is neither drawn nor moved, so a room is lighter than any street.
+type Code = { Inside: typeof Inside; uCut: { value: number }; plan: import('./inside/shell').Plan }
+const code = (id: string, v: string): Promise<Code> => Promise.all([import('./inside/room'), fetch(`/inside/${v}/${id}.json`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })]).then(([m, plan]) => ({ Inside: m.Inside, uCut: m.uCut, plan }))
+/** How high the walls stay when one looks from above: in a home as a doll's house, in a mall up to the boards over the shops. */
+const CUT = { home: 1.32, mall: 2.95 }
+export function Rooms() {
+  const id = useStore(s => s.room), level = useStore(s => s.level), l = useStore(s => s.layout), { gl, camera, scene } = useThree(), [view, setView] = useState<{ o: Inside; cut: { value: number }; plan: Code['plan'] } | null>(null), beat = useRef(0)
+  useEffect(() => {
+    const room = roomOf(id), v = l?.city?.inside; if (!room || !v) { if (id) set({ room: null }); return } let gone = false, o: Inside | null = null
+    code(room.id, v).then(async q => {
+      if (gone) return; o = new q.Inside(room, q.plan, level); const was = gl.getRenderTarget(); gl.setRenderTarget((stage.composer as { inputBuffer?: WebGLRenderTarget } | null)?.inputBuffer ?? null); const ready = gl.compileAsync(o.group, camera, scene); gl.setRenderTarget(was); await Promise.race([ready, new Promise(f => setTimeout(f, 2500))]); if (gone) return
+      if (indoors.on !== room.id) { if (indoors.shot?.id !== room.id) indoors.shot = { id: room.id, eye: false }; heard.movers.clear() } const p = q.plan; indoors.walls = p.walls.filter(w => w[4] < 1 && w[6] !== 5).map(w => [w[0] + p.x, w[1] + p.z, w[2] + p.x, w[3] + p.z]); setView({ o, cut: q.uCut, plan: p }); indoors.on = room.id
+    }, () => { if (!gone) { set({ room: null }); toast('This place cannot be opened just now.') } })
+    return () => { gone = true; if (indoors.on === room.id && get().room !== room.id) { indoors.on = indoors.walls = null; indoors.eye = false; if (!get().follow && !get().room && !get().director && flight.to === null) indoors.shot = { id: room.id, eye: false, out: true } } setView(null); o?.dispose() }
+  }, [id, level, l])
+  useFrame((_, raw) => {
+    const s = get(), dt = Math.min(raw, .1)
+    // Whoever is followed through a door takes the viewer along, in and out again.
+    if ((beat.current += dt) > .25) { beat.current = 0; if (s.director) { if (s.room) set({ room: null }) } else if (s.follow && s.sel) { const p = seen.get(s.sel), r = p ? roomAt(p.x, p.z)?.id ?? null : s.room; if (r !== s.room) set({ room: r }) } }
+    if (!view || indoors.on !== view.o.room.id) return; const { o, cut, plan } = view, C = camera.position, r = o.room, who = s.follow && s.sel ? seen.get(s.sel) : null, eye = C.y < plan.h - .12 && within(r.outline, C.x, C.z); let to = eye ? plan.h + .05 : CUT[r.kind]
+    if (who && within(r.outline, who.x, who.z)) { // a wall between the camera and the one who is followed goes down as far as it has to
+      const ax = who.x - plan.x, az = who.z - plan.z, bx = C.x - plan.x, bz = C.z - plan.z, y0 = who.y + 1.1; for (const [px, pz, qx, qz, lo, , sort] of plan.walls) { if (lo > 1 || sort === 4) continue; const ux = qx - px, uz = qz - pz, dx = bx - ax, dz = bz - az, den = dx * uz - dz * ux; if (Math.abs(den) < 1e-6) continue; const k = ((px - ax) * uz - (pz - az) * ux) / den, m = ((px - ax) * dz - (pz - az) * dx) / den; if (k > .02 && k < 1 && m > 0 && m < 1) to = Math.min(to, Math.max(.2, Math.min(CUT[r.kind], y0 + (C.y - y0) * k - .55))) }
+    }
+    if (cut.value > plan.h + .05) cut.value = plan.h + .05; cut.value += (to - cut.value) * Math.min(1, dt * 7); if (eye && to > plan.h && cut.value > plan.h - .06) cut.value = 99
+    indoors.cut = cut.value; look(camera, aim, s.level); o.update(s.paused ? 0 : dt, camera, world.agents.values(), seen); heard.crowd = o.heads
+  })
+  return view && <primitive object={view.o.group} />
+}
+

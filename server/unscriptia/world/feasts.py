@@ -41,6 +41,8 @@ def kind_of(words):
 def middle(place):
     """Where at a place the people meet: a point that one can walk to, and that has room round it."""
     p = layout.PLACES[place]
+    if "inside" in p:  # nobody puts up a tent in a room: they meet before the door
+        return layout.before(p["inside"])
     return min((s for s in layout.VISIT[place] if s["pose"] == "stand"), key=lambda s: math.dist((s["x"], s["z"]), (p["x"], p["z"])), default=layout.VISIT[place][0])
 
 
@@ -57,7 +59,7 @@ def called(g):
 
 def place_of(g):
     """The place of the map that is closest to a ground."""
-    return min((k for k, p in layout.PLACES.items() if p["area"] == g["area"]), key=lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), (g["x"], g["z"])))
+    return min((k for k, p in layout.PLACES.items() if p["area"] == g["area"] and "inside" not in p), key=lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), (g["x"], g["z"])))
 
 
 def goals(queue):

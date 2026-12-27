@@ -8,6 +8,7 @@ import { below, stationFloor } from './rails'
 import { deckAt } from './real/tiles'
 import { Figure, spare } from './character'
 import './forge'
+import { indoors, roomAt } from './rooms'
 import { whereIs, type Spot } from '../where'
 export { whereIs }
 
@@ -43,23 +44,24 @@ function Person({ id }: { id: string }) {
   const a = world.agents.get(id)!, group = useRef<THREE.Group>(null!), ring = useRef<THREE.Mesh>(null!)
   const fig = useMemo(() => new Figure(a.look, a.gait, true), [id]), spot = useMemo(() => ({ ...zero }), []), size = useThree(s => s.size), camera = useThree(s => s.camera)
   const sprite = useMemo(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: true, color: new THREE.Color(1.16, 1.16, 1.16) })); s.center.set(.5, 0); s.renderOrder = 20; s.visible = false; return s }, [])
-  const shown = useRef({ bench: '', off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, rest: Math.floor(Math.random() * 8) })
+  const shown = useRef({ bench: '', off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, ask: 0, room: null as string | null, near: null as string | null, rest: Math.floor(Math.random() * 8) })
   useEffect(() => () => { fig.dispose(); sprite.material.map?.dispose(); sprite.material.dispose(); seen.delete(id); flatSeen.delete(id) }, [])
   useFrame((_, raw) => {
     const A = world.agents.get(id); if (!A) return; if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
     const dt = Math.min(raw, .1), t = now(), act = A.act, S = shown.current; whereIs(A, t, spot)
-    const asleep = act.kind === 'sleep'; group.current.visible = !asleep
+    // Who is in a room is seen by those who look into it, also in bed, and by nobody in the street.
+    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z)?.id ?? null } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || S.room !== indoors.on; group.current.visible = !asleep
     const f = flatSeen.get(id) ?? flatSeen.set(id, { x: 0, z: 0 }).get(id)!; f.x = asleep ? 1e6 : spot.x; f.z = spot.z; f.turn = spot.face
     // Whoever gets up from a bench stands before it, not in it.
     if (act.pose !== 'sit' && act.kind !== 'walk' && !act.ride && !act.by) { const key = Math.round(spot.x * 5) + ' ' + Math.round(spot.z * 5); if (S.bench !== key) { S.bench = key; const b = get().layout?.seats.find(q => Math.abs(q[0] - spot.x) < .95 && Math.abs(q[1] - spot.z) < .95); S.off = b ? [Math.sin(b[2]) * .62, Math.cos(b[2]) * .62] : null } if (S.off) { spot.x += S.off[0]; spot.z += S.off[1] } }
-    const y = act.ride ? 1.02 + (spot.y ?? 0) : act.by ? .42 : (stationFloor(spot.x, spot.z) || deckAt(spot.x, spot.z, S.first ? 0 : group.current.position.y)) + (act.pose === 'sit' && act.place === 'promenade' ? .66 : .05) // the sea wall is higher than a bench
-    const G = group.current.position, far = Math.hypot(G.x - spot.x, G.z - spot.z), ox = G.x, oz = G.z
+    const y = lies ? .56 : S.room && S.room === indoors.on ? .02 : act.ride ? 1.02 + (spot.y ?? 0) : act.by ? .42 : (stationFloor(spot.x, spot.z) || deckAt(spot.x, spot.z, S.first ? 0 : group.current.position.y)) + (act.pose === 'sit' && act.place === 'promenade' ? .66 : .05) // the sea wall is higher than a bench
+    if (lies) { spot.x += Math.sin(spot.face) * .86; spot.z += Math.cos(spot.face) * .86 } const G = group.current.position, far = Math.hypot(G.x - spot.x, G.z - spot.z), ox = G.x, oz = G.z
     if (act.by) { spot.x -= Math.sin(spot.face) * .7; spot.z -= Math.cos(spot.face) * .7 }
     if (S.first || far > (act.by ? 9 : 3)) { G.set(spot.x, y, spot.z); S.turn = spot.face; S.first = false } else { const k = act.ride ? 1 : Math.min(1, dt * 12); G.x += (spot.x - G.x) * k; G.z += (spot.z - G.z) * k; G.y += (y - G.y) * k; S.walked += Math.hypot(G.x - ox, G.z - oz) }
     let turn = spot.face; const other = act.kind === 'talk' && act.with && act.pose !== 'sit' ? seen.get(act.with) : null
     if (other) turn = Math.atan2(other.x - G.x, other.z - G.z)
     let diff = (turn - S.turn) % (Math.PI * 2); if (diff > Math.PI) diff -= Math.PI * 2; if (diff < -Math.PI) diff += Math.PI * 2
-    S.turn += diff * Math.min(1, dt * 7); group.current.rotation.y = S.turn
+    S.turn += diff * Math.min(1, dt * 7); if (lies) S.turn = spot.face; group.current.rotation.set(lies ? -Math.PI / 2 : 0, S.turn, 0, 'YXZ')
     let v = seen.get(id); if (!v) seen.set(id, v = new THREE.Vector3()); v.copy(G)
     const { sel, replay } = get(), dist = camera.position.distanceTo(G), age = A.say ? t - A.say.at : 99, hold = A.say ? 1.8 + Math.min(6.5, A.say.text.length * .055) : 0, speaking = age < hold - .5 && age >= -1 && !asleep
     const here = !asleep && dist < 700; S.away = dist > 900; group.current.visible = here; if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = act.by !== 'ambulance' && !(act.by && (onlyTaxis(f.x, f.z) || below(f.x, f.z))); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: act.by ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase })
