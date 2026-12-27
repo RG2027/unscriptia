@@ -1,3 +1,4 @@
+import { foot } from './foot'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -74,7 +75,7 @@ function Person({ id }: { id: string }) {
     S.turn += diff * (car ? 1 : Math.min(1, dt * 7)); if (lies) S.turn = spot.face; group.current.rotation.set(lies ? -Math.PI / 2 : 0, S.turn, 0, 'YXZ')
     let v = seen.get(id); if (!v) seen.set(id, v = new THREE.Vector3()); v.copy(G)
     const { sel, replay } = get(), dist = camera.position.distanceTo(G), age = A.say ? t - A.say.at : 99, hold = A.say ? 1.8 + Math.min(6.5, A.say.text.length * .055) : 0, speaking = age < hold - .5 && age >= -1 && !asleep
-    const here = !asleep && dist < 700; S.away = dist > 900; group.current.visible = here; if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = (!bus || bus.rest > 1.8 || aboard.on?.seat.id === bus.id) && act.by !== 'ambulance' && !(car?.kind === 'taxi' && aboard.on?.seat.id !== car.id) && !(act.by && below(f.x, f.z)); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: S.sits || act.by && !(bus && bus.rest > 1.8) ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase })
+    const here = !asleep && dist < 700 && !(foot.on && !indoors.on && Math.hypot(G.x - foot.x, G.z - foot.z) < .5); S.away = dist > 900; group.current.visible = here; if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = (!bus || bus.rest > 1.8 || aboard.on?.seat.id === bus.id) && act.by !== 'ambulance' && !(car?.kind === 'taxi' && aboard.on?.seat.id !== car.id) && !(act.by && below(f.x, f.z)); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: S.sits || act.by && !(bus && bus.rest > 1.8) ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase })
     // One label at a time: speech, else the name when chosen, else a small sign of thinking.
     const talk = age < hold && age >= -1 && !asleep, key = asleep ? '' : talk ? 's' + A.say!.at : sel === id && !(act.kind === 'talk' && mateSpeaks(act.with, t)) ? 'n' : act.kind === 'think' && A.ai ? '…' : ''
     if (key !== S.key) {

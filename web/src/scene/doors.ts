@@ -21,7 +21,7 @@ export function shopsOf(t: Tile, may: boolean): Room[] | null { const out = know
 export function halls(x: number, z: number, far: number): Room[] {
   const out = famous.filter(r => Math.hypot(r.cx - x, r.cz - z) < far + r.r); for (const t of tiles.values()) if (Math.abs(t.x - x) < 250 + far && Math.abs(t.z - z) < 250 + far) for (const r of of(t, far < 300)) if (Math.hypot(r.cx - x, r.cz - z) < far + r.r) out.push(r); return out
 }
-byDoor.near = (x, z, far) => { let best: Room | null = null, d = far; for (const r of halls(x, z, far)) { const e = within(r.outline, x, z) ? 0 : Math.hypot(x - r.x, z - r.z); if (e < d) { d = e; best = r } } return best && { r: best, d } }
+byDoor.near = (x, z, far, quick) => { let best: Room | null = null, d = far; for (const r of halls(x, z, quick ? 300 : far)) { const e = within(r.outline, x, z) ? 0 : Math.hypot(x - r.x, z - r.z); if (e < d) { d = e; best = r } } return best && { r: best, d } }
 /** Houses that are something else, by the boards on them. A shop on the ground floor of a high house leaves the homes above it. */
 const other = /^(office|works|mall|market|cinema|school|college|hospital|temple|mosque|church|gurudwara|jain|vihar|agiary|synagogue)$/
 const doorOf = new WeakMap<object, Room | null>()

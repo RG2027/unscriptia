@@ -15,6 +15,7 @@ import { AddAgent, Keys, openAdd, PeopleList, Settings, SignIn } from './panels/
 import { Doorway, Places, visit } from './panels/Inside'
 import { Replay } from './panels/Replay'
 import { Story } from './panels/Story'
+import { Walk, walk } from './panels/Walk'
 import { Icon } from './panels/ui'
 import { Needs3d } from './panels/No3d'
 import { Scene } from './scene/Scene'
@@ -36,12 +37,12 @@ function News() {
 export function App() { return <Needs3d><City /></Needs3d> }
 function City() {
   const [late, setLate] = useState(false); useEffect(() => { const i = setTimeout(() => setLate(true), 12000); return () => clearTimeout(i) }, []) // never hide a city that has trouble with one street
-  const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording, slow, room, aboard } = useStore(); useStore(s => s.people); const find = useFind(s => s.open)
+  const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording, slow, room, aboard, walk: afoot } = useStore(); useStore(s => s.people); const find = useFind(s => s.open)
   useEffect(() => { begin() }, [])
   // Nobody has touched anything for a while: the Director takes over, like a window on the city.
   useEffect(() => {
     let last = performance.now(); const touch = () => { last = performance.now() }, on = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']; on.forEach(e => addEventListener(e, touch, { passive: true }))
-    const i = setInterval(() => { const s = get(); if (busy() || s.sel || s.dialog || s.story || s.replay || s.recording || s.aboard || s.status !== 'live' || document.hidden) touch(); else if (performance.now() - last > 90000) { touch(); start() } }, 3000)
+    const i = setInterval(() => { const s = get(); if (busy() || s.sel || s.dialog || s.story || s.replay || s.recording || s.aboard || s.walk || s.status !== 'live' || document.hidden) touch(); else if (performance.now() - last > 90000) { touch(); start() } }, 3000)
     return () => { clearInterval(i); on.forEach(e => removeEventListener(e, touch)) }
   }, [])
   return <>
@@ -53,15 +54,17 @@ function City() {
         <button className="icon" aria-label="Watch the last seconds again" title="Watch the last seconds again" onClick={() => rewind(sel ?? undefined, now() - 14)}><Icon n="again" /></button>
         <button className="icon" aria-label="People in the city" title="People in the city" onClick={() => set({ dialog: 'people' })}><Icon n="people" /></button>
         <button className="icon roomy" aria-label="Places you can step into" title="Places you can step into" onClick={() => set({ dialog: 'inside' })}><Icon n="door" /></button>
+        <button className="icon roomy" aria-label={afoot ? 'Stop walking' : 'Walk here on your own feet'} title={afoot ? 'Stop walking' : 'Walk here on your own feet'} aria-pressed={afoot} onClick={() => walk(!afoot)}><Icon n="walk" /></button>
         <button className="icon" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} title="Sound" aria-pressed={sound} onClick={() => { setSound(!sound); set({ sound: !sound }) }}><Icon n={sound ? 'sound' : 'mute'} /></button>
         <button className={'icon' + (recording ? ' rec' : '')} aria-label="Record a 10 second clip" title="Record a 10 second clip" onClick={() => recordClip()}><Icon n="clip" /></button>
         <button className="icon" aria-label="Settings" title="Settings" onClick={() => set({ dialog: 'settings' })}><Icon n="gear" /></button>
         {!me && <button className="soft sign" onClick={() => set({ dialog: 'signin' })}>Sign in</button>}
       </div>
       <Seek /><Mine /><News /><Stops away={!!sel} /><button className="credit" onClick={() => set({ dialog: 'about' })}>© OpenStreetMap contributors</button>
-      <Doorway />{!room && !aboard && <div className={'dock' + (sel ? ' away' : '')}>
+      <Doorway /><Walk />{!room && !aboard && !afoot && <div className={'dock' + (sel ? ' away' : '')}>
         {(!me || me.agents.length < me.room) && <button className="main" onClick={openAdd}><Icon n="plus" s={18} /> Bring someone to Mumbai</button>}
         {!me && <button className="soft show" onClick={start}>Show me around</button>}
+        <button className="soft show roomy" onClick={() => walk(true)}><Icon n="walk" s={18} /> Walk here</button>
       </div>}</>}
       {paused && <p className="banner">The city is paused by an admin.</p>}
       {slow && !paused && <p className="banner ask" role="status">This device draws the 3D city slowly. <button className="main" onClick={openLight}>Open the light version</button> <button className="soft" onClick={() => set({ slow: false })}>Stay here</button></p>}

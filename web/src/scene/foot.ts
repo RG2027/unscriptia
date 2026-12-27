@@ -1,0 +1,74 @@
+import * as THREE from 'three'
+import { get } from '../net'
+import { onRails, stationFloors } from './rails'
+import { rise } from './real/landmarks'
+import { leafMat } from './geo'
+import { houseMat, landMat, pathMat, roadMat, waterMat } from './real/materials'
+import { deckAt, housesAt, roadAt, wetAt } from './real/tiles'
+import { byDoor, rooms, type Room } from './rooms'
+import { stage } from './light'
+import { around, floorOf, push, sort } from './solid'
+
+// Walking through the city on one's own feet: round the houses, up the stairs and over the footbridge of a station, along its platforms, and through any door that opens. All of it happens at the viewer; the server knows nothing of it.
+export const foot = {
+  on: false, x: 0, /** The height of the floor. */ y: 0, z: 0, /** How high the eyes are above the ground: they follow the floor softly. */ eye: 1.62, yaw: 0, tilt: 0, /** Metres a second now, and all the metres so far. */ speed: 0, gone: 0,
+  /** What the thumb says on a phone: to the left, ahead. */ stick: [0, 0], /** A door that he walks against, for whoever opens it. */ door: null as Room | null, /** What stands in his way, in words. */ why: '', whyAt: 0,
+}
+const TRACK = 'The tracks are not for walking. The footbridge of the station takes you across.'
+const HIGH = 1.62, WIDE = .27, STEP = .44, DROP = 1.3
+let list: ReturnType<typeof around> = [], seenAt = { x: 1e9, z: 0, y: 0, t: 0 }, press = 0, shut: string | null = null, doorAt = 0
+const FLAT = new Set<THREE.Material>([houseMat, roadMat, pathMat, landMat, waterMat, leafMat]), at: [number, number] = [0, 0]
+const thin = (o: THREE.Mesh) => { const m = o.material as THREE.Material; return Array.isArray(m) || FLAT.has(m) || !m.depthWrite || !m.colorWrite || o.renderOrder < 0 || o.name === 'soft' }
+const still = () => (stage.city?.children ?? []).filter(o => !MOVES.test(o.name) && (o.type === 'Group' || (o as THREE.Mesh).isMesh)), MOVES = /^(traffic|crowd|trains|metro|boards|moving|above|fronts)$/
+function look(x: number, y: number, z: number, now = false) { const t = performance.now(); if (!now && Math.hypot(x - seenAt.x, z - seenAt.z) < .8 && Math.abs(y - seenAt.y) < 1 && t - seenAt.t < 700) return; seenAt = { x, y, z, t }; list = stage.city ? around(stage.city, still(), x, y, z, thin) : [] }
+/** The floor under a point for somebody who stood at height `was`, or null where there is none for him. */
+function floor(x: number, z: number, was: number): number | null {
+  const top = was + STEP; let best = Math.max(rise(x, z), deckAt(x, z, was)); if (best > top) best = -1; for (const h of stationFloors(x, z)) if ((h <= top || was < .1 && h < 1) && h > best) best = h // from the street one climbs onto a platform
+  best = Math.max(best, floorOf(list, x, z, top)); return best < was - DROP ? null : Math.max(0, best)
+}
+const inRing = (r: ArrayLike<number>, x: number, z: number) => { let on = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) on = !on; return on }
+/** Is he on a floor of a station? Then the houses that the map draws over it are not in the way. */
+const lifted = (x: number, z: number, y: number) => stationFloors(x, z).some(h => h > .3 && Math.abs(h - y) < .3)
+/** May somebody stand here? The words say why not. */
+function closed(x: number, z: number, y: number): string {
+  if (!lifted(x, z, y)) { let house = false; housesAt(x, z, .1, (h, tx, tz) => { if (h.h > y + .5 && inRing(h.r, x - tx, z - tz)) house = true }); if (house) return 'house'; const t = onRails(x, z); if (t >= 0 && Math.abs(t - y) < 1.2 && !roadAt(x, z)) return TRACK }
+  if (y < .5 && deckAt(x, z, y) < .3 && wetAt(x, z)) return 'Here the water begins.'; return ''
+}
+/** Puts him on the free ground nearest to a point. False where there is none within 60 metres. */
+export function land(x: number, z: number, yaw: number, y = 0) {
+  look(x, y, z, true); for (let k = 0; k < 940; k++) {
+    const r = .5 * k ** .7, a = k * 2.39996, X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r, h = floor(X, Z, Math.max(y, ...stationFloors(X, Z).filter(q => q < 1.2)) + .02); if (h === null || closed(X, Z, h)) continue
+    let free = true; housesAt(X, Z, .7, (q, tx, tz) => { if (q.h > h + .5 && !lifted(X, Z, h)) for (let i = 0, j = q.r.length - 2; i < q.r.length; j = i, i += 2) { const bx = q.r[i] - q.r[j], bz = q.r[i + 1] - q.r[j + 1], t = Math.max(0, Math.min(1, ((X - tx - q.r[j]) * bx + (Z - tz - q.r[j + 1]) * bz) / (bx * bx + bz * bz || 1))); if (Math.hypot(X - tx - q.r[j] - bx * t, Z - tz - q.r[j + 1] - bz * t) < .6) free = false } }); if (!free) continue
+    Object.assign(foot, { x: X, z: Z, y: h, eye: h + HIGH, yaw, tilt: 0, speed: 0, on: true, door: null, why: '', stick: [0, 0] }); press = 0; shut = null; return true
+  } return false
+}
+/** Out of a door, with the street before him. */
+export function leave(x: number, z: number, yaw: number) { if (!land(x, z, yaw)) foot.on = false }
+/** One small step. True if it went anywhere. */
+function pace(dx: number, dz: number) {
+  const y = foot.y; at[0] = foot.x + dx; at[1] = foot.z + dz; const up = lifted(foot.x, foot.z, y)
+  for (let n = 0; n < 3; n++) {
+    if (!up) housesAt(at[0], at[1], WIDE, (h, tx, tz) => { if (h.h < y + .5) return; const r = h.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const bx = r[i] - r[j], bz = r[i + 1] - r[j + 1], X = at[0] - tx, Z = at[1] - tz, t = Math.max(0, Math.min(1, ((X - r[j]) * bx + (Z - r[j + 1]) * bz) / (bx * bx + bz * bz || 1))), ex = X - r[j] - bx * t, ez = Z - r[j + 1] - bz * t, d = Math.hypot(ex, ez); if (d < WIDE && d > 1e-4) { at[0] += ex / d * (WIDE - d); at[1] += ez / d * (WIDE - d) } } })
+    if (!push(list, at, WIDE, y + STEP + .02, y + 1.72)) break
+  }
+  const go = (x: number, z: number) => { const h = floor(x, z, y); if (h === null) return 'edge'; const no = h < y - .5 && onRails(x, z, 3.4) >= 0 ? TRACK : closed(x, z, h); if (no) return no; foot.gone += Math.hypot(x - foot.x, z - foot.z); foot.x = x; foot.z = z; foot.y = h; return '' }
+  const no = go(at[0], at[1]); if (!no) return true; if (no.length > 9) { foot.why = no; foot.whyAt = performance.now() } if (no !== 'edge' && closed(foot.x, foot.z, y)) { foot.x = at[0]; foot.z = at[1]; return true } // whoever is caught in something gets out of it
+  return Math.abs(dx) > Math.abs(dz) ? !go(at[0], foot.z) || !go(foot.x, at[1]) : !go(foot.x, at[1]) || !go(at[0], foot.z)
+}
+/** Goes on for one frame. f, l: ahead and to the left, -1 to 1. */
+export function stride(dt: number, f: number, l: number, fast: boolean) {
+  sort(2); look(foot.x, foot.y, foot.z); const n = Math.min(1, Math.hypot(f, l)), want = n * (fast ? 5.4 : 2.1); foot.speed += (want - foot.speed) * Math.min(1, dt * 9); const x0 = foot.x, z0 = foot.z
+  if (n > .05) {
+    const s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), k = Math.hypot(f, l), dx = (s * f + c * l) / k, dz = (c * f - s * l) / k, way = foot.speed * dt, m = Math.max(1, Math.ceil(way / .1)); for (let i = 0; i < m; i++) if (!pace(dx * way / m, dz * way / m)) break
+    door(dt, dx, dz)
+  } else press = 0
+  if (Math.hypot(foot.x - x0, foot.z - z0) < .2 * dt) foot.speed *= .8; foot.eye += (foot.y + HIGH - foot.eye) * (1 - Math.exp(-dt * 11))
+}
+/** Whoever walks against a door for a moment goes in. */
+function door(dt: number, dx: number, dz: number) {
+  const t = performance.now(); if (t - doorAt > 140) { doorAt = t; let best: Room | null = null, d = 1.25; const see = (r: Room, x: number, z: number, ix: number, iz: number) => { const e = Math.hypot(x - foot.x, z - foot.z); if (e < d && dx * ix + dz * iz > .55) { d = e; best = r } }
+    if (foot.y < 1.4) { const r = byDoor.near?.(foot.x, foot.z, 2.4, true)?.r; if (r) see(r, r.x, r.z, -Math.sin(r.face), -Math.cos(r.face)); for (const q of rooms(get().layout)) if (!q.floor && Math.abs(q.cx - foot.x) < q.r + 6 && Math.abs(q.cz - foot.z) < q.r + 6) for (const [x, z, ox, oz] of q.doors) { const n = Math.hypot(ox - x, oz - z) || 1; see(q, x, z, (x - ox) / n, (z - oz) / n) } }
+    near = best }
+  if (!near) { press = 0; shut = null; return } if (near.id === shut) return; press += dt; if (press > .3) { press = 0; shut = near.id; foot.door = near }
+}
+let near: Room | null = null

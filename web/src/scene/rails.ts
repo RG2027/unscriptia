@@ -80,5 +80,15 @@ function floorIn({ s, y }: Frame, x: number, z: number) {
   if (x < b.x && x > b.x - STAIR - .6) for (const f of [...b.z, ...b.feet]) if (Math.abs(z - f) < 1.3) { const low = b.z.includes(f) ? 0 : PLAT + y, k = Math.max(0, Math.min(1, (x - b.x + STAIR - .8) / (STAIR - 2.2))); return low + (top - low) * k }
   return plat
 }
+/** Every floor of a station at a point, for somebody who walks there himself: platform, stairs and footbridge lie one above the other. */
+export function stationFloors(x: number, z: number) {
+  const out: number[] = []; for (const f of stationsNear(x, z, 2)) {
+    const [a, c] = f.in(x, z), { s, y } = f, top = DECK + y, b = s.bridge, lo = Math.min(...b.z), hi = Math.max(...b.z); if (s.plats.some(p => inside(p, a, c))) out.push(PLAT + y)
+    if (a < b.x + 1.62 && a > b.x - 1.42 && c > lo - 1.6 && c < hi + 1.6) out.push(top)
+    if (a < b.x - .5 && a > b.x - STAIR + .7) for (const g of [...b.z, ...b.feet]) if (Math.abs(c - g) < 1.25) { const low = b.z.includes(g) ? 0 : PLAT + y; out.push(low + (top - low) * Math.max(0, Math.min(1, (a - b.x + STAIR - .8) / (STAIR - 2.2)))) }
+  } return out
+}
+/** Does a train run over this point? The height of its rails, or -1. */
+export function onRails(x: number, z: number, wide = 1.5) { for (const c of corridors.values()) { const q = c.near(x, z); if (q.d < 60) for (let t = 0; t < c.n; t++) { const p = c.at(q.v, t); if (Math.abs((x - p.x) * p.dz - (z - p.z) * p.dx) < wide && q.v > c.lo - 200) return p.y } } return -1 }
 /** Some lanes of the map pass below a station. Who is under a platform is not seen, instead of sticking out of its floor. */
 export const below = (x: number, z: number) => stationsNear(x, z, 0).some(f => { const [a, b] = f.in(x, z); return !f.y && f.s.plats.some(p => inside(p, a, b)) })

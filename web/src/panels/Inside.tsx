@@ -15,13 +15,14 @@ import { board, seatWith } from '../scene/RideView'
 import { TRADE, trade } from '../scene/units'
 import { byDoor, floorsOf, indoors, open, ordinal, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
 import { whereIs } from '../where'
+import { foot } from '../scene/foot'
 import { fixture, full, score } from '../scene/match'
 import { stadiumNear } from '../scene/stadium'
 import { ARENAS, type Arena } from '../scene/real/arenalist'
 import { Icon, Sheet } from './ui'
 
 /** Goes into a place. The camera follows as soon as its rooms are there. */
-export function enter(r: Room) { if (r.hall?.what === 'agiary') return toast('Only Zoroastrians go into a fire temple. Everybody else sees it from the street.'); if (r.hall) open(r); flight.to = null; useFind.setState({ open: '' }); set({ room: r.id, sel: null, follow: false, director: null, dialog: null, aboard: null }) }
+export function enter(r: Room) { if (r.hall?.what === 'agiary') return toast('Only Zoroastrians go into a fire temple. Everybody else sees it from the street.'); if (r.hall) open(r); const here = foot.on && r.doors.some(d => Math.hypot(d[0] - foot.x, d[1] - foot.z) < 40); if (here) indoors.shot = { id: r.id, eye: true }; else foot.on = false; flight.to = null; useFind.setState({ open: '' }); set({ room: r.id, sel: null, follow: false, director: null, dialog: null, aboard: null, walk: here }) }
 /** Gets into a vehicle, alone or with the one who is followed. */
 function getIn(seat: Seat, who = false) { flight.to = null; useFind.setState({ open: '' }); aboard.along = who; board(seat, who ? 'with' : 'door', who) }
 /** Goes into a stadium and sits down. */
@@ -36,7 +37,8 @@ export function Doorway() {
   const room = useStore(s => s.room), sel = useStore(s => s.sel), seat = useStore(s => s.aboard), [near, setNear] = useState<Room | null>(null), [home, setHome] = useState<Room | null>(null), [ride, setRide] = useState<Near>(null), [open, setOpen] = useState(false), [eye, setEye] = useState(false), [told, setTold] = useState<News | null>(null), [place, setPlace] = useState(''), [arena, setArena] = useState<Arena | null>(null), [mate, setMate] = useState('')
   useEffect(() => {
     const i = setInterval(() => {
-      const close = lens.far < 170 && flight.to === null, l = get().layout, s = get(); const at = close ? roomNear(aim.x, aim.z, 38) : null, own = close && lens.far < 130 && !s.room && !s.aboard ? byDoor.home?.(aim.x, aim.z, 24) ?? null : null; setNear(at); setHome(own && !(at && at.kind !== 'home' && Math.hypot(at.x - own.x, at.z - own.z) < 3) ? own : null); setOpen(!!indoors.on); setEye(indoors.eye)
+      const goes = foot.on ? foot.door : null; foot.door = null; if (goes && !get().room) enter(goes); const near_ = foot.on ? 7 : 1e9 // on foot only what is within some steps
+      const close = lens.far < 170 && flight.to === null, l = get().layout, s = get(); const at = close ? roomNear(aim.x, aim.z, Math.min(38, near_)) : null, own = close && lens.far < 130 && !s.room && !s.aboard ? byDoor.home?.(aim.x, aim.z, Math.min(24, near_ * .5)) ?? null : null; setNear(at); setHome(own && !(at && at.kind !== 'home' && Math.hypot(at.x - own.x, at.z - own.z) < 3) ? own : null); setOpen(!!indoors.on); setEye(indoors.eye)
       setArena(!s.aboard && !s.room && !s.sel && flight.to === null && lens.far < 420 ? stadiumNear(aim.x, aim.z) : null); setTold(aboard.on?.news(aboard.t) ?? null); { const A = s.sel && !s.room && !s.follow && !s.aboard ? world.agents.get(s.sel) : null; setMate(A && A.act.kind !== 'walk' && A.act.place && l?.places[A.act.place]?.trade ? A.name.split(' ')[0] : '') } setPlace(aboard.place); if (s.aboard || s.room || !l) return setRide(null)
       const his = s.follow ? seatWith(s.sel) : null, a = his && world.agents.get(s.sel!); if (his && a) return setRide(q => q?.who && q.seat.id === his.id ? q : { name: a.name.split(' ')[0], seat: his, who: true })
       const w = close && !s.sel ? waiting(l, now(), aim.x, aim.z) ?? tubeBeside(aim.x, aim.z, now()) ?? ferryBeside(l, aim.x, aim.z, now()) ?? busBeside(aim.x, aim.z) ?? carBeside(aim.x, aim.z) : null; setRide(q => w ? q?.seat.id === w.seat.id && q.seat.part === w.seat.part ? q : { ...w, who: false } : null)

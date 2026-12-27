@@ -150,6 +150,18 @@ export function roofAt(x: number, z: number) {
   for (const h of t.grid.get(Math.floor(a / CELL) * 1000 + Math.floor(b / CELL)) ?? []) { if (a < h.x0 || a > h.x1 || b < h.z0 || b > h.z1) continue; let on = false; const r = h.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > b !== r[j + 1] > b && a < (r[j] - r[i]) * (b - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) on = !on; if (on) top = Math.max(top, h.h) }
   return top
 }
+/** The houses that stand within `r` metres of a point. */
+export function housesAt(x: number, z: number, r: number, each: (h: { h: number; r: Float32Array }, tx: number, tz: number) => void) {
+  const done = new Set<House>(); for (const t of new Set([near(x - r, z - r), near(x + r, z - r), near(x - r, z + r), near(x + r, z + r), near(x - 40, z), near(x + 40, z), near(x, z - 40), near(x, z + 40)])) if (t) { const a = x - t.x, b = z - t.z; for (let i = Math.floor((a - r) / CELL); i <= Math.floor((a + r) / CELL); i++) for (let j = Math.floor((b - r) / CELL); j <= Math.floor((b + r) / CELL); j++) for (const h of t.grid.get(i * 1000 + j) ?? []) if (!done.has(h) && a > h.x0 - r && a < h.x1 + r && b > h.z0 - r && b < h.z1 + r) { done.add(h); each(h, t.x, t.z) } }
+}
+/** Is there water at this point, or nothing at all? */
+export function wetAt(x: number, z: number) {
+  const t = near(x, z); if (!t) return true; const a = x - t.x, b = z - t.z; for (const o of t.group.children as THREE.Mesh[]) if (o.material === waterMat) {
+    const p = o.geometry.attributes.position.array, I = o.geometry.index!.array; for (let i = 0; i < I.length; i += 3) { const u = I[i] * 3, v = I[i + 1] * 3, w = I[i + 2] * 3, f = (p[v] - p[u]) * (b - p[u + 2]) - (p[v + 2] - p[u + 2]) * (a - p[u]), g = (p[w] - p[v]) * (b - p[v + 2]) - (p[w + 2] - p[v + 2]) * (a - p[v]), h = (p[u] - p[w]) * (b - p[w + 2]) - (p[u + 2] - p[w + 2]) * (a - p[w]); if ((f >= 0 && g >= 0 && h >= 0) || (f <= 0 && g <= 0 && h <= 0)) return true }
+  } return false
+}
+/** Is a road here, so that somebody on foot may cross the tracks? */
+export function roadAt(x: number, z: number) { const t = near(x, z), a = x - (t?.x ?? 0), b = z - (t?.z ?? 0); return !!t && t.edges.some(e => { for (let i = 1; i < e.s.length; i++) { const p = e.p, x0 = p[i * 2 - 2], z0 = p[i * 2 - 1], ex = p[i * 2] - x0, ez = p[i * 2 + 1] - z0, k = Math.max(0, Math.min(1, ((a - x0) * ex + (b - z0) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x0 + ex * k - a, z0 + ez * k - b) < e.w / 2 + 1.5) return true } return false }) }
 /** A point on a road: x, z, height and direction from a to b. */
 export function along(e: Edge, d: number, out: { x: number; z: number; y: number; dx: number; dz: number }) {
   const t = tiles.get(e.tile), s = e.s; let i = 1; while (i < s.length - 1 && s[i] < d) i++

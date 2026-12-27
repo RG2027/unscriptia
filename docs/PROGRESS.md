@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 39: walk through the city on your own feet (28 Dec)
+New: "Walk here on your own feet" sets the viewer down where he looks, with the eyes at 1.62 m. W A S D walks, Shift runs, dragging looks around, Q and E or the arrows turn. A phone has a stick for the left thumb.
+
+- **Streets:** one goes round houses, walls, stalls, parked cars, trees and posts, never through them. Cars and buses stop for him, people step aside. Bridges and flyovers carry him, water stops him.
+- **Stations:** up the stairs, over the footbridge and down to any platform, or onto a platform from the street beside it. From a platform nobody gets onto the tracks; the page says that the footbridge leads across.
+- **Doors:** whoever walks against the door of a shop, a restaurant, a mall, a temple or a school goes in, walks about inside, and comes out by the same door. Homes open with the button, so that nobody falls into one by leaning on a wall.
+- **Rides:** beside a train, a bus, a rickshaw or a metro that stands, "Get in" works as before. Who gets off goes on walking there.
+
+`web/src/scene/foot.ts` holds the walk. `solid.ts` finds what stands in the way from the shapes as they are drawn: their triangles are sorted into squares of two metres when somebody first comes near them, two milliseconds a frame. A step takes 0.6 to 1.6 ms on our test machine, and nothing of it runs while nobody walks. The server has no part in it.
+
+`server/tests/walk.mjs` walks through all 83 stations, from the street to each of 183 platform stairs and out on the other side, tries 1,398 times to get down to the rails, and checks walls, lanes, water, bridges, posts, unknown steps and roofs.
+
+Weak: three platform stairs end beside their platform, because the map draws it shorter there. People of the city can still be walked through. The footbridges are plain from inside; the ticket halls of the stations come next.
+
 ## Level 38: people eat out, shop and work in the restaurants and shops of the streets (28 Dec)
 New: 331 restaurants, cafes, snack bars, bakeries and shops near 79 stations are places of the city. They stand on the map where they stand here, and have the room behind their board that came with level 37.
 
