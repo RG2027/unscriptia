@@ -183,6 +183,10 @@ def one(s, a, raw, at):
         if o or has(r"friends? with|befriend|be friends|become friends"):
             return [q("friend", o["id"] if o else "")]
         return [q("friend", "", max(1, min(3, n or (2 if has("friends") else 1))))]
+    if has(r"watch|see|go to|enjoy|catch") and has(r"films?|movies?|picture show"):
+        return [q("buy", "film ticket", 1)]
+    if has(r"go to|watch|see|visit|attend|enjoy") and has(r"stadium|wankhede|brabourne|football|hockey") and (m := next((m for m in sorted(on, key=lambda m: m["at"]) if m.get("match") and (not has(r"wankhede|brabourne") or m["where"].lower().split()[0] in w)), None)):
+        return [q("attend", m["id"], name=m["name"], play=False)]
     if has(r"join|attend|go to|visit|play|watch|see|enjoy|celebrate|take part in|participate in|dance at|enter|compete in") and (m := has(EVENTS)) and not (has(r"go to|visit|see") and (p := place_in(w, at)) and m[0] in layout.PLACES[p]["name"].lower()):
         kind = next((k for k, p in (("tournament", "tournament"), ("cricket", "cricket"), ("party", "party|concert|new year"), ("wedding", "wedding"), ("fair", "fair|mela"), ("match", "match"), ("exercise", "laughter club"), ("games", "carrom|chess"),
                                     ("festival", "festival|celebration|diwali|holi|ganpati|ganeshotsav|eid|christmas|navratri|garba|dahi handi|gudi padwa|sankranti")) if has(p)), "")
@@ -270,7 +274,7 @@ def say(s, k):
     place = lambda p: "home" if p == "home" else s["things"].get(p, {}).get("name") or layout.PLACES.get(p, {}).get("name", "there")
     area = lambda i: f" in {layout.AREA[i]['name']}" if i in layout.AREA else ""
     return {"go": lambda: "go home" if t == "home" else f"go to {place(t)}", "meet": lambda: f"meet {name(t)}" if t else "talk to somebody", "friend": lambda: f"become friends with {name(t)}" if t else f"make {n or 1} friend{'s' if n > 1 else ''}",
-            "eat": lambda: f"eat at {place(t)}" if t else "eat something", "sleep": lambda: "sleep", "rest": lambda: f"rest at {place(t)}" if t else "rest", "buy": lambda: f"buy {f'{n} ' if n > 1 else ''}{t}", "give": lambda: f"give {name(t)} {n} coins",
+            "eat": lambda: f"eat at {place(t)}" if t else "eat something", "sleep": lambda: "sleep", "rest": lambda: f"rest at {place(t)}" if t else "rest", "buy": lambda: "watch a film" if t == "film ticket" else f"buy {f'{n} ' if n > 1 else ''}{t}", "give": lambda: f"give {name(t)} {n} coins",
             "earn": lambda: f"earn {n} coins", "save": lambda: f"save up {n} coins", "work": lambda: f"work {n} shifts" if n > 1 else "work a shift", "debt": lambda: "pay back my debts", "job": lambda: f"work as a {t}",
             "learn": lambda: f"finish the course {life.COURSES[t][0]}", "build": lambda: f"{'open' if k.get('item') else 'build'} {k.get('name') or kit.a(t)}", "home": lambda: f"buy a flat{area(t)}", "land": lambda: f"buy land{area(t)}", "expand": lambda: "make my business bigger",
             "marry": lambda: f"marry {name(t)}" if t else "get married", "child": lambda: "have a child", "host": lambda: f"hold {k.get('name') or 'an event'}", "attend": lambda: (f"go to {k['name'] or 'the event'}" if "name" in k else f"go to {EVENT_SAY.get(t, 'a ' + t)}" if t else "go to an event") + (" and play" if k.get("play") else ""), "try": lambda: (k.get("text") or "try it")[:80]}[k["kind"]]()

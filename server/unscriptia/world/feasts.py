@@ -8,7 +8,7 @@ import math
 import re
 
 from ..api.guards import bad
-from . import layout, life, social, state
+from . import layout, life, matches, social, state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"newyear": "New Year", "ganpati": "Ganeshotsav", "diwali": "Diwali", "holi": "Holi", "eid": "Eid", "christmas": "Christmas", "navratri": "Navratri", "sankranti": "Makar Sankranti", "gudipadwa": "Gudi Padwa",
@@ -177,8 +177,28 @@ class Feasts:
         at = self.ahead(hour, 1 if (hour - self.hour) % 24 < 3 else 0)
         self.announce(ground, "wedding", f"{social.first(a)} & {social.first(o)}'s wedding", f"{a['name']} and {o['name']} are getting married. All friends are welcome", at, 210, by=a["id"], extra=dict(couple=[a["id"], o["id"]]))
 
+    # --- the stadiums ---
+    def fixtures(self):
+        """The next matches in the stadiums that people can walk to, each stadium once and Wankhede first. Who plays, and how it ends, follows from the clock (matches.py)."""
+        if self.t < self.fixtures_at:
+            return
+        self.fixtures_at = self.t + 60 * self.minute
+        on = [m["match"][0] for m in self.s["meetings"].values() if m.get("match")]
+        for x in sorted(matches.between(self.t + 60 * self.minute, self.t + 900 * self.minute, self.minute, self.config.start_hour), key=lambda x: (x["stadium"] != "wankhede", x["at"])):
+            a = matches.STADIUMS[x["stadium"]]
+            if len(on) >= 3 or x["stadium"] in on or not a["gate"]:
+                continue
+            on.append(x["stadium"])
+            what = f"Cricket, {a['overs']} overs a side" if a["sport"] == "cricket" else a["sport"].capitalize()
+            self.announce(dict(name=a["name"], area=a["area"], x=a["gate"][0], z=a["gate"][1]), "stadium", f"{x['home']} v {x['away']}", f"{what}, at {a['name']}", x["at"], (x["until"] + 40 - x["at"]) / self.minute,
+                          6 if x["stadium"] == "wankhede" else 3, extra=dict(match=x["key"]), news=x["stadium"] == "wankhede")
+
+    def match_of(self, m):
+        return matches.match(*m["match"], self.minute, self.config.start_hour)
+
     def events_over(self):
         """Ended events leave the list. After a tournament the winners share the prize."""
+        self.fixtures()
         for m in list(self.s["meetings"].values()):
             if self.t <= m["until"]:
                 if self.t > m["at"] + 40 * self.minute and not m["guests"] and (m["kind"] in LEADS or m["kind"] == "cricket") and (host := self.s["agents"].get(m["by"])) and not host["owner"] and m["id"] not in goals(host["queue"]):
@@ -195,6 +215,8 @@ class Feasts:
                     self.emit("memory", a["id"], dict(text=f"We won {m['name']}. My share was {share} coins.", weight=6))
                     self.mood(a, "proud")
                 self.emit("news", None, dict(text=f"{', '.join(social.first(a) for a in side[:3])}{' and others' if len(side) > 3 else ''} won {m['name']}."))
+            if m.get("match") and m["price"] > 3:
+                self.emit("news", None, dict(text=f"{m['where']}: {matches.story(x := self.match_of(m), x['until'])}."))
             self.emit("meeting_over", None, dict(id=m["id"]))
 
     # --- going there ---
@@ -224,7 +246,7 @@ class Feasts:
                 continue
             self.asked.add((m["id"], a["id"]))  # everybody decides once about every event
             friend = any(self.s["agents"][g]["id"] in a["opinions"] and a["opinions"][g]["score"] >= 4 for g in (m.get("couple") or [m["by"]]) if g in self.s["agents"])
-            chance = {"festival": .55, "wedding": .1, "party": .3, "tournament": .3, "cricket": .45, "fair": .35}.get(m["kind"], .5) * (.5 if far else 1) + (.5 if friend else 0)
+            chance = {"festival": .55, "wedding": .1, "party": .3, "tournament": .3, "cricket": .45, "fair": .35, "stadium": .8 if m.get("match") and matches.side_of(a["id"]) in m["name"] else .35}.get(m["kind"], .5) * (.5 if far else 1) + (.5 if friend else 0)
             if self.r.random() > chance:
                 continue
             needs = needs or self.needs(a)
@@ -321,6 +343,12 @@ class Feasts:
         label, anim = (WATCHES if kind in WATCHES and not play else DOES).get(kind, DOES["gathering"]).format(fest["name"] if fest else "together"), "cheer" if kind in ("party", "tournament", "match", "festival", "cricket") else "wave" if kind == "exercise" else None
         if host == a["id"] and kind in LEADS:
             label, anim = LEADS[kind]
+        if m.get("match"):  # through the gate, and to a seat beside the others
+            taken = [layout.act_at(o["act"]) for o in self.s["agents"].values() if o["id"] != a["id"]]
+            seat = next((q for q in matches.STADIUMS[m["match"][0]]["seats"] if all(abs(q[0] - p[0]) + abs(q[1] - p[1]) > .3 for p in taken)), None)
+            if not seat:
+                return self.fail(a, "The block was full.")
+            spot, label, anim = dict(x=seat[0], z=seat[1], face=seat[2], pose="sit"), f"watching {m['name']}", None
         self.emit("guest", a["id"], dict(id=m["id"], name=m["name"] or m["text"], kind=kind, **(dict(play=play) if kind in WATCHES else {})))
         self.emit("boost", a["id"], dict(need="company", value=35))
         self.emit("boost", a["id"], dict(need="purpose", value=15))
@@ -328,12 +356,16 @@ class Feasts:
             self.feel(a, self.s["agents"][host], 1, "puts on a good party" if kind == "party" else "invited everybody")
         self.emit("memory", a["id"], dict(text=f"I was at {m['name'] or m['text']}.", weight=3))
         self.mood(a, "happy")
-        self.act(a, "look", label, m["until"] - self.t if host == a["id"] else min(m["until"] - self.t, self.r.uniform(35, 80) * self.minute), [dict(do="had_fun", event=m["id"], play=play)], spot, anim=anim, place=m["place"])
+        self.act(a, "look", label, m["until"] - self.t if host == a["id"] else min(m["until"] - self.t, self.r.uniform(*((100, 200) if m.get("match") else (35, 80))) * self.minute), [dict(do="had_fun", event=m["id"], play=play)], spot, anim=anim, place=m["place"])
 
     def do_had_fun(self, a, q, rest):
         """The visit is over. Whoever was sent there, or lives with an AI, keeps what they did."""
         m, x = self.s["meetings"].get(q.get("event")), state.step_of(a)[1]
-        if m and (a["owner"] or x and x["kind"] == "attend"):
+        if m and m.get("match"):
+            x_, mine = self.match_of(m), matches.side_of(a["id"])
+            if mine in (x_["home"], x_["away"]) and self.t >= x_["until"] and (won := matches.winner(x_)):
+                self.mood(a, "proud" if won == mine else "sad")
+        if m and (a["owner"] or m.get("match") or x and x["kind"] == "attend"):
             did = self.mem(a["id"])["did"] = self.what_they_did(a, m, q.get("play"))
             self.emit("memory", a["id"], dict(text=f"{m['name'] or m['text']}: {did}", weight=4))
         self.decide(a)
@@ -343,7 +375,9 @@ class Feasts:
         met = [social.first(o) for o in self.s["agents"].values() if o["id"] != a["id"] and o["id"] in m["guests"] and not o.get("hidden") and math.dist(self.pos(o)[:2], at) < 12]
         host = self.s["agents"].get(m["by"])
         who = social.first(host) if host and host is not a else "somebody"
-        if play:
+        if m.get("match"):
+            text = f"I watched the match. {matches.story(self.match_of(m), self.t)}"
+        elif play:
             out = self.r.randint(0, 2)
             text = f"I played and made {self.r.randint(2, 6 + int(minutes / 4))} runs{f', and got {out} of them out' if out else ''}"
         else:

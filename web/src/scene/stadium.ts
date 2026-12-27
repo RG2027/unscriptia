@@ -2,7 +2,7 @@ import type { Layout } from '../net'
 import { aboard, type Place, type Ride, type Seat } from './aboard'
 import { fixture, play, score } from './match'
 import { ARENAS, type Arena } from './real/arenalist'
-import { edge, isStep, on, pieces, tiersOf } from './real/stands'
+import { chairs, edge, isStep, on, pieces, tiersOf } from './real/stands'
 import { clock } from './road'
 
 // A visit to a stadium. It is a ride that stays where it is: one takes a seat, looks round, changes the place, or walks over the grass.
@@ -31,3 +31,5 @@ export function stadiumRide(l: Layout, seat: Seat): Ride | null {
 }
 /** The stadium that one looks at, not farther than `far` from the edge of its field. */
 export function stadiumNear(x: number, z: number, far = 90): Arena | null { let best: Arena | null = null, d = far; for (const a of ARENAS) { const e = Math.hypot(a.x - x, a.z - z) - Math.min(a.long, a.wide) / 2; if (e < d) { d = e; best = a } } return best }
+/** How high somebody sits who has a seat in a stadium, or null for any other place. */
+export function rowAt(x: number, z: number): number | null { const a = ARENAS.find(q => Math.abs(q.x - x) < 125 && Math.abs(q.z - z) < 125); if (!a) return null; let best: number | null = null, d = .5; for (const q of chairs(a, x - a.x, 5, z - a.z)) { const e = Math.hypot(q.x + a.x - x, q.z + a.z - z); if (e < d) { d = e; best = q.y } } return best }

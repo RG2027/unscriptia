@@ -12,14 +12,14 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import characters, feasts, kit, layout, life, move, referee, rules, social, state, streets, tasks
+from . import characters, feasts, films, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
 
 log = logging.getLogger("unscriptia")
 OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
+class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -33,6 +33,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         self.minute = config.town_day_hours * 3600 / 1440  # real seconds in one town minute
         self.weather_at = 0.0
         self.outside, self.air_ends = None, 0.0  # the real weather of Mumbai, when there is any, and how long it still holds without news
+        self.fixtures_at = 0.0  # when the matches of the stadiums are looked up next
         self.beat = 0.0
         if store.one("SELECT 1 FROM events LIMIT 1") and store.meta("map") != layout.MAP:
             raise SystemExit("This saved world belongs to another map. Choose a new folder with UNSCRIPTIA_DATA.")
@@ -311,6 +312,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
     def walk(self, a, x, z, label, queue, place=None, by=None, law=False):
         """Go somewhere: on foot, by bus or rickshaw when it is far, and by train to another part of the city. Never across a red light, or hardly ever."""
         px, pz, _ = self.pos(a)
+        if gate := matches.gate_of(px, pz):  # out of a stadium by its gate
+            px, pz = gate["x"], gate["z"]
         if step := layout.stairs((px, pz), (x, z)):
             on, off, up = step
             words = f"on the moving stairs {'up' if up > 0 else 'down'}, {label}"
@@ -677,7 +680,10 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
             return self.act(a, "sit" if sit else "look", f"eating {item} at {where}", self.r.uniform(40, 80), spot=q.get("spot"), anim="eat")
         if item in layout.FUN:
             self.emit("boost", a["id"], dict(need="purpose", value=layout.FUN[item]))
-        self.act(a, "look", f"buying {item} at {where}", 12, spot=q.get("spot"))
+        self.act(a, "look", f"buying {item} at {where}", 12, [dict(do="cinema", at=q["seller"])] if item == "film ticket" and not x else (), spot=q.get("spot"))
+
+    def do_cinema(self, a, q, rest):
+        self.film(a, q["at"])
 
     def start_wait(self, a, target, d):
         self.stand(a, self.r.uniform(15, 35), "thinking things over")
@@ -696,7 +702,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
 
     # --- meeting people ---
     def approachable(self, o):
-        return (o["id"] not in self.talks and not o.get("hidden") and (o["act"]["kind"] in OPEN_TO_TALK or (
+        return (o["id"] not in self.talks and not o.get("hidden") and (o["act"]["kind"] in OPEN_TO_TALK and not matches.gate_of(*self.pos(o)[:2]) or (
             o["act"]["kind"] == "walk" and not o["act"].get("by") and not any(q["do"] in ("talk", "build", "sleep", "caught", "freed") for q in o["queue"]))) and not o["stopped"])
 
     def start_talk(self, a, target, d):

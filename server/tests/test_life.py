@@ -112,9 +112,9 @@ def test_the_owner_hears_why_something_is_impossible(make):
 
 
 def test_an_ai_works_at_a_task_without_more_model_calls(make, tmp_path):
-    """One answer to the owner, then code goes after it: a task costs no more than a free life. Counted over five lives, because a single one has many or few talks and meals by chance."""
+    """One answer to the owner, then code goes after it: a task costs no more than a free life. Counted over ten lives, because a single one or a few have many or few talks and meals by chance."""
     calls = {False: 0, True: 0}
-    for seed in range(1, 6):
+    for seed in range(1, 11):
         for given in calls:
             e = make(seed, folder=tmp_path / f"{given}{seed}")
             aid = add_ai(e, add_user(e), "Lata Test", "A calm tailor.")

@@ -18,6 +18,17 @@ export const isStep = (i: number) => i % 6 === 3
 /** A point of a stand: which piece, how far along it (0 to 1), how deep (0 to 1). */
 export function on(s: Stand, i: number, f: number, k: number): P { const n = s.a.length / 2, j = (i + 1) % n, x = (r: number[], o: number) => r[i * 2 + o] + (r[j * 2 + o] - r[i * 2 + o]) * f; const ax = x(s.a, 0), az = x(s.a, 1); return [ax + (x(s.b, 0) - ax) * k, az + (x(s.b, 1) - az) * k] }
 export const pieces = (s: Stand) => s.a.length / 2 - (s.closed ? 0 : 1)
+/** The width of a seat. */
+export const SEAT = .52
+export type Chair = { d: number; x: number; y: number; z: number; face: number; id: number }
+/** Every seat within some metres of an eye, x and z from the middle of the field: where it stands, which way it looks, and a number of its own. */
+export function chairs(a: Arena, x: number, eye: number, z: number, far = 14): Chair[] {
+  const all: Chair[] = []; for (const [w, s] of a.stands.entries()) for (const [e, t] of tiersOf(s).entries()) { if (eye < t.y0 - 6 || eye > t.y1 + 12) continue; for (let i = 0; i < pieces(s); i++) {
+    const [mx, mz] = on(s, i, .5, (t.k0 + t.k1) / 2); if (isStep(i) || Math.hypot(mx - x, mz - z) > 32) continue; for (let r = 0; r < t.rows; r++) {
+      const y = t.y0 + (t.y1 - t.y0) * r / t.rows; if (Math.abs(y - eye + 1) > 13) continue; const k = t.k0 + (t.k1 - t.k0) * (r + .45) / t.rows, A = on(s, i, 0, k), B = on(s, i, 1, k), L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.floor(L / SEAT), nx = -(B[1] - A[1]) / L, nz = (B[0] - A[0]) / L, f = nx * A[0] + nz * A[1] > 0 ? -1 : 1
+      for (let j = 0; j < n; j++) { const q = (j + .5) / n, X = A[0] + (B[0] - A[0]) * q, Z = A[1] + (B[1] - A[1]) * q, d = Math.hypot(X - x, y + 1.1 - eye, Z - z); if (d < far) all.push({ d, x: X, y, z: Z, face: Math.atan2(nx * f, nz * f), id: (w * 7 + e * 3 + i * 131 + r * 17 + j * 29) % 3900 }) }
+    } } } return all.sort((p, q) => p.d - q.d)
+}
 /** The edge of the field from its middle, in a direction. */
 export function edge(a: Arena, way: number) { const dx = Math.sin(way), dz = Math.cos(way), r = a.field; let best = 1e9; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length, px = r[i], pz = r[i + 1], qx = r[j] - px, qz = r[j + 1] - pz, den = dx * qz - dz * qx; if (Math.abs(den) < 1e-6) continue; const t = (px * qz - pz * qx) / den, u = (px * dz - pz * dx) / den; if (t > 0 && u >= 0 && u <= 1) best = Math.min(best, t) } return best < 1e9 ? best : 40 }
 /** The four masts with the floodlights: x, z and height. Small grounds have none. */

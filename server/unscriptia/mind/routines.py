@@ -192,7 +192,10 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
         goods = [k for k in shops if (x := s["shops"].get(k)) and x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"] - 16]
         meals = [k for k in shops if k in food_places]
         seats = [k for k in (mall, *shops) if k in layout.SITS]
-        pick = r.choices(("look", "buy", "eat", "sit"), (3, 1.6 if goods else 0, 1.6 if meals and needs["food"] < 80 and a["money"] > 14 else 0, 1.2 if seats else 0))[0]
+        films = [k for k in layout.shops_in(mall) if (x := s["shops"].get(k)) and x["item"] == "film ticket" and x["stock"] > 0 and x["price"] <= a["money"] - 16] if hour < 20.5 and needs["food"] > 45 and needs["rest"] > 40 else []
+        pick = r.choices(("look", "buy", "eat", "sit", "film"), (3, 1.6 if goods else 0, 1.6 if meals and needs["food"] < 80 and a["money"] > 14 else 0, 1.2 if seats else 0, .9 if films else 0))[0]
+        if pick == "film":
+            return dict(action="buy", target=films[0])
         if pick == "buy":
             return dict(action="buy", target=r.choice(goods))
         if pick == "eat":

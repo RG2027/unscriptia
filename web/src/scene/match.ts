@@ -9,7 +9,7 @@ export const SIDES: Side[] = [
 ]
 export const BALL = 8, GAP = 5, LEFT = 12, BREAK = 300
 /** Hours of the town day at which matches begin in each stadium, and on which days: every day, or every second or third. */
-const PLAN: Record<string, { hours: number[]; every: number; off: number }> = {
+export const PLAN: Record<string, { hours: number[]; every: number; off: number }> = {
   wankhede: { hours: [14, 19], every: 1, off: 0 }, dypatil: { hours: [19], every: 2, off: 1 }, brabourne: { hours: [9.5], every: 1, off: 0 }, thane: { hours: [9, 15], every: 1, off: 0 },
   andheri: { hours: [16.5, 19.5], every: 1, off: 0 }, cooperage: { hours: [16], every: 1, off: 0 }, university: { hours: [17], every: 1, off: 0 }, mumbra: { hours: [16.5], every: 1, off: 0 }, hockey: { hours: [8, 17.5], every: 1, off: 0 },
 }
@@ -54,7 +54,7 @@ function game(a: Arena, r: () => number, length: number): Step[] {
       t += PASS; if (r() < .13) { score[side]++; put({ at: t, x: dir * (L + .9), z: (r() - .5) * 2.6, side, who: -1, goal: true, kick: false, score: [score[0], score[1]] }); for (let i = 0; i < 4; i++) { t += PASS; put({ at: t, x: dir * (L + .7), z: 0, side, who: -1, goal: true, kick: false, score: [score[0], score[1]] }, (i + 1) / 4) } side = side ? 0 : 1; x = z = 0; who = 9; kick = true } else { side = side ? 0 : 1; put({ at: t, x: dir * (L - 1.5), z: (r() - .5) * 4, side, who: 0, goal: false, kick: false, score: [score[0], score[1]] }); who = 2 + Math.floor(r() * 2); [x, z] = stand(who, side, fx, fz, L, W) } run = 0; continue }
     if (r() < .13 && late < 1) { side = side ? 0 : 1; run = 0 } const go = side ? -1 : 1, s = out[out.length - 1]; let best = -1e9; for (let i = 1; i < 11; i++) { if (i === s.who && side === s.side) continue; const [px, pz] = stand(i, side, fx, fz, L, W), d = Math.hypot(px - x, pz - z), w = (px - x) * go * .5 - Math.abs(d - 15) * .9 + r() * 16; if (w > best) { best = w; who = i } } const [px, pz] = stand(who, side, fx, fz, L, W); x = Math.max(-L + 2, Math.min(L - 2, px + (r() - .3) * 5 * go)); z = Math.max(-W + 1, Math.min(W - 1, pz + (r() - .5) * 6))
   }
-  return out
+  return out.filter(s => s.at < length) // what comes after the whistle does not count
 }
 export const half = (a: Arena): [number, number] => a.sport === 'hockey' ? [45.7, 27.5] : [Math.min(100, a.long * .93) / 2, Math.min(64, a.wide * .9) / 2]
 /** Where a player of a side stands when the ball is at x, z. */
@@ -103,7 +103,7 @@ export function cricket(m: Match, t: number): Play | null {
   const keep: [number, number] = [s * 19, s * .6]; men.push({ ...(u < HIT || b.out === 'bowled' && u < 5.8 ? go(keep, keep, 0, 0, 0, cheer) : b.out === 'bowled' ? go(keep, turn ? [-s * 19, -s * .6] : keep, glide(5.8, last - .1, u), 0, 0) : u < 5.8 ? go(keep, [s * 11.6, 0], glide(HIT, HIT + 1.8, u), ball[0], ball[2], cheer) : go([s * 11.6, 0], turn ? [-s * 19, -s * .6] : keep, glide(5.8, last - .1, u), 0, 0)), kit: bowls })
   const R = round(m.a) - 1.2; for (let i = 0; i < 8; i++) { const f = F(i); let q: Man; if (i === b.who && u > HIT) { const d = Math.hypot(...land), to: [number, number] = b.run >= 4 && d > R ? [land[0] / d * R, land[1] / d * R] : land; const run_ = Math.hypot(to[0] - f[0], to[1] - f[1]), goal: [number, number] = b.run >= 4 && run_ > 8 ? [f[0] + (to[0] - f[0]) * 8 / run_, f[1] + (to[1] - f[1]) * 8 / run_] : to; q = u < there + 1 ? go(f, goal, glide(HIT + .1, there, u), S, 0, cheer) : go(goal, f, glide(there + 1, last - .1, u), S, 0, cheer) } else q = go(f, f, 0, S, 0, cheer); men.push({ ...q, kit: bowls }) }
   // two umpires: each keeps his end, behind the wicket or out at square leg
-  for (const e of [-1, 1]) { const a_: [number, number] = [e * 12.6, e * .7], b_: [number, number] = [e * 8.8, e * 19], now = e === -s ? a_ : b_, then = turn ? (now === a_ ? b_ : a_) : now, y = go(now, then, glide(4.6, last - .1, u), S, 0); men.push({ ...y, look: y.walk ? 0 : b.run === 6 && e === -s && u > there && u < there + 2 ? 7 : 0, kit: 'umpire' }) }
+  for (const e of [-1, 1]) { const a_: [number, number] = [e * 12.6, -e * .4], b_: [number, number] = [e * 8.8, e * 19], now = e === -s ? a_ : b_, then = turn ? (now === a_ ? b_ : a_) : now, y = go(now, then, glide(4.6, last - .1, u), S, 0); men.push({ ...y, look: y.walk ? 0 : b.run === 6 && e === -s && u > there && u < there + 2 ? 7 : 0, kit: 'umpire' }) }
   const much = b.run === 6 ? 1 : b.out ? .9 : b.run === 4 ? .75 : b.run ? .22 : 0; return { ball, men, joy: [u - (b.out === 'bowled' ? HIT : there - (b.run === 6 ? 1.1 : .3)), much], hit: b.out === 'bowled' ? -1 : u - HIT, n: inn * 200 + b.n }
 }
 /** The same for a game with two goals. */

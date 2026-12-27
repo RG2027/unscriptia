@@ -318,12 +318,12 @@ export class Traffic {
 export class People {
   group = new THREE.Group(); private s: Swarm[]
   /** `wraps`: with cloth for the head, for a house of worship. */
-  constructor(public cap: number, public base: THREE.Vector3, wraps = false) {
-    const mat = crowdMaterial(), dark = crowdShadow(), { near, far, tiny, dim } = bodies(wraps), pose = (g: THREE.BufferGeometry) => { const o = g.clone(); o.setAttribute('aPose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)); return o }
+  constructor(public cap: number, public base: THREE.Vector3, wraps = false, sport = false) {
+    const mat = crowdMaterial(), dark = crowdShadow(), { near, far, tiny, dim } = sport ? gear() : bodies(wraps), pose = (g: THREE.BufferGeometry) => { const o = g.clone(); o.setAttribute('aPose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)); return o }
     this.s = [0, 1].map(i => { const s = new Swarm([[0, near], [14, far], [36, tiny]].map(([from, g]) => ({ from: from as number, parts: [[pose((g as THREE.BufferGeometry[])[i]), mat]] })), cap, [pose(dim[i]), mat]); s.shade!.customDepthMaterial = dark; this.group.add(...s.m); return s })
   }
   begin(_: THREE.Camera) { for (const s of this.s) s.begin() }
-  /** `look`: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in a doorway, 4 dancing, 5 with a bat, 6 clapping, 7 both arms up, 8 on the floor with crossed legs, 9 on his knees, 10 with folded hands, 11 the same on the floor, 12 standing with the hands on the belt, 13 lying on his back with the feet to the front; 100 more: with bare feet; 200, 400 and 600 more: with covered head as in a mosque, a gurudwara and a synagogue. */
+  /** `look`: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in a doorway, 4 dancing, 5 with a bat, 6 clapping, 7 both arms up, 8 on the floor with crossed legs, 9 on his knees, 10 with folded hands, 11 the same on the floor, 12 standing with the hands on the belt, 13 lying on his back with the feet to the front; 100 more: with bare feet; 200, 400 and 600 more: with covered head as in a mosque, a gurudwara and a synagogue; 800 to 1600 more: a batter, a wicketkeeper, a fielder, an umpire and a goalkeeper, for the set with `sport`. */
   put(x: number, y: number, z: number, turn: number, id: number, phase = 0, walk = 0, look = 0, size = 1) {
     const s = this.s[id % 5 < 2 ? 1 : 0], i = s.put(M.compose(P.set(x - this.base.x, y, z - this.base.z), Q.setFromEuler(E.set(0, turn, 0)), S.setScalar(size)), x, y + .9, z, 1.1), pose = (o: THREE.InstancedMesh, n: number) => (o.geometry.attributes.aPose as THREE.InstancedBufferAttribute).setXYZW(n, phase, walk, look, id)
     if (i >= 0) pose(s.level(i)[0], i & 65535); if (s.dark >= 0) pose(s.shade!, s.dark)
@@ -331,6 +331,9 @@ export class People {
   end() { for (const s of this.s) { const n = s.shaded(); s.end(); s.m.forEach(o => { const c = o === s.shade ? n : o.count, a = o.geometry.attributes.aPose as THREE.InstancedBufferAttribute; if (c) { a.clearUpdateRanges(); a.addUpdateRange(0, c * 4); a.needsUpdate = true } }) } }
   dispose() { this.s.forEach(s => s.dispose()) }
 }
+/** What players wear, for a second set of people with the same numbers and poses as the first. */
+let worn: Record<'near' | 'far' | 'tiny' | 'dim', THREE.BufferGeometry[]> | undefined
+const gear = () => worn ??= (() => { const g = [false, true].map(she => weld(crowdGeometry(she, false, false, true))); return { near: g, far: g, tiny: g, dim: g } })()
 const made: (Record<'near' | 'far' | 'tiny' | 'dim', THREE.BufferGeometry[]> | undefined)[] = []
 /** The shapes of a man and a woman, fine to coarse. Made once: the crowd, the trains and the scenes all use them. */
 const bodies = (wraps = false) => made[+wraps] ??= (() => { const two = (f: (she: boolean) => THREE.BufferGeometry) => [f(false), f(true)], far = two(she => crowdGeometry(she, true, wraps)); return { near: two(she => weld(crowdGeometry(she, false, wraps))), far: far.map(weld), tiny: far.map(g => thin(g, .085)), dim: far.map(g => thin(g, .1)) } })()

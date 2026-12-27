@@ -1,5 +1,6 @@
 """The list of events: what is on at every hour, and sending somebody there."""
 import asyncio
+import math
 import time
 
 import pytest
@@ -8,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from unscriptia.api.app import create_app
 from unscriptia.config import Config
-from unscriptia.world import feasts, layout, state, tasks
+from unscriptia.world import feasts, films, layout, matches, state, tasks
 
 GROUND = layout.GROUNDS["churchgate"][0]
 
@@ -292,3 +293,76 @@ def test_the_list_is_cheap(make):
             for a in people:
                 e.prospect(a, m)
     assert (time.perf_counter() - t) / 20 < .02, "one look at the list for one owner"
+
+
+# --- the stadiums ---
+def test_the_next_matches_are_on_the_list_and_the_result_is_told(make):
+    e = make(seed=5)
+    run(e, 900, 5.0)
+    on = [m for m in e.s["meetings"].values() if m.get("match")]
+    assert len(on) == 3 and len({m["where"] for m in on}) == 3 and on[0]["where"] == "Wankhede Stadium"
+    for m in on:
+        x = e.match_of(m)
+        assert m["name"] == f"{x['home']} v {x['away']}" and m["at"] == round(x["at"], 1) and m["until"] > x["until"]
+        assert layout.covers(layout.AREA[matches.STADIUMS[x["stadium"]]["area"]], m["x"], m["z"])
+    m = on[0]
+    run(e, m["until"] - e.t + 30, 5.0)
+    assert m["id"] not in e.s["meetings"] and any(n["text"].startswith("Wankhede Stadium: ") for n in e.s["news"])
+
+
+def test_somebody_goes_to_a_match_pays_sits_among_others_and_remembers_the_score(make):
+    e = make(seed=5)
+    run(e, 900, 5.0)
+    m = next(m for m in e.s["meetings"].values() if m.get("match"))
+    run(e, m["at"] - e.t - 700, 5.0)
+    a, b = mine(e, money=60), mine(e, "Biju Test", 60, "u2")
+    assert e.send(a["id"], m["id"])[0] in ("ok", "way") and e.send(b["id"], m["id"])[0] in ("ok", "way")
+    sits = lambda p: p["act"]["label"].startswith("watching")
+    assert run(e, 2500, 1.0, lambda: sits(a) and sits(b)), (a["act"], b["act"])
+    s = matches.STADIUMS[m["match"][0]]
+    assert a["act"]["pose"] == "sit" and [a["act"]["x"], a["act"]["z"]] != [b["act"]["x"], b["act"]["z"]]
+    assert all([p["act"]["x"], p["act"]["z"]] in [q[:2] for q in s["seats"]] for p in (a, b)) and not e.approachable(a)
+    assert any(x["text"].startswith("I was at") for x in a["memories"]) and {a["id"], b["id"]} <= set(m["guests"])
+    assert run(e, 2600, 1.0, lambda: not sits(a))
+    told = next(x["text"] for x in reversed(a["memories"]) if "I watched the match" in x["text"])
+    assert "won" in told or "when I left" in told or "tie" in told
+    assert run(e, 600, 1.0, lambda: a["act"]["kind"] in ("walk", "ride"))
+    if a["act"]["kind"] == "walk" and a["act"].get("path"):
+        assert math.dist(a["act"]["path"][0], s["gate"][:2]) < 130  # on foot out of the gate, not through the wall
+
+
+def test_people_without_an_ai_go_to_matches_by_themselves(make):
+    e, went = make(seed=11), set()
+    for _ in range(3 * 2880):
+        e.tick(5.0)
+        went |= {(m["id"], g) for m in e.s["meetings"].values() if m.get("match") for g in m["guests"]}
+    assert len({g for _, g in went}) >= 5
+
+
+# --- the cinema ---
+def test_whoever_buys_a_ticket_sees_the_film_from_a_seat_and_talks_about_it(make):
+    e = make(seed=3)
+    run(e, 600, 5.0)
+    a = mine(e, money=60)
+    lobby = next(k for k, p in layout.PLACES.items() if p["name"] == "Teesri Ghanti Cinemas")
+    halls = films.screens(lobby)
+    assert len(halls) == 6
+    v = layout.VISIT[lobby][0]
+    a["act"].update(x=v["x"], z=v["z"], kind="look", until=e.t)
+    a["act"].pop("path", None)
+    e.do_buy(a, dict(do="buy", seller=lobby, eat=False, spot=v), [])
+    assert a["money"] == 55 and run(e, 400, 1.0, lambda: a["act"]["kind"] == "film"), a["act"]
+    assert a["act"]["pose"] == "sit" and a["act"]["place"] in halls and "film ticket" not in {k for k, n in a["items"].items() if n} and not e.approachable(a)
+    assert run(e, 1700, 1.0, lambda: a["act"]["kind"] != "film")
+    assert any(x["text"].startswith("I saw the film ") for x in a["memories"])
+
+
+def test_the_owner_can_send_somebody_to_the_cinema_and_to_a_stadium(make):
+    e = make(seed=3)
+    run(e, 900, 5.0)
+    a, at = mine(e), (0, 0)
+    one = lambda words: tasks.one(e.s, a, words, at)
+    assert one("watch a movie") == [dict(kind="buy", target="film ticket", amount=1)] and one("go to see a film")[0]["target"] == "film ticket"
+    m = next(m for m in e.s["meetings"].values() if m.get("match"))
+    assert one("go to the stadium")[0]["kind"] == "attend" and one("watch the match at Wankhede stadium")[0]["target"] == m["id"]
+    assert one("watch a cricket match")[0]["kind"] == "attend"

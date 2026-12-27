@@ -453,6 +453,28 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 36: the people of the city go to a match and to the cinema (28 Dec)
+New: the matches in the stadiums are on the list of events, and people go there by themselves or because somebody sends them.
+
+- **A match:** they buy a ticket, go in by the gate, take a seat beside the others and stay for most of the match. Everybody has a team for life and goes more often when it plays. Afterwards they know the true score: the server works out the same runs and goals as the board shows (`world/matches.py`, held against the browser by `server/tests/test_matches.py`).
+- **The list of events** shows the matches with the score of now, and "Take a seat" puts the viewer into the stand, where one finds them.
+- **The cinema:** whoever buys a film ticket at Phoenix goes on into one of the six halls, sits down, sees one of eight invented films to its end and has something to say about it. One can look into the hall and see them. Samudra Talkies shows films too; it has no inside yet, so who sits there is not seen.
+- One can say it in plain words: "watch a movie", "go to the stadium", "watch the match at Wankhede".
+
+In a simulation of six town days with 48 people, two of them came to each match on average, and one a day saw a film. The server looks at the fixtures once in ten real minutes; a match is worked out once, in about five milliseconds.
+
+Put right in the stadiums:
+
+- Batters wear pads, gloves and a helmet with bars before the face, and hold the bat in both hands. The wicketkeeper has pads, large gloves and a cap, fielders have caps, umpires white hats, goalkeepers gloves, and in hockey pads and a helmet as well.
+- Hockey is played with hockey sticks. Before they looked like cricket bats.
+- The ball has its real size close by and through the long lens, and is only drawn larger as far as the eye needs it from a far seat.
+- In the rows before the viewer everybody shows hair and back, not a face: they look at the field.
+- The bowler no longer runs through the umpire.
+
+Fixed: a goal after the whistle at half-time no longer counts, neither on the board nor in the result.
+
+Weak: people can only go to the five stadiums in the south that their lanes reach (Wankhede, Brabourne, Mahindra Hockey Stadium, Cooperage, University Sports Pavilion). They do not talk with each other in the stand yet.
+
 ## Level 35: stadiums, with a crowd and a match (27 Dec)
 New: nine stadiums and grounds of the city stand with their stands, seats, roofs and floodlights, and teams play there: Wankhede, Brabourne, DY Patil, the Dadoji Konddev Stadium in Thane, the Mumbai Football Arena in Andheri, the Mahindra Hockey Stadium, the Cooperage, the University Sports Pavilion and the stadium of Mumbra. Come close and "Take a seat" appears; "Places" lists all nine with who plays now or next.
 
@@ -477,7 +499,7 @@ Also better: the hair of all people of the city is closed at the top of the head
 
 `server/tests/stadiums.mjs` looks at all seats, at every fixture of four town days, at the scores and at the steps of all players: nobody jumps, no two matches at once in one stadium.
 
-Weak: only the place and the outlines of stands and fields are real. Tiers, heights, colours, roofs, masts, teams and matches are our own design. The people of the city do not go to a match yet.
+Weak: only the place and the outlines of stands and fields are real. Tiers, heights, colours, roofs, masts, teams and matches are our own design.
 
 ## Level 34: every home, inside and outside (27 Dec)
 New: every house of the map where people live can be entered, 1,211,000 of them: 634,000 small houses, 566,000 blocks of flats, 11,000 towers. Come close to one and "Step into this home" or "See the homes in this house" appears; inside one goes from floor to floor. In a high house one can choose eight floors: the lowest, some between and the highest.

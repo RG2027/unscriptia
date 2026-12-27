@@ -8,6 +8,7 @@ import { below, stationFloor } from './rails'
 import { deckAt } from './real/tiles'
 import { Figure, spare } from './character'
 import './forge'
+import { rowAt } from './stadium'
 import { aboard, out } from './aboard'
 import { WAIT } from './lift'
 import { BUS_IN, MARK, road, SEATS, seatOf } from './road'
@@ -47,18 +48,19 @@ function Person({ id }: { id: string }) {
   const a = world.agents.get(id)!, group = useRef<THREE.Group>(null!), ring = useRef<THREE.Mesh>(null!)
   const fig = useMemo(() => new Figure(a.look, a.gait, true), [id]), spot = useMemo(() => ({ ...zero }), []), size = useThree(s => s.size), camera = useThree(s => s.camera)
   const sprite = useMemo(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: true, color: new THREE.Color(1.16, 1.16, 1.16) })); s.center.set(.5, 0); s.renderOrder = 20; s.visible = false; return s }, [])
-  const shown = useRef({ bench: '', off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, ask: 0, room: null as string | null, near: null as string | null, rest: Math.floor(Math.random() * 8) })
+  const shown = useRef({ bench: '', row: 0, seat: 0, off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, ask: 0, room: null as string | null, near: null as string | null, rest: Math.floor(Math.random() * 8) })
   useEffect(() => () => { fig.dispose(); sprite.material.map?.dispose(); sprite.material.dispose(); seen.delete(id); flatSeen.delete(id) }, [])
   useFrame((_, raw) => {
     const A = world.agents.get(id); if (!A) return; if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
     const dt = Math.min(raw, .1), act = A.act, bus = act.by === 'bus' ? road.bus(MARK + id) : null, car = act.by === 'auto' || act.by === 'bike' ? road.car(MARK + id) : null, t = aboard.on && (act.ride || bus || car) ? aboard.t : now(), S = shown.current; whereIs(A, t, spot)
     // Who is in a room is seen by those who look into it, also in bed, and by nobody in the street.
-    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place)) S.room = indoors.on; fig.dress(S.room && S.room === indoors.on ? roomOf(S.room)?.hall?.what ?? null : null) } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || S.room !== indoors.on; group.current.visible = !asleep
+    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place)) S.room = indoors.on; fig.dress(S.room && S.room === indoors.on ? roomOf(S.room)?.hall?.what ?? null : null) } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || act.kind === 'film' && !S.room || S.room !== indoors.on; group.current.visible = !asleep
     if (S.room && S.room === indoors.on && indoors.host) { const h = indoors.host(id, act.place); if (h) { spot.x = h[0]; spot.z = h[1]; spot.face = h[2] } }
     const f = flatSeen.get(id) ?? flatSeen.set(id, { x: 0, z: 0 }).get(id)!; f.x = asleep ? 1e6 : spot.x; f.z = spot.z; f.turn = spot.face
+    if (act.pose === 'sit' ? S.seat !== act.until : S.row) { S.seat = act.until; S.row = act.pose === 'sit' ? rowAt(act.x, act.z) ?? 0 : 0 } // in the stand of a stadium
     // Whoever gets up from a bench stands before it, not in it.
     if (act.pose !== 'sit' && act.kind !== 'walk' && !act.ride && !act.by) { const key = Math.round(spot.x * 5) + ' ' + Math.round(spot.z * 5); if (S.bench !== key) { S.bench = key; const b = get().layout?.seats.find(q => Math.abs(q[0] - spot.x) < .95 && Math.abs(q[1] - spot.z) < .95); S.off = b ? [Math.sin(b[2]) * .62, Math.cos(b[2]) * .62] : null } if (S.off) { spot.x += S.off[0]; spot.z += S.off[1] } }
-    const y = lies ? .56 : S.room && S.room === indoors.on ? .02 : act.ride ? 1.02 + (spot.y ?? 0) : bus ? bus.rest > 1.8 ? .12 : bus.y + BUS_IN.floor + .06 : car ? car.y + .07 + SEATS[car.kind].mate[2] : act.by ? .42 : (stationFloor(spot.x, spot.z) || deckAt(spot.x, spot.z, S.first ? 0 : group.current.position.y)) + (act.pose === 'sit' && act.place === 'promenade' ? .66 : .05) // the sea wall is higher than a bench
+    const y = lies ? .56 : S.room && S.room === indoors.on ? .02 : act.ride ? 1.02 + (spot.y ?? 0) : bus ? bus.rest > 1.8 ? .12 : bus.y + BUS_IN.floor + .06 : car ? car.y + .07 + SEATS[car.kind].mate[2] : act.by ? .42 : (stationFloor(spot.x, spot.z) || deckAt(spot.x, spot.z, S.first ? 0 : group.current.position.y) || S.row) + (act.pose === 'sit' && act.place === 'promenade' ? .66 : .05) // the sea wall is higher than a bench
     if (lies) { spot.x += Math.sin(spot.face) * .86; spot.z += Math.cos(spot.face) * .86 } const G = group.current.position, far = Math.hypot(G.x - spot.x, G.z - spot.z), ox = G.x, oz = G.z
     if (bus) { const [a, b] = seatOf(id), w = bus.rest > 1.8, [p, q] = out(bus, w ? 2.4 : a, w ? BUS_IN.doors[1] : b); if (w) { spot.x = act.path![0][0]; spot.z = act.path![0][1]; const k = Math.max(0, Math.min(1, (WAIT - bus.rest - 3.6) / 1.6)); spot.x += (p - spot.x) * k; spot.z += (q - spot.z) * k; if (k) spot.face = bus.turn - Math.PI / 2 } else { spot.x = p; spot.z = q; spot.face = bus.turn } }
     else if (car) { const [a, b] = SEATS[car.kind].mate; [spot.x, spot.z] = out(car, a, b); spot.face = car.turn }
