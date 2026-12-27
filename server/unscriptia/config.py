@@ -33,6 +33,12 @@ class Config:
     world_calls_per_minute: int = field(default_factory=lambda: _num("WORLD_CALLS_PER_MINUTE", 120))
     world_calls_per_day: int = field(default_factory=lambda: _num("WORLD_CALLS_PER_DAY", 20000))
     think_gap: float = field(default_factory=lambda: _num("THINK_GAP", 210.0))
+    # Real aircraft over the city (flights.py): asks api.adsb.lol while somebody watches. On for a public site, off on one's own computer; UNSCRIPTIA_FLIGHTS=0 or 1 decides.
+    flights: bool = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_FLIGHTS", "1" if os.environ.get("UNSCRIPTIA_MODE", "local") == "public" else "0") == "1")
+    flights_url: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_FLIGHTS_URL", "https://api.adsb.lol"))
+    # The real weather of Mumbai from MET Norway, one request in half an hour. 0 turns it off. It needs the public address (origin), because the service wants to know who asks.
+    real_weather: int = field(default_factory=lambda: _num("REAL_WEATHER", 1))
+    weather_url: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_WEATHER_URL", ""))
     port: int = field(default_factory=lambda: _num("PORT", 8000))
 
     @property

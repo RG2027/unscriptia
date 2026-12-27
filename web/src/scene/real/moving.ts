@@ -7,8 +7,11 @@ import { glowMat, lacquerMat, Parts, seeded } from '../geo'
 import { below, COACH, coachAt, inside, lines, LONG, metroHalts, PLAT, stationsNear, trainsNear, type Frame, type Ref } from '../rails'
 import { cabFront, car, carriage, crowdGeometry, crowdMaterial, crowdShadow, plate, rickshaw, rod, scooter, taxi, words } from '../vehicles'
 
-import { METRO_EVERY, METRO_REST, metroRide } from '../metros'
+import { METRO_REST, metroRide, metroStarts, shuttles, type Shuttle } from '../metros'
 import { METRO, type Metro } from './station'
+import { BUS } from './busmap'
+import { Fronts, Plates, StopBoards } from './busboards'
+import { olden, PACE, REST, Way, Ways } from './busways'
 import { ashore } from './landmarks'
 import { sees, Swarm, thin, view, weld } from './far'
 import { grown, schoolRun, type Stander } from './street'
@@ -47,36 +50,35 @@ const emuMat = lacquerMat.clone(); emuMat.onBeforeCompile = (s, r) => {
 }
 const COARSE: [number, number][] = [[34, .12], [110, .22]]
 export class Trains {
-  fleets: Fleet[]; private head: Fleet; private names = new Map<string, Swarm>(); group = new THREE.Group(); private people: People; private eye = new THREE.Vector3()
-  constructor(base: THREE.Vector3) { this.fleets = [new Fleet(emu(-1, false, 'LOCAL 12'), 16, base, emuMat, 10.4, COARSE), new Fleet(emu(0), 100, base, emuMat, 10.4, COARSE), new Fleet(emu(0, true), 60, base, emuMat, 10.4, COARSE)]; this.head = new Fleet(emu(1), 24, base, emuMat, 10.4, COARSE); this.fleets.push(this.head); this.people = new People(260, base); this.group.add(...this.fleets.flatMap(f => f.m), this.people.group) }
+  fleets: Fleet[]; private head: Fleet; private names = new Plates(); group = new THREE.Group(); private people: People; private eye = new THREE.Vector3()
+  constructor(private base: THREE.Vector3) { this.fleets = [new Fleet(emu(-1, false, 'LOCAL 12'), 16, base, emuMat, 10.4, COARSE), new Fleet(emu(0), 100, base, emuMat, 10.4, COARSE), new Fleet(emu(0, true), 60, base, emuMat, 10.4, COARSE)]; this.head = new Fleet(emu(1), 24, base, emuMat, 10.4, COARSE); this.fleets.push(this.head); this.people = new People(260, base); this.group.add(...this.fleets.flatMap(f => f.m), this.people.group, this.names.mesh) }
   update(l: Layout, t: number, x: number, z: number, reach: number, cam: THREE.Camera) {
-    this.people.begin(cam); this.eye.copy(cam.position); const all = [...this.fleets, ...this.names.values()]; all.forEach(f => f.begin())
+    this.people.begin(cam); this.eye.copy(cam.position); this.fleets.forEach(f => f.begin()); this.names.begin()
     for (const tr of trainsNear(l, t, x, z, reach)) for (let c = 0; c < LONG; c++) {
       const q = coachAt(tr, ((LONG - 1) / 2 - c) * COACH); if (Math.hypot(q.x - x, q.z - z) > reach + 30) continue
       const f = c === 0 ? this.head : this.fleets[c === LONG - 1 ? 0 : c % 3 === 1 ? 2 : 1]; if (f === this.fleets[2] && tr.moving > 3 && Math.hypot(q.x - x, q.z - z) < 130 && Math.random() < .0011 * (1 + wet.value * 2)) sparkAt(q.x, 5.5 + q.y, q.z)
-      f.put(q.x, .1 + q.y + (tr.moving > .5 ? Math.sin(t * 6 + c) * .01 : 0), q.z, q.turn, q.pitch, q.long); if (!c) this.plate(tr.line.name).put(M, q.x, 2 + q.y, q.z, 10.4); if (Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 64 * view.fine && sees(q.x, 2 + q.y, q.z, 11)) this.ride(q.x, q.y, q.z, q.turn, (tr.on!.id.charCodeAt(0) % 7) * 31 + tr.line.track * 7919 + (tr.k + 40) * 613 + c * 71, c === 0 ? 1 : c === LONG - 1 ? -1 : 0)
+      f.put(q.x, .1 + q.y + (tr.moving > .5 ? Math.sin(t * 6 + c) * .01 : 0), q.z, q.turn, q.pitch, q.long); if (!c && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 130) this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base); if (Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 64 * view.fine && sees(q.x, 2 + q.y, q.z, 11)) this.ride(q.x, q.y, q.z, q.turn, (tr.on!.id.charCodeAt(0) % 7) * 31 + tr.line.track * 7919 + (tr.k + 40) * 613 + c * 71, c === 0 ? 1 : c === LONG - 1 ? -1 : 0)
     }
-    for (const f of [...this.fleets, ...this.names.values()]) f.end(); this.people.end()
+    this.fleets.forEach(f => f.end()); this.names.end(); this.people.end()
   }
-  /** The lit name of its last station over the windows, F for fast and S for slow. */
-  private plate(name: string) { let f = this.names.get(name); if (!f) { const [to, kind] = name.toUpperCase().split(' '), k = new Parts(1); k.at([0, 0, 10.2], 0, () => words(k, to + ' ' + (kind ?? '')[0], 0, 3.43, .07, .042, '#ffa52e', true)); f = new Swarm([{ from: 0, parts: [[weld(k.merged('glow')!), glowMat]] }, { from: 110, parts: [] }], 8, null); f.begin(); this.names.set(name, f); this.group.add(...f.m) } return f }
   /** Who rides in this coach: people in the open doors, under the straps and on the benches. */
   private ride(x: number, y: number, z: number, turn: number, seed: number, end: number) {
     const c = Math.cos(turn), s = Math.sin(turn); SEATS.forEach(([a, b, face, look, chance], i) => { const h = Math.abs(Math.sin(seed * 1.37 + i * 7.77) * 4375.85) % 1, g = (h * 977) % 1; if (h > chance || (end && b * end > 7.9)) return; const p = a + (look === 1 ? 0 : (g - .5) * .16), q = b + (look === 1 ? 0 : ((g * 13) % 1 - .5) * .3); this.people.put(x + p * c + q * s, 1.02 + y, z - p * s + q * c, turn + face + (look === 1 ? 0 : (g - .5) * .9), 1000 + (seed + i * 37) % 1994, g * 6, 0, look === 3 && g < .4 ? 0 : look) })
   }
-  dispose() { for (const f of [...this.fleets, ...this.names.values()]) f.dispose(); this.people.dispose() }
+  dispose() { for (const f of this.fleets) f.dispose(); this.names.dispose(); this.people.dispose() }
 }
 function metroCoach() { const k = new Parts(71), L = 21; k.box(2.9, 2.9, L, '#dfe5e8', [0, 1.95, 0], undefined, .2); k.slab(2.94, .28, L - .1, '#2d7fb8', [0, 1.15, 0]); k.slab(2.5, .4, L - .6, '#33363b', [0, .4, 0]); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) k.slab(.05, .95, i % 2 ? 1.5 : 1.9, '#dff0ff', [s * 1.46, 2.3, -8.7 + i * 2.5], undefined, 'glow'); for (const z of [-1, 1]) k.slab(2.2, 1.2, .05, '#22303a', [0, 2.5, z * (L / 2 + .01)]); return k }
 export class MetroTrains {
-  private plans = new Map<Metro, number[]>(); fleet: Fleet; group = new THREE.Group(); constructor(base: THREE.Vector3) { this.fleet = new Fleet(metroCoach(), 60, base, undefined, 11, [[60, .2]]); this.group.add(...this.fleet.m) }
-  /** Every two minutes a train in each direction. It stops at the stations; where the map has none, every kilometre or so. */
-  update(list: Metro[], t: number, x: number, z: number, reach: number) {
-    this.fleet.begin(); list.forEach((m, n) => { if (m.box[0] > x + reach || m.box[1] < x - reach || m.box[2] > z + reach || m.box[3] < z - reach) return
-      let S = this.plans.get(m); if (!S) { const own = metroHalts.filter(h => h.way === n).map(h => h.at).sort((a, b) => a - b), k = Math.max(1, Math.round(m.total / 1100)); this.plans.set(m, S = own.length ? [...(own[0] > 90 ? [0] : []), ...own, ...(own[own.length - 1] < m.total - 90 ? [m.total] : [])] : Array.from({ length: k + 1 }, (_, i) => i * m.total / k)) }
-      for (const way of [1, -1]) { const D = way > 0 ? S : S.map(d => m.total - d).reverse(), T = D.reduce((s, d, i) => i ? s + metroRide(d - D[i - 1]) + METRO_REST : 0, METRO_REST)
-        for (let k = Math.floor((t - T) / METRO_EVERY); k <= t / METRO_EVERY; k++) { let s = t - k * METRO_EVERY - (way > 0 ? 0 : 60), i = 0; if (s < 0 || s > T) continue; s -= METRO_REST; let d = D[0]; while (s > 0 && i < D.length - 1) { const g = D[++i] - D[i - 1], r = metroRide(g); if (s < r) { const u = s / r; d = D[i - 1] + u * u * (3 - 2 * u) * g; break } d = D[i]; s -= r + METRO_REST }
+  private plans: { s: Shuttle; T: number; starts: Record<1 | -1, number[]>; D: Record<1 | -1, number[]> }[] | null = null; fleet: Fleet; group = new THREE.Group(); constructor(base: THREE.Vector3) { this.fleet = new Fleet(metroCoach(), 60, base, undefined, 11, [[60, .2]]); this.group.add(...this.fleet.m) }
+  /** The trains of every line that is open, on their real stations, as often as the real ones and only while those run. */
+  update(l: Layout, list: Metro[], t: number, x: number, z: number, reach: number) {
+    this.fleet.begin(); if (!list.length) return this.fleet.end(); const day = l.minute * 1440
+    this.plans ??= shuttles(metroHalts).map(s => { const total = list[s.way].total, D = { 1: s.at, [-1]: s.at.map(d => total - d).reverse() } as Record<1 | -1, number[]>; return { s, D, T: s.at.reduce((q, d, i) => i ? q + metroRide(d - s.at[i - 1]) + METRO_REST : 0, METRO_REST), starts: { 1: metroStarts(s.line, s.ends[0], l.startHour, day), [-1]: metroStarts(s.line, s.ends[1], l.startHour, day) } as Record<1 | -1, number[]> } })
+    for (const { s: line, T, starts, D: both } of this.plans) { const m = list[line.way]; if (m.box[0] > x + reach || m.box[1] < x - reach || m.box[2] > z + reach || m.box[3] < z - reach) continue
+      for (const way of [1, -1] as const) { const D = both[way]
+        for (const from of starts[way]) { let s = ((t - from) % day + day) % day, i = 0; if (s > T) continue; s -= METRO_REST; let d = D[0]; while (s > 0 && i < D.length - 1) { const g = D[++i] - D[i - 1], r = metroRide(g); if (s < r) { const u = s / r; d = D[i - 1] + u * u * (3 - 2 * u) * g; break } d = D[i]; s -= r + METRO_REST }
           for (let c = 0; c < 6; c++) { const e = d - (c - 2.5) * 21.6; if (e < 0 || e > m.total) continue; const q = m.at(way > 0 ? e : m.total - e); if (Math.abs(q.x - x) + Math.abs(q.z - z) > reach * 1.4) continue; this.fleet.put(q.x + Math.cos(q.turn) * 2.05 * way, METRO + .16, q.z - Math.sin(q.turn) * 2.05 * way, q.turn) } } }
-    }); this.fleet.end()
+    } this.fleet.end()
   }
   dispose() { this.fleet.dispose() }
 }
@@ -131,9 +133,9 @@ export function ambulance() {
 }
 const D2 = '#2b2d33'
 
-const at = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }, ahead = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }
+const at_ = { x: 0, z: 0, dx: 0, dz: 0, half: 4 }, BUS_CELLS = new Set(BUS.has.split(' ')), at = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }, ahead = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }
 type Car = { kind: number; own: number; e: Edge | null; way: 1 | -1; s: number; v: number; max: number; len: number; x: number; z: number; y: number; turn: number; tone: number; stuck: number; lane: number }
-type Bus = { id: string; line: number; way: 1 | -1; s: number; v: number; rest: number; halt: number; x: number; z: number; y?: number; turn: number; gone: boolean }
+type Bus = { id: string; line: Way; s: number; v: number; rest: number; halt: number; x: number; z: number; y?: number; turn: number; gone: boolean }
 export type Body = { x: number; z: number }
 /** Has the viewer just come to a new place? Then streets and platforms fill at once, before his eyes; otherwise people and cars come in from out of sight. */
 class Arrival {
@@ -144,9 +146,9 @@ class Arrival {
 const FOOT = 1.4
 const KINDS = ['auto', 'car', 'scooter', 'truck'] as const, LEN = [2.6, 4, 1.9, 6.6], RANGE = 240
 export class Traffic {
-  group = new THREE.Group(); private fleets: Fleet[]; private cars: Car[] = []; private busy: Fleet; private cab: Fleet; private buses = new Map<string, Bus>(); private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private at = { x: 1e9, z: 0 }; private r = seeded(5); private paths: { s: number[]; total: number }[] = []; private here = new Arrival(); beams: [number, number, number, number][] = []; private stops: Post[] = []
+  group = new THREE.Group(); private fleets: Fleet[]; private cars: Car[] = []; private busy: Fleet; private cab: Fleet; private buses = new Map<string, Bus>(); private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private at = { x: 1e9, z: 0 }; private r = seeded(5); private ways = new Ways(BUS.cell); private old: Way[] | null = null; private asked = new Set<string>(); private askAt = 0; private passes: { way: Way; on: [number, number][] }[] | null = null; private passed = { x: 0, z: 0, v: -1 }; private done = new Set<string>(); private fronts = new Fronts(); private boards = new StopBoards(); private gone = false; private here = new Arrival(); beams: [number, number, number, number][] = []; private stops: Post[] = []
   constructor(public base: THREE.Vector3, n: number) {
-    this.fleets = [new Fleet(rickshaw(), n, base, undefined, 2), new Fleet(car(), n, base, undefined, 2.5), new Fleet(scooter(), n, base, undefined, 1.6), new Fleet(truck(), 12, base, undefined, 4)]; this.busy = new Fleet(cityBus(), 26, base); this.cab = new Fleet(taxi(), n, base, undefined, 2.5); this.group.add(...[...this.fleets, this.busy, this.cab].flatMap(f => f.m))
+    this.fleets = [new Fleet(rickshaw(), n, base, undefined, 2), new Fleet(car(), n, base, undefined, 2.5), new Fleet(scooter(), n, base, undefined, 1.6), new Fleet(truck(), 12, base, undefined, 4)]; this.busy = new Fleet(cityBus(), Math.max(8, Math.round(n / 3)), base); this.cab = new Fleet(taxi(), n, base, undefined, 2.5); this.group.add(...[...this.fleets, this.busy, this.cab].flatMap(f => f.m), this.fronts.mesh, this.boards.group)
     for (let i = 0; i < n; i++) { const q = this.r(), kind = q < .5 ? 0 : q < .74 ? 1 : q < .95 ? 2 : 3; this.cars.push({ kind, own: kind, e: null, way: 1, s: 0, v: 0, max: (kind === 3 ? 6.5 : kind === 2 ? 9 : 7.6) + this.r() * 2, len: LEN[kind], x: 0, z: 0, y: 0, turn: 0, tone: Math.floor(this.r() * 7), stuck: 0, lane: this.r() }) }
   }
   /** Which roads may a car use? */
@@ -187,33 +189,46 @@ export class Traffic {
       const want = Math.min(c.max * [1.25, 1.2, 1.1, 1, .72, .55][e.c], Math.sqrt(Math.max(0, 7.6 * Math.max(0, free - .3)))); c.v += THREE.MathUtils.clamp(want - c.v, -9 * dt, 2.6 * dt); if (free < .3) c.v = 0; c.stuck = c.v < .2 && !(end > .1 && signal(n.x, n.z, t) < WALK + 4) ? c.stuck + dt : 0; c.s += c.v * c.way * dt; if (c.s > e.L || c.s < 0) this.onward(c); if (!c.e) continue; this.spot(c, 1 - Math.exp(-dt * (2 + c.v))); if (below(c.x, c.z)) continue; rolls(id, KINDS[c.kind], c.x, c.y, c.z, c.turn, c.v, c.len, free < 3.2, dt)
       if (hush(c.x, c.z, c.len / 2 + .7)) continue; const black = c.kind === 1 && c.tone === 5, f = black ? this.cab : this.fleets[c.kind], i = f.put(c.x, .07 + c.y, c.z, c.turn); if (!black && (c.kind === 1 || c.kind === 2)) f.tint(i, col.set(tones[c.tone])); if (dark > .05) this.beams.push([c.x + Math.sin(c.turn) * (c.len / 2 + 2.3), c.y + .13, c.z + Math.cos(c.turn) * (c.len / 2 + 2.3), c.turn])
     }
-    this.runBuses(l, t, dt, x, z, people, dark, hush); [...this.fleets, this.busy, this.cab].forEach(f => f.end())
+    this.runBuses(l, t, dt, x, z, people, dark, hush, fresh); [...this.fleets, this.busy, this.cab].forEach(f => f.end())
   }
-  /** The bus lines: from the stand at the station to the end of the line and back, one every few minutes. They stop at their halts and at red lights. */
-  private runBuses(_l: Layout, t: number, dt: number, x: number, z: number, people: Body[], dark: number, hush: (x: number, z: number, w: number) => boolean) {
-    const B = lines!.buses; if (!this.paths.length) this.paths = B.map(b => { const s = [0]; for (let i = 1; i < b.path.length; i++) s.push(s[i - 1] + Math.hypot(b.path[i][0] - b.path[i - 1][0], b.path[i][1] - b.path[i - 1][1])); return { s, total: s[s.length - 1] } })
-    const point = (n: number, d: number) => { const { s, total } = this.paths[n], p = B[n].path; d = Math.max(0, Math.min(total, d)); let i = 1; while (i < s.length - 1 && s[i] < d) i++; const k = (d - s[i - 1]) / (s[i] - s[i - 1] || 1), L = s[i] - s[i - 1] || 1; at.x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k; at.z = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k; at.dx = (p[i][0] - p[i - 1][0]) / L; at.dz = (p[i][1] - p[i - 1][1]) / L; return at }
-    const EVERY = 170, V = 6.2; B.forEach((b, n) => {
-      const st = lines!.stations[b.at]; if (st && Math.hypot(st.x - x, (st.z ?? z) - z) > 2600) return; const { total } = this.paths[n], T = total / V + 34
-      for (const way of [1, -1] as const) for (let k = Math.floor((t - n * 23 - T) / EVERY); k * EVERY + n * 23 <= t; k++) {
-        const id = n + ':' + way + ':' + k; if (this.buses.has(id) || this.buses.size >= this.busy.cap) continue; const age = t - n * 23 - k * EVERY - (way > 0 ? 0 : 60); if (age < 0 || age > T) continue; const d = way > 0 ? Math.max(0, age - 28) * V : total - age * V; if (d < 0 || d > total) continue; const q = point(n, d); if (Math.hypot(q.x - x, q.z - z) > 330) continue
-        if ([...this.buses.values()].some(o => Math.hypot(o.x - q.x, o.z - q.z) < 14)) continue; for (const c of this.cars) if (c.e && Math.hypot(c.x - q.x, c.z - q.z) < 8) c.e = null; this.buses.set(id, { id, line: n, way, s: d, v: way > 0 && age < 28 ? 0 : 5, rest: way > 0 && age < 28 ? 28 - age : 0, halt: -1, x: q.x, z: q.z, y: deckAt(q.x, q.z), turn: Math.atan2(q.dx * way, q.dz * way), gone: false })
-      }
-    })
-    for (const o of [...this.buses.values()]) {
-      const b = B[o.line], { total } = this.paths[o.line], hw = b.half >= 3.5 ? b.half - FOOT : b.half; if (Math.hypot(o.x - x, o.z - z) > 420) { this.buses.delete(o.id); continue }
-      const dx = Math.sin(o.turn), dz = Math.cos(o.turn); let free = this.room(o.x, o.z, dx, dz, 10.6, o, people)
-      for (const p of this.stops) { const a = p.cx - o.x, c = p.cz - o.z, k = a * dx + c * dz; if (k > 0 && k < 34 && Math.abs(a * dz - c * dx) < p.w + 1.5 && -Math.sin(p.face) * dx - Math.cos(p.face) * dz > .6 && signal(p.nx, p.nz, t) < WALK) free = Math.min(free, k - 8.3) }
-      const next = b.halts.filter(h => (h - o.s) * o.way > -.5 && h !== o.halt).sort((p, q) => (p - q) * o.way)[0]; if (next !== undefined) { const d = (next - o.s) * o.way; free = Math.min(free, d + .4); if (d < 1 && o.v < .6) { o.halt = next; o.rest = 9 } }
-      if (o.way < 0) free = Math.min(free, o.s + .4); if (o.rest > 0) { o.rest -= dt; o.v = 0 } else { const want = Math.min(9, Math.sqrt(Math.max(0, 6 * Math.max(0, free - .2)))); o.v += THREE.MathUtils.clamp(want - o.v, -8 * dt, 1.7 * dt); if (free < .2) o.v = 0 }
-      o.s += o.v * o.way * dt; if (o.s > total - 1) { this.buses.delete(o.id); continue } if (o.way < 0 && o.s < 1.2) { if (o.halt !== -9) { o.halt = -9; o.rest = 22 } else if (o.rest <= 0) { this.buses.delete(o.id); continue } }
-      point(o.line, o.s); const ux = at.dx * o.way, uz = at.dz * o.way, side = Math.max(.6, Math.min(hw - 1.45, hw * .6)), k = 1 - Math.exp(-dt * (.8 + o.v * .55)); let d = Math.atan2(ux, uz) - o.turn; d = Math.atan2(Math.sin(d), Math.cos(d)); o.x += (at.x + uz * side - o.x) * k; o.z += (at.z - ux * side - o.z) * k; o.turn += d * k * .8; rolls('b' + o.id, 'bus', o.x, 0, o.z, o.turn, o.v, 10.6, free < 3 && o.rest <= 0, dt)
-      if (hush(o.x, o.z, 5.4)) continue; o.y = deckAt(o.x, o.z, o.y ?? 0); const nose = deckAt(o.x + Math.sin(o.turn) * 3, o.z + Math.cos(o.turn) * 3, o.y); this.busy.put(o.x, .07 + o.y, o.z, o.turn, o.y > .1 ? -Math.atan2(nose - o.y, 3) : 0); if (dark > .05) this.beams.push([o.x + Math.sin(o.turn) * 7.6, .13 + o.y, o.z + Math.cos(o.turn) * 7.6, o.turn])
+  /** Loads the bus routes around the viewer, and finds out which of them pass close by, and where. */
+  private routes(x: number, z: number) {
+    const W = this.ways, C = BUS.cell, t = performance.now(), here = BUS_CELLS.size > 0
+    if (here && t > this.askAt) {
+      this.askAt = t + 700; for (const k of W.keys()) { const [a, b] = k.split('_').map(Number); if (Math.max(Math.abs((a + .5) * C - x), Math.abs((b + .5) * C - z)) > C / 2 + 1100) W.drop(k) }
+      for (let a = Math.floor((x - 650) / C); a <= Math.floor((x + 650) / C); a++) for (let b = Math.floor((z - 650) / C); b <= Math.floor((z + 650) / C); b++) { const k = a + '_' + b; if (!BUS_CELLS.has(k) || W.has(k) || this.asked.has(k)) continue; this.asked.add(k); fetch(`/bus/${BUS.v}/${k}.json`).then(r => { if (!r.ok) throw 0; return r.json() }).then(c => { this.asked.delete(k); if (!this.gone) W.put(k, c) }).catch(() => setTimeout(() => this.asked.delete(k), 8000)) }
     }
+    if (this.passes && W.version === this.passed.v && Math.hypot(this.passed.x - x, this.passed.z - z) < 40) return this.passes; this.passed = { x, z, v: W.version }
+    // Our own older lines drive only where the timetables know no bus.
+    let list = [...W.all.values()]; if (!list.length && !this.asked.size) list = (this.old ??= olden(lines!.buses)).filter(w => { const p = w.parts[0]; return Math.hypot(p.x[0] - x, p.z[0] - z) < 3000 || Math.hypot(p.x[p.x.length - 1] - x, p.z[p.z.length - 1] - z) < 3000 })
+    return this.passes = list.map(way => ({ way, on: way.near(x, z, 330) })).filter(q => q.on.length)
   }
+  /** The buses: real numbers on the roads that they really take, as often as they really come. They stop at their stops and at red lights. */
+  private runBuses(l: Layout, t: number, dt: number, x: number, z: number, people: Body[], dark: number, hush: (x: number, z: number, w: number) => boolean, fresh: boolean) {
+    const minute = (l.startHour * 60 + t / l.minute) % 1440; if (fresh) this.done.clear(); this.fronts.begin()
+    for (const { way, on } of this.routes(x, z)) { if (!way.open(minute)) continue
+      for (const [a, b] of on) for (let k = Math.ceil((t - way.shift - REST - b / PACE) / way.every); k * way.every + way.shift + REST + a / PACE <= t; k++) {
+        const id = way.id + ':' + k; if (this.done.has(id) || this.buses.has(id) || this.buses.size >= this.busy.cap) continue; const d = (t - way.shift - REST - k * way.every) * PACE; if (!way.point(d, at_)) continue; const far = Math.hypot(at_.x - x, at_.z - z); if (far > 330 || (!fresh && far < 230)) continue // into a street that is in view it comes by driving
+        if ([...this.buses.values()].some(o => Math.hypot(o.x - at_.x, o.z - at_.z) < 14)) continue; for (const c of this.cars) if (c.e && Math.hypot(c.x - at_.x, c.z - at_.z) < 8) c.e = null; this.done.add(id); const side = this.side(at_.half); this.buses.set(id, { id, line: way, s: d, v: d < 1 ? 0 : 5, rest: d < 1 ? 9 : 0, halt: -1, x: at_.x + at_.dz * side, z: at_.z - at_.dx * side, y: deckAt(at_.x, at_.z), turn: Math.atan2(at_.dx, at_.dz), gone: false })
+      }
+    } if (this.done.size > 400) this.done = new Set([...this.done].slice(200))
+    for (const o of [...this.buses.values()]) {
+      if (Math.hypot(o.x - x, o.z - z) > 420) { this.buses.delete(o.id); continue }
+      const b = o.line, dx = Math.sin(o.turn), dz = Math.cos(o.turn); let free = this.room(o.x, o.z, dx, dz, 10.6, o, people)
+      for (const p of this.stops) { const a = p.cx - o.x, c = p.cz - o.z, k = a * dx + c * dz; if (k > 0 && k < 34 && Math.abs(a * dz - c * dx) < p.w + 1.5 && -Math.sin(p.face) * dx - Math.cos(p.face) * dz > .6 && signal(p.nx, p.nz, t) < WALK) free = Math.min(free, k - 8.3) }
+      const next = b.halts.find(h => h > o.s - .5 && h !== o.halt && h > 1); if (next !== undefined) { const d = next - o.s; free = Math.min(free, d + .4); if (d < 1 && o.v < .6) { o.halt = next; o.rest = 9 } }
+      if (o.rest > 0) { o.rest -= dt; o.v = 0 } else { const want = Math.min(9, Math.sqrt(Math.max(0, 6 * Math.max(0, free - .2)))); o.v += THREE.MathUtils.clamp(want - o.v, -8 * dt, 1.7 * dt); if (free < .2) o.v = 0 }
+      o.s += o.v * dt; if (!b.point(o.s, at_)) { this.buses.delete(o.id); continue }
+      const ux = at_.dx, uz = at_.dz, side = this.side(at_.half), k = 1 - Math.exp(-dt * (.8 + o.v * .55)); let d = Math.atan2(ux, uz) - o.turn; d = Math.atan2(Math.sin(d), Math.cos(d)); o.x += (at_.x + uz * side - o.x) * k; o.z += (at_.z - ux * side - o.z) * k; o.turn += d * k * .8; rolls('b' + o.id, 'bus', o.x, 0, o.z, o.turn, o.v, 10.6, free < 3 && o.rest <= 0, dt)
+      if (hush(o.x, o.z, 5.4)) continue; o.y = deckAt(o.x, o.z, o.y ?? 0); const nose = deckAt(o.x + Math.sin(o.turn) * 3, o.z + Math.cos(o.turn) * 3, o.y); this.busy.put(o.x, .07 + o.y, o.z, o.turn, o.y > .1 ? -Math.atan2(nose - o.y, 3) : 0); if (Math.hypot(o.x - view.x, o.z - view.z) < 110 * view.fine) this.fronts.put(b.ref, b.to, o.x, .07 + o.y, o.z, o.turn, this.base); if (dark > .05) this.beams.push([o.x + Math.sin(o.turn) * 7.6, .13 + o.y, o.z + Math.cos(o.turn) * 7.6, o.turn])
+    }
+    this.fronts.end(); this.boards.update(() => this.ways.stops(), this.ways.version + state.version * 1e4, x, z, deckAt, this.base)
+  }
+  /** How far left of the middle of its road a bus drives. */
+  private side(half: number) { const hw = half >= 3.5 ? half - FOOT : half; return Math.max(.6, Math.min(hw - 1.45, hw * .6)) }
   /** For the crowd: is something driving close by? */
   near(x: number, z: number) { return this.cars.some(c => c.e && Math.hypot(c.x - x, c.z - z) < 4) }
-  dispose() { this.fleets.forEach(f => f.dispose()); this.busy.dispose(); this.cab.dispose() }
+  dispose() { this.gone = true; this.fronts.dispose(); this.boards.dispose(); this.fleets.forEach(f => f.dispose()); this.busy.dispose(); this.cab.dispose() }
 }
 
 /** The bodies of all strangers here, on foot and on trains: full figures near the camera, light ones further away. A number decides who somebody is, so he stays the same wherever he is drawn. */

@@ -17,7 +17,7 @@ def new_state(older=False):
     """An empty world. Older ones began with the shops of the old town as well."""
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
                 life=None, festival=None, land={}, gone={},
-                weather="clear", paused=False,
+                weather="clear", air=None, paused=False,
                 shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
 
 
@@ -26,7 +26,7 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
-    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {})):
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None)):
         s.setdefault(k, v)
     for m in s["meetings"].values():
         _planned(m)
@@ -68,6 +68,7 @@ def _planned(m):
     m.setdefault("until", m["at"] + 400)
     m.setdefault("price", 0)
     m.setdefault("guests", [])
+    m.setdefault("players", [])
 
 
 def step_of(a):
@@ -132,7 +133,7 @@ def _agent_removed(s, a, d, t, ev):
         if other["family"] and other["family"]["partner"] == ev["agent"]:
             other["family"] = dict(other["family"], partner=None)
     for m in s["meetings"].values():
-        m["guests"] = [g for g in m["guests"] if g != ev["agent"]]
+        m["guests"], m["players"] = ([g for g in m[k] if g != ev["agent"]] for k in ("guests", "players"))
 
 
 def _agent_edited(s, a, d, t, ev):
@@ -370,8 +371,10 @@ def _guest(s, a, d, t, ev):
     m = s["meetings"].get(d["id"])
     if m and a["id"] not in m["guests"]:
         m["guests"].append(a["id"])
+    if m and d.get("play", m["kind"] in ("cricket", "tournament")) and a["id"] not in m["players"]:  # older events do not say it: everybody who came played
+        m["players"].append(a["id"])
     q = step_of(a)[1]
-    if q and q["kind"] == "attend":
+    if q and q["kind"] == "attend" and (q["target"] in ("", d["id"], d.get("kind")) or q["target"] in d.get("name", "").lower()):  # another event on the way there does not count
         q["got"] = 1
 
 
@@ -473,6 +476,7 @@ def _moved(s, a, d, t, ev):
 
 def _weather(s, a, d, t, ev):
     s["weather"] = d["weather"]
+    s["air"] = {k: d[k] for k in ("much", "temp", "wind")} if "temp" in d else None  # only the real weather has them
 
 
 def _paused(s, a, d, t, ev):
@@ -493,8 +497,8 @@ PUBLIC_EVENTS = {
     "say": ("to", "text", "ai"), "mood": ("mood",), "money": ("from", "to", "amount", "why"), "ate": ("item",),
     "item": ("from", "to", "item", "qty"), "thing_added": ("thing",), "thing_changed": ("id", "set"),
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
-    "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind"), "festival": ("id", "name", "from", "until"),
-    "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "news": ("text",), "weather": ("weather",),
+    "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until"),
+    "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "news": ("text",), "weather": ("weather", "much", "temp", "wind"),
     "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"),
 }
 
@@ -523,6 +527,6 @@ def public_event(ev):
 
 def public_state(s, t):
     hidden = {k for k, a in s["agents"].items() if a.get("hidden")}
-    return dict(seq=s["seq"], t=t, weather=s["weather"], paused=s["paused"], things=s["things"], skills=s["skills"],
+    return dict(seq=s["seq"], t=t, weather=s["weather"], air=s["air"], paused=s["paused"], things=s["things"], skills=s["skills"],
                 meetings=s["meetings"], festival=s["festival"], land={k: x["owner"] for k, x in s["land"].items()}, shops=s["shops"], news=s["news"][-12:],
                 agents={k: public_agent(a) for k, a in s["agents"].items() if k not in hidden})

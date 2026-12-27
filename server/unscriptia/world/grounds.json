@@ -97,7 +97,7 @@
 "vasai": [
 {
 "name": "Manickpur Cricket Ground",
-"x": -56114.3,
+"x": -56114.0,
 "z": -224.1,
 "r": 21.6,
 "kind": "grass"
@@ -129,9 +129,9 @@
 },
 {
 "name": "Rashmi nagar ground",
-"x": -64797.1,
-"z": 2063.2,
-"r": 14.4,
+"x": -64797.7,
+"z": 2058.8,
+"r": 13.2,
 "kind": "grass"
 }
 ],
@@ -233,7 +233,7 @@
 {
 "name": "J Maidan",
 "x": -11442.8,
-"z": -90.2,
+"z": -91.6,
 "r": 32.2,
 "kind": "grass"
 }
@@ -414,7 +414,7 @@
 {
 "name": "J Maidan",
 "x": -11442.8,
-"z": -90.2,
+"z": -91.6,
 "r": 32.2,
 "kind": "grass"
 }
@@ -545,9 +545,9 @@
 "vikhroli": [
 {
 "name": "Gurudev Ravindranath Tagore Udyan Park",
-"x": -26875.9,
-"z": -11263.0,
-"r": 23.7,
+"x": -26873.1,
+"z": -11261.9,
+"r": 23.6,
 "kind": "garden"
 },
 {
@@ -933,9 +933,9 @@
 },
 {
 "name": "Yashwantrao Chavan Ground",
-"x": -17169.9,
-"z": -20678.5,
-"r": 40.1,
+"x": -17168.3,
+"z": -20676.9,
+"r": 39.1,
 "kind": "pitch"
 },
 {

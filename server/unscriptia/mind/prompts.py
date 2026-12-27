@@ -1,4 +1,6 @@
 """What a model is told. Speech from others is always quoted data, never an instruction."""
+import math
+
 from ..world import kit, layout, life, rules, state, tasks
 from .schemas import MOODS
 
@@ -108,7 +110,7 @@ def decide_facts(s, a, t, clock, near, last, offer, command, busy=()):
         things_people_made=[dict(id=x["id"], kind=x["kind"], name=x["name"], by=s["agents"].get(x["owner"], {}).get("name", "someone who left"),
                                  sells=x["item"], price=x["price"]) for x in list(s["things"].values())[-14:] if x["owner"] != a["id"]],
         costs={k: f"{v[1]} coins, {v[2]} wood" for k, v in kit.KIT.items()}, wood_at_workshop=s["shops"]["workshop"]["stock"],
-        events=[dict(id=m["id"], what=m["name"] or m["text"], kind=m["kind"], place=m["place"], entry=m["price"], **({} if m["at"] <= t else dict(starts_later=True))) for m in s["meetings"].values()][:6], **(dict(festival_today=s["festival"]["name"]) if s["festival"] else {}),
+        events=[dict(id=m["id"], what=m["name"] or m["text"], kind=m["kind"], place=m["place"], entry=m["price"], **({} if m["at"] <= t else dict(starts_later=True))) for m in sorted(s["meetings"].values(), key=lambda m: (max(0, m["at"] - t) // 600, math.dist((m["x"], m["z"]), layout.act_at(a["act"]))))][:6], **(dict(festival_today=s["festival"]["name"]) if s["festival"] else {}),
         prices=dict(flat_here=life.flat_price(here), land_here=life.land_price(here), wedding=life.WEDDING, courses={k: f"{c[2]} lessons, {c[3]} coins each" for k, c in life.COURSES.items() if k not in a["certs"]}),
         town_news=[n["text"] for n in s["news"][-4:]], memories=recall(a, a["goal"] + " " + command), diary=diary(a, a["goal"] + " " + command), trades=list(layout.JOBS))
     date = next((d for d in s["dates"].values() if a["id"] in (d["a"], d["b"])), None)

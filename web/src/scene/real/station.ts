@@ -5,6 +5,8 @@ import { glowMat, Parts, seeded, signTexture, solidMat } from '../geo'
 import { platforms } from '../heard'
 import { metroLineOf, type Halt } from '../metros'
 import { corridors, DECK as HIGH, frameOf, inside, LINE, lines, nextTrains, PLAT as FLOOR, STAIR, stationsNear, type Corridor, type Frame, type Lines, type Ref, type Station } from '../rails'
+import { toss } from './arrive'
+import { many } from './far'
 import { bedMat, floorMat, landMat, stoneMat } from './materials'
 import { roofAt } from './tiles'
 
@@ -31,7 +33,7 @@ export class StationView {
   /** Goes on building for some milliseconds: a big station is thousands of parts, too much for one frame. True when it stands. */
   step(ms: number) { const t = performance.now(); do if (this.work.next().done) return true; while (performance.now() - t < ms); return false }
   private *build(): Generator<void> {
-    const { l, s } = this, f_ = this.f, ox = f_.cx, oz = (s.bridge.z[0] + s.bridge.z[1]) / 2, k = new Parts(91), r = seeded(Math.abs(Math.round(s.x))), G = this.group, mid_ = f_.out(ox, oz), PLAT = FLOOR + f_.y, DECK = HIGH + f_.y, trackZ = (x: number, t: Ref) => f_.trackZ(x, t), BLUE = TONE[s.corr ?? 'W'] ?? TONE.W, own = (s.corr ?? 'W') !== 'W'; G.position.set(mid_[0], 0, mid_[1]); G.rotation.y = f_.ang // everything below is measured in the frame of the station
+    const { l, s } = this, f_ = this.f, ox = f_.cx, oz = (s.bridge.z[0] + s.bridge.z[1]) / 2, k = new Parts(91, true), r = seeded(Math.abs(Math.round(s.x))), G = this.group, mid_ = f_.out(ox, oz), PLAT = FLOOR + f_.y, DECK = HIGH + f_.y, trackZ = (x: number, t: Ref) => f_.trackZ(x, t), BLUE = TONE[s.corr ?? 'W'] ?? TONE.W, own = (s.corr ?? 'W') !== 'W'; G.position.set(mid_[0], 0, mid_[1]); G.rotation.y = f_.ang // everything below is measured in the frame of the station
     const L = (x: number, y: number, z: number): [number, number, number] => [x - ox, y, z - oz], b = s.bridge, lo = Math.min(...b.z), hi = Math.max(...b.z), hollow = (x: number) => x > b.x - STAIR - 2.4 && x < b.x + 3.4
     const plats = s.plats.map(p => ({ p, x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])), mid: p.reduce((a, q) => a + q[1], 0) / p.length })).sort((a, c) => c.mid - a.mid)
     // --- platforms ---
@@ -113,7 +115,7 @@ export class StationView {
       rows.forEach(([a, b], i) => { g.font = `700 ${i ? 32 : 44}px "Figtree Variable", sans-serif`; g.fillStyle = i ? '#e79a35' : '#ff9d2e'; g.textAlign = 'left'; g.fillText(a, 104, 48 + i * 68, 270); g.textAlign = 'right'; g.fillStyle = b === 'NOW' ? '#7dff9a' : g.fillStyle; g.fillText(b, 498, 48 + i * 68) }); if (!rows.length) { g.fillStyle = '#e79a35'; g.font = '600 32px "Figtree Variable", sans-serif'; g.textAlign = 'left'; g.fillText('No trains here', 104, 82) } q.t.needsUpdate = true
     }
   }
-  dispose() { this.dead.forEach(f => f()) }
+  dispose() { toss(...this.dead) }
 }
 
 // --- the line itself ---
@@ -130,7 +132,7 @@ function ribbon(pts: number[][], ox: number, oz: number) {
   }
   return { P, N, U, K, I, rail }
 }
-export const railMat = new THREE.MeshStandardMaterial({ color: '#8f8780', roughness: .38, metalness: .55, side: THREE.DoubleSide }), wireMat = new THREE.LineBasicMaterial({ color: '#4a4d52', transparent: true, opacity: .75 })
+export const railMat = new THREE.MeshStandardMaterial({ color: '#a39a92', roughness: .3, metalness: .72, side: THREE.DoubleSide }), wireMat = new THREE.LineBasicMaterial({ color: '#4a4d52', transparent: true, opacity: .75 })
 /** Every siding belongs to the piece of the line next to it. */
 let yards: Map<string, [number, number][][]> | null = null, yardsOf: Lines | null = null
 function sidings(key: string) {
@@ -154,7 +156,7 @@ export class Bed {
     }
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(RP, 3)); rg.setAttribute('normal', new THREE.Float32BufferAttribute(RN, 3)); const rails = new THREE.Mesh(rg, railMat); rails.receiveShadow = true; G.add(rails)
     // Masts on both sides with a beam over all tracks, and the wires that the trains take their power from.
-    const k = new Parts(17), w: number[] = [], near = stationsNear(X, Z, 700), phase = c.id === 'W' ? 12 : 25
+    const k = new Parts(17, true), w: number[] = [], near = stationsNear(X, Z, 700), phase = c.id === 'W' ? 12 : 25
     for (let v = n * LONGEST + phase; v < n * LONGEST + LONGEST; v += 50) {
       if (v < v0 || v > v1) continue; const pts = T.filter(t => !c.twin(v, t)).map(t => c.at(v, t)); if (pts.some(p => roofAt(p.x, p.z) > p.y + 3.4)) continue // the line runs under a building
       const m = pts[0], [ax, az] = c.id === 'W' ? [0, 1] : [-m.dz, m.dx], off = pts.map(p => (p.x - m.x) * ax + (p.z - m.z) * az), at = (o: number): [number, number] => [m.x + ax * o, m.z + az * o], turn = Math.atan2(ax, az), y = m.y
@@ -165,7 +167,7 @@ export class Bed {
     const sag = (v: number) => { const q = ((v - phase) % 50 + 50) % 50; return q > 12 && q < 38 ? 6 : 6.35 }
     for (const t of T) for (let r = rows[t], i = 1; i < r.length; i++) if (!c.twin(V[i], t)) for (const [y0, y1] of [[5.55, 5.55], [sag(V[i - 1]), sag(V[i])]]) w.push(r[i - 1].x - X, y0 + r[i - 1].y, r[i - 1].z - Z, r[i].x - X, y1 + r[i].y, r[i].z - Z)
     // On a bridge: a deck with a parapet on both sides, on piers. The deck is drawn before the stones that lie on it.
-    const deck = new Parts(3)
+    const deck = new Parts(3, true)
     for (let i = 1; i < V.length; i++) {
       const y = (rows[0][i - 1].y + rows[0][i].y) / 2; if (y < .25) continue; const m = c.at((V[i - 1] + V[i]) / 2, 0), n_ = [-m.dz, m.dx], off = (p: { x: number; z: number }) => (p.x - m.x) * n_[0] + (p.z - m.z) * n_[1], turn = Math.atan2(-m.dz, m.dx), at = (o: number): [number, number] => [m.x + n_[0] * o - X, m.z + n_[1] * o - Z]
       // Tracks that lie far apart have a bridge of their own.
@@ -178,7 +180,7 @@ export class Bed {
     const floor = deck.merged('solid'); if (floor) { const o = new THREE.Mesh(floor, solidMat); o.renderOrder = -18; o.castShadow = o.receiveShadow = true; G.add(o) }
     for (const [q, mat] of [['solid', solidMat], ['glow', glowMat]] as const) { const s = k.merged(q); if (s) { const o = new THREE.Mesh(s, mat); o.castShadow = q === 'solid'; G.add(o) } } const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(w, 3)); G.add(new THREE.LineSegments(wg, wireMat))
   }
-  dispose() { this.group.children.forEach(o => (o as THREE.Mesh).geometry.dispose()) }
+  dispose() { toss(...this.group.children.map(o => () => (o as THREE.Mesh).geometry.dispose())) }
 }
 /** The metro: a track on tall pillars in the middle of the road. */
 export const METRO = 11.5
@@ -190,9 +192,9 @@ export function metroLine(p: [number, number][]) {
   const PER = 480, spans = new Map<string, number[]>(); for (let i = 1; i < p.length; i++) { const k = Math.floor((p[i][0] + p[i - 1][0]) / 2 / PER) + '_' + Math.floor((p[i][1] + p[i - 1][1]) / 2 / PER), l = spans.get(k); if (l) l.push(i - 1); else spans.set(k, [i - 1]) } const size = pos.length / 3 / Math.max(1, p.length - 1), bits: THREE.Mesh[] = []
   for (const l of spans.values()) { const cut = (a: number[], n: number) => l.flatMap(i => a.slice(i * size * n, (i + 1) * size * n)), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cut(pos, 3), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(cut(nor, 3), 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(cut(u, 2), 2)); g.setAttribute('aK', new THREE.BufferAttribute(new Uint8Array(cut(K, 4)), 4)); const m = new THREE.Mesh(g, stoneMat); m.castShadow = m.receiveShadow = true; g.computeBoundingSphere(); bits.push(m); out.add(m) }
   const s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const total = s[s.length - 1], at = (d: number) => { let i = 1; while (i < s.length - 1 && s[i] < d) i++; const k = Math.max(0, Math.min(1, (d - s[i - 1]) / (s[i] - s[i - 1] || 1))); return { x: p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, z: p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k, turn: Math.atan2(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) } }
-  const k = new Parts(23); k.slab(1.9, METRO - 2.6, 1.7, '#c9c3b8', [0, (METRO - 2.6) / 2, 0]); k.slab(5, .8, 1.9, '#c9c3b8', [0, METRO - 2.3, 0]); k.slab(2, .7, 1.8, YELLOW, [0, .5, 0]); const n = Math.floor(total / 28), post = k.merged('solid')!, M4 = new THREE.Matrix4(), rects: [number, number][] = []
+  const k = new Parts(23, true); k.slab(1.9, METRO - 2.6, 1.7, '#c9c3b8', [0, (METRO - 2.6) / 2, 0]); k.slab(5, .8, 1.9, '#c9c3b8', [0, METRO - 2.3, 0]); k.slab(2, .7, 1.8, YELLOW, [0, .5, 0]); const n = Math.floor(total / 28), post = k.merged('solid')!, M4 = new THREE.Matrix4(), rects: [number, number][] = []
   for (let i = 0; i < n; i++) { const q = at(i * 28 + 14); rects.push([q.x, q.z]) }
-  for (let a = 0; a < n; a += 16) { const c = Math.min(16, n - a), pil = new THREE.InstancedMesh(post, solidMat, c); for (let i = 0; i < c; i++) { const q = at((a + i) * 28 + 14); pil.setMatrixAt(i, M4.makeRotationY(q.turn).setPosition(q.x - ox, 0, q.z - oz)) } pil.castShadow = pil.receiveShadow = true; pil.computeBoundingSphere(); bits.push(pil); out.add(pil) }
+  for (let a = 0; a < n; a += 16) { const c = Math.min(16, n - a), pil = new THREE.InstancedMesh(post, many(solidMat), c); for (let i = 0; i < c; i++) { const q = at((a + i) * 28 + 14); pil.setMatrixAt(i, M4.makeRotationY(q.turn).setPosition(q.x - ox, 0, q.z - oz)) } pil.castShadow = pil.receiveShadow = true; pil.computeBoundingSphere(); bits.push(pil); out.add(pil) }
   const xs = p.map(q => q[0]), zs = p.map(q => q[1]); return { group: out, total, at, points: p, pillars: rects, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], /** Only what is near the viewer. */ show: (x: number, z: number, reach: number) => { for (const o of bits) { const b = o instanceof THREE.InstancedMesh ? o.boundingSphere! : o.geometry.boundingSphere!; o.visible = Math.hypot(b.center.x + ox - x, b.center.z + oz - z) < reach + b.radius } }, dispose: () => bits.forEach(o => { o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose() }) }
 }
 export type Metro = ReturnType<typeof metroLine>
@@ -200,7 +202,7 @@ export type Metro = ReturnType<typeof metroLine>
 export class MetroStop {
   group = new THREE.Group(); pools: [number, number, number, number][] = []; private dead: (() => void)[] = []
   constructor(public h: Halt) {
-    const k = new Parts(29), G = this.group, L = 132, top = METRO + 1.14, hall = 5.7, { name: title, color } = metroLineOf(h.line), pale = '#d9d6cd', dark = '#5d656b', glass = '#6f8794'; G.position.set(h.x, 0, h.z); G.rotation.y = h.turn
+    const k = new Parts(29, true), G = this.group, L = 132, top = METRO + 1.14, hall = 5.7, { name: title, color } = metroLineOf(h.line), pale = '#d9d6cd', dark = '#5d656b', glass = '#6f8794'; G.position.set(h.x, 0, h.z); G.rotation.y = h.turn
     for (const s of [-1, 1]) {
       k.slab(4.4, .3, L, '#b9b4a8', [s * 5.82, top - .15, 0]); k.slab(.42, .02, L, '#f0c02c', [s * 4.35, top + .012, 0]); k.slab(.06, 1.5, L, glass, [s * 7.98, top + .75, 0]); k.slab(.1, .1, L, color, [s * 7.98, top + 1.54, 0]); k.slab(.3, 1.5, L, pale, [s * 7.98, top - .75, 0]); k.slab(3.6, .1, L, '#a8a498', [s * 6.2, METRO - .4, 0])
       for (let z = -60; z <= 60; z += 12) { k.slab(.28, 4.4, .28, dark, [s * 7.6, top + 2.2, z]); k.slab(.2, .22, 1, dark, [s * 7.6, top + 3.7, z]); k.slab(5.4, .16, .2, dark, [s * 5.3, top + 4.95, z], [0, 0, -s * .2]); k.slab(.12, .06, 1.6, '#fff1d0', [s * 5.6, top + 4.3, z + 6], undefined, 'glow') }
@@ -216,5 +218,5 @@ export class MetroStop {
     for (const [q, m] of [['solid', solidMat], ['glow', glowMat]] as const) for (const g of k.cells(q, 60)) { const o = new THREE.Mesh(g, m); o.castShadow = q === 'solid'; o.receiveShadow = true; G.add(o); this.dead.push(() => g.dispose()) }
     const c = Math.cos(h.turn), n = Math.sin(h.turn); for (const p of this.pools) [p[0], p[2]] = [h.x + p[0] * c + p[2] * n, h.z - p[0] * n + p[2] * c]
   }
-  dispose() { this.dead.forEach(f => f()) }
+  dispose() { toss(...this.dead) }
 }

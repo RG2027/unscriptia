@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Parts, uNight } from './geo'
+import { share } from './light'
 
 const GLASS = '#3f5560', CREAM = '#f3e8d2', DARK = '#26282e'
 function wheels(k: Parts, w: number, zs: number[], r = .32) { for (const z of zs) for (const s of [-1, 1]) { k.cyl(r, r, .22, '#25262a', [s * (w / 2 - .06), r, z], [0, 0, Math.PI / 2], 20); k.cyl(r * .5, r * .5, .24, '#b9b4a8', [s * (w / 2 - .05), r, z], [0, 0, Math.PI / 2], 14) } }
@@ -278,7 +279,7 @@ export function crowdShadow() { const m = new THREE.MeshDepthMaterial(); m.onBef
 export function crowdMaterial() {
   const m = new THREE.MeshStandardMaterial({ roughness: .9, side: THREE.DoubleSide })
   m.onBeforeCompile = s => {
-    s.uniforms.uNight = uNight; s.vertexShader = LISTS + WHO + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal, P_; person(P_, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = P_;')
+    share(s); s.uniforms.uNight = uNight; s.vertexShader = LISTS + WHO + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal, P_; person(P_, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = P_;')
     s.fragmentShader = 'uniform float uNight;\n' + FACE + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= dress();').replace('#include <normal_fragment_maps>', FOLD).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vBody.x < .5 ? .58 : vBody.x > 2.5 && vBody.x < 4.5 ? .5 : vBody.x > 6.5 ? .2 : .92;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1., .85, .7) * uNight * .1, mix(vec3(.12), vec3(.62, .58, .5), uNight), vWho.y > 1.5 ? 1. : 0.) * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition)))); if (vBody.x > 6.5) totalEmissiveRadiance += vec3(.25, .32, .4) * step(vRest.z, .0465);')
   }

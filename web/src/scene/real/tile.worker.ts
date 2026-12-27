@@ -14,6 +14,8 @@ const flat = (o: Out) => { const i = o.i, r: number[] = []; for (let k = i.lengt
 const area = (r: number[]) => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) s += r[j] * r[i + 1] - r[i] * r[j + 1]; return s }
 
 const GOD: [string, RegExp][] = [['M', /masjid|mosque|dargah|jamat ?khana|jamaat|madrasa|musjid|imambara|idgah/i], ['G', /gurud?wara/i], ['A', /agiary|atash|fire temple|dadgah|adaran/i], ['S', /synagogue/i], ['B', /buddh?a |vihar\b|bauddh|stupa|pagoda/i], ['J', /\bjain\b|derasar|jinalay|digamb/i], ['D', /balaji|murug|ayyapp|mariamm|venkate|subram|guruvay|kovil/i], ['C', /church|chapel|cathedral|basilica|\bst\.? |saint|our lady|infant jesus|christ|sacred heart|holy (family|name|spirit)/i], ['T', /mandir|temple|devalay|ganesh|ganpati|hanuman|maruti|\bshiv|mahadev|devi\b|mata\b/i]]
+/** The name of a mall, not of a shop in one. */
+const MALL = /^[^-,|(]*\bmall\b\W*$|palladium$|market ?city|galleria$/i
 const kindOf = (name: string) => GOD.find(q => q[1].test(name))?.[0]
 const onWall = (r: number[], x: number, z: number) => { for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const bx = r[i] - r[j], bz = r[i + 1] - r[j + 1], t = Math.max(0, Math.min(1, ((x - r[j]) * bx + (z - r[j + 1]) * bz) / (bx * bx + bz * bz || 1))); if (Math.hypot(x - r[j] - bx * t, z - r[j + 1] - bz * t) < .6) return true } return false }
 
@@ -49,7 +51,7 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
       const r = rings[0], xs = r.filter((_, i) => !(i % 2)), zs = r.filter((_, i) => i % 2), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), A = Math.abs(area(r)) / 2, sign = own.find(q => q[0] > x0 - 1 && q[0] < x1 + 1 && q[2] > z0 - 1 && q[2] < z1 + 1 && onWall(r, q[0], q[2])), god = kind === 6 || sign?.[5] === 6 && h < 11 && A < 420 && kind !== 2 && kind !== 3
       const done = (H: number) => { solid.push(H, n, x0, z0, x1, z1, ...r) }, cutting = () => Earcut.triangulate(r, undefined as any, 2)
       if (god && A > 5) { const spot = holy.find(q => q[0] !== 'X' && q[1] > x0 - 2 && q[1] < x1 + 2 && q[2] > z0 - 2 && q[2] < z1 + 2), t = sign && sign[5] === 6 ? kindOf(sign[6]) ?? spot?.[0] : spot?.[0]; done(worship(raw, r, h, seed, cutting(), t ?? 'T', sign ? sign[3] : null)); continue }
-      if (A > 900 && kind !== 4 && holy.some(q => q[0] === 'X' && q[1] > x0 && q[1] < x1 && inside(r, q[1], q[2]))) { done(mall(raw, r, Math.min(h, 40), seed, cutting(), named.find(q => q[5] < 10 && q[0] > x0 - 1 && q[0] < x1 + 1 && q[2] > z0 - 1 && q[2] < z1 + 1 && /mall|cent|city|palladium|orbit|drive/i.test(q[6]) && onWall(r, q[0], q[2]))?.[3] ?? null)); continue }
+      if (A > 900 && kind !== 4 && (holy.some(q => q[0] === 'X' && q[1] > x0 && q[1] < x1 && inside(r, q[1], q[2])) || kind === 3 && named.some(q => q[5] === 3 && MALL.test(q[6]) && q[0] > x0 - 1 && q[0] < x1 + 1 && q[2] > z0 - 1 && q[2] < z1 + 1 && onWall(r, q[0], q[2])))) { done(mall(raw, r, Math.min(h, 40), seed, cutting(), named.find(q => q[5] < 10 && q[0] > x0 - 1 && q[0] < x1 + 1 && q[2] > z0 - 1 && q[2] < z1 + 1 && /mall|cent|city|palladium|orbit|drive/i.test(q[6]) && onWall(r, q[0], q[2]))?.[3] ?? null)); continue }
     }
     const q = quarters[(cx > 0 ? 1 : 0) + (cz > 0 ? 2 : 0)], flat = kind === 1 || kind === 2 || kind === 3 || kind === 5, top = flat && h > 5 ? h - .7 : h, size = Math.abs(area(rings[0])) / 2
     rings.forEach((r, ri) => {

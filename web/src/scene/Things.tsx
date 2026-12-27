@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useStore, world, type Thing } from '../net'
 import { NAMEPLATE, thingParts } from './buildings'
 import { glowMat, leafMat, Parts, signTexture, solidMat, uNight } from './geo'
+import { share } from './light'
 
 function Built({ parts }: { parts: Parts }) {
   const g = useMemo(() => (['solid', 'glow', 'leaf'] as const).flatMap((k, i) => parts.cells(k).map(x => [x, i] as const)), [parts])
@@ -11,7 +12,7 @@ function Built({ parts }: { parts: Parts }) {
   return <group>{g.map(([x, i], n) => <mesh key={n} geometry={x} material={[solidMat, glowMat, leafMat][i]} castShadow={i !== 1} receiveShadow />)}</group>
 }
 /** After dark every board has a small lamp above it, so that names can be read. */
-const lampAbove = (s: THREE.WebGLProgramParametersWithUniforms) => { s.uniforms.uNight = uNight; s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= 1. + uNight * 2.6 * vec3(1., .88, .7);') }
+const lampAbove = (s: THREE.WebGLProgramParametersWithUniforms) => { share(s); s.uniforms.uNight = uNight; s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= 1. + uNight * 2.6 * vec3(1., .88, .7);') }
 function Sign({ text, bg, ink, w, h, ...rest }: { text: string; bg: string; ink: string; w: number; h: number } & Record<string, any>) {
   const map = useMemo(() => signTexture(text, bg, ink, 512, Math.round(512 * h / w)), [text, bg, ink, w, h])
   useEffect(() => () => map.dispose(), [map])

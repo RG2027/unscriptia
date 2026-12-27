@@ -12,11 +12,11 @@ function stem(h: number, r: number) {
 }
 /** The stem of a palm leans a little and carries the rings of old leaves. */
 function palmStem(h: number) { const k = new Parts(4), n = 5; for (let i = 0; i < n; i++) { const t = i / n, x = (q: number) => .5 * q * q - .5; k.cyl(.12 - t * .02, .15 - t * .025, h / n + .03, i % 2 ? '#8d7d69' : '#7d6d5b', [(x(t) + x(t + 1 / n)) / 2, h * (t + .5 / n), 0], [0, 0, -(x(t + 1 / n) - x(t)) / (h / n)], 6) } k.ball(.3, '#8a8a45', [0, h - .12, 0], [1, .7, 1], 'solid', 5); return k.merged('solid')! }
-function lamp() { const k = new Parts(5); k.cyl(.06, .1, 7.4, '#5b6468', [0, 3.7, 0], undefined, 6); k.slab(.07, .07, 1.7, '#5b6468', [0, 7.35, .75], [-.08, 0, 0]); k.box(.26, .1, .62, '#ffe2ad', [0, 7.36, 1.6], undefined, .03, 'glow'); return k }
-function post() { const k = new Parts(6); k.cyl(.06, .08, 3.4, '#3b4144', [0, 1.7, 0], undefined, 6); k.box(.34, .98, .24, '#26292c', [0, 3.4, 0], undefined, .04); k.box(.26, .5, .2, '#26292c', [0, 2.35, 0], undefined, .03); return k }
+function lamp() { const k = new Parts(5, true); k.cyl(.06, .1, 7.4, '#5b6468', [0, 3.7, 0], undefined, 6); k.slab(.07, .07, 1.7, '#5b6468', [0, 7.35, .75], [-.08, 0, 0]); k.box(.26, .1, .62, '#ffe2ad', [0, 7.36, 1.6], undefined, .03, 'glow'); return k }
+function post() { const k = new Parts(6, true); k.cyl(.06, .08, 3.4, '#3b4144', [0, 1.7, 0], undefined, 6); k.box(.34, .98, .24, '#26292c', [0, 3.4, 0], undefined, .04); k.box(.26, .5, .2, '#26292c', [0, 2.35, 0], undefined, .03); return k }
 /** The shelter of a bus stop, open towards the road. */
 function shelter() {
-  const k = new Parts(7); for (const x of [-1.5, 1.5]) k.box(.09, 2.5, .09, '#b5bcbf', [x, 1.25, -.45], undefined, 0); k.box(3.6, .1, 1.5, '#c23a2c', [0, 2.55, 0], [.06, 0, 0], .03); k.slab(2.9, 1.1, .05, '#d9e0df', [0, 1.55, -.47]); k.slab(1.2, .9, .06, '#e8ae3c', [-.75, 1.58, -.44], undefined, 'glow'); k.box(2.6, .07, .4, '#8a8f92', [0, .47, -.2], undefined, .02); for (const x of [-1, 1]) k.box(.07, .45, .35, '#5b6468', [x, .22, -.2], undefined, 0)
+  const k = new Parts(7, true); for (const x of [-1.5, 1.5]) k.box(.09, 2.5, .09, '#b5bcbf', [x, 1.25, -.45], undefined, 0); k.box(3.6, .1, 1.5, '#c23a2c', [0, 2.55, 0], [.06, 0, 0], .03); k.slab(2.9, 1.1, .05, '#d9e0df', [0, 1.55, -.47]); k.slab(1.2, .9, .06, '#e8ae3c', [-.75, 1.58, -.44], undefined, 'glow'); k.box(2.6, .07, .4, '#8a8f92', [0, .47, -.2], undefined, .02); for (const x of [-1, 1]) k.box(.07, .45, .35, '#5b6468', [x, .22, -.2], undefined, 0)
   k.box(.07, 2.8, .07, '#5b6468', [2.1, 1.4, .35], undefined, 0); k.box(.62, .5, .06, '#c23a2c', [2.1, 2.75, .35], undefined, .02); return k
 }
 function tank(dark: boolean) { const k = new Parts(8); k.box(1.9, .5, 1.9, '#a59c8e', [0, .25, 0], undefined, 0); if (dark) { k.cyl(.68, .72, 1.25, '#26282b', [0, 1.1, 0], undefined, 12); k.cyl(.2, .62, .22, '#2e3034', [0, 1.83, 0], undefined, 12) } else k.box(1.8, 1.35, 1.8, '#b7ac9a', [0, 1.15, 0], undefined, .04); return k }
@@ -63,5 +63,7 @@ export class Props {
     const d = t.tanks; for (let i = 0; i < d.length; i += 3) this.put(i % 2 ? 'tankA' : 'tankB', Math.hypot(t.x + d[i] - x, t.z + d[i + 2] - z), t.x + d[i], d[i + 1], t.z + d[i + 2], i, 1)
     const r = t.rooms; for (let i = 0; i < r.length; i += 4) this.put('room', Math.hypot(t.x + r[i] - x, t.z + r[i + 2] - z), t.x + r[i], r[i + 1], t.z + r[i + 2], r[i + 3], 1)
   }
+  /** The trees as they stand around the viewer, for the far shadows. */
+  crowns() { return ['treeA', 'treeB'].map(k => ({ m: this.sets[k].m, n: this.sets[k].n, x: this.at.x, z: this.at.z })) }
   dispose() { for (const q of Object.values(this.sets)) q.s.dispose() }
 }

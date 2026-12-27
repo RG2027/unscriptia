@@ -24,7 +24,6 @@ import pyarrow.parquet as pq
 import shapely
 
 import openb
-import worship
 
 ROOT = Path(__file__).resolve().parents[2]
 SAVE = Path(os.environ.get("OVERTURE", ROOT.parent / "overture"))
@@ -138,9 +137,6 @@ PLACE = {"shop": "shopping fashion_and_apparel_store hardware_home_and_garden_st
          "amenity=place_of_worship": "hindu_place_of_worship christian_place_of_worship muslim_place_of_worship buddhist_place_of_worship place_of_worship", "tourism=hotel": "hotel lodging resort bed_and_breakfast", "tourism=attraction": "monument museum historic_site stadium_arena amusement_park beach art_gallery cultural_center",
          "leisure=park": "park playground", "leisure=sports_centre": "sport_or_fitness_facility swimming_pool", "building=apartments": "condominium apartment"}
 PLACE = {c: k for k, v in PLACE.items() for c in v.split()}
-SURE = .77  # places below this are too often wrong or gone
-GOD = re.compile(r"mandir|mandhir|temple|church|masjid|mosque|musjid|derasar|gurud?wara|dargah|chapel|cathedral|shrine|devi\b|mata\b|ganesh|ganpati|vinayak|hanuman|maruti|shiv|vihar|jinalay|jamat ?khana|agiary|math\b|sai baba|sthan|devasthan|basilica|bethel|synagogue|deul|deula|swami|maharaj|mahadev|vitthal|lady|saint|\bst\b|mutt|haveli|sthanak|ministr|madrasa", re.I)
-NOT_GOD = re.compile(r"mandal\b|foundation|\btrust$|catering|decorat|flower|astrolog|jyotish|\bhall\b|travels|\bshop\b|store|sweets|festival|utsav mandal|utsavalaya|pandal", re.I)  # clubs, festivals and shops around it
 
 
 def named(r, tags):
@@ -150,6 +146,9 @@ def named(r, tags):
         en = dict(n.get("common") or ()).get("en")
         if en:
             tags["name:en"] = en
+        also = [v for w in n.get("rules") or () if w["variant"] in ("alternate", "official", "short") and w["value"] for v in w["value"].split(";") if re.search(r"[A-Za-z]{2}", v)]
+        if also:
+            tags["also"] = list(dict.fromkeys(v.strip() for v in also))[:4]
     return tags
 
 
@@ -209,7 +208,7 @@ def way_parts(r, g):
 
 
 def convert():
-    from regions import back, region
+    from regions import at, back, region
     here = shapely.transform(region().buffer(400, quad_segs=2), lambda q: np.stack(back(q[:, 0], q[:, 1]), 1))
     shapely.prepare(here)
     box = here.bounds
@@ -233,6 +232,10 @@ def convert():
             t["building:levels"] = str(r["num_floors"])
         if r["is_underground"]:
             t["location"] = "underground"
+        if r["roof_material"] == "roof_tiles" or r["roof_material"] == "metal":
+            t["roofm"] = r["roof_material"]
+        if r["roof_color"]:
+            t["roofc"] = r["roof_color"]
         if src["dataset"] != "OpenStreetMap":
             t["src"] = "open"  # a footprint seen by a machine: it gives way to roads, water and rails
         bld.append(area(num(r["id"]), g, t))
@@ -240,6 +243,9 @@ def convert():
     if (openb.SAVE / "footprints.parquet").exists():
         for g, c in openb.missing(np.array(shapes, dtype=object), here):
             bld.append(area(num("ob", g.wkb), g, {"building": "yes", "src": "seen"}))
+            shapes.append(g)
+        for g, c in openb.unseen(np.array(shapes, dtype=object), here):
+            bld.append(area(num("pic", g.wkb), g, {"building": "yes", "src": "seen"}))
             shapes.append(g)
         for e, (h, mid, p) in zip(bld, openb.measure(np.array(shapes, dtype=object)).tolist()):
             e["tags"]["up"] = [round(h, 1), round(mid, 1), round(p, 2)]
@@ -301,25 +307,16 @@ def convert():
                     continue
                 ways.append(dict(type="way", id=i, tags=t, geometry=ll(g.coords), nodes=[num(i, j) for j in range(len(g.coords))]))
 
-    n = 0
-    for r, g in rows("place", box, here):
-        k = PLACE.get(r["basic_category"])
-        if not k or r["operating_status"] == "permanently_closed":
-            continue
-        n_ = named(r, {})
-        n_ = n_.get("name:en") or n_.get("name") or ""
-        # A house of worship stays where it is, however little is written about it: half as sure will do when its name says what it is.
-        if (r["confidence"] or 0) < SURE and not ("place_of_worship" in k and r["confidence"] >= .5 and GOD.search(worship.latin(n_)) and not NOT_GOD.search(n_)):
-            continue
-        a = (r["addresses"] or [{}])[0] or {}
-        t = named(r, {k.split("=")[0]: (k + "=yes").split("=")[1], "what": r["basic_category"], "sure": round(r["confidence"], 2)})
-        if "place_of_worship" in k and not re.search(r"[A-Za-z]{2}", n_):
-            t["name:en"] = worship.latin(n_)
-        pin = re.sub(r"\s", "", a.get("postcode") or "")
-        if re.fullmatch(r"4\d{5}", pin):
-            t["addr:postcode"] = pin
-        points.append(dict(type="node", id=num(r["id"]), tags=t, lon=g.x, lat=g.y))
-        n += 1
+    import places
+    div = list(rows("division", box))
+    P = places.load()
+    folk, more, why, said = places.folk(P, [(r["names"]["primary"], *at(g.x, g.y)) for r, g in div if r["subtype"] != "county"], PLACE)
+    print("places:", dict(why), "| houses known only from addresses", said, "| neighbourhoods", len(folk["areas"]), "| roads with other names", len(folk["roads"]), flush=True)
+    for i, t, x, z in more:
+        lon, lat = back(x, z)
+        points.append(dict(type="node", id=num(i), tags=t, lon=float(lon), lat=float(lat)))
+    n = len(more)
+    (out.parent.parent / "folk.json").write_text(json.dumps(folk, ensure_ascii=False), encoding="utf8")
 
     for f in out.glob("*.json"):
         f.unlink()
@@ -327,7 +324,7 @@ def convert():
         v.sort(key=lambda e: e["id"])
         (out / f"{k}-0.json").write_text(json.dumps(dict(elements=v), ensure_ascii=False), encoding="utf8")
         print(k, len(v), flush=True)
-    div = [dict(name=(dict(r["names"]["common"] or ()).get("en") or r["names"]["primary"]), kind=r["subtype"], cls=r["class"], id=r["id"], lon=g.x, lat=g.y) for r, g in rows("division", box)]
+    div = [dict(name=(dict(r["names"]["common"] or ()).get("en") or r["names"]["primary"]), kind=r["subtype"], cls=r["class"], id=r["id"], lon=g.x, lat=g.y, also=places.other_names(r["names"])) for r, g in div]
     shape = {r["division_id"]: shapely.simplify(g, .00005).wkt for r, g in rows("division_area", box) if r["subtype"] in ("neighborhood", "macrohood", "microhood", "locality")}
     (out.parent.parent / "divisions.json").write_text(json.dumps([dict(d, **({"wkt": shape[d["id"]]} if d["id"] in shape else {})) for d in div], ensure_ascii=False), encoding="utf8")
     print("places", n, "divisions", len(div), "with outline", len(shape))

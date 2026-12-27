@@ -1,6 +1,6 @@
 # The real map
 
-Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar and Kalyan-Dombivli, and the land along the lines to Asangaon and Panvel: 1,818 km2, 1,014,000 buildings, 7,261 tiles, 33 MB. 82 real stations on three lines:
+Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar and Kalyan-Dombivli, and the land along the lines to Asangaon and Panvel: 1,818 km2, 1,075,000 buildings, 7,261 tiles, 35 MB. 82 real stations on three lines:
 
 | Line | From, to | Stations | Tracks |
 |---|---|---|---|
@@ -19,6 +19,10 @@ All 83 stations are frozen in `kept.json.gz`. Not built: the branch from Kalyan 
  tools/city/build.py             ->  web/public/city/<version>/  500 m tiles, loaded by the browser around the viewer, and find.json for the search
                                  ->  server/.../suburbs.json     stations, footpaths, homes, places: what people need to live there
  tools/city/study.py             ->  suburbs.json            adds the college, school and house of worship near every station, from the boards of the tiles; run it after build.py
+ tools/city/places.py            (part of overture.py convert)  what is a real public place, what the addresses say about names of areas, houses and roads -> .cache/osm/folk.json
+ tools/city/looks.py             (part of build.py)          how each house looks, and facts about 100 well-known buildings
+ tools/city/table.py                                         the same questions as check.py, for 129 areas one by one
+ tools/city/visits.py            ->  server/tests/visits.json   300 searches of visitors and 50 famous places, drawn from the raw map with a fixed seed
  tools/city/check.py                                         how true the result is: tiles against the raw source, in degrees, with samples of a fixed seed
  tools/city/keep.py              ->  tools/city/kept.json.gz     what may never move again
 ```
@@ -35,7 +39,7 @@ The server never sends 3D. The browser builds every house from its outline.
 
 ## Add the next part of Mumbai
 1. `tools/city/region.json`: add tiles that touch the ones there. New stations go to the end of `MORE` in `tools/city/regions.py`: id, name, a point near the platforms, the corridors that stop there. The raw data must cover them (`BOX` in overture.py).
-2. A new line: its way in `THROUGH` of `tools/city/corridors.py` (one point per station, close to the rails), and its trains in `Railway.corridors` of `server/unscriptia/world/railway.py`.
+2. A new line: its way in `THROUGH` of `tools/city/corridors.py` (one point per station, close to the rails), and its trains in `SERVICE` of `server/unscriptia/world/service.py`.
 3. `tools/city/people.py`: names for the two food stalls of each new station (`EAT`), and `FAST` for those where fast trains stop.
 4. `server/unscriptia/world/characters.py`: a resident, at the end of `SUBURBANITES`. A saved world gets them at the next start. Every new person costs time and traffic, so not every station has one.
 5. Build into a folder first, look, then build for real:
@@ -79,50 +83,106 @@ A road: class, flags, width in 10 cm, points, and with flag 2 the height of ever
 
 Big roads have the width of their real number of lanes (table `WIDE`; the map has none), as far as the other carriageway and the houses leave room.
 
+## What is a real place, and what do people call it?
+`tools/city/places.py`. The source has 307,468 places, and its categories are often wrong: many a Mandir is a "religious organization", every second society a "historic site" or "lodging". So the name decides first (`SAYS`: ... Mandir, ... CHS, ... Hospital, ... Maidan), the category only after that.
+
+- **How sure.** Temples from 30 %, other public places from 50 %, shops and restaurants from 68 % (a board on a wall needs 70 %). Below that a place needs a **witness**: the address of another place within 300 m that names it ("opp. Ganesh Temple").
+- **Left out:** closed places, private persons (doctors, agents, tutors by their own name), trades without a door, advertising, places of other cities.
+- **Houses known only from addresses.** "Dattani Plaza" is no place of its own, but the doors in it name it. Three such doors within 75 m make a house with that name (3,392).
+- **Neighbourhoods.** A part of an address (Khetwadi, Chikuwadi, Kemps Corner) that at least 5 doors close together write becomes an area at the middle of these doors, unless the map has it. Spellings that sound alike count together, and stay as other names.
+- **Roads.** The doors along Mathuradas Vasanji Road write "Andheri Kurla Road". When at least 6 doors and three in ten of all that write a name stand on one road, it is another name of that road. The other names of OpenStreetMap (alternate, official, old, short) come first: Warden Road, Napean Sea Road, Pedder Road.
+- **Names on houses.** A society, hospital, school, mall or estate gives its name to the house in which its point lies (`own_names` in build.py).
+
+`python tools/city/places.py <words>` tells for every place with these words what was decided, and why.
+
+The search (`web/src/find/search.ts`) knows words that mean the same (mandir, temple, devalay), letters that sound the same (Baiganwadi, Bainganwadi), words written together or apart (sakinaka, saki naka), one wrong letter, Hindi and Marathi letters, and a part of the city in the question ("hanuman mandir kurla"). When nothing fits it says so and shows what comes closest. `node server/tests/visits.mjs --list` shows every search that misses.
+
+## Houses that nobody has drawn
+`unseen` in `tools/city/openb.py`: spots of at least 6 by 6 m where the height picture of 2023 is 62 % sure of a building and no footprint of any source lies. A high patch becomes one house, a low dense one becomes rooms of about 6 by 8 m. Their outline is rough (the picture has spots of 2 m).
+
+## How a house looks
+`tools/city/looks.py`. The paint reads the look of a house from one number in the tile, so a style is a list of numbers and costs the browser nothing. It is chosen by the kind, size and height of the house, by how many houses stand on a hectare around it, by what the map says (colour and sort of a roof: 17,840 houses) and by the zone: `deco` (Marine Drive, Oval, Shivaji Park, Matunga, Cuffe Parade: pale smooth plaster with bands), `fort` (stone fronts), `bazaar` (Kalbadevi, Girgaon, Dongri, Byculla: old plaster, wood, tiled roofs), `mills` (chawls with galleries). Where more than 62 small houses stand on a hectare, the roofs are tin and blue plastic and the walls brick, blocks, sheets or paint; a long low outline there is drawn as the rooms of that row. Villages have clay tiles. This is what such areas look like; which house has which roof is ours, unless the map says it.
+`KNOWN` holds what is known of 101 well-known buildings (sort, stone, glass or colour, year, height). The outline is that of the map. None of them claims to be a copy.
+
 ## Houses of worship
 `tools/city/worship.py`. 4,300 of them. About 600 are outlines of the map. 1,955 are known by a point only and use the house at that point, if its size fits (never a home of somebody). 1,701 have no such house there: a small shrine stands on the nearest free ground, at most 25 m away, never on a road, a track, a platform or a footpath. 44 are inside a big house and have only a board. Which one a temple is, `build.py` counts in its log. A place counts as sure at 77 %; for worship 50 % is enough when its name says what it is.
 Names in Devanagari only are written in Latin letters.
 
 ## How true is it?
-`python tools/city/check.py`, before (tiles c9adbfded4) and after:
+`python tools/city/check.py`, before (tiles 8c7774e27a) and after (501c46a468):
 
 | | Before | After |
 |---|---|---|
-| worship, outline on the map: its name within 25 m (500) | 89.8 % | 99.0 % |
-| worship, outline on the map: a house of worship within 25 m (500) | 93.6 % | 98.2 % |
-| worship, point, at least 77 % sure: its name within 25 m (1,266) | 67.5 % | 95.7 % |
-| worship, point, at least 77 % sure: a house of worship within 25 m (1,266) | 6.0 % | 97.6 % |
-| worship, point, 50 to 77 % sure: its name within 25 m (2,495) | 1.1 % | 94.2 % |
-| worship, point, 50 to 77 % sure: a house of worship within 25 m (2,495) | 3.7 % | 96.5 % |
-| named buildings of the map: the name hangs on that building (14,558) | 96.7 % | 97.0 % |
-| hospital, point of a place, 77 % sure: its name within 40 m (1,765) | 74.6 % | 84.4 % |
-| school or college, point of a place, 77 % sure: its name within 40 m (1,563) | 76.2 % | 87.7 % |
-| mall or cinema, point of a place, 77 % sure: its name within 40 m (424) | 79.5 % | 83.0 % |
-| buildings of Overture, sample of the whole city (40,000) | 99.5 % | 99.2 % |
-| buildings of Overture, all within 700 m of a station (124,433) | 98.6 % | 98.3 % |
-| spots with a building in the picture of 2023, the whole city (10,716) | 80.1 % | 89.5 % |
-| spots with a building in the picture of 2023, within 700 m of a station (3,688) | 83.2 % | 90.7 % |
-| spots with a building in the picture of 2023, within 700 m of andheri (2,878) | 79.7 % | 85.9 % |
-| spots with a building in the picture of 2023, within 700 m of rammandir (3,134) | 84.2 % | 89.5 % |
-| spots with a building in the picture of 2023, within 700 m of goregaon (3,113) | 81.9 % | 87.5 % |
-| spots with a building in the picture of 2023, within 700 m of dadar2 (3,322) | 84.1 % | 87.8 % |
-| spots with a building in the picture of 2023, within 700 m of kurla (3,064) | 76.1 % | 88.1 % |
-| spots with a building in the picture of 2023, within 700 m of thane (3,340) | 87.2 % | 91.0 % |
-| height within 5 m of the measured one, houses over 120 m2 (23,010) | 33.8 % | 95.8 % |
-| towers (measured over 45 m) that stand over 30 m (642) | 36.9 % | 96.0 % |
+| worship, outline on the map: its name within 25 m (500) | 99.0 % | 99.0 % |
+| worship, outline on the map: a house of worship within 25 m (500) | 98.2 % | 98.2 % |
+| worship, point, at least 77 % sure: its name within 25 m (1,266) | 95.7 % | 92.8 % |
+| worship, point, at least 77 % sure: a house of worship within 25 m (1,266) | 97.6 % | 94.7 % |
+| worship, point, 50 to 77 % sure: its name within 25 m (2,495) | 94.2 % | 94.2 % |
+| worship, point, 50 to 77 % sure: a house of worship within 25 m (2,495) | 96.5 % | 95.6 % |
+| named buildings of the map: the name hangs on that building (14,558) | 97.0 % | 97.7 % |
+| hospital, point of a place, 77 % sure: its name within 40 m (1,765) | 84.4 % | 80.3 % |
+| hospital, the same, or its name on the house at the point (1,765) | 86.7 % | 83.5 % |
+| school or college, point of a place, 77 % sure: its name within 40 m (1,563) | 87.7 % | 84.5 % |
+| school or college, the same, or its name on the house at the point (1,563) | 91.3 % | 88.5 % |
+| mall or cinema, point of a place, 77 % sure: its name within 40 m (424) | 83.0 % | 76.4 % |
+| mall or cinema, the same, or its name on the house at the point (424) | 92.7 % | 85.6 % |
+| search, temples, mosques, churches: in the index within 100 m (1,500) | 85.9 % | 98.0 % |
+| search, hospitals: in the index within 100 m (1,500) | 51.0 % | 96.7 % |
+| search, schools and colleges: in the index within 100 m (1,500) | 48.4 % | 94.9 % |
+| search, societies and apartments: in the index within 100 m (1,500) | 29.7 % | 94.6 % |
+| search, markets and malls: in the index within 100 m (1,440) | 49.2 % | 84.7 % |
+| search, parks and grounds: in the index within 100 m (1,500) | 39.6 % | 85.9 % |
+| search, police, post, fire: in the index within 100 m (487) | 37.2 % | 97.3 % |
+| search, halls: in the index within 100 m (1,110) | 18.8 % | 96.9 % |
+| search, shops, food, hotels, at least 77 % sure: in the index within 100 m (1,500) | 96.7 % | 95.9 % |
+| buildings of Overture, sample of the whole city (40,000) | 99.2 % | 99.2 % |
+| buildings of Overture, all within 700 m of a station (124,433) | 98.3 % | 98.3 % |
+| spots with a building in the picture of 2023, the whole city (10,716) | 89.5 % | 94.6 % |
+| spots with a building in the picture of 2023, within 700 m of a station (3,688) | 90.7 % | 95.3 % |
+| spots with a building in the picture of 2023, within 700 m of andheri (2,878) | 85.9 % | 93.8 % |
+| spots with a building in the picture of 2023, within 700 m of rammandir (3,134) | 89.5 % | 97.2 % |
+| spots with a building in the picture of 2023, within 700 m of goregaon (3,113) | 87.5 % | 95.8 % |
+| spots with a building in the picture of 2023, within 700 m of dadar2 (3,322) | 87.8 % | 93.9 % |
+| spots with a building in the picture of 2023, within 700 m of kurla (3,064) | 88.1 % | 94.0 % |
+| spots with a building in the picture of 2023, within 700 m of thane (3,340) | 91.0 % | 94.5 % |
+| height within 5 m of the measured one, houses over 120 m2 (23,531) | 95.8 % | 95.6 % |
+| towers (measured over 45 m) that stand over 30 m (806) | 96.0 % | 96.3 % |
 | road length drawn within 1.5 m of its line (29,512) | 99.7 % | 99.7 % |
-| the same, motorway, trunk and primary (18,701) | 99.2 % | 99.5 % |
+| the same, motorway, trunk and primary (18,701) | 99.5 % | 99.5 % |
 | joints of big roads that are drawn joined (7,865) | 99.8 % | 99.8 % |
-| joints of big roads at one height (7,865) | 99.6 % | 99.8 % |
-| ends of bridges and ramps for cars that touch the ground or a road (4,623) | 95.2 % | 99.5 % |
-| road bridges over the railway with 6 m for the trains (172) | 50.6 % | 98.3 % |
-| places where one road passes over another, 4.5 m apart (1,353) | 85.6 % | 97.8 % |
-| bridges and ramps for cars no steeper than 8 % (2,975) | 100.0 % | 97.1 % |
+| joints of big roads at one height (7,865) | 99.8 % | 99.8 % |
+| ends of bridges and ramps for cars that touch the ground or a road (4,623) | 99.5 % | 99.5 % |
+| road bridges over the railway with 6 m for the trains (172) | 98.3 % | 98.3 % |
+| places where one road passes over another, 4.5 m apart (1,353) | 97.8 % | 97.8 % |
+| bridges and ramps for cars no steeper than 8 % (2,975) | 97.1 % | 97.1 % |
 | platforms of the stations that lie on those of the source (235) | 97.0 % | 97.0 % |
+
+Four rows went down, for two reasons. "A house of worship within 25 m": the old map built a temple for every Ganpati mandal ("... cha Raja"), for societies named after a saint and for temples of other cities that the source lists here. The mandals are now festival places in the search, without a temple. "Its name within 40 m" for hospitals, schools and malls: the name now hangs once, over the side to the road of one house, often 40 to 60 m from the point; before it hung at the point itself. A cinema in a mall, or the second of two schools in one house, may have no board of its own. The search finds them.
+
+`python tools/city/table.py` asks the same for 129 areas one by one: the middle one went from 89.6 to 94.4 % of the spots on a house, and from 54 to 65 % of the names on a board within 40 m. No area got worse. The weakest:
+
+| Area | On a house, before | After | Names, before | After |
+|---|---|---|---|---|
+| gorai | 64.7 % | 72.5 % | 100 % | 100 % |
+| kalamboli | 75.7 % | 77.7 % | 45 % | 50 % |
+| shivajinagar | 83.3 % | 87.9 % | 62 % | 74 % |
+| diva | 75.1 % | 89.2 % | 45 % | 61 % |
+| titwala | 84.6 % | 89.9 % | 65 % | 75 % |
+| charkop | 83.6 % | 89.9 % | 38 % | 52 % |
+| borivali | 83.2 % | 90.5 % | 55 % | 63 % |
+| vasaifort | 88.6 % | 90.5 % | 67 % | 100 % |
+| khandeshwar | 77.5 % | 90.8 % | 71 % | 76 % |
+| arnala | 89.2 % | 90.9 % | 40 % | 80 % |
+| palava | 82.1 % | 91.1 % | 61 % | 72 % |
+| uttan | 88.6 % | 91.3 % | 57 % | 79 % |
+
+In Kalamboli, and in Gorai with its 51 spots, the picture sees buildings where no source has an outline and our own rule (at least 6 by 6 m, 62 % sure) finds none either. Nobody has looked at these spots yet.
+
+350 searches of visitors (`server/tests/visits.mjs`: names of real places drawn at random, spelled as people do, half with the area, and 50 famous places): the right place comes first in 86 % (before: 57 %), among the first five in 95 % (65 %); the famous ones 86 and 100 % (74 and 86 %). A search takes 5 ms (before: 73 ms), the index is 2.6 MB (before: 1.8 MB).
 
 The rows of houses and heights are measured against the same satellite pictures that the build now reads, so it shows that nothing got lost on the way, not that the pictures are right. The rows of roads, joints, platforms and names use only the raw map.
 
-What cannot be known: three of four outlines come from satellite pictures, so neighbours in a crowded lane may be one outline, and a small house may be missing or wrong. A temple known by a point only may stand 10 to 20 m off, and its look is ours. Heights are from 2023 and end at 99 m; towers above that have their height only where the map or the table `TALL` gives it. There are no house numbers. Number of lanes: from our table, not from the map.
+What cannot be known: three of four outlines come from satellite pictures, so neighbours in a crowded lane may be one outline, and a small house may be missing or wrong. A temple known by a point only may stand 10 to 20 m off, and its look is ours. Heights are from 2023 and end at 99 m; towers above that have their height only where the map or the table `TALL` gives it. There are no house numbers. The real front of a house (colour, balconies, shops in the right order) is in no free source: it is drawn as is usual there. The point of a shop can lie 10 to 50 m off, so its name can hang on the house next door. A place that closed last month may still be there, a new one may be missing. A name that only a few people use may be missing. Number of lanes: from our table, not from the map.
 
 Open grounds for cricket and festivals (`tools/city/grounds.py`, `grounds.json`): sports fields, maidans and wide gardens of the map with at least 13 m free on every side, checked against the built tiles. 67 of 83 stations have one, 120 grounds in all. The other stations send people to the next one. Clubs, cemeteries, colonies and airfields are left out by name.
 
@@ -135,10 +195,27 @@ Open grounds for cricket and festivals (`tools/city/grounds.py`, `grounds.json`)
 | Heights of bridges and ramps | worked out from what passes below |
 | Buildings under construction | the sites are from the map (`landuse=construction`). A footprint on one is drawn as a skeleton. An empty site gets one to five skeletons of a likely size: these are estimates |
 | Shop and place names | OpenStreetMap, and places of Overture that are at least 77 % sure. Trades that may be one private person are left out |
-| Bus lines of the 15 southern stations | our own numbers on real streets: the data has no routes |
+| Bus routes | real numbers, ends, stops and headways of BEST, TMT, NMMT, KDMT and VVMT; the way between two stops is worked out on our roads. Where the feed knows no route, our older lines drive |
 | Colours, windows, shop fronts | our own drawing |
 | Ticket windows, police posts, name boards, benches | ours, at every station |
-| Timetable | modelled on real running times and stops, not a copy of the official one |
+| Timetable | modelled on what Western and Central Railway publish: trains per hour, where they begin and end, stops of slow and fast trains, first and last train. Not a copy: no train numbers, no times of single trains |
+| Metro | real lines, stations, first and last trains; minutes between trains published for lines 1 and 3, ours for the others |
+| Aircraft | real while adsb.lol answers; between two answers their way is an estimate |
+
+## Trains, metro, buses and aircraft
+**One rule for the clock.** A town day lasts four of our hours, but trains and buses drive at real speed. So whatever comes every four minutes in Mumbai at nine in the morning comes every four of *our* minutes when it is nine in the town: the town hour has a sixth of the real departures. A platform is as busy as the real one at that hour. A whole trip then takes long on the town's clock (Churchgate to Virar 80 minutes of ours, eight hours of theirs), as it always did.
+
+**Trains.** `world/service.py` holds counts from the published timetables: trains a day at each station, the share of each hour, where they begin and end. `world/railway.py` makes the timetable of a day from them when the server starts, always the same one. Every track has slots at even distances (three to five minutes); a slot carries a train where and while the figures ask for one, and ends at a station where real trains end. The boards say what the real ones say: Borivali Slow, Virar Fast, Kasara Fast, Karjat Fast, Panvel Local. Trains to Karjat, Khopoli, Badlapur and Ambernath leave our map at Kalyan, those to Goregaon and Bandra at Vadala Road, those to Kasara at Asangaon. Between about 1:00 and 4:00 no train runs: people go home in time, and who missed the last one waits on the platform. The browser gets each track once and the starts of each line (22 kB, 6 kB packed) and works out every position.
+Not built: Trans-Harbour (its stations are not on our map), 15-car and AC trains, trains of our map that skip single fast stops.
+Why no copy: the two railways publish their timetables as documents without an open licence. How many trains run at an hour is a fact; the table itself may be protected.
+
+**Metro.** `scene/metros.ts`: lines 1, 2A, 2B, 7, 9 and Navi Mumbai run on the viaducts of the map, each on its own part, with the published first and last trains. Line 3 runs below the ground: the search leads people through its 27 stations (`metrodata.ts`, made by `tools/city/metro.py`), nothing is drawn.
+
+**Buses.** `tools/city/buses.py` reads the feed of the bus companies, finds the way of 1,393 routes over our roads (one-way roads, stops on the left, no turning on the spot) and writes 273 files of 2 km, 0.9 MB in all. A browser loads one to four of them, 22 kB at most. Buses carry their number and goal; 8,200 stops have a board with the name and the numbers. `tools/city/stops.json` lists the stops (name, x, z, numbers) for whoever wants them in the search. Run the tool after `build.py`, because it follows the roads of the tiles.
+
+**Aircraft.** `server/unscriptia/flights.py` asks adsb.lol for everybody at once, at most every 216 seconds and 400 times a day, only while somebody watches, and waits longer after errors. `scene/real/skyway.ts` flies them on. Who comes in low in line with a runway lands on it. Military aircraft and those whose owners ask for privacy are left out. Without an answer for nine minutes the modelled aircraft are back.
+
+Tests: `test_city.py` (with `rides.mjs` for the browser's part) and `test_flights.py`, which never asks the real service.
 
 ## Look at it
 `node server/tests/panels.mjs http://localhost:8000/ <picture folder> [file with the admin key]` walks through the page on a computer and two phones.

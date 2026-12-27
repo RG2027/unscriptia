@@ -4,6 +4,7 @@ import { corridors, inside, lines, stationsNear } from '../rails'
 import { SHADE } from './far'
 import { STUFF } from './kerb'
 import { taken } from './landmarks'
+import { MIRRORED } from '../light'
 import { festival, told } from './feast'
 import { shapeOf, stuffMat, uFete, type Mould } from './stalls'
 import { roofAt, state, tiles, type Tile } from './tiles'
@@ -27,7 +28,7 @@ export class Street {
   constructor(private level: 'low' | 'medium' | 'high') {
     this.reach = { high: 150, medium: 105, low: 62 }[level]; this.fine = { high: 38, medium: 28, low: 15 }[level]; this.some = { high: 1, medium: .92, low: .55 }[level]; this.most = { high: [84000, 190000], medium: [52000, 120000], low: [17000, 38000] }[level] as [number, number]
     for (let i = 0; i < 2; i++) { const g = new THREE.BufferGeometry(), [v, x] = this.most, put = (n: string, a: THREE.TypedArray, k: number, norm: boolean) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); put('position', new Float32Array(v * 3), 3, false); put('normal', new Int8Array(v * 4), 4, true); put('aC', new Uint8Array(v * 4), 4, true); put('aB', new Uint16Array(v * 2), 2, true); g.setIndex(new THREE.BufferAttribute(new Uint32Array(x), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), this.reach + 6)
-      const m = new THREE.Mesh(g, stuffMat), h: Half = { mesh: m, near: 0, at: new THREE.Vector3() }; m.castShadow = m.receiveShadow = true; m.visible = false; m.matrixAutoUpdate = false; let all = 0; m.onBeforeShadow = () => { all = g.drawRange.count; g.setDrawRange(0, h.near) }; m.onAfterShadow = () => { g.setDrawRange(0, all) }; this.halves.push(h); this.group.add(m) }
+      const m = new THREE.Mesh(g, stuffMat), h: Half = { mesh: m, near: 0, at: new THREE.Vector3() }; m.castShadow = m.receiveShadow = true; m.visible = false; m.matrixAutoUpdate = false; let all = 0; m.onBeforeShadow = () => { all = g.drawRange.count; g.setDrawRange(0, h.near) }; m.onAfterShadow = () => { g.setDrawRange(0, all) }; m.layers.enable(MIRRORED); this.halves.push(h); this.group.add(m) }
   }
   /** room: milliseconds that may be spent in this frame. */
   update(x: number, z: number, room = 1) {

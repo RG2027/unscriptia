@@ -16,7 +16,7 @@ from . import characters, feasts, kit, layout, life, move, referee, rules, socia
 
 log = logging.getLogger("unscriptia")
 OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
-WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"]}
+WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
 class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
@@ -29,8 +29,10 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         self.talks = {}  # agent id: the talk it is in
         self.tasks = set()
         self.asked = set()  # (event, agent): who has already made up their mind about an event
+        self.trips = {}  # how long the way to an event is, from about here
         self.minute = config.town_day_hours * 3600 / 1440  # real seconds in one town minute
         self.weather_at = 0.0
+        self.outside, self.air_ends = None, 0.0  # the real weather of Mumbai, when there is any, and how long it still holds without news
         self.beat = 0.0
         if store.one("SELECT 1 FROM events LIMIT 1") and store.meta("map") != layout.MAP:
             raise SystemExit("This saved world belongs to another map. Choose a new folder with UNSCRIPTIA_DATA.")
@@ -91,6 +93,11 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
     def clock_text(self):
         m = int(self.town_minutes)
         return f"day {m // 1440 + 1}, {m // 60 % 24:02d}:{m % 60:02d}"
+
+    def clock_at(self, t):
+        """The time of day at second `t` of the city."""
+        m = int(self.config.start_hour * 60 + t / self.minute)
+        return f"{m // 60 % 24:02d}:{m % 60:02d}"
 
     # --- events ---
     def emit(self, type_, agent=None, data=None, private=None):
@@ -255,7 +262,16 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         if self.s["paused"]:
             return
         self.t += dt
-        if self.t >= self.weather_at:
+        if w := self.outside:  # Mumbai as it is now, whatever the clock of the town says
+            self.air_ends = self.t + 900
+            if w["weather"] != self.s["weather"] or not self.s["air"] or any(w[k] != self.s["air"][k] for k in ("much", "temp")):
+                self.emit("weather", None, w)
+        elif self.s["air"]:
+            self.air_ends = self.air_ends or self.t + 900  # just started: the first answer may be on its way
+            if self.t > self.air_ends:  # the news from outside has ended: the town has its own weather again
+                self.emit("weather", None, dict(weather=self.s["weather"]))
+                self.weather_at = self.t + self.r.uniform(300, 900)
+        elif self.t >= self.weather_at:
             if self.weather_at:
                 self.emit("weather", None, dict(weather=self.r.choice(WEATHERS[self.s["weather"]])))
             self.weather_at = self.t + self.r.uniform(1200, 3000)
@@ -297,6 +313,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         px, pz, _ = self.pos(a)
         here, there = layout.between((px, pz), (x, z))
         if here is not there and not layout.meet(here, there, (px, pz), (x, z)):
+            if not by and not law and (m := self.no_time_for(a, x, z, queue)):
+                return self.stand(a, 90, f"passing the time before {m['name'] or m['text']}")
             return self.to_train(a, here, there, dict(x=x, z=z, label=label, queue=queue, place=place, home=place == "home"))
         slow = .8 if state.needs_at(a, self.t)["rest"] < 15 else 1
         if state.needs_at(a, self.t)["food"] < 8:
@@ -371,7 +389,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         if here is there or layout.meet(here, there, (px, pz), (x, z)):
             return local((px, pz), (x, z))
         stop = lambda area: (area["platform"]["x"], area["platform"]["z"])
-        return local((px, pz), stop(here)) + local(stop(there), (x, z)) + layout.RAIL.ride_time(here["id"], there["id"]) + 100
+        return local((px, pz), stop(here)) + local(stop(there), (x, z)) + layout.RAIL.ride_time(here["id"], there["id"]) + 100 + (layout.RAIL.hold(here["id"], there["id"], self.t) if self.hour < 5 or self.hour > 21 else 0)
 
     def act(self, a, kind, label, seconds, queue=(), spot=None, anim=None, place=None, with_=None, thing=None):
         x, z, face = self.pos(a)
@@ -491,6 +509,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
     def until_hungry(self, a, nap):
         """An empty stomach wakes people up, long before they faint."""
         left = state.needs_at(a, self.t)["food"] / (state.DRAIN["food"] * .35) + (rules.STARVE / 2 - self.starving(a)) * self.minute
+        if call := self.called_for(a):  # somebody holds an event, or was sent to one
+            left = min(left, call[0] - self.t)
         return max(120, min(nap, left))
 
     def start_work(self, a, target, d):
@@ -789,6 +809,10 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         words = lambda s: "".join(c if c.isalnum() else " " for c in s.lower()).split()
         said = words(text)
         parts = {tuple(said[i:i + n]) for i in range(len(said) - n + 1)}
+        if parts:  # the name of an event is no secret
+            for m in self.s["meetings"].values():
+                w = words(m["name"])
+                parts -= {tuple(w[i:i + n]) for i in range(len(w) - n + 1)}
         for m in a["inbox"]:
             w = words(m["text"])
             if any(tuple(w[i:i + n]) in parts for i in range(len(w) - n + 1)):
@@ -971,7 +995,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
             return
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
-        if self.pursue(a) or self.outing(a):
+        if self.keep_word(a) or self.pursue(a) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time
@@ -1089,8 +1113,13 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
 
     # --- owner commands ---
     def tell(self, aid, text):
-        a = self.s["agents"][aid]
         self.emit("owner_msg", aid, dict(who="owner", text=text))
+        self.nudge(aid)
+        self.commit()
+
+    def nudge(self, aid):
+        """Something new to do: whoever is free stops, listens and decides at once."""
+        a = self.s["agents"][aid]
         busy = self.mem(aid)["busy"] or aid in self.talks or a["stopped"] or a["act"].get("by") or a["act"]["kind"] in ("ride", "jail", "hospital", "faint", "caught") or self.bound(a["queue"])
         if a["act"].get("by") == "auto" and not a["stopped"] and not self.bound(a["queue"]):
             self.pull_over(a)
@@ -1100,7 +1129,6 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
             else:
                 sitting = a["act"].get("pose") == "sit"
                 self.act(a, "sit" if sitting else "think", "listening", .3, spot=a["act"] if sitting else None)
-        self.commit()
 
     async def settle(self):
         """Wait for every running thought. For tests, headless runs and shutdown."""

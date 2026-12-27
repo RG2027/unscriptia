@@ -7,6 +7,7 @@ import { origin } from './bend'
 import { below, stationFloor } from './rails'
 import { deckAt } from './real/tiles'
 import { Figure } from './character'
+import './forge'
 import { whereIs, type Spot } from '../where'
 export { whereIs }
 
@@ -42,10 +43,10 @@ function Person({ id }: { id: string }) {
   const a = world.agents.get(id)!, group = useRef<THREE.Group>(null!), ring = useRef<THREE.Mesh>(null!)
   const fig = useMemo(() => new Figure(a.look, a.gait, true), [id]), spot = useMemo(() => ({ ...zero }), []), size = useThree(s => s.size), camera = useThree(s => s.camera)
   const sprite = useMemo(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: true, color: new THREE.Color(1.16, 1.16, 1.16) })); s.center.set(.5, 0); s.renderOrder = 20; s.visible = false; return s }, [])
-  const shown = useRef({ bench: '', off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0 })
+  const shown = useRef({ bench: '', off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, rest: Math.floor(Math.random() * 8) })
   useEffect(() => () => { fig.dispose(); sprite.material.map?.dispose(); sprite.material.dispose(); seen.delete(id); flatSeen.delete(id) }, [])
   useFrame((_, raw) => {
-    const A = world.agents.get(id); if (!A) return
+    const A = world.agents.get(id); if (!A) return; if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
     const dt = Math.min(raw, .1), t = now(), act = A.act, S = shown.current; whereIs(A, t, spot)
     const asleep = act.kind === 'sleep'; group.current.visible = !asleep
     const f = flatSeen.get(id) ?? flatSeen.set(id, { x: 0, z: 0 }).get(id)!; f.x = asleep ? 1e6 : spot.x; f.z = spot.z; f.turn = spot.face
@@ -61,7 +62,7 @@ function Person({ id }: { id: string }) {
     S.turn += diff * Math.min(1, dt * 7); group.current.rotation.y = S.turn
     let v = seen.get(id); if (!v) seen.set(id, v = new THREE.Vector3()); v.copy(G)
     const { sel, replay } = get(), dist = camera.position.distanceTo(G), age = A.say ? t - A.say.at : 99, hold = A.say ? 1.8 + Math.min(6.5, A.say.text.length * .055) : 0, speaking = age < hold - .5 && age >= -1 && !asleep
-    const here = !asleep && dist < 700; group.current.visible = here; if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = act.by !== 'ambulance' && !(act.by && (onlyTaxis(f.x, f.z) || below(f.x, f.z))); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: act.by ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase })
+    const here = !asleep && dist < 700; S.away = dist > 900; group.current.visible = here; if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = act.by !== 'ambulance' && !(act.by && (onlyTaxis(f.x, f.z) || below(f.x, f.z))); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: act.by ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase })
     // One label at a time: speech, else the name when chosen, else a small sign of thinking.
     const talk = age < hold && age >= -1 && !asleep, key = asleep ? '' : talk ? 's' + A.say!.at : sel === id && !(act.kind === 'talk' && mateSpeaks(act.with, t)) ? 'n' : act.kind === 'think' && A.ai ? '…' : ''
     if (key !== S.key) {
@@ -71,6 +72,7 @@ function Person({ id }: { id: string }) {
     }
     const reach = talk ? 46 : 60; sprite.visible = !!key && dist < reach
     if (sprite.visible) {
+      const M = sprite.material, clean = get().level === 'high' ? THREE.CustomBlending : THREE.NormalBlending; if (M.blending !== clean) { M.blending = clean; M.blendSrc = THREE.SrcAlphaFactor; M.blendDst = M.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; M.blendSrcAlpha = THREE.ZeroFactor } // no contact shadows on words (high.ts)
       // Keep the words readable: about the same size on screen, slightly smaller far away.
       const cam = camera as THREE.PerspectiveCamera, px = (2 * Math.tan(cam.fov * Math.PI / 360) * dist) / size.height, scale = px * THREE.MathUtils.clamp(15 / dist, .55, 1) * (size.width < 700 ? .74 : .82)
       // Speech and the name of the chosen person stay inside the picture: beside the panel, below the clock, and never cut off at the edge.

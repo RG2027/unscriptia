@@ -461,23 +461,29 @@ prop('serve', () => [[new THREE.CylinderGeometry(.045, .036, .09, 12), '#fbf5e8'
 export type Pose = { kind: string; pose?: string | null; anim?: string | null; speaking: boolean; mood: string; walked: number; speed: number; t: number; dt: number; phase: number }
 const SAD = new Set(['sad', 'worried', 'lonely', 'tired']), GLAD = new Set(['happy', 'amused', 'hopeful', 'proud', 'content'])
 
+/** Nobody has a body before somebody looks at him. */
+const NOBODY = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3))
+/** Who puts the bodies together: forge.ts hands it to a worker. */
+export const maker = { body: async (look: Look, q: number): Promise<THREE.BufferGeometry | null> => buildBody(look, q) }
 export class Figure {
   mesh: THREE.SkinnedMesh; root = new THREE.Group(); bone = {} as Record<BoneName, THREE.Bone>
   private now: Record<string, number> = {}; private held = ''; private props: THREE.Mesh[] = []; private blink = 2; private base = .9; private J: Record<BoneName, V3>; private fine: THREE.BufferGeometry | null = null; private rough: THREE.BufferGeometry | null = null
   constructor(public look: Look, public gait: Record<string, number>, far = false) {
     const names = Object.keys(B) as BoneName[], J = this.J = joints((womanly(look) ? .15 : .172) * mix(1, look.build, .5))
     for (const n of names) { const b = new THREE.Bone(), p = PARENT[n], o = p ? J[p] : [0, 0, 0]; b.position.set(J[n][0] - o[0], J[n][1] - o[1], J[n][2] - o[2]); this.bone[n] = b; if (p) this.bone[p].add(b) }
-    this.bone.armL.rotation.z = WIDE; this.bone.armR.rotation.z = -WIDE; this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), personMat); this.near(far ? 99 : 0); this.mesh.add(this.bone.hips); this.mesh.bind(new THREE.Skeleton(names.map(n => this.bone[n])))
+    this.bone.armL.rotation.z = WIDE; this.bone.armR.rotation.z = -WIDE; this.mesh = new THREE.SkinnedMesh(NOBODY, personMat); this.mesh.visible = false; this.mesh.add(this.bone.hips); this.mesh.bind(new THREE.Skeleton(names.map(n => this.bone[n])))
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh)
-    this.root.scale.set(look.height, look.height, look.height)
+    this.root.scale.set(look.height, look.height, look.height); if (!far) this.near(0)
   }
   /** Tell the figure how far the camera is: beyond some metres a cheap shape is enough. Each shape is made when it is first needed. */
   near(dist: number) {
-    const was = this.mesh.geometry, close = dist < (was === this.fine ? 15 : 12), t = performance.now()
-    if (close && !this.fine) { if (this.rough && t - Figure.made < 90) return; this.fine = buildBody(this.look); Figure.made = performance.now() } // one at a time: it takes some milliseconds
-    const g = close ? this.fine! : this.rough ??= buildBody(this.look, .5); if (g !== was) this.mesh.geometry = g
+    this.last = dist; const was = this.mesh.geometry, close = dist < (was === this.fine ? 15 : 12); this.want(close ? 'fine' : 'rough'); if (close && !this.fine && !this.rough && !this.bare) this.want('rough')
+    const g = (close ? this.fine ?? this.rough : this.rough ?? this.fine) ?? was; if (g !== was) { this.mesh.geometry = g; this.mesh.visible = true }
   }
-  private static made = 0
+  private last = 0; private asked = { fine: false, rough: false }; private gone = false
+  private want(k: 'fine' | 'rough') { if (this.asked[k]) return; this.asked[k] = true; void maker.body(this.look, k === 'fine' ? 1 : .5).then(g => { if (this.gone) g?.dispose(); else if (g) { this[k] = g; this.near(this.last) } }) }
+  /** Has nothing on yet. */
+  get bare() { return this.mesh.geometry === NOBODY }
   /** Move a joint angle softly towards its target. */
   private go(key: string, v: number, dt: number, rate = 9) { const o = this.now[key]; return (this.now[key] = o === undefined ? v : o + (v - o) * Math.min(1, dt * rate)) }
   private hold(name: string) {
@@ -531,5 +537,5 @@ export class Figure {
     B_.eyes.scale.y = this.blink < 0 ? .08 : low ? .8 : 1; const m = o.speaking ? .1 + 1.15 * Math.abs(sin(t * 11) * sin(t * 6.3)) : .04
     B_.mouth.scale.set(this.go('mw', GLAD.has(o.mood) ? 1.12 : low ? .94 : 1, dt), this.go('mo', m, dt, 24), 1); B_.brows.position.y = this.J.brows[1] - this.J.head[1] + this.go('brow', o.mood === 'angry' ? -.01 : o.mood === 'curious' || o.speaking ? .007 : 0, dt)
   }
-  dispose() { this.hold(''); this.fine?.dispose(); this.rough?.dispose(); this.mesh.skeleton.dispose() }
+  dispose() { this.gone = true; this.hold(''); this.fine?.dispose(); this.rough?.dispose(); this.mesh.skeleton.dispose() }
 }

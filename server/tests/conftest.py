@@ -6,6 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("UNSCRIPTIA_MODE", "local")
+os.environ["UNSCRIPTIA_REAL_WEATHER"] = "0"  # no test asks the real service
 
 from unscriptia.config import Config  # noqa: E402
 from unscriptia.models.gateway import Gateway  # noqa: E402

@@ -192,7 +192,7 @@ def check(s, a, steps, pos, new_id, pos_of, minute, spot_index=None):
         elif op == "schedule":
             place = x["target"] if x["target"] in PLACE_WORDS else "maidan"
             spot = feasts.ground_at(place) or feasts.middle(place)
-            if sum(m["by"] in s["agents"] for m in s["meetings"].values()) >= 8:
+            if sum(bool(s["agents"].get(m["by"], {}).get("owner")) for m in s["meetings"].values()) >= 8:
                 raise Refused("The town already has enough planned.")
             at = round(s["t"] + max(20, min(720, x["minutes"])) * minute, 1)
             out += [("meeting", me, dict(id=new_id("m"), text=x["text"] or "a gathering", name=x["name"], kind=feasts.kind_of(f"{x['name']} {x['text']}"), price=min(20, x["amount"]), at=at, until=round(at + 180 * minute, 1),

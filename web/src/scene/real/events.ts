@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { ball, player, PLAYERS, runs } from '../cricket'
 import { seeded, uTime } from '../geo'
 import { decor, HANG, known } from './decor'
+import { hour as hourNow, now } from '../../net'
+import { SPECK, type Air } from '../specks'
 import { festival, told, type Meeting } from './feast'
 import { People } from './moving'
 import { litMat, shapeOf, stuffMat, type Mould } from './stalls'
@@ -140,6 +142,18 @@ export class Events {
   }
   /** Light on the ground after dark: x, y, z and size of each pool. */
   get pools() { const out: [number, number, number, number][] = []; for (const s of this.shows.values()) if (s.ready) for (const [a, b, r] of [[0, -3, 26], [-6, -8, 18], [6, -8, 18]]) { const [x, z] = s.out(a, b); out.push([x, .1, z, r]) } return out }
+  /** Petals, paper, sparks, smoke of lamps and incense: what each event gives off, for specks.ts. */
+  get airs(): Air[] {
+    const out: Air[] = [], fest = festival(now()), h = hourNow(), dark = h > 18.4 || h < 5.6; for (const s of this.shows.values()) { if (!s.ready || now() < s.m.at) continue; const put = (k: number, n: number, x: number, y: number, z: number, r: number) => { const [a, b] = s.out(x, z); out.push({ k, n, x: a, y, z: b, r }) }, fire = (x: number, z: number, y = .1) => { if (dark) { put(SPECK.spark, 170, x, y, z, 0); put(SPECK.smoke, 5, x, y + .3, z, .5) } }, kind = s.m.kind
+      if (kind === 'wedding') { put(SPECK.petal, 130, 0, 4.6, -7.4, 3); put(SPECK.petal, 60, 0, 4.4, 8.6, 2); put(SPECK.incense, 12, 0, .9, -8, .1); fire(-2.6, 9.4); fire(2.6, 9.4) }
+      else if (kind === 'party') { put(SPECK.confetti, 220, 0, 6.5, -6, 6); fire(-3.4, -7.2, 1); fire(3.4, -7.2, 1) }
+      else if (kind === 'fair') { put(SPECK.confetti, 50, 0, 6, 0, 7); put(SPECK.hearth, 8, 10, 1.4, 0, .5) }
+      else if (kind === 'cricket' || kind === 'tournament' || kind === 'match') put(SPECK.dust, 16, 0, .1, kind === 'cricket' ? -9 : -22, 5)
+      else if (kind === 'festival') {
+        if (fest === 'holi') put(SPECK.powder, 60, 0, 1.2, -6, 6); else if (fest === 'diwali') { for (const [x, z] of [[-4.2, -4], [4.2, -4], [0, 1.6]]) fire(x, z) ; put(SPECK.incense, 14, 0, .4, -6, 2) } else if (fest === 'christmas' || fest === 'newyear') { put(SPECK.confetti, 160, 0, 6.5, -5, 6); fire(-4, -6) ; fire(4, -6) }
+        else { put(SPECK.petal, 170, 0, 5.2, -6.5, 5); for (const x of [-1.6, 1.6]) put(SPECK.incense, 14, x, 1.1, -8.4, .1) } // Ganpati, Navratri, Dahi handi and the others: marigolds and incense
+      } } return out
+  }
   /** For the tests of the pictures: what stands now. */
   get state() { return [...this.shows.values()].map(s => ({ id: s.m.id, kind: s.m.kind, ready: s.ready, turn: s.turn, people: s.people.length, tris: (s.mesh?.geometry.index?.count ?? 0) / 3 })) }
   dispose() { for (const id of [...this.shows.keys()]) this.drop(id); this.people?.dispose(); for (const o of this.toys.values()) o.geometry.dispose(); if (this.sky) { this.sky.geometry.dispose(); (this.sky.material as THREE.Material).dispose() } if (this.kites) { this.kites.geometry.dispose(); (this.kites.material as THREE.Material).dispose(); this.kites.dispose() } }

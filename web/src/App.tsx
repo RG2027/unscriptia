@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { start } from './camera/director'
-import { flyPlace } from './camera/Rig'
+import { aim, flyPlace } from './camera/Rig'
 import { recordClip } from './clip'
 import { begin, get, now, rewind, set, townMinutes, useStore, world } from './net'
+import { Air } from './panels/Air'
 import { AgentPanel } from './panels/AgentPanel'
 import { About, LineMap, Rules, Stops } from './panels/City'
 import { busy, useFind } from './find/state'
@@ -19,12 +20,13 @@ import { Scene } from './scene/Scene'
 import { setSound } from './sound'
 import { openLight } from './view'
 
+const eye = (): [number, number] => [aim.x, aim.z]
 /** Only at unscriptia.com/?speed */
 const Speed = /[?&]speed\b/.test(location.search) ? lazy(() => import('./panels/Speed').then(o => ({ default: o.Speed }))) : null
 function Clock() {
-  const [, tick] = useState(0), weather = useStore(s => s.weather); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t) }, [])
+  const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t) }, [])
   const m = Math.floor(townMinutes())
-  return <span>Day {Math.floor(m / 1440) + 1}, {String(Math.floor(m / 60) % 24).padStart(2, '0')}:{String(m % 60).padStart(2, '0')}<i> · {weather === 'clear' ? 'clear sky' : weather === 'rain' ? 'raining' : 'cloudy'}</i></span>
+  return <span>Day {Math.floor(m / 1440) + 1}, {String(Math.floor(m / 60) % 24).padStart(2, '0')}:{String(m % 60).padStart(2, '0')}<Air /></span>
 }
 function News() {
   const news = useStore(s => s.news).slice(-3)
@@ -64,8 +66,8 @@ function City() {
       {status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
     </div>
     <div className={'loading' + (ready || late || status === 'lost' || status === 'full' ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
-    {sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
-    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'events' && <Events go={flyPlace} />}{dialog === 'about' && <About />}
+    {!replay && !director && <Events go={flyPlace} at={eye} />}{sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
+    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}
     {story && <Story id={story} />}{Speed && <Suspense><Speed /></Suspense>}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </>

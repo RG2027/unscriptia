@@ -547,7 +547,7 @@ def test_people_really_take_the_train(make):
         if a["act"]["kind"] == "ride":
             r = a["act"]["ride"]
             line = layout.RAIL.by_id[r["line"]]
-            start = line.off + r["k"] * layout.railway.PERIOD
+            start = line.start(r["k"])
             assert start + line.at["churchgate"]["arr"] <= a["act"]["t0"] <= start + line.at["churchgate"]["dep"], "the doors were closed"
             assert a["act"]["until"] >= start + line.at["vileparle"]["arr"], "left before the train arrived"
         for o in e.s["agents"].values():  # nobody else may disturb the trip

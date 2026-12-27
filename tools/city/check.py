@@ -61,7 +61,7 @@ def alike(a, b):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args = [a for a, b in zip(sys.argv[1:], sys.argv) if not a.startswith("--") and b != "--json"]
     folder = Path(args[0]) if args else next(p for p in (ROOT / "web/public/city").iterdir() if p.is_dir())
     out = collections.OrderedDict()
 
@@ -124,6 +124,22 @@ def main():
     for title, cats in (("hospital", ("hospital",)), ("school or college", ("high_school", "elementary_school", "college_university")), ("mall or cinema", ("shopping_mall", "movie_theater"))):
         g_ = [(N(r), g) for r, g in zip(pl, plg) if r["basic_category"] in cats and r["confidence"] >= .77 and re.search(r"[A-Za-z]{2}", N(r)) and r["operating_status"] != "permanently_closed" and land.contains(g)]
         say(f"{title}, point of a place, 77 % sure: its name within 40 m", sum(any(alike(a, names[k]) for k in sign_tree.query(g, "dwithin", distance=40)) for a, g in g_), len(g_))
+        at_home = lambda a, g: any(alike(a, names[k]) for b in bt.query(g, "dwithin", distance=8) for k in sign_tree.query(built[b], "dwithin", distance=3))  # a big house has its name over the door, far from the point
+        say(f"{title}, the same, or its name on the house at the point", sum(any(alike(a, names[k]) for k in sign_tree.query(g, "dwithin", distance=40)) or at_home(a, g) for a, g in g_), len(g_))
+
+    # --- the address search: what the source knows, whatever its category says, is it in the index at its spot? ---
+    find = json.loads(gzip.decompress((folder / "find.json").read_bytes()))
+    fi = [i for i in find["items"]] + [[r[0], -1, *r[3][len(r[3]) // 2], *([0] * 6), r[4] if len(r) > 4 else ""] for r in find["roads"]]
+    fn = [i[0] + (" / " + i[10] if len(i) > 10 and i[10] else "") for i in fi]
+    ft = STRtree(shapely.points(turn([(i[2], i[3]) for i in fi])))
+    fits = lambda name, g, r: any(any(alike(name, v) for v in fn[k].split(" / ")) for k in ft.query(g, "dwithin", distance=r))
+    allp, allg = raw("place", ["names", "basic_category", "confidence", "operating_status"], [("confidence", ">=", .5)])
+    R2 = np.random.default_rng(7)
+    for title, rx, least in (("temples, mosques, churches", r"\b(mandir|temple|masjid|mosque|church|dargah|gurudwara|derasar)\b", .5), ("hospitals", r"\bhospital\b", .5), ("schools and colleges", r"\b(high school|school|vidyalaya|college)\b", .5), ("societies and apartments", r"\b(chs|society|apartments?|residency|heights)\b", .5), ("markets and malls", r"\b(market|mall|shopping cent(re|er)|plaza)\b", .5),
+                             ("parks and grounds", r"\b(garden|udyan|maidan|ground|park)$", .5), ("police, post, fire", r"\b(police (station|chowk[iey]+)|post office|fire (brigade|station))\b", .5), ("halls", r"\b(hall|banquets?|auditorium)$", .5), ("shops, food, hotels, at least 77 % sure", None, .77)):
+        c = [(N(r), g) for r, g in zip(allp, allg) if r["confidence"] >= least and re.search(r"[A-Za-z]{3}", N(r)) and len(N(r)) < 45 and (re.search(rx, N(r), re.I) if rx else re.search(r"restaurant|store|hotel|cafe|eatery", r["basic_category"] or "")) and r["operating_status"] != "permanently_closed" and land.contains(g)]
+        c = [c[k] for k in R2.choice(len(c), min(1500, len(c)), replace=False)]
+        say(f"search, {title}: in the index within 100 m", sum(fits(n, g, 100) for n, g in c), len(c))
 
     # --- buildings ---
     mids = shapely.centroid(geo)

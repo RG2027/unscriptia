@@ -2,32 +2,41 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { aim, lens } from '../camera/Rig'
-import { get, useStore, type Layout } from '../net'
+import { get, hour, useStore, type Layout } from '../net'
 import { seeded, spot, uTime } from './geo'
 import { heard, sweep, type Kind, type Mover } from './heard'
+import { MIRRORED, stage } from './light'
+import { STUFF } from './real/kerb'
+import { state, tiles } from './real/tiles'
+import { SPECK, Specks, type Air } from './specks'
 import { night, wet } from './weather'
 
 // What the street does to the air and the light: smoke, steam, dust, spray, lamps, sparks, drops on the ground, lightning.
-type Puff = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; a: number; tone: number }
-const TONES = [[.93, .93, .94], [.36, .35, .37], [.7, .6, .46], [.86, .9, .94]] // steam, smoke, dust, spray
 const SMOKE: Partial<Record<Kind, [number, number, number]>> = { auto: [1.6, .13, .3], scooter: [1, .08, .2], bus: [3, .24, .5], truck: [4, .3, .55], taxi: [.5, .08, .25] }
 const LAMP: Partial<Record<Kind, [number, number]>> = { auto: [.45, .7], taxi: [.62, .72], car: [.65, .72], scooter: [0, .78], bus: [.95, .9], truck: [.9, .9], van: [.75, .9] }
 /** From the middle of a vehicle to its rear lamps and to its headlights. */
 const ENDS: Partial<Record<Kind, [number, number]>> = { auto: [1.37, 1.17], taxi: [1.97, 1.97], car: [1.96, 1.94], scooter: [.76, .58], truck: [2.96, 3.4], van: [2.34, 2.34] }
 const lookFirst = matchMedia('(prefers-reduced-motion: reduce)')
 
+/** Every place near the viewer that gives something off at this hour. */
+function gather(l: Layout, x: number, z: number, h: number, dark: number, rain: boolean): Air[] {
+  const out: Air[] = [], calm = !lookFirst.matches, off = (a: number, b: number) => Math.hypot(a - x, b - z), cooks = h > 6 && h < 9.6 || h > 11.6 && h < 13.4 || h > 18 && h < 21.6
+  for (const a of stage.airs?.() ?? []) if (calm || a.k < 20) out.push(a)
+  if (calm && dark > .4 && !rain) for (const p of stage.lamps.filter(p => off(p[0], p[2]) < 75).sort((a, b) => off(a[0], a[2]) - off(b[0], b[2])).slice(0, 26)) out.push({ k: SPECK.insect, n: 22, x: p[0], y: p[1] - .25, z: p[2], r: .75 })
+  if (calm && !rain) for (const s of stage.trees?.() ?? []) for (let i = 0; i < s.n; i++) { const m = i * 16, a = s.x + s.m[m + 12], b = s.z + s.m[m + 14]; if (off(a, b) < 55) out.push({ k: SPECK.leaf, n: 16, x: a, y: 3.4 * s.m[m + 5], z: b, r: 2.3 }) }
+  for (const t of tiles.values()) { if (Math.abs(t.x - x) > 340 || Math.abs(t.z - z) > 340) continue
+    if (t.clear && h > 6.3 && h < 23) for (let i = 0, a = t.clear; i < a.length; i += 6) { const k = a[i]; if ((k === STUFF.chai || k === STUFF.snack || k === STUFF.chaat) && off(a[i + 1], a[i + 2]) < 60) out.push({ k: k === STUFF.chai ? SPECK.steam : SPECK.hearth, n: 7, x: a[i + 1], y: 1.25, z: a[i + 2], r: k === STUFF.chai ? .32 : .42 }) }
+    if (cooks && !rain) for (let i = 0; i < t.rooms.length; i += 4) if (i % 28 === 0) { const a = t.x + t.rooms[i], b = t.z + t.rooms[i + 2]; if (off(a, b) < 190) out.push({ k: SPECK.hearth, n: 11, x: a, y: t.rooms[i + 1] + 2.9, z: b, r: 1.1 }) } // a kitchen on a roof
+    if (!rain) for (const b of t.boards) if (b.kind === 6 && off(b.x, b.z) < 90) for (const s of [-.5, .5]) out.push({ k: SPECK.incense, n: 9, x: b.x + Math.sin(b.face) * .9 + Math.cos(b.face) * s, y: 1, z: b.z + Math.cos(b.face) * .9 - Math.sin(b.face) * s, r: .1 }) // incense before a temple
+  }
+  return out
+}
 export function Effects({ l }: { l: Layout }) {
-  const level = useStore(s => s.level), room = { high: 520, medium: 340, low: 150 }[level], drops = { high: 2600, medium: 1700, low: 600 }[level]
-  const air = useMemo(() => {
-    const geo = new THREE.BufferGeometry(), list: Puff[] = []; for (const [k, n] of [['position', 3], ['aTone', 3], ['aLook', 2]] as const) geo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(room * n), n).setUsage(THREE.DynamicDrawUsage))
-    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: spot() }, light: { value: 1 }, tall: { value: 800 } },
-      vertexShader: 'attribute vec3 aTone; attribute vec2 aLook; varying vec3 vT; varying float vA; uniform float tall; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vT = aTone; vA = aLook.y * smoothstep(.6, 3., -p.z); gl_Position = projectionMatrix * p; gl_PointSize = min(220., aLook.x * tall * projectionMatrix[1][1] * .5 / max(.5, -p.z)); }',
-      fragmentShader: 'uniform sampler2D map; uniform float light; varying vec3 vT; varying float vA; void main(){ float a = texture2D(map, gl_PointCoord).a; gl_FragColor = vec4(vT * light, a * vA);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })
-    const o = new THREE.Points(geo, mat); o.frustumCulled = false; o.renderOrder = 5; return { o, geo, mat, list }
-  }, [room])
+  const level = useStore(s => s.level), drops = { high: 2600, medium: 1700, low: 600 }[level]
+  const air = useMemo(() => new Specks(level), [level]); useEffect(() => () => air.dispose(), [air])
   const lamps = useMemo(() => {
     const n = 420, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage))
-    const o = new THREE.Points(geo, new THREE.PointsMaterial({ map: spot(), size: .85, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })); o.frustumCulled = false; o.renderOrder = 4; return { o, geo, n }
+    const o = new THREE.Points(geo, new THREE.PointsMaterial({ map: spot(), size: .85, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })); o.frustumCulled = false; o.renderOrder = 4; o.layers.enable(MIRRORED); return { o, geo, n }
   }, [])
   // Rings where the drops hit the ground. They stay where they are when the camera moves.
   const rings = useMemo(() => {
@@ -38,10 +47,10 @@ export function Effects({ l }: { l: Layout }) {
     const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; o.renderOrder = 3; return { o, geo, mat, p }
   }, [drops])
   const bolt = useMemo(() => { const geo = new THREE.BufferGeometry(), o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#dfe6ff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide })); o.frustumCulled = false; o.visible = false; return o }, [])
-  useEffect(() => () => { air.geo.dispose(); air.mat.dispose() }, [air]); useEffect(() => () => { rings.geo.dispose(); rings.p.dispose(); rings.mat.dispose() }, [rings])
+  useEffect(() => () => { rings.geo.dispose(); rings.p.dispose(); rings.mat.dispose() }, [rings])
   useEffect(() => () => { lamps.geo.dispose(); (lamps.o.material as THREE.Material).dispose(); bolt.geometry.dispose(); (bolt.material as THREE.Material).dispose() }, [lamps, bolt])
-  const S = useMemo(() => ({ at: -99, big: false, spark: 0, stalls: [] as { x: number; z: number }[], look: 0, col: new THREE.Color() }), [])
-  const puff = (x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, grow: number, a: number, tone: number) => { if (air.list.length < room) air.list.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, a, tone }) }
+  const S = useMemo(() => ({ air: '', when: 0, at: -99, big: false, spark: 0, stalls: [] as { x: number; z: number }[], look: 0, col: new THREE.Color() }), [])
+  const puff = air.puff.bind(air)
   /** What an engine and its wheels leave behind. */
   const trail = (m: Mover, dt: number) => {
     const sx = -Math.sin(m.turn), sz = -Math.cos(m.turn), bx = m.x + sx * (m.len / 2 + .1), bz = m.z + sz * (m.len / 2 + .1), e = SMOKE[m.kind], j = () => Math.random() - .5
@@ -51,16 +60,14 @@ export function Effects({ l }: { l: Layout }) {
   }
   useFrame(({ camera, size, gl }, raw) => {
     const dt = get().paused ? 0 : Math.min(raw, .1), n = night(), x = aim.x, z = aim.z, bx = Math.round(x / 50) * 50, bz = Math.round(z / 50) * 50, near = lens.far < 150; heard.camera = camera
-    for (const o of [air.o, lamps.o]) o.position.set(bx, 0, bz)
+    lamps.o.position.set(bx, 0, bz)
     if (near && dt) for (const m of heard.movers.values()) if (Math.hypot(m.x - x, m.z - z) < 75) trail(m, dt)
     // Steam over the kettles and pans of the food stalls.
     if ((S.look -= raw) < 0) { S.look = 1; S.stalls = Object.values(l.places).filter(p => p.style === 'stall' && Math.hypot(p.x - x, p.z - z) < 70) }
     if (near) for (const p of S.stalls) if (Math.random() < dt * 5) puff(p.x + (Math.random() - .5) * .9, 1.35, p.z + (Math.random() - .5) * .4, .12, .55 + Math.random() * .35, .05, 1.8 + Math.random() * 1.2, .16, .75, .2, 0)
-    // --- the air ---
-    const P = air.geo.attributes.position as THREE.BufferAttribute, T = air.geo.attributes.aTone as THREE.BufferAttribute, L = air.geo.attributes.aLook as THREE.BufferAttribute; let k = 0
-    for (let i = air.list.length - 1; i >= 0; i--) { const p = air.list[i]; if ((p.age += dt) > p.life || Math.abs(p.x - x) > 120 || Math.abs(p.z - z) > 120) { air.list[i] = air.list[air.list.length - 1]; air.list.pop() } }
-    for (const p of air.list) { const q = p.age / p.life, drag = Math.exp(-dt * .9); p.vx = p.vx * drag + .18 * dt; p.vz *= drag; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; P.setXYZ(k, p.x - bx, p.y, p.z - bz); const c = TONES[p.tone]; T.setXYZ(k, c[0], c[1], c[2]); L.setXY(k++, p.size + p.grow * q, p.a * Math.min(1, q * 7) * (1 - q)) }
-    air.geo.setDrawRange(0, k); air.o.visible = k > 0; if (k) P.needsUpdate = T.needsUpdate = L.needsUpdate = true; air.mat.uniforms.light.value = 1 - n * .68; air.mat.uniforms.tall.value = size.height * gl.getPixelRatio()
+    // --- the air: leaves, smoke, insects, sparks, dust and spray ---
+    if (air.update(camera, x, z, size.height * gl.getPixelRatio(), n, wet.value)) S.air = ''
+    if (level !== 'low' && (S.when -= raw) < 0) { S.when = 1; const h = hour(), key = [Math.round(x / 14), Math.round(z / 14), Math.round(n * 2), Math.floor(h * 2), wet.value > .3, state.version, stage.airs?.().length ?? 0].join(); if (key !== S.air && near) { S.air = key; air.places(gather(l, x, z, h, n, wet.value > .3)) } }
     // --- lamps: red when the brakes are on, amber when turning, warm in front at night ---
     const lp = lamps.geo.attributes.position as THREE.BufferAttribute, lc = lamps.geo.attributes.color as THREE.BufferAttribute; let c = 0; const lamp = (X: number, y: number, Z: number, r: number, g: number, b: number) => { if (c < lamps.n) { lp.setXYZ(c, X - bx, y, Z - bz); lc.setXYZ(c++, r, g, b) } }
     const blink = uTime.value % .72 < .38; for (const m of heard.movers.values()) {

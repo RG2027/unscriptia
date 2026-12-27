@@ -398,6 +398,41 @@ def around_people(houses):
     return out
 
 
+def own_names(houses, points):
+    """A society, hospital, school, mall, hotel or estate that the source knows by a point gives its name to the house in which the point lies, or to the nearest one without a name. The surest first. Such points are marked as done."""
+    tree, n, far = STRtree([p for p, _ in houses]), collections.Counter(), {"amenity=hospital": 30, "amenity=school": 30, "amenity=college": 35, "shop=mall": 60, "amenity=cinema": 40, "tourism=hotel": 18, "building=apartments": 14, "building=retail": 16, "building=house": 12, "building=yes": 14, "office=industrial": 25, "amenity=police": 20, "amenity=fire_station": 30, "amenity=post_office": 12, "amenity=hall": 18, "amenity=theatre": 25, "amenity=marketplace": 25, "office=government": 20, "leisure=sports_centre": 25, "amenity=library": 15}
+    sort = {"shop=mall": dict(building="retail"), "amenity=hospital": dict(amenity="hospital"), "amenity=school": dict(amenity="school"), "amenity=college": dict(amenity="college"), "building=apartments": dict(building="apartments"), "building=retail": dict(building="retail"), "tourism=hotel": dict(building="hotel")}
+    said = collections.defaultdict(list)
+    for p, t in houses:
+        if t.get("name"):
+            said[t["name"].lower()].append(p.centroid)
+    for e in sorted((e for e in points.values() if e["tags"].get("what") is not None), key=lambda e: (e["tags"].get("amenity") not in ("hospital", "school", "college", "cinema") and e["tags"].get("shop") != "mall", e["tags"].get("building") is not None, -e["tags"].get("sure", 0), e["id"])):  # what has a house of its own comes first
+        t = e["tags"]
+        k = next((f"{a}={t[a]}" for a in ("amenity", "shop", "tourism", "office", "building", "leisure") if f"{a}={t.get(a)}" in far), None)
+        name = k and label(t, 60)
+        if not name:
+            continue
+        c = Point(at(e["lon"], e["lat"]))
+        if any(q.distance(c) < 220 for q in said[name.lower()]):
+            e["done"] = 1
+            continue
+        big = k in ("shop=mall", "amenity=hospital", "amenity=college", "amenity=cinema")
+        own = sorted((houses[int(j)][0].distance(c) - (min(25, houses[int(j)][0].area ** .5 * .4) if big else 0), int(j)) for j in tree.query(c, "dwithin", distance=far[k]))
+        own = [j for _, j in own if not houses[j][1].get("name") and "as" not in houses[j][1] and "shrine" not in houses[j][1] and houses[j][0].area > (400 if k == "shop=mall" else 45 if k == "building=house" else 70)]
+        if not own or k == "tourism=hotel" and t.get("sure", 0) < .9 and not re.search(r"hotel|inn|resort|palace|residency|lodge|suites|regency|plaza", name, re.I):
+            continue
+        p, h = houses[own[0]]
+        more = sort.get(k) or dict(building="industrial" if re.search(r"indu?s|udyog|gala|wareh|logist", name, re.I) else "office") if k == "office=industrial" else sort.get(k, {})
+        if k == "tourism=hotel" and p.area < 160:
+            more = {}
+        houses[own[0]] = (p, dict(h, **more, name=name, **({"also": t["also"]} if t.get("also") else {})))
+        said[name.lower()].append(c)
+        e["done"] = 1
+        n[k] += 1
+    log("houses that got the name of the place in them", sum(n.values()), dict(n))
+    return houses
+
+
 def under_construction(houses, ground, road_tree, corridor):
     """A footprint on land that is tagged as a building site is a skeleton. An empty site gets one or a few, in a likely size."""
     sites = [(p, t) for k, g, t in ground if k == "site" for p in polys(g)]
@@ -594,6 +629,7 @@ def main():
                 else:
                     extra.append(p), extra_tags.append(e["tags"])
     n_osm = len(houses)
+    bld.clear()  # a million outlines as text: three gigabytes that nobody needs any more
     tree = STRtree([p for p, _ in houses])
     more = 0
     road_tree = STRtree([LineString(r["p"]) for r in roads if r["c"] < 5])
@@ -631,7 +667,8 @@ def main():
         if over[i] < p.area * .12 and i not in hits and not water.contains(p.centroid) and not corridor.intersects(p):
             houses.append((p, extra_tags[i]))
             more += 1
-    log("buildings from OpenStreetMap", n_osm, "and open footprints", more, "of", len(extra))
+    extra.clear(), extra_tags.clear(), on.clear()
+    log("buildings from OpenStreetMap", n_osm, "and open footprints", more)
 
     # No building may stand on the railway. Few do; they are station roofs or drawing mistakes.
     cells = [box(x, z, x + TILE, z + TILE).intersection(corridor) for x in range(int(FAR), int(EDGE), TILE) for z in range(int(east_edge), int(west_edge), TILE) if corridor.intersects(box(x, z, x + TILE, z + TILE))]
@@ -667,6 +704,8 @@ def main():
     houses = under_construction(houses, ground, road_tree, corridor)
     import worship
     houses = worship.place(houses, points, ground, roads, blocked(), [(h["x"], h["z"]) for a in KEPT["areas"] for h in a["homes"]] if KEPT else [], [*rails.geometries, *plats, corridor], label, at, frame, lambda p, t: kind_and_height(t, p, None, False)[1], log)
+    import looks
+    houses = looks.known(own_names(houses, points), points, at, log)
     shapes = np.array([p for p, _ in houses], dtype=object)
     tree = STRtree(shapes)
 
@@ -684,11 +723,20 @@ def main():
     import tidy
     stats = collections.Counter()
     built = []
+    crowd, dressed = looks.crowd(houses), collections.Counter()
     walls = STRtree([Point(h["x"], h["z"]) for a in KEPT["areas"] for h in a["homes"]]) if KEPT else STRtree([])  # these walls carry doors: they stay as they are
     for p, t in houses:
-        kind, h = t["as"] if "as" in t else kind_and_height(t, p, *land_at(p.centroid))
+        c, look = p.centroid, None
+        land_, slum = land_at(c)
+        kind, h = t["as"] if "as" in t else kind_and_height(t, p, land_, slum)
         if t.get("frame"):
             kind = FRAME
+        elif "look" in t:
+            kind, high_, words_ = t["look"]
+            h = high_ or h
+            look = looks.seed_of(words_, kind, c.x, round(c.x * 7 + c.y))
+        elif kind not in (FRAME, TEMPLE):
+            kind, look = looks.choose(t, p, kind, h, c.x, c.y, looks.zone(c.x, c.y, at), crowd(c.x, c.y), land_)
         stats[("small", "flats", "tower", "office", "shed", "public", "temple", "frame")[kind]] += 1
         q = shapely.simplify(p, .12 if t.get("cut") else (.35 if p.area < 400 else .6) if len(walls.query(p, "dwithin", distance=1)) else .5 if p.area < 400 else .8)
         q = q if q.geom_type == "Polygon" and q.area > 4 else p
@@ -697,7 +745,14 @@ def main():
             ring = list(shapely.simplify(q, 2.5).exterior.coords)[:-1]
         T = tile(p.centroid.x, p.centroid.y)
         hole = [list(i.coords)[:-1] for i in q.interiors if Polygon(i).area > 25][:3]
-        T.b.append(struct.pack("<BBBB", len(ring), kind | len(hole) << 4, min(255, round(h if h < 100 else 100 + (h - 100) / 2)), seed("c", ring[0]).randrange(256))
+        if kind == SMALL and p.area > 120 and h < 8.5 and not hole and "as" not in t and not t.get("name") and crowd(c.x, c.y)[0] > 62 and not len(walls.query(p, "dwithin", distance=1)) and (row := looks.rooms(q, h, c.x, c.y)):
+            for g, high_, look_ in row:
+                ring = list(shapely.geometry.polygon.orient(shapely.simplify(g, .3)).exterior.coords)[:-1]
+                T.b.append(struct.pack("<BBBB", len(ring), SMALL, round(high_), look_) + b"".join(T.q(*c) for c in ring))
+            stats["rooms"] += len(row)
+            built.append((q, kind, h))
+            continue
+        T.b.append(struct.pack("<BBBB", len(ring), kind | len(hole) << 4, min(255, round(h if h < 100 else 100 + (h - 100) / 2)), seed("c", ring[0]).randrange(256) if look is None else look)
                    + b"".join(T.q(*c) for c in ring) + b"".join(struct.pack("<B", min(255, len(i))) + b"".join(T.q(*c) for c in i[:255]) for i in hole))
         built.append((q, kind, h))
     log("buildings", dict(stats))
@@ -886,14 +941,17 @@ def main():
             return True
     named = set()
     named_at = collections.defaultdict(list)
-    for (p, t), (q, kind, h) in sorted(zip(houses, built), key=lambda b: b[1][1] != TEMPLE):
+    first = lambda t: not (t.get("amenity") in ("hospital", "school", "college", "university", "cinema", "police", "fire_station") or t.get("shop") == "mall")  # visitors look for these: they get their wall before the houses and shops around them
+    for (p, t), (q, kind, h) in sorted(zip(houses, built), key=lambda b: (b[1][1] != TEMPLE, first(b[0][1]))):
         if name := label(t):
-            board(q, h, kind, name, p.area > 350)
+            if board(q, h, kind, name, p.area > 350) or shop_board(q, h, kind, name, (p.centroid.x, p.centroid.y)):
+                named_at[name.lower()].append(p.centroid)
             named.add(name.lower())
-            named_at[name.lower()].append(p.centroid)
-    for e in sorted(points.values(), key=lambda e: (-e["tags"].get("sure", 2), e["id"])):
+    for e in sorted(points.values(), key=lambda e: (first(e["tags"]), -e["tags"].get("sure", 2), e["id"])):
         t = e["tags"]
-        k = OFFICE if t.get("office") or t.get("shop") or t.get("amenity") in ("bank", "restaurant", "cafe", "fast_food", "pharmacy", "cinema", "fuel") or t.get("tourism") else TEMPLE if t.get("amenity") == "place_of_worship" else PUBLIC if t.get("amenity") else None
+        if e.get("done") and any(q.distance(Point(at(e["lon"], e["lat"]))) < 230 for q in named_at[(label(t, 60) or "").lower()] + named_at[(label(t) or "").lower()]) or t.get("amenity") in ("festival", "atm") or t.get("sure", 2) < .7 and t.get("what") is not None and (t.get("shop") or t.get("amenity") in ("restaurant", "cafe", "bar", "clinic", "pharmacy")):
+            continue  # its house has the name already, or it has no board, or it is not sure enough for one
+        k = OFFICE if t.get("office") or t.get("shop") or t.get("amenity") in ("bank", "restaurant", "cafe", "bar", "fast_food", "pharmacy", "cinema", "fuel", "clinic") or t.get("tourism") else TEMPLE if t.get("amenity") == "place_of_worship" else PUBLIC if t.get("amenity") else None
         name = label(t)
         x, z = at(e["lon"], e["lat"])
         if k is None or not name or len(name) > 12 and any(q.distance(Point(x, z)) < 300 for q in named_at[name.lower()]) or t.get("what") and PERSON.search(name) and not PUBLIC_NAME.search(name):
@@ -969,7 +1027,9 @@ def main():
                 blobs[k], same = f.read_bytes(), same + 1
         log("tiles that keep their bytes", same)
     extra = gzip.compress(json.dumps(data["browser"], separators=(",", ":"), ensure_ascii=False).encode(), 9, mtime=0)
-    find = gzip.compress(json.dumps(tidy.tidy(search.make(houses, built, points, ground, roads, lines, stops, data["browser"]["stations"], label, at, mid, PERSON, log, curves["C"]), mid, log, lambda x, z: curves["C"].where(x, z)[1] > 0), separators=(",", ":"), ensure_ascii=False).encode(), 9, mtime=0)
+    raw = search.make(houses, built, points, ground, roads, lines, stops, data["browser"]["stations"], label, at, mid, PERSON, log, curves["C"], lambda x, z: frame.contains(Point(x, z)))
+    (RAW.parent / "find-raw.json").write_bytes(gzip.compress(json.dumps(raw, ensure_ascii=False).encode(), 5))  # tidy.py can be run again from here
+    find = gzip.compress(json.dumps(tidy.tidy(raw, mid, log, lambda x, z: curves["C"].where(x, z)[1] > 0), separators=(",", ":"), ensure_ascii=False).encode(), 9, mtime=0)
     version = hashlib.sha256(b"".join(blobs[k] for k in sorted(blobs)) + extra + find).hexdigest()[:10]
     out, server = (Path(sys.argv[2]) / "city", Path(sys.argv[2]) / "suburbs.json") if sys.argv[1:2] == ["--try"] else (OUT, ROOT / "server" / "unscriptia" / "world" / "suburbs.json")
     shutil.rmtree(out, ignore_errors=True)

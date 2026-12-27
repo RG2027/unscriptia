@@ -99,6 +99,107 @@ def measure(geo, n=6):
     return back
 
 
+def from_utm(e, n):
+    """Longitude and latitude of points in zone 43, the way back of utm(): three steps are exact to a millimetre."""
+    lon, lat = 75 + (np.asarray(e, float) - 5e5) / 105000, np.asarray(n, float) / 110700
+    for _ in range(5):
+        x, y = utm(lon, lat)
+        lon, lat = lon + (e - x) / 105000, lat + (n - y) / 110700
+    return lon, lat
+
+
+def unseen(have, here):
+    """Houses that nobody has drawn, neither people nor machines, where the picture of 2023 surely shows some: [(polygon in degrees, how sure)]. have: every footprint so far, in degrees.
+
+    The picture has spots of 2 m, so an outline from it is rough. A low dense patch is cut into houses of 6 by 8 m or so, because that is what stands in such lanes; a high one stays one house."""
+    import shapely
+    from shapely.strtree import STRtree
+    out = []
+    ll = shapely.get_coordinates(have)
+    drawn = shapely.set_coordinates(have.copy(), np.stack(utm(ll[:, 0], ll[:, 1]), 1))
+    ll = shapely.get_coordinates(here)
+    land = shapely.set_coordinates(shapely.from_wkb(shapely.to_wkb(here)), np.stack(utm(ll[:, 0], ll[:, 1]), 1))
+    shapely.prepare(land)
+    tree = STRtree(drawn)
+    done = None
+    for f in sorted((SAVE / "heights").glob("*.npz")):
+        d = np.load(f)
+        x0, y0, h, p = float(d["x0"]), float(d["y0"]), d["h"], d["p"]
+        m = (p > 124) & (h > 5)  # 62 % sure, over 2.5 m
+        thick = m.copy()  # only what is at least 6 m wide on both sides
+        for a, b in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            thick &= np.roll(m, b, a)
+        i, j = np.where(thick)
+        x, y = x0 + j * 2 + 1, y0 - i * 2 - 1
+        k = shapely.contains_xy(land, x, y)
+        if done is not None:
+            k &= ~shapely.contains_xy(done, x, y)
+        i, j, x, y = i[k], j[k], x[k], y[k]
+        free = np.ones(len(i), bool)
+        for a in range(0, len(i), 400000):
+            free[a + np.unique(tree.query(shapely.points(x[a:a + 400000], y[a:a + 400000]), "dwithin", distance=2.6)[0])] = False
+        core = np.zeros(m.shape, bool)
+        core[i[free], j[free]] = True
+        body = core.copy()
+        for a, b in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            body |= np.roll(core, b, a)
+        body &= m
+        i, j = np.where(body)
+        tile = shapely.box(x0, y0 - h.shape[0] * 2, x0 + h.shape[1] * 2, y0)
+        done = tile if done is None else done.union(tile)
+        shapely.prepare(done)
+        if not len(i):
+            continue
+        # spots of a row that touch become one bar, bars become patches
+        cut = np.concatenate([[True], (np.diff(i) != 0) | (np.diff(j) != 1)])
+        a, b = np.where(cut)[0], np.concatenate([np.where(cut)[0][1:], [len(i)]]) - 1
+        bars = shapely.box(x0 + j[a] * 2 - .01, y0 - i[a] * 2 - 2.01, x0 + j[b] * 2 + 2.01, y0 - i[a] * 2 + .01)
+        for g in shapely.get_parts(shapely.union_all(bars)):
+            if g.area < 44:
+                continue
+            near = tree.query(g, "dwithin", distance=.7)
+            if len(near):
+                g = max((v for v in shapely.get_parts(g.difference(shapely.union_all(drawn[near]).buffer(.6, join_style="mitre"))) if v.geom_type == "Polygon"), key=lambda v: v.area, default=None)
+                if g is None or g.area < 30:
+                    continue
+            r = g.minimum_rotated_rectangle
+            c = np.array(r.exterior.coords)
+            u, v = c[1] - c[0], c[2] - c[1]
+            if np.hypot(*u) < np.hypot(*v):
+                u, v = v, u
+            L, W = np.hypot(*u), np.hypot(*v)
+            if W < 5:
+                continue
+            u, v = u / L, v / W
+            q = shapely.get_coordinates(g)
+            ii, jj = ((y0 - q[:, 1]) / 2).astype(int).clip(0, h.shape[0] - 1), ((q[:, 0] - x0) / 2).astype(int).clip(0, h.shape[1] - 1)
+            mc = g.representative_point()
+            tall = max(np.median(h[ii, jj]) / 2, h[int((y0 - mc.y) / 2), int((mc.x - x0) / 2)] / 2)
+            whole = tall > 8.5 or g.area < 110
+            if whole:
+                q = r.buffer(-.3, join_style="mitre") if g.area > .74 * r.area else shapely.simplify(g.buffer(1.2, join_style="mitre").buffer(-1.5, join_style="mitre"), 2.1)
+                pieces = [w for w in shapely.get_parts(q) if w.geom_type == "Polygon" and w.area > 28]
+            else:
+                o, nu, nv = c[:4].min(0), max(1, round(L / 7.6)), max(1, round(W / 6.2))
+                corner = c[int(np.argmin((c[:4] @ u) + (c[:4] @ v)))]
+                pieces = []
+                for a in range(nu):
+                    for b in range(nv):
+                        gap = .35 if a % 2 else .75  # every second row leaves a lane that a person fits through
+                        s0, s1, t0, t1 = a * L / nu + gap, (a + 1) * L / nu - .1, b * W / nv + .1, (b + 1) * W / nv - .12
+                        cell = shapely.Polygon([corner + u * s + v * t for s, t in ((s0, t0), (s1, t0), (s1, t1), (s0, t1))])
+                        w = cell.intersection(g)
+                        if w.area > .62 * cell.area:
+                            pieces.append(cell if w.area > .85 * cell.area else max(shapely.get_parts(shapely.simplify(w, 1)), key=lambda e: e.area))
+            for w in pieces:
+                if w.geom_type != "Polygon" or w.area < 14:
+                    continue
+                q = np.array(w.exterior.coords)
+                out.append((shapely.Polygon(np.stack(from_utm(q[:, 0], q[:, 1]), 1)), .62))
+    print("houses that only the height picture shows", len(out), flush=True)
+    return out
+
+
 def missing(have, here):
     """Footprints (degrees) that touch none of `have` by more than an eighth, where the picture of 2023 agrees that something stands: [(polygon, confidence)], the surest first."""
     import pyarrow.parquet as pq

@@ -1,18 +1,22 @@
 import * as THREE from 'three'
 import { origin } from '../bend'
 import { uNight, uTime } from '../geo'
+import { share, uLight } from '../light'
 import { layers, NAMED } from './photos'
 import { SIGN_COLS, SIGN_ROWS, signMap } from './signs'
 import { uFete } from './fete'
 
 // The paint of the real map. Every house is only a few triangles; windows, shops, signs of age and lamplight are painted by these small programs.
 /** 0 dry to 1 raining: roads get darker and shine. */
-export const uWet = { value: 0 }
+export const uWet = uLight.uWet
 /** What the drawn world lacks to the real map, without whole 4 km, so that numbers stay small. With it a pattern lies still when the zero point moves, and runs on from tile to tile. */
-const HERE = new THREE.Vector2(), uBase = { get value() { return HERE.set(origin.x - Math.round(origin.x / 4000) * 4000, origin.z - Math.round(origin.z / 4000) * 4000) } }
+const HERE = new THREE.Vector2()
+export const uBase = { get value() { return HERE.set(origin.x - Math.round(origin.x / 4000) * 4000, origin.z - Math.round(origin.z / 4000) * 4000) } }
 /** How far along the coast the drawn world lies: south of Mahalaxmi the houses are older, many of them of stone. A tile has one answer. */
 /** Metres from the eye to where a house becomes a plain box. */
 export const uPlain = { value: 200 }
+/** The picture that lies on the ground as in a mirror: whether there is one, and where a spot of the ground (vP) is on it. */
+export const uMirror = { value: 0 }, uGaze = { value: new THREE.Matrix4() }, tMirror = { value: null as THREE.Texture | null }
 const uSpot = { get value() { return origin.x } }
 const NOISE = NAMED + `
   float hash(vec2 p) { vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -36,19 +40,52 @@ const EYE = `
  { vec3 sl = directionalLights[0].color; diffuseColor.rgb *= pow(clamp(light(sl) / max(sl, vec3(.0001)), .5, 3.), vec3(.4)); }
 #endif
 `
-type Kind = { uv: 2 | 4; color: string; light?: string; rough?: string; normal?: string; signs?: boolean; walls?: boolean; grounds?: boolean; town?: boolean }
+type Kind = { uv: 2 | 4; color: string; light?: string; rough?: string; normal?: string; signs?: boolean; walls?: boolean; grounds?: boolean; town?: boolean; mirrors?: boolean }
 let kinds = 0
+/** What the finer photos know: gFine.x is how rough a spot is (below 0: unknown), gFine.y how much of the sky it sees. Sheets of metal mirror only where there is something to mirror. */
+const FINE = `
+  #ifdef USE_ENVMAP
+  if (gFine.x >= 0.) { roughnessFactor = clamp(gFine.x * 1.04 - gRough, .07, 1.); gOpen = gFine.y; }
+  metalnessFactor = gMetal; roughnessFactor = mix(roughnessFactor, min(roughnessFactor, .5), gMetal);
+  #endif\n`
+const LAST = `#include <lights_fragment_end>
+  #ifdef SHADOWMAP_TYPE_BASIC
+  reflectedLight.indirectDiffuse *= gOpen; reflectedLight.indirectSpecular *= gOpen; reflectedLight.directDiffuse *= .6 + .4 * gOpen; if (gShine > 0.) reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, gShow, gShine);
+  #endif`
+/** Looks into the mirror at a spot of the ground: bend is how far a wave or the grain of the road pushes the picture aside, blur how many steps coarser it is. A wet road draws the picture out towards the eye. */
+/** What only high quality has is not even compiled on the other levels. */
+const ONLY = `
+  #ifdef SHADOWMAP_TYPE_BASIC
+  uniform float uFineW, uFineG; uniform float uMirror; uniform mat4 uGaze; uniform sampler2D tMirror;
+  #define FINE_W (uFineW > .5)
+  #define FINE_G (uFineG > .5)
+  #define MIRRORS (uMirror > .5)
+  #else
+  #define FINE_W false
+  #define FINE_G false
+  #define MIRRORS false
+  #endif\n`
+const MIRROR = `
+  #ifdef SHADOWMAP_TYPE_BASIC
+  vec3 mirrored(vec2 g, vec2 bend, float blur, float draw) { vec4 p = uGaze * vec4(g.x, 0., g.y, 1.); vec2 at = p.xy / p.w + bend; vec3 c = textureLod(tMirror, at, blur).rgb; if (draw > 0.) c = c * .4 + textureLod(tMirror, at - vec2(0., draw), blur + .6).rgb * .35 + textureLod(tMirror, at + vec2(0., draw), blur + .6).rgb * .25; return min(c, vec3(12.)); }
+  /** A film of water on something else: hardly a mirror from above, a good one at a flat angle. Pools are smooth, the wet grain around them blurs. */
+  void wetShine(vec3 eye_, vec2 g, float film, float pool, float grain) { if (!MIRRORS || film < .02 || vP.y > .6) return; float low = 1. - clamp(dot(normalize(eye_), viewMatrix[1].xyz), 0., 1.), f = .035 + .965 * low * low * low * low, rip = 1. / (1. + length(eye_) * .12);
+    vec2 bend = (vec2(sin(g.x * 9. + uTime * 3.1 + 2. * sin(g.y * 5.)), sin(g.y * 11. - uTime * 2.6 + 2. * sin(g.x * 6.))) * .004 * pool + vec2(grain - .5) * .012 * (1. - pool)) * rip; gShow = mirrored(g, bend, mix(2.4, .3, pool), mix(.03, .004, pool)) * f * mix(.62, 1.15, pool); gShine = film; }
+  #else
+  void wetShine(vec3 eye_, vec2 g, float film, float pool, float grain) {}
+  #endif\n`
 function paint(m: THREE.MeshStandardMaterial, k: Kind) {
   const V = k.uv === 4 ? 'vec4' : 'vec2', maps = [...k.walls ? ['tWall', 'tWallN'] : [], ...k.grounds ? ['tGround', 'tGroundN'] : []], id = 'real' + kinds++
   m.onBeforeCompile = (s, r) => {
-    s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet; s.uniforms.uBase = uBase; if (k.signs) { s.uniforms.uSigns = { value: signMap() }; s.uniforms.uFete = uFete } if (k.walls) { s.uniforms.tWall = layers(r, 'wall'); s.uniforms.tWallN = layers(r, 'wall', true); s.uniforms.uSpot = uSpot; s.uniforms.uPlain = uPlain } if (k.town) s.uniforms.uTown = uTown; if (k.grounds) { s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true) }
+    share(s); s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet; s.uniforms.uBase = uBase; if (k.signs) { s.uniforms.uSigns = { value: signMap() }; s.uniforms.uFete = uFete } if (k.walls) { s.uniforms.tWall = layers(r, 'wall'); s.uniforms.tWallN = layers(r, 'wall', true); s.uniforms.uFineW = layers(r, 'wall', true).fine; s.uniforms.uSpot = uSpot; s.uniforms.uPlain = uPlain } if (k.town) s.uniforms.uTown = uTown; if (k.grounds) { s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true); s.uniforms.uFineG = layers(r, 'ground', true).fine } if (k.mirrors) { s.uniforms.uMirror = uMirror; s.uniforms.uGaze = uGaze; s.uniforms.tMirror = tMirror }
     s.vertexShader = `uniform vec2 uBase;${k.walls ? ' uniform float uSpot, uPlain; varying float vOld; flat varying float vFar; attribute vec4 aC;' : ''} attribute ${V} aU; attribute vec4 aK; varying ${V} vU; varying vec4 vKi; varying vec3 vP;\n` + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vKi = aK; vP = position + vec3(modelMatrix[3].x + uBase.x, 0., modelMatrix[3].z + uBase.y);' + (k.walls ? ' vOld = smoothstep(-13600., -9000., modelMatrix[3].x + uSpot); vec4 mid = modelMatrix * vec4(aC.x * 2., aK.z, aC.y * 2., 1.); vFar = step(uPlain, length(vec2(length(mid.xz - cameraPosition.xz) - aC.z * 2., max(cameraPosition.y - mid.y, 0.))));' : ''))
-    s.fragmentShader = `uniform float uNight, uTime, uWet;${k.walls ? ' varying float vOld; flat varying float vFar;' : ''} varying ${V} vU; varying vec4 vKi; varying vec3 vP; vec4 vK; float gLit = 0., gRough = 0.; vec3 gGlow = vec3(0.), gBend = vec3(0.);${k.signs ? ' uniform sampler2D uSigns; uniform float uFete;' : ''}${maps.map(n => ` uniform sampler2DArray ${n};`).join('')}\n` + NOISE + (k.grounds ? STONES : '') + (k.town ? YARD : '') + (k.signs ? DRESS : '') + s.fragmentShader
+    s.fragmentShader = `uniform float uNight, uTime, uWet;${k.walls ? ' varying float vOld; flat varying float vFar;' : ''} varying ${V} vU; varying vec4 vKi; varying vec3 vP; vec4 vK; float gLit = 0., gRough = 0., gMetal = 0., gOpen = 1., gShine = 0.; vec2 gFine = vec2(-1., 1.); vec3 gGlow = vec3(0.), gBend = vec3(0.), gShow = vec3(0.);${ONLY}${k.mirrors ? MIRROR : ''}${k.signs ? ' uniform sampler2D uSigns; uniform float uFete;' : ''}${maps.map(n => ` uniform sampler2DArray ${n};`).join('')}\n` + NOISE + (k.grounds ? STONES : '') + (k.town ? YARD : '') + (k.signs ? DRESS : '') + s.fragmentShader
       .replace('#include <color_fragment>', 'vK = floor(vKi + .5);\n' + k.color) // the numbers of a house are whole: a trace of blending between corners would be blown up to noise by hash()
       .replace('#include <alphatest_fragment>', EYE + '#include <alphatest_fragment>')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor - gRough, .08, 1.);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clamp(gGlow, vec3(0.), vec3(30.));')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (k.normal ?? ''))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (k.normal ?? '') + FINE)
+      .replace('#include <lights_fragment_end>', LAST)
   }
   m.customProgramCacheKey = () => id
   return m
@@ -60,6 +97,8 @@ const DRESS = `
   vec3 coatOf(float a) { return COAT[int(fract(a) * 15.99)]; }
   /** Columns, the lowest floors, every second floor or the ends of the wall. u: columns from the left, how many it has is not known. */
   float second(float col, float fl, float side, float a, float b) { float n = 3. + floor(a * 3.99); return b < .3 ? 0. : b < .62 ? step(fract((col + side + .01) / n), .9 / n) : b < .75 ? step(fl, 1.5) : b < .86 ? step(mod(fl, 2.), .5) : step(col, .5); }
+  /** Bumps, roughness and contact shadows of what lies on a roof, for high quality. */
+  void fineOf(float l, vec2 at, vec2 dx, vec2 dy, float re, vec2 t) { if (!FINE_W) return; vec4 b4 = textureGrad(tWallN, vec3(at, l), dx, dy); vec2 b = b4.xy * 2. - 1.; gFine = b4.zw; gBend = (viewMatrix * vec4(b.x * t.x - b.y * t.y, 0., b.x * t.y + b.y * t.x, 0.)).xyz * re; }
   bool shopsIn(int kind, float a) { return kind == 0 ? a > .62 : kind == 2 ? a > .55 : kind == 5 ? a > .66 : kind != 4 && kind != 6 && a > .24; }
 `
 const HOUSE = `
@@ -84,10 +123,10 @@ const HOUSE = `
     if (kind == 6) c = vK.w > .5 ? mix(vec3(.93, .55, .2), vec3(.93, .87, .74), step(.45, s1)) : vec3(.8, .74, .63) * (.8 + .3 * n);
     else if (top == 2 || top == 3) {
       vec3 iron = vec3(.42, .3, .245) * textureGrad(tWall, vec3(sh / 2.2 + s3, W_RUST), hx / 2.2, hy / 2.2).rgb * 2., plate = textureGrad(tWall, vec3(sh / 1.8 + s3, W_SHEET), hx / 1.8, hy / 1.8).rgb * 2.; float each = hash(floor(sh / vec2(.95, 2.4)) + s2 * 90.); vec2 lap = abs(fract(sh / vec2(.95, 2.4)) - .5);
-      c = s5 < .34 ? vec3(.36, .47, .58) : s5 < .62 ? vec3(.6, .6, .58) : s5 < .76 ? vec3(.42, .52, .45) : vec3(.55, .52, .47); c = mix(c * plate, iron, top == 3 ? .85 : smoothstep(.6, .82, n * .5 + each * .42 + s2 * .16) * .75) * (.84 + .3 * each); c *= 1. - .3 * smoothstep(.485, .5, max(lap.x, lap.y)) * (1. - smoothstep(.03, .2, length(hx) + length(hy)));
-    } else if (top == 4) c = mix(vec3(.62, .36, .25), vec3(.45, .33, .27), s5 * .8) * textureGrad(tWall, vec3(sh / 2.6, W_CLAY), hx / 2.6, hy / 2.6).rgb * 2. * (.75 + .4 * n);
+      c = s5 < .34 ? vec3(.36, .47, .58) : s5 < .62 ? vec3(.6, .6, .58) : s5 < .76 ? vec3(.42, .52, .45) : vec3(.55, .52, .47); c = mix(c * plate, iron, top == 3 ? .85 : smoothstep(.6, .82, n * .5 + each * .42 + s2 * .16) * .75) * (.84 + .3 * each); c *= 1. - .3 * smoothstep(.485, .5, max(lap.x, lap.y)) * (1. - smoothstep(.03, .2, length(hx) + length(hy))); float bare = top == 3 ? .15 : 1. - smoothstep(.6, .82, n * .5 + each * .42 + s2 * .16) * .75; gMetal = bare * (s5 < .34 || s5 >= .62 ? .5 : .8); fineOf(W_SHEET, sh / 1.8 + s3, hx / 1.8, hy / 1.8, 1., vec2(cos(a), sin(a))); gFine.x = gFine.x < 0. ? gFine.x : mix(.92, .42 + .14 * each, bare); gRough = gFine.x < 0. ? .45 * bare : 0.;
+    } else if (top == 4) { c = mix(vec3(.62, .36, .25), vec3(.45, .33, .27), s5 * .8) * textureGrad(tWall, vec3(sh / 2.6, W_CLAY), hx / 2.6, hy / 2.6).rgb * 2. * (.75 + .4 * n); fineOf(W_CLAY, sh / 2.6, hx / 2.6, hy / 2.6, 1., vec2(cos(a), sin(a))); }
     else { // flat roofs that stood through many monsoons: bare, painted against the water, with a silver coat, or under plastic
-      vec3 old = twice(tWall, vU / 3.1 + s3, W_CONCRETE), moss = twice(tWall, vU / 3.7, W_MOSS); c = s3 < .6 ? vec3(.54, .5, .45) : s3 < .7 ? vec3(.55, .43, .37) : s3 < .84 ? vec3(.66, .66, .64) : vec3(.6, .57, .5); c *= (.76 + .36 * n) * old; c = mix(c, vec3(.33, .32, .28) * moss, smoothstep(.5, .85, soft(vU * .22 + 3.) + (light(moss) - 1.) * .35) * (.35 + .35 * s2));
+      vec3 old = twice(tWall, vU / 3.1 + s3, W_CONCRETE), moss = twice(tWall, vU / 3.7, W_MOSS); c = s3 < .6 ? vec3(.54, .5, .45) : s3 < .7 ? vec3(.55, .43, .37) : s3 < .84 ? vec3(.66, .66, .64) : vec3(.6, .57, .5); c *= (.76 + .36 * n) * old; c = mix(c, vec3(.33, .32, .28) * moss, smoothstep(.5, .85, soft(vU * .22 + 3.) + (light(moss) - 1.) * .35) * (.35 + .35 * s2)); if (top == 0) { fineOf(W_CONCRETE, vU / 3.1 + s3, dFdx(vU) / 3.1, dFdy(vU) / 3.1, .8, vec2(1., 0.)); if (uWet > .01) { c *= 1. - .3 * uWet; gRough = uWet * (.25 + .5 * smoothstep(.5, .62, soft(vU * .3 + s1 * 9.))); } if (s3 >= .7 && s3 < .84) gRough += .25; } else if (top == 1) gRough = .35;
       if (top == 1) { float fold = soft(sh * vec2(2.5, .5)); c = mix(vec3(.16, .34, .58), vec3(.2, .42, .62), fold) * (.74 + .4 * n); vec2 st = floor(sh / 1.7); float hd = length(fract(sh / 1.7) - .5 - .2 * (hash(st) - .5)); c = mix(c, vec3(.42, .36, .31), step(hd, .09) * step(.55, hash(st + 3.))); }
     }
   } else {
@@ -125,7 +164,7 @@ const HOUSE = `
         float peel = smoothstep(.68, .72, blot * .62 + fine * .38 + .04 - (wl - 1.) * .4) * step(.45, s2) * (kind == 6 ? 0. : 1.); c = mix(c, vec3(.6, .57, .52) * (.85 + .25 * fine) * wl, peel * .7);
       } else c *= .9 + .18 * blot;
       #ifdef USE_ENVMAP
-      bump += (textureGrad(tWallN, vec3(at, La), gx / Sc, gy / Sc).xy * 2. - 1.) * Re * (1. - far);
+      { vec4 b4 = textureGrad(tWallN, vec3(at, La), gx / Sc, gy / Sc); bump += (b4.xy * 2. - 1.) * Re * (1. - far); if (FINE_W) gFine = b4.zw; if (iron) gMetal = .55; }
       #endif
     }
     if (glassy) { // offices of glass: floors of panes in thin frames, each hung a little differently, so that each mirrors another bit of sky
@@ -201,7 +240,7 @@ const HOUSE = `
     if (uFete > .5 && kind != 4 && fl > .5 && hash(vec2(vK.y, 7.)) < .5) { // a festival: strings of lamps hang from the roofs of many houses
       vec2 lp = vec2(wp.x / 1.35, y / .42), li = floor(lp), ld = (fract(lp) - .5) * vec2(1.35, .42); float rr = max(.055, w0 * cw * .8), dot_ = (1. - smoothstep(rr * .6, rr * 1.3, length(ld))) * step(H - 11. - 4. * hash(vec2(li.x, vK.y)), y) * step(y, H - .5); vec3 hue = .55 + .45 * cos(6.28 * (hash(vec2(li.x, vK.y + 1.)) + vec3(0., .33, .67))); gGlow += hue * dot_ * (.12 + 2.4 * uNight) * (.55 + .45 * sin(uTime * 2. + li.x * 1.7 + li.y * .5)) * (1. - .85 * smoothstep(.12, .5, w0 * cw)); c = mix(c, vec3(.25), dot_ * .4);
     } else if (uFete > .5 && shop > .5) { float hy = (.70 - q.y) * fh - .16 * abs(sin(q.x * 9.42)), tor = smoothstep(.12, .09, abs(hy - .08)); c = mix(c, mix(vec3(.95, .5, .08), vec3(.97, .76, .14), step(.5, fract(q.x * 21.))) * (.75 + .35 * fine), tor * .95 * (1. - win)); } // marigolds above the shops
-    c = mix(c, pane, win); c *= .8 + .2 * smoothstep(0., 1.6, y); vec3 warm = hash(id + 1.) < .3 ? vec3(.72, .86, 1.) : vec3(1., .74, .42); gGlow += lamp * warm * uNight * (.35 + .5 * r) * mix(.45 + 1.7 * light(pane), 1., .4 * far) * (.55 + .45 * smoothstep(.2, .8, q.y));
+    c = mix(c, pane, win); gFine = mix(gFine, vec2(gFine.x < 0. ? -1. : .55, 1.), max(win, shop)); gMetal *= 1. - max(win, shop); c *= .8 + .2 * smoothstep(0., 1.6, y); vec3 warm = hash(id + 1.) < .3 ? vec3(.72, .86, 1.) : vec3(1., .74, .42); gGlow += lamp * warm * uNight * (.35 + .5 * r) * mix(.45 + 1.7 * light(pane), 1., .4 * far) * (.55 + .45 * smoothstep(.2, .8, q.y));
     gGlow += c * c * mix(vec3(light(fogColor)), fogColor, .35 - .3 * smoothstep(.1, .4, fogColor.r - fogColor.b)) * (1. - win) * (.11 + .16 * exp(-y * .08)) * (1. - lit * .7) * vec3(1.1, 1., .86); // the sunny street lights up the shade
     gBend = (Tv * bump.x * mir + Up * bump.y) * (1. - win);
     #ifdef USE_FOG
@@ -248,28 +287,29 @@ const ROAD = `
     c = mix(c, vec3(.86, .85, .8), clamp(m, 0., 1.) * wear * .85); c = mix(c, vec3(.85, .64, .2), clamp(yellow, 0., 1.) * wear * .85);
     if (fl < 1.5 || fl > 3.5) { float kerb = smoothstep(hw - .2 - ax, hw - .2, a) * step(2., hw); c = mix(c, k < 3.5 ? mix(vec3(.17), vec3(.84, .66, .2), step(fract(along * .5), .5)) : vec3(.5, .47, .42), kerb * (k < 3.5 ? 1. : .7 * smoothstep(.4, .65, soft(g * .8)) * (1. - lane)) * (1. - smoothstep(.2, .7, al)) * .9); }
   }
-  c *= 1. - uWet * .36; float pool = smoothstep(.5, .58, soft(mat2(.8, .6, -.6, .8) * g * .42) * .62 + soft(g * 1.1 + 9.) * .26 + soft(g * 4.) * .12 + (1. - tl) * .15); gRough = uWet * (.45 + .3 * pool) + slick * (1. - uWet); diffuseColor.rgb = c * c * 1.05;
+  c *= 1. - uWet * .36; float pool = uWet < .01 ? 0. : smoothstep(.5, .58, soft(mat2(.8, .6, -.6, .8) * g * .42) * .62 + soft(g * 1.1 + 9.) * .26 + soft(g * 4.) * .12 + (1. - tl) * .15); gRough = uWet * (.45 + .3 * pool) + slick * (1. - uWet); diffuseColor.rgb = c * c * 1.05;
   #ifdef USE_FOG
-  if (uWet > .02) { float low = 1. - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0., 1.), rip = soft(g * 5. + uTime * 1.4) - .5; gGlow += fogColor * uWet * (.05 + .75 * pow(low, 3.)) * mix(.25, .7 + rip * .4, pool); }
+  wetShine(vViewPosition, g, uWet, pool, tl);
+  if (uWet > .02 && (!MIRRORS || vP.y > .6)) { float low = 1. - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0., 1.), rip = soft(g * 5. + uTime * 1.4) - .5; gGlow += fogColor * uWet * (.05 + .75 * pow(low, 3.)) * mix(.25, .7 + rip * .4, pool); }
   #endif`
 const LIE = (map: string, at: string, k: string) => `
 #ifdef USE_ENVMAP
- { vec2 b = texture(${map}, ${at}).xy * 2. - 1.; normal = normalize(normal + (viewMatrix * vec4(b.x, 0., b.y, 0.)).xyz * ${k}); }
+ { vec4 b4 = texture(${map}, ${at}); if (FINE_G) gFine = b4.zw; vec2 b = b4.xy * 2. - 1.; normal = normalize(normal + (viewMatrix * vec4(b.x, 0., b.y, 0.)).xyz * ${k}); }
 #endif` // the bumps of a photo that lies on the ground
 /** The ground lies in layers: earth, fields, footpaths, roads, tracks. They are painted from the top down, and where one has painted, those below leave the spot alone: so the costly paint is worked out once for every dot, not five times. */
 const once = <T extends THREE.Material>(m: T) => { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.NotEqualStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; return m }
 const layer = (n: number, m: THREE.MeshStandardMaterial) => { once(m); m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -n; m.polygonOffsetUnits = -n * 4; return m }
-const ROADS = { grounds: true, normal: LIE('tGroundN', 'vec3(vP.xz / 1.7, G_GRAIN)', '(1. - uWet * .7)') }
+const ROADS = { grounds: true, mirrors: true, normal: LIE('tGroundN', 'vec3(vP.xz / 1.7, G_GRAIN)', '(1. - uWet * .7)') }
 export const roadMat = layer(4, paint(new THREE.MeshStandardMaterial({ roughness: .95 }), { uv: 4, color: ROAD, ...ROADS }))
 /** The same road on a bridge. It hides what is below it. */
 export const deckMat = paint(new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), { uv: 4, color: ROAD, ...ROADS })
 const PAVE = `
   vec2 g = vP.xz; float n = soft(g * .3), lay = laid(g); vec4 at = stone(g, lay); float lw = length(at.zw); vec3 c = lay == G_SLAB ? mix(vec3(.64, .58, .5), vec3(.65, .51, .43), step(.55, hash(floor(g * 2.4)))) : lay == G_PAVER ? mix(vec3(.6, .55, .49), vec3(.6, .43, .36), smoothstep(.45, .55, soft(g * .03 + 60.))) : vec3(.6, .56, .5);
   c *= (.88 + .22 * n) * textureGrad(tGround, vec3(at.xy, lay), vec2(lw, 0.), vec2(0., lw)).rgb * 2.; c = mix(c, vec3(.6, .53, .43) * twice(tGround, g / 2.5, G_EARTH), smoothstep(.5, .75, soft(g * .55 + 3.) * .7 + soft(g * 2.3) * .3) * .45); // dust lies in patches
-  c *= 1. - uWet * .3; gRough = uWet * .35; diffuseColor.rgb = c * c * 1.05;`
-export const pathMat = layer(3, paint(new THREE.MeshStandardMaterial({ roughness: .95 }), { uv: 4, grounds: true, color: PAVE, normal: `
+  if (uWet > .01) { c *= 1. - uWet * .3; float pool = uWet * smoothstep(.56, .64, soft(g * .5 + 7.) * .7 + soft(g * 2.1) * .3) * .8; gRough = uWet * .35 + pool * .3; wetShine(vViewPosition, g, uWet, pool, n); } diffuseColor.rgb = c * c * 1.05;`
+export const pathMat = layer(3, paint(new THREE.MeshStandardMaterial({ roughness: .95 }), { uv: 4, grounds: true, mirrors: true, color: PAVE, normal: `
 #ifdef USE_ENVMAP
- { vec2 g = vP.xz; float lay = laid(g); vec4 at = stone(g, lay); float lw = length(at.zw); vec2 b = textureGrad(tGroundN, vec3(at.xy, lay), vec2(lw, 0.), vec2(0., lw)).xy * 2. - 1.; normal = normalize(normal + (viewMatrix * vec4(b.x, 0., b.y, 0.)).xyz); }
+ { vec2 g = vP.xz; float lay = laid(g); vec4 at = stone(g, lay); float lw = length(at.zw); vec4 b4 = textureGrad(tGroundN, vec3(at.xy, lay), vec2(lw, 0.), vec2(0., lw)); if (FINE_G) gFine = b4.zw; vec2 b = b4.xy * 2. - 1.; normal = normalize(normal + (viewMatrix * vec4(b.x, 0., b.y, 0.)).xyz); }
 #endif` }))
 /** The floor of the platforms: granite, two feet to a tile, worn dull where people walk and with darker stretches that were laid later. */
 export const floorMat = paint(new THREE.MeshStandardMaterial({ roughness: .8 }), { uv: 4, grounds: true, normal: LIE('tGroundN', 'vec3(vP.xz / 1.8, G_GRANITE)', '.7'), color: `
@@ -295,12 +335,12 @@ const YARD = `
   }
 `
 const PUDDLE = `
-  { float pool = uWet * smoothstep(.52, .6, soft(mat2(.8, .6, -.6, .8) * g * .4) * .7 + soft(g * 1.7 + 9.) * .3); c *= 1. - uWet * .24 - pool * .22; gRough = uWet * .2 + pool * .62;
+  { float pool = uWet < .01 ? 0. : uWet * smoothstep(.52, .6, soft(mat2(.8, .6, -.6, .8) * g * .4) * .7 + soft(g * 1.7 + 9.) * .3); c *= 1. - uWet * .24 - pool * .22; gRough = uWet * .2 + pool * .62;
   #ifdef USE_FOG
-  if (pool > .02) { float low = 1. - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0., 1.); gGlow += fogColor * pool * (.05 + .7 * low * low * low) * (.75 + .4 * (soft(g * 5. + uTime * 1.4) - .5)); }
+  wetShine(vViewPosition, g, uWet * .3 + pool * .7, pool, .5); if (pool > .02 && !MIRRORS) { float low = 1. - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0., 1.); gGlow += fogColor * pool * (.05 + .7 * low * low * low) * (.75 + .4 * (soft(g * 5. + uTime * 1.4) - .5)); }
   #endif
   }`
-export const landMat = layer(2, paint(new THREE.MeshStandardMaterial({ roughness: 1 }), { uv: 2, grounds: true, town: true, normal: LIE('tGroundN', 'vec3(vP.xz / gWide, gLay)', '.8'), color: `
+export const landMat = layer(2, paint(new THREE.MeshStandardMaterial({ roughness: 1 }), { uv: 2, grounds: true, town: true, mirrors: true, normal: LIE('tGroundN', 'vec3(vP.xz / gWide, gLay)', '.8'), color: `
   int k = int(vK.x + .5); vec2 g = vP.xz; vec3 c;
   if (k == 11) { // beside a road: every plot has paved its own piece, with a covered drain behind the kerb
     float hw = vK.y * .1, off = abs(vU.x) - hw, side = step(0., vU.x), al = vU.y / (8. + 5. * fract(vK.z * .37)) + vK.z * .61, id = floor(al), h = hash(vec2(id * 2. + side, vK.z)), px = fwidth(vU.y) + .001, n = soft(g * .3); float s = h < .26 ? 0. : h < .4 ? 1. : h < .56 ? 2. : h < .84 ? 3. : h < .93 ? 4. : 5.; if (uTown < .5 && h > .3) s = 5.;
@@ -323,11 +363,14 @@ export const landMat = layer(2, paint(new THREE.MeshStandardMaterial({ roughness
     if (k == 1 || k == 2 || k == 3 || k == 5) c = mix(c, vec3(.58, .5, .39) * soil, smoothstep(.5, .85, soft(g * .17 + 5.) + (.5 - leaf) * .22) * (k == 2 ? .4 : .7)); // trodden bare here and there
   }
   if (k != 7) ${PUDDLE} diffuseColor.rgb = c * c * 1.05;` }))
-export const waterMat = layer(2.5, paint(new THREE.MeshStandardMaterial({ roughness: .14, metalness: .04 }), { uv: 2, color: `
+export const waterMat = layer(2.5, paint(new THREE.MeshStandardMaterial({ roughness: .14, metalness: .04 }), { uv: 2, mirrors: true, color: `
   float n = soft(vP.xz * .012 + uTime * .01), m = soft(vP.xz * .05 - uTime * .015), len = length(vViewPosition); vec3 eye = vViewPosition / len, up = (viewMatrix * vec4(0., 1., 0., 0.)).xyz; float low = 1. - abs(dot(eye, up)), sky = low * low * low * low;
   vec3 c = mix(vec3(.25, .39, .4), vec3(.38, .42, .37), n * .7 + m * .3); float chop = soft(vP.xz * .35 + vec2(uTime * .35, uTime * .2)) * .6 + soft(vP.xz * vec2(1.1, .8) - uTime * .5) * .4, near = 1. - smoothstep(60., 320., len); c *= 1. + (chop - .5) * .3 * near; c = mix(c, vec3(.66, .7, .68), smoothstep(.84, .9, chop) * .3 * near); // silt from the creeks, and short waves
   #ifdef USE_FOG
-  gGlow += fogColor * vec3(.62, .78, .92) * sky * low * mix(.7, .45 + .6 * chop, near) * .62;
+  if (!MIRRORS) gGlow += fogColor * vec3(.62, .78, .92) * sky * low * mix(.7, .45 + .6 * chop, near) * .62;
+  #endif
+  #ifdef SHADOWMAP_TYPE_BASIC
+  if (MIRRORS) { vec2 w = vec2(chop - .5, soft(vP.xz * .7 + vec2(uTime * .5, 9.)) - .5), fine = vec2(soft(vP.xz * 3.1 + uTime * vec2(1.3, .6)), soft(vP.xz * 3.7 - uTime * vec2(.7, 1.2) + 20.)) - .5; float calm = 1. / (1. + len * .02), f = .03 + .97 * pow(1. - abs(dot(eye, up)) * .93, 5.); gShow = mirrored(vP.xz, (w * .045 + fine * .03) * calm + vec2(0., .004), .5 + 1.2 * smoothstep(20., 260., len), .012) * f; gShine = 1.; c *= 1. - .25 * f; }
   #endif
   diffuseColor.rgb = c * c * (1.05 - .6 * sky);`,
   normal: 'float wa = sin(vP.x * .9 + uTime * .9 + sin(vP.z * .7 + uTime * .5)), wb = sin(vP.z * 1.3 - uTime * 1.2 + sin(vP.x * .6)), wc = sin(vP.x * 2.7 + vP.z * 2.1 + uTime * 1.7); normal = normalize(normal + (viewMatrix * vec4(wa * .05 + wc * .03, 0., wb * .06 - wc * .03, 0.)).xyz / (1. + length(vViewPosition) * .02));' }))
@@ -337,9 +380,9 @@ export const baseMat = once(new THREE.MeshStandardMaterial({ color: '#a8977c', r
 /** How far away the earth is, drawn before its paint, which comes last. */
 export const earthVeil = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })
 baseMat.onBeforeCompile = (s, r) => {
-  s.uniforms.uWet = uWet; s.uniforms.uTime = uTime; s.uniforms.uTown = uTown; s.uniforms.uBase = uBase; s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true)
-  s.vertexShader = 'uniform vec2 uBase; varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vG = position.xz + modelMatrix[3].xz + uBase;')
-  s.fragmentShader = 'uniform float uWet, uTime; uniform sampler2DArray tGround, tGroundN; varying vec2 vG; float gRough = 0.; vec3 gGlow = vec3(0.);\n' + NOISE + YARD + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + LIE('tGroundN', 'vec3(vG / gWide, gLay)', '.75')).replace('#include <color_fragment>', `vec2 g = vG; vec3 c = between(g, uTown); ${PUDDLE} diffuseColor.rgb = c * c * 1.05;` + EYE)
+  share(s); s.uniforms.uWet = uWet; s.uniforms.uTime = uTime; s.uniforms.uTown = uTown; s.uniforms.uBase = uBase; s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true); s.uniforms.uFineG = layers(r, 'ground', true).fine; s.uniforms.uMirror = uMirror; s.uniforms.uGaze = uGaze; s.uniforms.tMirror = tMirror
+  s.vertexShader = 'uniform vec2 uBase; varying vec2 vG; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vP = vec3(0.); vG = position.xz + modelMatrix[3].xz + uBase;')
+  s.fragmentShader = 'uniform float uWet, uTime; uniform sampler2DArray tGround, tGroundN; varying vec2 vG; varying vec3 vP; float gRough = 0., gMetal = 0., gOpen = 1., gShine = 0.; vec2 gFine = vec2(-1., 1.); vec3 gGlow = vec3(0.), gShow = vec3(0.);' + ONLY + MIRROR + '\n' + NOISE + YARD + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + LIE('tGroundN', 'vec3(vG / gWide, gLay)', '.75') + FINE).replace('#include <lights_fragment_end>', LAST).replace('#include <color_fragment>', `vec2 g = vG; vec3 c = between(g, uTown); ${PUDDLE} diffuseColor.rgb = c * c * 1.05;` + EYE)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor - gRough, .08, 1.);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clamp(gGlow, vec3(0.), vec3(30.));')
 }
 /** Broken stone with sleepers in it. u: metres from the middle of the track, metres along it. */

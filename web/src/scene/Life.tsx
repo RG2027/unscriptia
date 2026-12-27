@@ -6,6 +6,7 @@ import { aim } from '../camera/Rig'
 import { now } from '../net'
 import { ball, player, PLAYERS } from './cricket'
 import { uTime } from './geo'
+import { share } from './light'
 import { told } from './real/feast'
 import { People as Folk } from './real/moving'
 import { night, wet } from './weather'
@@ -18,7 +19,7 @@ const set = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number,
 export function Birds() {
   const birds = useRef<THREE.InstancedMesh>(null!)
   const geo = useMemo(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .34, -.09, 0, -.05, .09, 0, -.05, 0, 0, .34, .09, 0, -.05, 0, 0, -.42, 0, 0, .34, 0, 0, -.42, -.09, 0, -.05, .06, 0, .12, .95, 0, -.12, .06, 0, -.14, -.06, 0, .12, -.06, 0, -.14, -.95, 0, -.12], 3)); g.computeVertexNormals(); return g }, [])
-  const mat = useMemo(() => { const m = new THREE.MeshStandardMaterial({ color: '#4a4850', roughness: 1, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uTime = uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float id = float(gl_InstanceID); transformed.y += abs(position.x) * sin(uTime * (7. + mod(id, 4.)) + id) * .75 * smoothstep(-.5, .4, sin(uTime * .6 + id));') }; return m }, [])
+  const mat = useMemo(() => { const m = new THREE.MeshStandardMaterial({ color: '#4a4850', roughness: 1, side: THREE.DoubleSide }); m.onBeforeCompile = s => { share(s); s.uniforms.uTime = uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float id = float(gl_InstanceID); transformed.y += abs(position.x) * sin(uTime * (7. + mod(id, 4.)) + id) * .75 * smoothstep(-.5, .4, sin(uTime * .6 + id));') }; return m }, [])
   useFrame(() => {
     const t = uTime.value, day = 1 - night(), base = Math.round(aim.x / 160) * 160, mid = Math.round(aim.z / 160) * 160; birds.current.count = day > .25 && wet.value < .5 ? 34 : 0
     for (let i = 0; i < birds.current.count; i++) { const flock = i % 3, a = t * (.2 + flock * .05) + i * .5 + Math.sin(i * 7) * .8, r = 11 + (i * 5) % 13, c = [[-20, 17, 46], [18, 40, -72], [-45, 22, -76]][flock]; set(birds.current, i, base + c[0] + Math.cos(a) * r, c[1] + 14 + Math.sin(a * 2 + i) * 3 + (i % 5), mid + c[2] + 6 + Math.sin(a) * r * .8, -a, .8 + (i % 4) * .1) } birds.current.instanceMatrix.needsUpdate = true

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { seeded, uTime } from './geo'
+import { share } from './light'
 
 // Trees from cards: one picture with sprays of leaves, a palm leaf and a whole tree seen from far away. A crown costs a fifth of a modelled one and has real edges.
 type Cell = [number, number]
@@ -33,7 +34,7 @@ export function foliage(plain = false) {
   const old = made[+plain]; if (old) return old; const map = drawn ??= picture(), all = { map, vertexColors: true, alphaTest: .42, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide } as const
   const m = made[+plain] = plain ? new THREE.MeshLambertMaterial({ ...all, color: '#dfe0d6' }) : new THREE.MeshStandardMaterial({ ...all, roughness: .8 })
   m.onBeforeCompile = s => {
-    s.uniforms.uTime = uTime
+    share(s); s.uniforms.uTime = uTime
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       vec3 stem = instanceMatrix[3].xyz; float luck = fract(sin(dot(floor(stem.xz + modelMatrix[3].xz), vec2(12.9898, 78.233))) * 43758.5453); vColor.rgb *= mix(vec3(.8, .92, .86), vec3(1.16, 1.06, .92), luck);

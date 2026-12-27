@@ -5,6 +5,8 @@ import json
 import math
 import random
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -13,9 +15,9 @@ from fastapi.testclient import TestClient
 
 from unscriptia.api.app import create_app
 from unscriptia.config import ROOT, Config
-from unscriptia.mind import prompts
+from unscriptia.mind import prompts, routines
 from unscriptia.store.db import Store
-from unscriptia.world import characters, layout, move, railway, rules, state, streets
+from unscriptia.world import characters, layout, move, railway, rules, service, state, streets
 
 REAL = layout.AREAS
 PEOPLE = len(characters.RESIDENTS) + len(characters.SUBURBANITES)
@@ -100,25 +102,91 @@ def test_a_wait_at_the_kerb_holds_a_person_still():
 
 
 # --- the railway ---
-def test_a_direct_train_joins_any_two_stations():
+def clock(hour):
+    """The first second at which it is this hour in a city that begins at 8:00."""
+    return (hour - 8) % 24 * railway.HOUR
+
+
+def test_a_train_joins_any_two_stations():
     order = [a["id"] for a in layout.AREAS if a["corr"] == "W"]
+    waits = []
     for a in order:
         for b in order:
             if a != b:
                 c = layout.RAIL.catch(a, b, 1234.5)
-                assert c["opens"] <= c["leaves"] < c["arrives"] and c["leaves"] >= 1234.5 and c["opens"] - 1234.5 <= railway.PERIOD
+                line = layout.RAIL.by_id[c["line"]]
+                assert c["opens"] <= c["leaves"] < c["arrives"] and c["leaves"] >= 1234.5 and a in line.at and c["to"] in line.at
+                assert c["opens"] == pytest.approx(line.start(c["k"]) + line.at[a]["arr"]) and c["arrives"] == pytest.approx(line.start(c["k"]) + line.at[c["to"]]["arr"])
+                assert len(layout.RAIL.way(a, b, 1234.5)) <= 3
+                waits.append(c["leaves"] - 1234.5)
+    waits.sort()
+    assert waits[len(waits) // 2] < 200 and waits[-1] < 1300
 
 
 def test_trains_keep_their_distance_and_the_real_running_times():
     calls = {}
     for l in layout.RAIL.lines:
         for s in l.stops:
-            calls.setdefault((s["area"], l.corr, l.track), []).append((l.off + s["arr"]) % railway.PERIOD)
+            calls.setdefault((s["area"], l.corr, l.track), []).extend((r + s["arr"]) % railway.DAY for r in l.runs)
     for k, v in calls.items():
         v = sorted(v)
-        assert all((b - a) % railway.PERIOD >= 110 for a, b in zip(v, [*v[1:], v[0] + railway.PERIOD]) if len(v) > 1), (k, v)
+        assert all((b - a) % railway.DAY >= 110 for a, b in zip(v, [*v[1:], v[0] + railway.DAY]) if len(v) > 1), (k, v)
     ride = layout.RAIL.ride_time
     assert 34 < ride("churchgate", "borivali2") / 60 < 50 and 11 < ride("andheri", "borivali2") / 60 < 17 and 28 < ride("borivali2", "virar") / 60 < 38
+
+
+def test_the_service_follows_the_published_figures():
+    """A town hour has a sixth of the real trains of that hour, so that they come as often as in the real city. None run in the small hours."""
+    for r in layout.RAIL.rows:
+        S, order = service.SERVICE[r.key], [s["area"] for s in r.stops]
+        for a in set(S["trains"]) & set(order):
+            i = r.at[a]
+            n = sum(p <= i <= q for _, p, q, *_ in r.runs)
+            assert abs(n - S["trains"][a] / 6) <= max(7, S["trains"][a] / 6 * .35), (r.key, a, n, S["trains"][a] / 6)
+        opens = [((t + r.stops[i]["arr"]) / railway.HOUR + 8) % 24 for t, p, q, *_ in r.runs for i in range(p, q + 1)]
+        by = [sum(int(h) == k for h in opens) for k in range(24)]
+        assert by[2] < sum(by) * .01 and by[3] < sum(by) * .02 and min(by[7:21]) > max(by[1:4]), (r.key, by)
+        busy, calm = max(range(24), key=lambda h: S["hours"][h]), min(range(6, 23), key=lambda h: S["hours"][h])
+        assert by[busy] > by[calm], (r.key, by)
+        for _, p, q, line, _ in r.runs:
+            assert order[p] in S["starts"] and line.name.rsplit(" ", 1)[0] in S["ends"][order[q]]
+    names = {l.name for l in layout.RAIL.lines}
+    assert {"Virar Fast", "Borivali Slow", "Churchgate Fast", "Kalyan Slow", "Kasara Fast", "Karjat Fast", "Panvel Local", "Goregaon Local"} <= names
+
+
+def test_the_timetable_repeats_every_day_and_is_the_same_after_a_restart():
+    for l in layout.RAIL.lines:
+        assert l.start(0) == l.runs[0] and l.start(len(l.runs)) == l.runs[0] + railway.DAY and l.start(-1) == l.runs[-1] - railway.DAY
+    R = [[(q["id"], q["name"], q["runs"]) for q in railway.Railway([(a["id"], a["platform"]["x"]) for a in sorted(layout.AREAS, key=lambda a: -a["x"]) if a["corr"] == "W"], start=8).for_browser()["lines"]] for _ in range(2)]
+    assert R[0] == R[1] and len(R[0]) > 30
+
+
+def test_by_night_one_waits_for_the_first_train(make):
+    e = make()
+    late = clock(1.8)
+    x = layout.RAIL.catch("malad", "churchgate", late)
+    assert 3.4 < (x["opens"] / railway.HOUR + 8) % 24 < 6 and layout.RAIL.hold("malad", "churchgate", late) == x["leaves"] - late and layout.RAIL.hold("malad", "churchgate", clock(10)) == 0
+    assert layout.RAIL.stranded("churchgate", "asangaon", clock(23)) and not layout.RAIL.stranded("andheri", "malad", clock(12))
+    a = person(e, "malad", money=60)
+    assert e.travel_time(a, *[layout.AREA["churchgate"]["platform"][k] for k in "xz"]) < 2 * 3600
+
+
+def test_somebody_on_a_train_of_the_old_timetable_still_arrives(make):
+    """Saved cities know trains that no longer run: who sits in one gets out where and when it was meant, and who waits for one takes the next."""
+    e = make()
+    a = person(e, "goregaon", money=60)
+    freeze(e, a)
+    door = layout.AREA["andheri"]["doors"][1][0]
+    e.emit("act", a["id"], dict(kind="ride", x=door["x"], z=door["z"], face=0, pose="stand", anim=None, until=round(e.t + 20, 2), label="on the Churchgate Slow to Andheri", place="train", ride=dict(line="CS", k=3, off=2.0),
+                                queue=[dict(do="arrive", to="andheri", dodge=False, then=dict(do="walk", x=door["x"], z=door["z"], label="", place="platform", queue=[]))], **{"with": None}))
+    for _ in range(200):
+        e.tick(.25)
+    assert a["act"]["kind"] != "ride" and e.area(a)["id"] == "andheri"
+    spot = layout.AREA["malad"]["doors"][1][0]
+    e.act(a, "wait", "waiting", 1, [dict(do="ride", to="malad", track=1, spot=spot, then=dict(do="walk", x=spot["x"], z=spot["z"], label="", place="platform", queue=[]), line="VF", k=9)], door, place="platform")
+    for _ in range(40):
+        e.tick(.25)
+    assert a["act"]["kind"] in ("walk", "wait") and "VF" not in str(a["act"])
 
 
 def test_trains_and_changes_join_every_pair_of_stations():
@@ -645,8 +713,8 @@ def test_map_tiles_are_served_packed_and_nothing_else(site):
     assert json.loads(site.get(f"/city/{v}/lines.json").content)["stations"]
     find = json.loads(site.get(f"/city/{v}/find.json").content)  # the address search: every number in it points to something
     assert {i[0] for i in find["items"]} >= {"Malad Station", "Virar Station"} and all(i[1] < len(find["kinds"]) and i[4] < len(find["areas"]) and i[5] in (0, 1, 2) and i[6] < len(find["roads"]) for i in find["items"])
-    for f in ("walla", "wallb", "wallc", "walld", "grounda", "groundb", "groundc"):  # four layers in each: big, bumps, small for phones
-        for q in (f, f + "-n", f + "-s"):
+    for f in ("walla", "wallb", "wallc", "walld", "grounda", "groundb", "groundc"):  # four layers in each: big, bumps, small for phones, roughness; and the light of four skies
+        for q in (f, f + "-n", f + "-s", "rough" + f, *("sky" + k for k in ("day", "gold", "grey", "night"))):
             r = site.get(f"/tex/{q}.webp")
             assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and r.content[8:12] == b"WEBP" and "max-age" in r.headers["cache-control"]
     for bad in ("/tex/none.webp", "/tex/..%2f..%2fpackage.json", "/tex/walla.png"):
@@ -683,3 +751,62 @@ def test_ai_agents_are_told_the_rules_and_pay_for_breaking_them(make):
     assert "buy a ticket before a train" in prompts.system(prompts.DECIDE, a)
     e.start(a, dict(action="try", words="I steal ten coins from the till"))
     assert a["queue"][0]["do"] == "crime"
+
+
+def test_the_map_of_the_city_is_written_and_packed_once(site):
+    small = site.get("/api/layout")
+    plain = site.get("/api/layout", headers={"accept-encoding": "identity"})
+    assert small.headers["content-encoding"] == "gzip" and "content-encoding" not in plain.headers and small.headers["vary"] == "Accept-Encoding"
+    assert small.json() == plain.json() == json.loads(json.dumps(small.json()))
+    assert set(plain.json()) >= {"places", "homes", "areas", "trains", "city", "minute", "startHour", "local", "rules"} and len(plain.json()["areas"]) == len(layout.AREAS)
+
+
+def test_the_code_of_the_page_is_handed_out_as_the_build_packed_it(tmp_path, monkeypatch):
+    from starlette.applications import Starlette
+    from starlette.testclient import TestClient
+    from unscriptia.api.app import packed_files
+    raw = b"export const a = 1;\n" * 200
+    (tmp_path / "a-1.js").write_bytes(raw)
+    (tmp_path / "a-1.js.gz").write_bytes(gzip.compress(raw))
+    (tmp_path / "a-1.js.br").write_bytes(b"any bytes: the browser unpacks them")
+    (tmp_path / "b-1.css").write_bytes(b"p { color: red }")
+    app = Starlette()
+    app.mount("/assets", packed_files(tmp_path))
+    c = TestClient(app)
+    for wants, got, size in (("gzip, deflate", "gzip", None), ("br;q=1.0, gzip", "br", 35), ("identity", None, len(raw)), ("br;q=0, gzip;q=0.0", None, len(raw))):
+        with c.stream("GET", "/assets/a-1.js", headers={"accept-encoding": wants}) as r:
+            body = b"".join(r.iter_raw())
+        assert r.status_code == 200 and r.headers.get("content-encoding") == got and "javascript" in r.headers["content-type"] and "immutable" in r.headers["cache-control"] and "accept-encoding" in r.headers["vary"].lower()
+        assert len(body) == (size or len(gzip.compress(raw))), wants
+    r = c.get("/assets/b-1.css", headers={"accept-encoding": "br"})
+    assert r.status_code == 200 and "content-encoding" not in r.headers and r.text.startswith("p {")
+    assert c.get("/assets/../a-1.js.br").status_code == 404 and c.get("/assets/none.js").status_code == 404
+
+
+def test_the_browser_shows_the_same_trains_and_the_real_metro_buses_and_aircraft():
+    """The code of the page, run by node: server/tests/rides.mjs."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    rnd, order, asked = random.Random(5), layout.RAIL.order, []
+    for _ in range(400):
+        a, b = rnd.sample(order, 2)
+        x = layout.RAIL.catch(a, b, rnd.random() * 90000 - 20000)
+        if x and "line" in x:
+            asked.append([x["line"], x["k"], a, x["to"], x["opens"], x["leaves"], x["arrives"]])
+    area = layout.AREA["andheri"]
+    data = dict(layout=dict(layout.for_browser(), minute=10, startHour=8), asked=asked, area=dict(x=area["x"], z=area["platform"]["z"]))
+    r = subprocess.run([node, str(Path(__file__).with_name("rides.mjs"))], input=json.dumps(data), capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
+def test_who_is_out_goes_home_before_the_last_train(make):
+    e = make()
+    a = person(e, "virar", money=60)
+    spot = layout.AREA["dadar2"]["doors"][1][0]
+    a["act"] = dict(a["act"], kind="look", x=spot["x"], z=spot["z"], path=None)
+    a.update(owl=0.0, homeless=False)
+    needs = dict(food=90, rest=80, company=90)
+    pick = lambda hour: {routines.choose(random.Random(i), e.s, a, needs, hour, [], e.food_places(a), t=clock(hour))["action"] for i in range(12)}
+    late = next(h / 4 for h in range(56, 100) if layout.RAIL.stranded("dadar2", "virar", clock(h / 4) + 1500))
+    assert pick(late) == {"sleep"} and pick(9) != {"sleep"}

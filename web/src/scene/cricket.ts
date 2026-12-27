@@ -1,4 +1,4 @@
-import { seeded } from './geo'
+import { seeded } from './luck'
 /** Neighbourhood cricket. One ball every ten seconds, worked out from the clock alone, so every visitor sees the same shot. */
 export const PLAYERS = 11
 const BALL = 10, smooth = (a: number, b: number, t: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k) }

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { lacquerMat, Parts } from '../geo'
+import { many } from './far'
 import type { Street } from './street'
 
 // What stands at the kerb: motorbikes in rows and cars. Light shapes.
@@ -31,7 +32,7 @@ export class Parked {
   group = new THREE.Group(); private sets: THREE.InstancedMesh[]; private seen = 0; private reach: number
   constructor(level: string) {
     this.reach = { high: 150, medium: 100, low: 55 }[level] ?? 100; const cap = [150, 60, 150]
-    this.sets = [bike(), hatch(), moped()].map((k, i) => { const o = new THREE.InstancedMesh(k.merged('solid')!, lacquerMat, cap[i]); o.castShadow = i === 1; o.receiveShadow = true; o.frustumCulled = false; o.count = 0; o.setColorAt(0, C.set(W)); this.group.add(o); return o })
+    this.sets = [bike(), hatch(), moped()].map((k, i) => { const o = new THREE.InstancedMesh(k.merged('solid')!, many(lacquerMat, true), cap[i]); o.castShadow = i === 1; o.receiveShadow = true; o.frustumCulled = false; o.count = 0; o.setColorAt(0, C.set(W)); this.group.add(o); return o })
   }
   update(street: Street, x: number, z: number) {
     if (this.seen === street.version) return; this.seen = street.version; const n = [0, 0, 0], q = street.parked; this.group.position.set(Math.round(x), 0, Math.round(z)); const { x: ax, z: az } = this.group.position

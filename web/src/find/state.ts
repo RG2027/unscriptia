@@ -36,7 +36,7 @@ export function loadFinder() {
     const l = get().layout; if (!l) throw new Error('The city is still loading. Try again in a moment.')
     const [r] = await Promise.all([fetch(`/city/${l.city.v}/find.json`), loadLines(l)]); if (!r.ok) throw new Error('The address book did not load. Try again.')
     const d = await r.json() as Index
-    finder = new Finder(d, l.areas.map(a => a.name), PINS, sideOf, own(l)); net = network(l, { stations: lines!.stations, frame: frameOf, corridors, lines: LINE, halts: metroHalts, metro: metroLineOf, ride: metroRide, rest: METRO_REST, every: METRO_EVERY }); put({ ready: true, error: '' }); return finder
+    finder = await Finder.open(d, l.areas.map(a => a.name), PINS, sideOf, own(l)); net = network(l, { stations: lines!.stations, frame: frameOf, corridors, lines: LINE, halts: metroHalts, metro: metroLineOf, ride: metroRide, rest: METRO_REST, every: METRO_EVERY }); put({ ready: true, error: '' }); return finder
   })().catch(e => { asked = null; put({ error: (e as Error).message }); throw e })
 }
 /** What the camera looks at. */

@@ -269,13 +269,14 @@ class Law:
         if not train or "walk" in train or layout.track_of(here, layout.RAIL.by_id[train["line"]]) != q.get("track"):  # another platform now
             return self.to_platform(a, here, there, q["then"], q.get("dodge", False))
         line = layout.RAIL.by_id[train["line"]].name
-        self.act(a, "wait", f"waiting for the {line} to {there['platform']['name']}", max(.5, train["opens"] + 2 + self.r.random() * 5 - self.t), [dict(q, do="ride", line=train["line"], k=train["k"], **(dict(via=train["to"]) if train["to"] != there["id"] else {}))], q["spot"], place="platform")
+        when = f", which comes at {self.clock_at(train['opens'])}" if train["opens"] - self.t > layout.railway.LONG_WAIT else ""
+        self.act(a, "wait", f"waiting for the {line} to {there['platform']['name']}{when}", max(.5, train["opens"] + 2 + self.r.random() * 5 - self.t), [dict(q, do="ride", line=train["line"], k=train["k"], **(dict(via=train["to"]) if train["to"] != there["id"] else {}))], q["spot"], place="platform")
 
     def do_ride(self, a, q, rest):
         here, there = self.area(a), layout.AREA[q["to"]]
         end = layout.AREA[q.get("via") or q["to"]]  # where this train is left: the goal, or a station to change
         l = layout.RAIL.by_id.get(q.get("line"))
-        start = l and l.off + q["k"] * layout.railway.PERIOD
+        start = l and l.start(q["k"])
         if not l or here["id"] not in l.at or end["id"] not in l.at or not start + l.at[here["id"]]["arr"] - .1 <= self.t <= start + l.at[here["id"]]["dep"] - 1:
             return self.do_board(a, q, rest)  # a talk took too long, and the train left
         off = layout.in_train(here, q["spot"])

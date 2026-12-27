@@ -3,6 +3,9 @@ import { lacquerMat, Parts, seeded } from '../geo'
 import { STANDS } from './airfield'
 import { RUNWAYS, spotOf } from './landmarks'
 import { Fleet, People } from './moving'
+import { Skyway } from './skyway'
+import { sees, view } from './far'
+import { world } from '../../net'
 
 // Life at the well-known places: aircraft that stand, land and take off, ferries and fishing boats, and people who queue, sit on the sea wall, wash, film, play or carry lunch boxes. Browser only; loaded when the city stands.
 const PI = Math.PI, WHITE = '#eef0f0', rnd = seeded
@@ -36,9 +39,13 @@ for (const [a, b] of [[19.02728, 72.83819], [18.92958, 72.82896], [18.94065, 72.
 const MOOR: [number, number, number, number, number, 'ferry' | 'trawler'][] = [[18.92125, 72.83500, 5, 16, -5, 'ferry'], [18.9205, 72.8362, 6, 24, -14, 'ferry'], [18.9113, 72.82745, 9, 13, -7, 'trawler'], [18.9122, 72.82795, 8, 14, -8, 'trawler'], [19.0235, 72.8150, 7, 15, 9, 'trawler'], [19.1420, 72.8055, 8, 13, 6, 'trawler'], [19.0510, 72.8205, 5, 16, 11, 'trawler'], [18.9860, 72.8118, 6, 14, 8, 'trawler']]
 const DOTS = MOOR.flatMap(([la, lo, n, dx, dz, kind], j) => { const [x, z] = spotOf(la, lo), r = rnd(j + 5); return Array.from({ length: n }, (_, i) => ({ x: x + (i - n / 2) * dx + r() * 4, z: z + (i - n / 2) * dz + r() * 6, t: kind === 'ferry' ? 2.2 + r() * .3 : r() * .5 + (dz > 0 ? 0 : -1.8), kind, p: r() * 6 })) })
 const TAIL = ['#c8432f', '#2f5f9e', '#e8872c', '#ffffff', '#5b2f83', '#2f7f94'].map(c => new THREE.Color(c)), C = new THREE.Color()
+/** An aircraft shines through the haze: one sees it from much further off than a house. */
+const jetMat = lacquerMat.clone(); jetMat.onBeforeCompile = (s, r) => { lacquerMat.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', 'vec3 bare = gl_FragColor.rgb;\n#include <fog_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, bare, .55);') }
+/** So far one sees an aircraft before the haze has it. The colour of the tail for the first letters of the call sign; everybody else is white. */
+const SEEN = 3200, TAILS: Record<string, number> = { AIC: 0, IGO: 1, AXB: 2, SEJ: 0, AKJ: 2 }
 export class Scenes {
-  group = new THREE.Group(); private people: People; private jets: Fleet; private boats: Fleet; private ships: Fleet; private boxes: Fleet; private some: number
-  constructor(base: THREE.Vector3, level: string) { const n = { high: 1, medium: .8, low: .45 }[level] ?? 1; this.some = n; this.people = new People(Math.round(150 * n), base); this.jets = new Fleet(plane(), 46, base, undefined, 36, [[110, .3], [420, .8]]); this.boats = new Fleet(trawler(), 60, base, undefined, 9); this.ships = new Fleet(ferry(), 24, base, undefined, 16); this.boxes = new Fleet(dabba(), 14, base, lacquerMat, 1.6); this.group.add(this.people.group, ...this.jets.m, ...this.boats.m, ...this.ships.m, ...this.boxes.m) }
+  group = new THREE.Group(); private people: People; private jets: Fleet; private boats: Fleet; private ships: Fleet; private boxes: Fleet; private some: number; private sky = new Skyway(RUNWAYS.slice(2), spotOf)
+  constructor(base: THREE.Vector3, level: string) { const n = { high: 1, medium: .8, low: .45 }[level] ?? 1; this.some = n; this.people = new People(Math.round(150 * n), base); this.jets = new Fleet(plane(), 46, base, jetMat, 36, [[110, .3], [420, .8]]); this.boats = new Fleet(trawler(), 60, base, undefined, 9); this.ships = new Fleet(ferry(), 24, base, undefined, 16); this.boxes = new Fleet(dabba(), 14, base, lacquerMat, 1.6); this.group.add(this.people.group, ...this.jets.m, ...this.boats.m, ...this.ships.m, ...this.boxes.m) }
   update(t: number, x: number, z: number, hour: number, cam: THREE.Camera) {
     this.people.begin(cam); let left = Math.round(150 * this.some); for (const f of FOLK) if (hour >= f.from && hour < f.to && Math.hypot(f.x - x, f.z - z) < f.far + 40) f.who.forEach((p, i) => { if (left < 1 || i / f.who.length > this.some + .1 || Math.hypot(p.x - x, p.z - z) > f.far) return; left--; if (p.stroll) { const T = (t * .9 / p.stroll + i * .37) % 2, k = T < 1 ? T : 2 - T, a = p.turn + (T < 1 ? 0 : PI), s = Math.sin(p.turn), c = Math.cos(p.turn), d = (k - .5) * p.stroll; this.people.put(p.x + s * d, .05, p.z + c * d, a, i * 7 + 3, t * 4.8 + i, 1) } else this.people.put(p.x, p.look > 4 ? 4.4 - (p.look - 5) * 1.32 : p.look > 3 ? .62 : p.look ? -.36 : .06, p.z, p.turn + Math.sin(t * .3 + i) * .12, i * 7 + 3, 0, 0, p.look ? 1 : 0) }); this.people.end()
     this.boats.begin(); this.ships.begin(); for (const b of DOTS) if (Math.hypot(b.x - x, b.z - z) < 950) (b.kind === 'ferry' ? this.ships : this.boats).put(b.x, Math.sin(t * .8 + b.p) * .12 - .1, b.z, b.t + Math.sin(t * .2 + b.p) * .05, Math.sin(t * .7 + b.p) * .02)
@@ -49,7 +56,10 @@ export class Scenes {
   }
   private fly(t: number, x: number, z: number) {
     const J = this.jets; J.begin(); const [ax, az, bx, bz] = MAIN, L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, turn = Math.atan2(dx, dz), near = Math.hypot(ax + dx * L / 2 - x, az + dz * L / 2 - z) < 4600
-    const paint = (i: number, c: number) => J.tint(i, C.copy(TAIL[c % TAIL.length]).lerp(new THREE.Color('#ffffff'), .72)); STANDS.forEach((s, i) => { if (Math.hypot(s[0] - x, s[1] - z) < 1100 && (i * 7 + Math.floor(t / 900)) % 5) paint(J.put(s[0], 0, s[1], s[2]), i) }); if (near) {
+    const paint = (i: number, c: number) => J.tint(i, C.copy(TAIL[c % TAIL.length]).lerp(new THREE.Color('#ffffff'), .72)); STANDS.forEach((s, i) => { if (Math.hypot(s[0] - x, s[1] - z) < 1100 && (i * 7 + Math.floor(t / 900)) % 5) paint(J.put(s[0], 0, s[1], s[2]), i) })
+    // Real aircraft, as long as the server has news of them. Else one of our own lands and one leaves.
+    if (this.sky.live(world.planes, t)) { for (const p of this.sky.update(world.planes!, t, (a, b, c) => { const d = Math.hypot(a - view.x, b - view.y, c - view.z); return d > SEEN || !sees(a, b, c, 60) })) if (Math.hypot(p.x - view.x, p.y - view.y, p.z - view.z) < SEEN) paint(J.put(p.x, p.y, p.z, p.turn, p.pitch), TAILS[p.name.slice(0, 3)] ?? 3) }
+    else if (near) {
       const T = 150, n = Math.floor(t / T), s = t - n * T // one lands and one leaves in 150 seconds, both to the west on 27
       { const down = 34, v = 72, stop = 30; const d = s < down ? 480 - (down - s) * v : 480 + (s - down < stop ? v * (s - down) - (v - 14) / stop / 2 * (s - down) ** 2 : v * stop - (v - 14) / 2 * stop + 14 * (s - down - stop)); if (d < L - 60 && s < 110) { const y = Math.max(0, (480 - d) * .0524), q = s < down ? -.05 : Math.max(-.05, -.05 + (s - down) * .02); const off = Math.max(0, s - 88) * 12; paint(J.put(ax + dx * Math.min(d, 480 + v * stop - (v - 14) / 2 * stop + 14 * (88 - down - stop) + 20) - off, y, az + dz * d - Math.max(0, s - 88) * 10, turn - Math.min(1.45, Math.max(0, s - 86) * .4), Math.min(0, q)), n) } }
       { const u = s - 88 < 0 ? s - 88 + T : s - 88, a = 2.1, lift = 76 / a, d = 150 + (u < lift ? a * u * u / 2 : 76 * lift / 2 + 84 * (u - lift)), y = u < lift ? 0 : (u - lift) ** 2 * .22 > (u - lift) * 11 ? (u - lift) * 11 - 137 : (u - lift) ** 2 * .22; if (u < 74) paint(J.put(ax + dx * d, Math.max(0, y), az + dz * d, turn, u < lift - 3 ? 0 : -Math.min(.2, (u - lift + 3) * .05)), n + 3) }

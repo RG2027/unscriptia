@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { share } from './light'
 import { seeded } from './luck'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -25,6 +26,8 @@ export function grownUp(g: THREE.BufferGeometry, head: boolean, trunk = false) {
   for (let i = 0; i < p.count; i++) { p.setXYZ(i, ...adult([p.getX(i), p.getY(i), p.getZ(i)], head)); const x = n.getX(i) / s[0], y = n.getY(i) / s[1], z = n.getZ(i) / s[2], l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l) }
 }
 const CUBE = (() => { const g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(); return { p: g.attributes.position.array, n: g.attributes.normal.array } })(), tone = new THREE.Color(), inks = new Map<string, THREE.Color>(), ink = (s: string) => { let k = inks.get(s); if (!k) inks.set(s, k = new THREE.Color(s)); return k }
+/** Colours that are bare or zinc-coated metal in a kit that says `metal`: roofs of platforms, masts, rails, lamp posts. The mark travels in the blue and is read back in solidMat. */
+const METAL = new Set(['#8b959a', '#8f979b', '#b4babd', '#7f9aa8', '#a3aba8', '#6f8f9b', '#9aa79a', '#b8c2c6', '#8fa5a8', '#5b6468', '#7fa3b8', '#b5bcbf', '#8a9aa0', '#5d656b', '#8a8f92', '#6b7478', '#9aa3a6'])
 const at4 = new THREE.Vector3(), one4 = new THREE.Vector3(1, 1, 1), place4 = (p: V3, r?: V3) => m4.compose(at4.set(...p), q.setFromEuler(r ? e.set(...r) : e.set(0, 0, 0)), one4)
 /** Collects many small painted parts and turns them into one mesh, so a whole street is one draw call. */
 export class Parts {
@@ -33,7 +36,7 @@ export class Parts {
   lamps: { p: V3; size: number; bare?: boolean }[] = []
   private rnd: () => number
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()]
-  constructor(seed = 1) { this.rnd = seeded(seed) }
+  constructor(seed = 1, /** Metal parts shine: only for what is painted with solidMat. */ private metal = false) { this.rnd = seeded(seed) }
 
   /** Everything added inside fn is moved and turned together. */
   at(p: V3, turn: number, fn: () => void, s = 1) {
@@ -51,6 +54,7 @@ export class Parts {
       const k = to === 'glow' ? 1 : 1 - shade * (1 - (pos.getY(i) - min.y) / (max.y - min.y || 1))
       col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k
     }
+    if (this.metal && to === 'solid' && METAL.has(color)) for (let i = 2; i < col.length; i += 3) col[i] += 4
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     place(geo, pl)
     if (this.stack.length > 1) geo.applyMatrix4(this.stack[this.stack.length - 1])
@@ -78,10 +82,10 @@ export class Parts {
   /** A plain sharp box: 12 triangles, for the thousands of small parts on big buildings. */
   slab(w: number, h: number, d: number, color: string, p: V3, r?: V3, to?: 'solid' | 'glow') {
     // The same as add(), without the detours: a station has thousands of them.
-    const pos = new Float32Array(108), nor = new Float32Array(108), col = new Float32Array(108), shade = to === 'glow' ? 0 : .22, m = place4(p, r); tone.copy(ink(color)); const j = (this.rnd() - .5) * .07; tone.offsetHSL((this.rnd() - .5) * .012, 0, j * .6); if (this.stack.length > 1) m.premultiply(this.stack[this.stack.length - 1]); const e = m.elements, size = Math.hypot(e[0], e[1], e[2])
+    const pos = new Float32Array(108), nor = new Float32Array(108), col = new Float32Array(108), shade = to === 'glow' ? 0 : .22, m = place4(p, r); tone.copy(ink(color)); const j = (this.rnd() - .5) * .07; tone.offsetHSL((this.rnd() - .5) * .012, 0, j * .6); if (this.stack.length > 1) m.premultiply(this.stack[this.stack.length - 1]); const e = m.elements, size = Math.hypot(e[0], e[1], e[2]), mark = this.metal && !to && METAL.has(color) ? 4 : 0
     for (let i = 0; i < 108; i += 3) {
       const x = CUBE.p[i] * w, y = CUBE.p[i + 1] * h, z = CUBE.p[i + 2] * d, a = CUBE.n[i], b = CUBE.n[i + 1], c = CUBE.n[i + 2], k = 1 - shade * (.5 - CUBE.p[i + 1])
-      pos[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; nor[i] = (e[0] * a + e[4] * b + e[8] * c) / size; nor[i + 1] = (e[1] * a + e[5] * b + e[9] * c) / size; nor[i + 2] = (e[2] * a + e[6] * b + e[10] * c) / size; col[i] = tone.r * k; col[i + 1] = tone.g * k; col[i + 2] = tone.b * k
+      pos[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; nor[i] = (e[0] * a + e[4] * b + e[8] * c) / size; nor[i + 1] = (e[1] * a + e[5] * b + e[9] * c) / size; nor[i + 2] = (e[2] * a + e[6] * b + e[10] * c) / size; col[i] = tone.r * k; col[i + 1] = tone.g * k; col[i + 2] = tone.b * k + mark
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); this[to ?? 'solid'].push(g)
   }
@@ -142,27 +146,55 @@ export const uTime = { value: 0 }
 
 export const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 })
 export const glowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, emissive: '#ffffff', emissiveIntensity: 0 })
+/** The point and the side of a part as they were made: ribs of metal sheets need all of it, the other levels only the heights. */
+const LIES = `
+#ifdef SHADOWMAP_TYPE_BASIC
+varying vec3 vAt, vLie;
+#define HIGH_ vAt.y
+#define UP_ vLie.y
+#else
+varying vec2 vLow;
+#define HIGH_ vLow.x
+#define UP_ vLow.y
+#endif\n`
 // Floodlit paint: lamps at the foot, so the light is strongest low down and on walls, and weakest on roofs.
 solidMat.onBeforeCompile = s => {
-  s.uniforms.uNight = uNight
-  s.vertexShader = 'varying float vHigh;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHigh = position.y;')
-  s.fragmentShader = 'uniform float uNight; varying float vHigh;\n' + s.fragmentShader
-    .replace('#include <color_fragment>', 'float flood = step(3., vColor.r); vec3 paint = vColor.rgb - flood * 4.; diffuseColor.rgb *= paint;')
+  share(s); s.uniforms.uNight = uNight
+  s.vertexShader = LIES + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    #ifdef SHADOWMAP_TYPE_BASIC
+    vAt = position; vLie = normal;
+    #else
+    vLow = vec2(position.y, normal.y);
+    #endif`)
+  s.fragmentShader = LIES + 'uniform float uNight, uWet; vec3 gRib = vec3(0.);\n' + s.fragmentShader
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef SHADOWMAP_TYPE_BASIC\n if (gRib != vec3(0.)) normal = normalize(normal + (viewMatrix * vec4(gRib, 0.)).xyz);\n#endif').replace('#include <color_fragment>', `float flood = step(3., vColor.r); vec3 paint = vColor.rgb - flood * 4.; float steel = step(3., paint.b), wet_ = uWet * step(.6, UP_); paint.b -= steel * 4.;
+      #ifdef SHADOWMAP_TYPE_BASIC
+      vec3 step_ = fwidth(vAt); if (steel > .5 && vLie.y > .7) { vec2 down = vLie.xz / max(length(vLie.xz), .02), side = length(vLie.xz) > .02 ? vec2(-down.y, down.x) : vec2(1., 0.); float a = dot(vAt.xz, side), w = max(step_.x, step_.z), rib = sin(a * 41.9), near = 1. - smoothstep(.02, .07, w), sheet = fract(sin(floor(a / 1.05) * 12.99) * 43758.5), run = .5 + .5 * sin(a * 9. + 2. * sin(a * 2.3)) * sin(dot(vAt.xz, down) * .9 + a * .7); // ribbed sheets, side by side, rain has washed streaks down them
+        gRib = vec3(side.x, 0., side.y) * rib * .5 * near; paint *= (1.05 + .22 * sheet) * (.86 + .2 * run) * (1. - .18 * near * (.5 - .5 * rib)); paint = mix(paint, vec3(.36, .24, .16), .5 * smoothstep(.86, 1., sheet * run + .12)); }
+      #endif
+      diffuseColor.rgb *= paint * (1. - .3 * wet_);`)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(roughness, .36, steel), .2, wet_ * .8);').replace('#include <metalnessmap_fragment>', `float metalnessFactor = 0.;
+      #ifdef USE_ENVMAP
+      metalnessFactor = steel * .5;
+      #endif`)
     .replace('#include <emissivemap_fragment>', `if (flood > .5) { vec3 up = (vec4(normal, 0.) * viewMatrix).xyz;
-      totalEmissiveRadiance += paint * vec3(1., .8, .52) * uNight * mix(.62, .26, smoothstep(1., 46., vHigh)) * (.45 + .55 * clamp(dot(up, vec3(.5, -.4, .77)), 0., 1.)) * (1. - .6 * max(up.y, 0.)); }`)
+      totalEmissiveRadiance += paint * vec3(1., .8, .52) * uNight * mix(.62, .26, smoothstep(1., 46., HIGH_)) * (.45 + .55 * clamp(dot(up, vec3(.5, -.4, .77)), 0., 1.)) * (1. - .6 * max(up.y, 0.)); }`)
 }
 /** Vehicles: lacquer and glass that mirror the sky, but dull rubber. */
 export const lacquerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: 0 })
 // The coarse shapes of vehicles have their panes in the paint, marked by a colour above 8: dark glass by day, lamplight after dark.
-lacquerMat.onBeforeCompile = s => { s.uniforms.uNight = uNight; s.vertexShader = 'varying float vPane;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vPane = step(8., color.b); if (vPane > .5) vColor.rgb = color.rgb - 10.;')
-  s.fragmentShader = 'uniform float uNight; varying float vPane;\n' + s.fragmentShader.replace('#include <color_fragment>', `float pane = step(.5, vPane); vec3 paint = vColor.rgb; diffuseColor.rgb *= mix(paint, mix(vec3(.2, .3, .36), paint, .06 + .94 * uNight), pane);`)
+lacquerMat.onBeforeCompile = s => { share(s); s.uniforms.uNight = uNight; s.vertexShader = 'varying float vPane;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vPane = step(8., color.b); if (vPane > .5) vColor.rgb = color.rgb - 10.;')
+  s.fragmentShader = 'uniform float uNight, uWet; varying float vPane;\n' + s.fragmentShader.replace('#include <color_fragment>', `float pane = step(.5, vPane); vec3 paint = vColor.rgb; diffuseColor.rgb *= mix(paint, mix(vec3(.2, .3, .36), paint, .06 + .94 * uNight), pane);`)
   .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += paint * pane * uNight * 1.3;').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  float dim = dot(diffuseColor.rgb, vec3(.33)); roughnessFactor = dim < .021 ? .85 : distance(diffuseColor.rgb, vec3(.047, .085, .11)) < .05 ? .07 : roughness;`) }
+  float dim = dot(diffuseColor.rgb, vec3(.33)); roughnessFactor = dim < .021 ? .85 : distance(diffuseColor.rgb, vec3(.047, .085, .11)) < .05 ? .07 : roughness;
+  #ifdef USE_ENVMAP
+  if (roughnessFactor == roughness) roughnessFactor = .24 - .1 * uWet; // lacquer over the paint
+  #endif`) }
 /** 0 by day, 1 at night: panes are cool glass by day and lamplight after dark. */
 export const uNight = { value: 0 }
 // By day a pane is dark glass that mirrors the sky, more so at a flat angle. After dark it is lamplight, never quite even, like a real room.
 glowMat.onBeforeCompile = s => {
-  s.uniforms.uNight = uNight
+  share(s); s.uniforms.uNight = uNight
   s.vertexShader = 'varying vec3 vPane;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPane = position;')
   s.fragmentShader = `uniform float uNight; varying vec3 vPane;
     float soft(vec3 p) { return .5 + .5 * sin(p.x * 1.9 + sin(p.y * 1.3) * 1.4) * sin(p.y * 2.3 + p.z * 1.7 + 1.); }\n` + s.fragmentShader
@@ -171,7 +203,10 @@ glowMat.onBeforeCompile = s => {
       float streak = smoothstep(.42, .5, fract((vPane.x + vPane.z) * .21 + vPane.y * .16)) * smoothstep(.72, .62, fract((vPane.x + vPane.z) * .21 + vPane.y * .16));
       vec3 glass = mix(mix(vec3(.07, .13, .17), tint, .06), vec3(.34, .5, .6), clamp(.16 + smoothstep(-.1, .7, back.y) * .5 + flat_ * flat_ * .5, 0., 1.)) + streak * .05;
       diffuseColor.rgb *= mix(mix(glass, tint, bulb), tint, uNight);`)
-    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= tint * (1. - (1. - bulb) * .3 * soft(vPane));')
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= tint * (1. - (1. - bulb) * .3 * soft(vPane));').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      #ifdef USE_ENVMAP
+      roughnessFactor = mix(.08, roughness, bulb);
+      #endif`)
 }
 /** What makes cloth, skin and hair look different close by: small heights that bend the light, not the shape. `vKind.x` tells them apart; `vKind.y` is the weave of cloth (0 plain, 1 knitted, 2 silk, 3 denim) or counts the strands of hair (see Body.mat in character.ts). */
 const FOLDS = `{ vec3 r = vRest; float far = vViewPosition.z, tall = 0.;
@@ -205,7 +240,7 @@ const GLOW = `#include <lights_fragment_end>
 const lit = (k: number) => {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), uFill = { value: k }
   m.onBeforeCompile = s => {
-    s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.vertexShader = 'attribute vec2 kind; varying vec3 vRest; varying vec2 vKind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vKind = kind;')
+    share(s); s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.vertexShader = 'attribute vec2 kind; varying vec3 vRest; varying vec2 vKind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vKind = kind;')
     s.fragmentShader = FUZZ + s.fragmentShader.replace('#include <color_fragment>', TONE).replace('#include <normal_fragment_maps>', FOLDS).replace('#include <lights_fragment_end>', GLOW)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vKind.x < .5 ? (vKind.y > 1.5 && vKind.y < 2.5 ? .55 : .92) : vKind.x < 1.5 ? .56 : vKind.x < 2.5 ? .5 : vKind.x < 3.5 ? .75 : .34;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vec3(1., .85, .7) * uNight * uFill * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition))));')
@@ -214,7 +249,7 @@ const lit = (k: number) => {
 export const personMat = lit(.16), chosenMat = lit(.36)
 export const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
 leafMat.onBeforeCompile = s => {
-  s.uniforms.uTime = uTime
+  share(s); s.uniforms.uTime = uTime
   s.vertexShader = 'uniform float uTime; varying vec3 vLeaf;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     vLeaf = position; float sway = clamp(position.y * .12, 0., .6);
     transformed.x += sin(uTime * 1.1 + position.x * .35 + position.z * .2) * .09 * sway + sin(uTime * 3.7 + position.y * 3.) * .012 * sway;

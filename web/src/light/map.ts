@@ -1,6 +1,6 @@
 import { SIGHTS } from '../camera/director'
 import { get, hour, now, select, set, world, type Agent } from '../net'
-import { METRO_LINE, metroLineOf } from '../scene/metros'
+import { METRO_LINE, metroLineOf, piece, shuttles, type Shuttle } from '../scene/metros'
 import { COACH, corridors, frameOf, LINE, lines, loadLines, LONG, metroHalts, trainsNear } from '../scene/rails'
 import { whereIs, type Spot } from '../where'
 import outline from './outline.json'
@@ -29,6 +29,7 @@ export class FlatMap {
   private g: CanvasRenderingContext2D; private base = document.createElement('canvas'); private b = this.base.getContext('2d', { alpha: false })!
   private W = 0; private H = 0; private dpr = 1; private timer = 0; private key = ''; private look = ''; private drawn = { ...view }; private at = { ...view }
   private aim: { x: number; z: number; s: number } | null = null; private fresh = false; private seen: Seen[] = []; private stops: (Box & { go: () => void })[] = []; private fingers = new Map<number, { x: number; y: number }>(); private moved = 0; private off: (() => void)[] = []
+  private shuttles: Shuttle[] | null = null
   /** Stations in the order in which their names get room: where the most trains stop comes first. */
   private rank: { id: string; name: string; x: number; z: number; color: string; big: boolean }[] = []; private spots = new Map<string, Spot>(); private tint = -1; private size: ResizeObserver
   private cv: HTMLCanvasElement
@@ -139,7 +140,7 @@ export class FlatMap {
     const trace = (p: [number, number][], by = 1) => { let on = false; g.beginPath(); for (let i = 0; i < p.length; i += by) { const hid = out(p[i][0], p[i][1], 40 + 200 * s) && (i + by >= p.length || out(p[i + by][0], p[i + by][1], 40 + 200 * s)); if (hid) { if (on) g.lineTo(X(p[i][1]), Y(p[i][0])); on = false } else if (on) g.lineTo(X(p[i][1]), Y(p[i][0])); else { g.moveTo(X(p[i][1]), Y(p[i][0])); on = true } } }
     if (lines) {
       if (s > .35) { g.strokeStyle = night ? '#59577a' : '#b9ab98'; g.lineWidth = Math.max(1, 1.6 * s); g.beginPath(); for (const q of lines.sidings) if (!out(q[0][0], q[0][1]) || !out(q[q.length - 1][0], q[q.length - 1][1])) q.forEach((p, i) => i ? g.lineTo(X(p[1]), Y(p[0])) : g.moveTo(X(p[1]), Y(p[0]))); g.stroke() }
-      if (s > .02) for (const [i, p] of lines.metro.entries()) { const line = metroHalts.find(q => q.way === i)?.line; trace(p, 1); g.strokeStyle = paper; g.lineWidth = Math.max(2.6, Math.min(12, 9 * s)) + 1.6; g.stroke(); g.strokeStyle = metroLineOf(line ?? '').color; g.lineWidth = Math.max(1.6, Math.min(9, 7 * s)); g.stroke() }
+      if (s > .02) for (const [i, p] of lines.metro.entries()) { trace(p, 1); g.strokeStyle = paper; g.lineWidth = Math.max(2.6, Math.min(12, 9 * s)) + 1.6; g.stroke(); g.lineWidth = Math.max(1.6, Math.min(9, 7 * s)); const on = (this.shuttles ??= shuttles(metroHalts)).filter(q => q.way === i); g.strokeStyle = metroLineOf(on[0]?.line ?? '').color; g.stroke(); for (const q of on.slice(1)) { trace(piece(p, q.at[0], q.at[q.at.length - 1]), 1); g.strokeStyle = metroLineOf(q.line).color; g.stroke() } } // two lines may share a viaduct
       if (s > .02) for (const id in METRO_LINE) { const p = metroHalts.filter(q => q.line === id && q.way < 0).map(q => [q.x, q.z] as [number, number]); if (p.length > 1) { trace(p); g.setLineDash([6, 5]); g.strokeStyle = METRO_LINE[id].color; g.lineWidth = Math.max(1.6, Math.min(5, 5 * s)); g.stroke(); g.setLineDash([]) } }
       if (s > .3) for (const st of lines.stations) if (!out(st.x, st.z ?? st.plats[0][0][1], 400 * s + 60)) { const f = frameOf(st); g.fillStyle = night ? '#6b6690' : '#d8cdbf'; g.strokeStyle = night ? '#8a84ae' : '#b5a68f'; g.lineWidth = 1; for (const p of st.plats) { g.beginPath(); p.forEach((q, i) => { const [x, z] = f.out(q[0], q[1]); if (i) g.lineTo(X(z), Y(x)); else g.moveTo(X(z), Y(x)) }); g.closePath(); g.fill(); g.stroke() } }
       for (const r of corridors.values()) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { MIRRORED } from '../light'
 
 // What makes a whole city cheap: things that stand far away get a coarse shape, things out of view are left out, and only what is close to the viewer throws a shadow.
 
@@ -9,12 +10,13 @@ export function thin(g: THREE.BufferGeometry, cell: number, fine = 2) {
     let k = ((Math.round(at.getX(i) / cell) + R / 2) * R + Math.round(at.getY(i) / cell) + R / 2) * R + Math.round(at.getZ(i) / cell) + R / 2; if (body) k = k * 1024 + ((body.getX(i) * 5 + body.getY(i) + 2) * 13 + body.getZ(i)) // limbs and clothes that only some wear keep to themselves
     let c = cells.get(k); if (c === undefined) { cells.set(k, c = cells.size); sum.push(0, 0, 0, 0) } id[i] = c; sum[c * 4] += at.getX(i); sum[c * 4 + 1] += at.getY(i); sum[c * 4 + 2] += at.getZ(i); sum[c * 4 + 3]++
   }
-  const names = Object.keys(g.attributes).filter(k => k !== 'aPose'), src = names.map(k => g.attributes[k] as THREE.BufferAttribute), out: number[][] = names.map(() => []), made = new Map<string, number>(), index: number[] = [], nor = g.attributes.normal, col = g.attributes.color, seen = new Set<string>()
+  const names = Object.keys(g.attributes).filter(k => k !== 'aPose'), src = names.map(k => g.attributes[k] as THREE.BufferAttribute), out: number[][] = names.map(() => []), made = new Map<number, number[]>(), index: number[] = [], nor = g.attributes.normal, col = g.attributes.color, seen = new Set<number>(), side = cells.size; let count = 0
   const vertex = (i: number) => {
-    const c = id[i], key = c + ',' + Math.round(nor.getX(i) * fine) + ',' + Math.round(nor.getY(i) * fine) + ',' + Math.round(nor.getZ(i) * fine) + (col ? ',' + Math.round(col.getX(i) * 12) + ',' + Math.round(col.getY(i) * 12) + ',' + Math.round(col.getZ(i) * 12) : ''), old = made.get(key); if (old !== undefined) return old
-    const m = made.size; made.set(key, m); src.forEach((a, k) => { const s = a.itemSize, name = names[k]; if (name === 'position' && !g.attributes.rest || name === 'rest') for (let j = 0; j < 3; j++) out[k].push(sum[c * 4 + j] / sum[c * 4 + 3]); else for (let j = 0; j < s; j++) out[k].push(a.getComponent(i, j)) }); return m
+    // Numbers as keys, not words: this runs for every corner of every vehicle and person when the page opens.
+    const c = id[i], key = ((c * 128 + Math.round(nor.getX(i) * fine) + 64) * 128 + Math.round(nor.getY(i) * fine) + 64) * 128 + Math.round(nor.getZ(i) * fine) + 64, tone = col ? ((Math.round(col.getX(i) * 12) + 512) * 1024 + Math.round(col.getY(i) * 12) + 512) * 1024 + Math.round(col.getZ(i) * 12) + 512 : 0; let l = made.get(key); if (!l) made.set(key, l = []); for (let e = 0; e < l.length; e += 2) if (l[e] === tone) return l[e + 1]
+    const m = count++; l.push(tone, m); src.forEach((a, k) => { const s = a.itemSize, name = names[k]; if (name === 'position' && !g.attributes.rest || name === 'rest') for (let j = 0; j < 3; j++) out[k].push(sum[c * 4 + j] / sum[c * 4 + 3]); else for (let j = 0; j < s; j++) out[k].push(a.getComponent(i, j)) }); return m
   }
-  for (let t = 0; t < n; t += 3) { const [a, b, c] = [0, 1, 2].map(k => idx ? idx.getX(t + k) : t + k), A = id[a], B = id[b], C = id[c]; if (A === B || B === C || A === C) continue; const lo = Math.min(A, B, C), key = A === lo ? A + ',' + B + ',' + C : B === lo ? B + ',' + C + ',' + A : C + ',' + A + ',' + B; if (fine < 9) { if (seen.has(key)) continue; seen.add(key) } index.push(vertex(a), vertex(b), vertex(c)) }
+  for (let t = 0; t < n; t += 3) { const [a, b, c] = [0, 1, 2].map(k => idx ? idx.getX(t + k) : t + k), A = id[a], B = id[b], C = id[c]; if (A === B || B === C || A === C) continue; const lo = Math.min(A, B, C), key = A === lo ? (A * side + B) * side + C : B === lo ? (B * side + C) * side + A : (C * side + A) * side + B; if (fine < 9) { if (seen.has(key)) continue; seen.add(key) } index.push(vertex(a), vertex(b), vertex(c)) }
   const o = (g as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(); names.forEach((k, i) => o.setAttribute(k, new THREE.Float32BufferAttribute(out[i], src[i].itemSize))); o.setIndex(index); return o
 }
 /** The same shape with every corner stored once: less to work out for the graphics chip. */
@@ -33,12 +35,15 @@ export function sees(x: number, y: number, z: number, r: number) { const p = vie
 /** Shadows are drawn this far around the middle of the view: the corner of the sun's window in Sky.tsx. */
 export const SHADE = 62
 type Part = [THREE.BufferGeometry, THREE.Material]
+const twins = new WeakMap<THREE.Material, THREE.Material[]>(), DEPTH = new THREE.MeshDepthMaterial()
+/** The same paint for things that are drawn many at a time, plain or each with a tone of its own. Three looks the shader up again whenever one material goes from single things to such ones, many times a frame. The twin reads everything from the first, so a change there counts here too. */
+export function many(m: THREE.Material, tones = false) { const l = twins.get(m) ?? twins.set(m, []).get(m)!, i = +tones; return l[i] ??= Object.create(m, { id: { value: new THREE.Material().id } }) as THREE.Material }
 /** Many copies of one thing. Each frame says where they are; every copy takes the shape that fits its distance, and a coarse one that nobody sees throws the shadows. */
 export class Swarm {
   m: THREE.InstancedMesh[] = []; private at: { from: number; m: THREE.InstancedMesh[]; n: number }[]; shade: THREE.InstancedMesh | null = null; /** Place of the last copy among the shadows, or -1. */ dark = -1; private dn = 0
-  constructor(levels: { from: number; parts: Part[] }[], public cap: number, shadow: Part | null, live = true) {
-    const make = ([g, mat]: Part) => { const o = new THREE.InstancedMesh(g, mat, cap); o.frustumCulled = false; o.receiveShadow = true; o.count = 0; o.visible = false; if (live) o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.push(o); return o }
-    this.at = levels.map(l => ({ from: l.from, n: 0, m: l.parts.filter(p => p[0].attributes.position.count).map(make) }))
+  constructor(levels: { from: number; parts: Part[] }[], public cap: number, shadow: Part | null, live = true, mirrored = true) {
+    const make = ([g, mat]: Part) => { const o = new THREE.InstancedMesh(g, many(mat), cap); if (!mat.alphaTest && !(mat as THREE.MeshStandardMaterial).map && mat.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) o.customDepthMaterial = DEPTH; o.frustumCulled = false; o.receiveShadow = true; o.count = 0; o.visible = false; if (live) o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.push(o); return o }
+    this.at = levels.map(l => ({ from: l.from, n: 0, m: l.parts.filter(p => p[0].attributes.position.count).map(make) })); if (mirrored) for (const o of this.m) o.layers.enable(MIRRORED)
     if (shadow) { const o = this.shade = make(shadow); o.castShadow = true; o.onBeforeShadow = () => { o.count = this.dn }; o.onBeforeRender = () => { o.count = 0 } }
   }
   begin() { for (const l of this.at) l.n = 0; this.dn = 0 }
@@ -50,6 +55,6 @@ export class Swarm {
   }
   shaded() { return this.dn }
   level(code: number) { return this.at[code >> 16].m }
-  end() { const up = (o: THREE.InstancedMesh, n: number) => { o.count = n; o.visible = n > 0; if (n) { o.instanceMatrix.clearUpdateRanges(); o.instanceMatrix.addUpdateRange(0, n * 16); o.instanceMatrix.needsUpdate = true } }; for (const l of this.at) for (const o of l.m) up(o, l.n); if (this.shade) up(this.shade, this.dn) }
+  end() { const up = (o: THREE.InstancedMesh, n: number) => { if (o.instanceColor && !o.userData.tones) { o.userData.tones = true; o.material = many(Object.getPrototypeOf(o.material), true) } o.count = n; o.visible = n > 0; if (n) { o.instanceMatrix.clearUpdateRanges(); o.instanceMatrix.addUpdateRange(0, n * 16); o.instanceMatrix.needsUpdate = true } }; for (const l of this.at) for (const o of l.m) up(o, l.n); if (this.shade) up(this.shade, this.dn) }
   dispose() { for (const o of this.m) { o.geometry.dispose(); o.dispose() } }
 }

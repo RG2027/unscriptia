@@ -362,5 +362,5 @@ class Social:
             parts.append(f"Talked with {', '.join(tail[:-1])}{' and ' if len(tail) > 1 else ''}{tail[-1]}.")
         mood = {"tired": ["My feet hurt."], "lonely": ["It was a quiet day, too quiet."], "restless": ["Tomorrow has to be different."], "proud": ["A day to remember."], "sad": ["I will sleep on it."], "happy": ["I would not change a thing."]}
         end = self.r.choice(mood.get(a["mood"], []) + ["Nothing broke today.", "The sea was still there in the evening.", "Tomorrow, again.", f"{a['money']} coins left.", "I can still hear the trains.", "Someone nearby is cooking with too much garlic."]
-                            + (["It rained."] if self.s["weather"] == "rain" else []) + ([f"Still saving for {a['project']['name']}."] * 3 if a.get("project") else []))
+                            + (["It rained."] if self.s["weather"] == "rain" else ["Fog all day."] if self.s["weather"] == "fog" else []) + ([f"Still saving for {a['project']['name']}."] * 3 if a.get("project") else []))
         return " ".join((parts or ["Worked, ate, walked by the sea."]) + [end])[:420]

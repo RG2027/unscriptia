@@ -1,7 +1,7 @@
 """The index of the address search: web/public/city/<version>/find.json. Everything in it comes from the map; nothing is made up.
 
-{ v: 1, kinds: [...], areas: [[name, x, z, pin, [pin East, pin West]]] (pin only when both sides share it), roads: [[name, area, side, [[x, z], ...up to 4]]],
-  items: [[name, kind, x, z, area, side (0 none, 1 East, 2 West), road or -1, pin, house number]] }
+{ v: 1, kinds: [...], called: {sound of a road's name: [what people call it]}, areas: [[name, x, z, pin, [pin East, pin West]]] (pin only when both sides share it), roads: [[name, area, side, [[x, z], ...up to 4]]],
+  items: [[name, kind, x, z, area, side (0 none, 1 East, 2 West), road or -1, pin, house number, other names]] }
 """
 import collections
 import json
@@ -14,7 +14,11 @@ import shapely
 from shapely.geometry import Point
 from shapely.strtree import STRtree
 
-KINDS = ["station", "area", "road", "building", "flats", "office", "shop", "food", "school", "hospital", "temple", "park", "hotel", "bank", "mall", "bus", "site", "other"]
+KINDS = ["station", "area", "road", "building", "flats", "office", "shop", "food", "school", "hospital", "temple", "park", "hotel", "bank", "mall", "bus", "site", "other", "police", "fire", "post", "market", "cinema", "hall", "sight", "salon", "garage", "atm", "fuel", "chemist", "gym", "metro", "festival"]
+FOLK = Path(__file__).resolve().parents[2] / ".cache" / "osm" / "folk.json"  # what the addresses say, written by places.py
+# What people call a station besides its name on the board.
+STATION = {"CSMT": ["CST", "VT", "Victoria Terminus", "Chhatrapati Shivaji Maharaj Terminus"], "Prabhadevi": ["Elphinstone Road"], "Mumbai Central": ["Bombay Central", "BCT"], "Sandhurst Road": ["Dongri"], "Seawoods-Darave": ["Seawoods"], "CBD Belapur": ["Belapur"], "Vadala Road": ["Wadala Road", "Wadala"], "GTB Nagar": ["Guru Tegh Bahadur Nagar", "Koliwada"], "Khar Road": ["Khar"], "Vasai Road": ["Vasai"], "Dadar Central": ["Dadar"]}
+MARK = re.compile(r"\bm\('(\w+)', '([^']+)', ([\d.]+), ([\d.]+)|\bn\('(\w+)', '([^']+)', ([\d.]+), ([\d.]+)")  # the famous places of web/src/scene/real/landmarks.ts, whose points were checked by hand
 # Localities that people name together with the bigger one beside the railway.
 INSIDE = {"Charkop": "Kandivali", "Thakur Village": "Kandivali", "Malwani": "Malad", "Orlem": "Malad", "Marve": "Malad", "Madh": "Malad", "Bangur Nagar": "Goregaon", "Dindoshi": "Malad", "Film City": "Goregaon", "Aarey Milk Colony": "Goregaon", "Versova": "Andheri",
           "Dadabhai Naoroji Nagar": "Andheri", "MIDC": "Andheri", "Saki Naka": "Andheri", "Oshiwara": "Jogeshwari", "Danda": "Khar", "Golibar": "Santacruz", "Kalina": "Santacruz", "Kherwadi": "Bandra", "Bandra Kurla Complex": "Bandra", "Juhu": "", "Kashimira": "Mira Road"}
@@ -26,7 +30,17 @@ SIDED |= CENTRAL - {"Mumbra", "Diva", "Shahad", "Khadavli"}
 SAY.update({"Dombivali": "Dombivli", "Kanjur Marg": "Kanjurmarg", "Kalva": "Kalwa", "Vikroli": "Vikhroli", "Ambivali": "Ambivli", "Asangaon": "Asangaon", "Chuna Bhatti": "Chunabhatti", "Belapur": "CBD Belapur"})
 
 
+# Kinds that places.py has already told apart by their names.
+SURE = {"amenity=place_of_worship": "temple", "amenity=police": "police", "amenity=fire_station": "fire", "amenity=post_office": "post", "amenity=bus_station": "bus", "amenity=hospital": "hospital", "amenity=clinic": "hospital", "amenity=college": "school", "amenity=school": "school", "shop=mall": "mall", "shop=department_store": "mall", "amenity=marketplace": "market",
+        "amenity=cinema": "cinema", "amenity=theatre": "hall", "amenity=hall": "hall", "amenity=townhall": "hall", "tourism=attraction": "sight", "natural=beach": "sight", "natural=lake": "sight", "leisure=park": "park", "leisure=sports_centre": "park", "leisure=fitness_centre": "gym", "office=government": "office", "office=company": "office", "landuse=cemetery": "park",
+        "office=industrial": "office", "building=retail": "building", "building=apartments": "flats", "building=house": "building", "building=yes": "building", "landuse=residential": "flats", "shop=beauty": "salon", "shop=car_repair": "garage", "shop=motorcycle": "garage", "shop=laundry": "shop", "shop=optician": "shop", "amenity=atm": "atm", "amenity=fuel": "fuel", "amenity=pharmacy": "chemist", "railway=halt": "metro", "amenity=festival": "festival", "amenity=social_centre": "other", "amenity=fast_food": "food"}
+
+
 def kind_of(t, k=None):
+    if t.get("what") is not None:
+        for key in ("amenity", "shop", "tourism", "natural", "leisure", "office", "landuse", "building", "railway"):
+            if t.get(key) and (q := SURE.get(f"{key}={t[key]}")):
+                return q
     n, a, b = (t.get("name:en") or t.get("name") or "").lower(), t.get("amenity"), t.get("building")
     if t.get("landuse") == "construction":
         return "site"
@@ -57,7 +71,7 @@ def kind_of(t, k=None):
     return "building" if b else "other"
 
 
-def make(houses, built, points, ground, roads, lines, stops, stations, label, at, mid, person, log, central=None):
+def make(houses, built, points, ground, roads, lines, stops, stations, label, at, mid, person, log, central=None, frame=lambda x, z: True):
     div = json.loads((Path(__file__).resolve().parents[2] / ".cache" / "osm" / "divisions.json").read_text(encoding="utf8"))
     r1 = lambda v: int(round(v))
     # --- areas: the big localities, each side of the railway for itself, so that the side is always the real one ---
@@ -122,41 +136,86 @@ def make(houses, built, points, ground, roads, lines, stops, stations, label, at
     tree = STRtree([lines[i] for i in ids])
 
     # --- everything with a name ---
+    folk = json.loads(FOLK.read_text(encoding="utf8")) if FOLK.exists() else dict(areas=[], also=[], roads={})
     items, near, pins = [], collections.defaultdict(list), collections.defaultdict(collections.Counter)
-    raw = []
+    raw, other = [], collections.defaultdict(list)  # other: the other names of a thing, by its name and spot
+
+    def also(n, x, z, l):
+        for v in l or ():
+            v = label(dict(name=v), 60)
+            if v and v.lower() != n.lower() and v not in other[n, r1(x), r1(z)]:
+                other[n, r1(x), r1(z)].append(v)
     for s in stations:
         if "area" not in s:
             raw.append((0, s["name"] + " Station", "station", s["x"], s.get("z", mid(s["x"])), ""))
+            for n in STATION.get(s["name"], ()):
+                other[s["name"] + " Station", r1(s["x"]), r1(raw[-1][4])].append(n)
+    marks = {}
+    for q in MARK.findall((Path(__file__).resolve().parents[2] / "web/src/scene/real/landmarks.ts").read_text(encoding="utf8")):
+        i, n, la, lo = q[:4] if q[0] else q[4:]
+        if not re.search(r"^(marinedrive|sealink_|waterpark_gate|racecourse|film_|aarey_unit|tallhouse|nmacc|airfield)", i) and n not in marks:
+            x, z = at(float(lo), float(la))
+            marks[n] = (x, z)
+            raw.append((.5, n, "temple" if re.search(r"temple|dargah|church|pagoda", n, re.I) else "sight", x, z, ""))
     for d in div:
         if d["kind"] in ("neighborhood", "microhood") or d["kind"] == "locality" and "Ward" not in d["name"]:
             raw.append((1, label(dict(name=d["name"])), "area", *at(d["lon"], d["lat"]), ""))
+            also(*raw[-1][1:2], *raw[-1][3:5], d.get("also"))
+    from places import fold, slip
+    from tidy import SIDED as BIG, SMALL, WHOLE
+    known = {fold(re.sub(r", .*", "", n)) for n in names} | {fold(n) for n in (*BIG, *SMALL, *WHOLE)} | {fold(s["name"]) for s in stations}
+    bases = sorted(known, key=len, reverse=True)
+    ways = {fold(r[0]) for r in out_roads} | {fold(v) for l in folk["roads"].values() for v in l}
+    big = {fold(n) for n in (*BIG, *WHOLE)}
+    n_folk = 0
+    for n, lon, lat, doors, l in folk["areas"]:  # neighbourhoods that the map lacks, in the middle of the doors that name them
+        k = fold(n)
+        if k in ways or k in known or len(k) > 5 and any(slip(k, b) for b in big) or any(v and re.fullmatch(v, n, re.I) for v in (*BIG.values(), *SMALL.values(), *WHOLE.values())) or any(k.startswith(b) and k[len(b):] in known or k.endswith(b) and k[:-len(b)] in known for b in bases if len(b) > 3) or not (n := label(dict(name=n))):
+            continue
+        raw.append((1.5, n, "area", *at(lon, lat), ""))
+        also(n, *raw[-1][3:5], l)
+        n_folk += 1
+    for n, lon, lat, l in folk["also"]:
+        also(label(dict(name=n)), *at(lon, lat), l)
     for (p, t), (q, kind, h) in zip(houses, built):
         if t.get("name"):
             c = p.representative_point()
             raw.append((2, label(t, 60), kind_of(t), c.x, c.y, t.get("addr:postcode", "")))
+            also(raw[-1][1], c.x, c.y, t.get("also"))
     for k, p, t in ground:
-        if t.get("name") and k != "water" and p.area > 150 and t.get("aeroway") != "line":
+        if t.get("name") and (k != "water" or p.area > 2500 and t["name"] != "sea") and p.area > 150 and t.get("aeroway") != "line":
             c = p.representative_point()
-            raw.append((3, label(t, 60), kind_of(t), c.x, c.y, t.get("addr:postcode", "")))
+            raw.append((3, label(t, 60), "sight" if k == "water" else kind_of(t), c.x, c.y, t.get("addr:postcode", "")))
+            also(raw[-1][1], c.x, c.y, t.get("also"))
     for x, z, n in stops:
         if n:
             raw.append((4, n, "bus", x, z, ""))
     for e in sorted(points.values(), key=lambda e: (-e["tags"].get("sure", 2), e["id"])):
         t = e["tags"]
-        if t.get("highway") or t.get("natural") == "tree" or t.get("railway") or t.get("barrier") or not t.get("name") or t.get("what") and person.search(t["name"]) or not any(t.get(k) for k in ("shop", "office", "amenity", "tourism", "leisure", "building")):
+        if t.get("highway") or t.get("natural") == "tree" or t.get("railway", "halt") != "halt" or t.get("barrier") or not t.get("name") or not any(t.get(k) for k in ("shop", "office", "amenity", "tourism", "leisure", "building", "natural", "landuse", "railway")) or t.get("natural") in ("tree", "peak") or not frame(*at(e["lon"], e["lat"])):
             continue
         raw.append((5, label(t, 60), kind_of(t), *at(e["lon"], e["lat"]), t.get("addr:postcode", "")))
+        also(raw[-1][1], *raw[-1][3:5], t.get("also"))
         if t.get("addr:postcode"):
             pins[place(*raw[-1][3:5])][t["addr:postcode"]] += 1
-    seen = collections.defaultdict(list)
+    seen, sorts = collections.defaultdict(list), collections.defaultdict(list)
+    for o, n, k, x, z, pin in raw:
+        if o == 5:
+            sorts[re.sub(r"[^a-z0-9]", "", n.lower())].append((x, z, k))
     for o, n, k, x, z, pin in sorted(raw, key=lambda r: r[0]):
         key = re.sub(r"[^a-z0-9]", "", n.lower())
-        if not key or any(math.hypot(x - a, z - b) < 160 for a, b in seen[key]):
-            continue
+        if o in (2, 3) and k in ("building", "other", "office", "flats"):  # the house has its name from a place, and the place knows better what it is
+            k = next((c for a, b, c in sorts[key] if math.hypot(x - a, z - b) < 120), k)
+        if not key or any(math.hypot(x - a, z - b) < 160 for a, b in seen[key]) or n in marks and o != .5 and k not in ("area", "bus", "station") and math.hypot(x - marks[n][0], z - marks[n][1]) > 700:
+            continue  # the same thing again, or a famous name at a wrong spot
         seen[key].append((x, z))
         a, s = place(x, z)
         j = tree.query_nearest(Point(x, z), max_distance=220, all_matches=False)
-        items.append([n, KINDS.index(k), r1(x), r1(z), a, s, road_of[ids[int(j[0])]] if len(j) else -1, pin, ""])
+        items.append([n, KINDS.index(k), r1(x), r1(z), a, s, road_of[ids[int(j[0])]] if len(j) else -1, pin, "", " / ".join(other.get((n, r1(x), r1(z)), ())[:3])])
+    alias = collections.defaultdict(list)
+    for n, l in [(area_name(d["name"])[0], d.get("also") or ()) for d in div if d["kind"] == "macrohood"] + [(area_name(n)[0], l) for n, _, _, l in folk["also"]]:
+        n = n.split(", ")[0]
+        alias[n] += [v for v in (re.sub(r"\s+(East|West)$", "", label(dict(name=v))) for v in l) if v and v.lower() != n.lower() and v not in alias[n]]
     # The PIN code of an area: only where most of the places there that state one agree.
     first = {}
     areas = []
@@ -173,4 +232,5 @@ def make(houses, built, points, ground, roads, lines, stops, stations, label, at
                 first[n, s] = pins[i, s].most_common(3)
     log("search:", len(areas), "areas,", len(out_roads), "roads,", len(items), "items", dict(collections.Counter(KINDS[i[1]] for i in items)), "with a PIN", sum(bool(i[7]) for i in items))
     log("PINs by area and side", first)
-    return dict(v=1, kinds=KINDS, areas=areas, roads=out_roads, items=items)
+    log("neighbourhoods from addresses", n_folk, "| things with another name", sum(bool(i[9]) for i in items))
+    return dict(v=1, kinds=KINDS, areas=areas, roads=out_roads, items=items, called=folk["roads"], alias=alias, marks=sorted(marks))

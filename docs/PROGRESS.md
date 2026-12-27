@@ -212,3 +212,102 @@ Weak: not measured on a real graphics card yet (`/?speed` shows it). A landmark 
 40 town days with 52 people: no coin lost or made, 9 faints, no death, 36 flats, 33 plots of land, 5 couples, 6 children. In another world one resident without an owner died 15 town days after the change.
 
 Weak: the practice AI is simple, a real model may do better or worse. Marriage and tournaments are the tasks that fail most often in five town days, because they need the right person or the right day. The festivals follow the calendar of the town, not only ours. Stalls and house fronts are likely, not surveyed. A Ganpati procession does not move through the streets.
+
+## Level 16: light, air and water (26 Dec)
+All of it runs in the browser; the server only hands out some small files more. In full on high, much less on medium, almost nothing on low.
+
+| Effect | High | Medium | Low |
+|---|---|---|---|
+| Surfaces | bumps, roughness and contact shadows from photos (`rough*.webp`), ribbed metal roofs, sharp glass and lacquer | bumps as before, metal, glass and lacquer mirror the sky | as before |
+| Shadows | sharp at the foot, wider with distance (`light.ts`), and a second map up to 190 m (`shade.ts`) that is redrawn only when something has changed | a small soft blur, 46 m | the same |
+| Light of the sky | real skies by hour and weather in the colours of the drawn sky (`skies.ts`) | the same | plain light |
+| Mirror | houses, trees, vehicles and lamps in water and on wet ground (`mirror.ts`), every second frame, only while there is some | the mirrored sky | none |
+| Mist | raymarched with the shadow maps: shafts of light, glow of street lamps (`mist.ts`) | low haze as a part of the fog | the same |
+| Specks | up to 4,000: dust in the sun, leaves, smoke, steam, incense, insects at lamps, sparks, petals, paper, spray (`specks.ts`) | up to 580 | 150, only behind vehicles and over pans |
+| Grade | a film curve and five looks by hour and weather in one cube of colours (`grade.ts`) | the same | the same curve in a few plain steps |
+
+What only high quality needs is not compiled on the other levels: three's shadow type "basic" stands for high.
+
+## Level 17: lighter and faster (27 Dec)
+**The first picture.** Everything the first view needs is asked for at once: code, letters, map, tracks. Before, each waited for the one before. The code is split into parts that keep their name while they stay the same (three, react, view), so a visitor who comes back after an update loads only what is new. What only high quality needs (`scene/high.ts`) does not load on the other levels. The build packs every file once (`vite.config.ts`), and the server hands it out as it is; before, it packed the whole page again for each visitor. The map answer (`/api/layout`) is written and packed once too.
+**Behind the cover nothing is drawn** (`scene/gate.ts`). Until the first streets stand, the shaders are handed to the graphics chip, which builds them side by side where the browser can (KHR_parallel_shader_compile). Then the picture opens. A change of quality goes the same way: the last picture rests until the new one is ready, for 4.5 seconds at most.
+**No long stops** (`scene/forge.ts`). Bodies of people and landmarks are put together by a worker. Stalls and doors of a neighbourhood are built a few milliseconds a frame, and what is gone is cleared away a few pieces a frame. A person far away gets a body only when he comes into view, and is looked after eight times less often. Where no worker answers, the page does it itself.
+**Each frame.** Contact shadows no longer draw every see-through thing twice more, and take 8 looks instead of 16. Sides that look away from the sun do not look into the shadow map. Near shadows are drawn in one frame, mirror and far shadows in the other. Things drawn many at a time have a material of their own, so three does not look its shader up again and again. Medium: the glow is worked out on half the dots. Low: edges and colours in one pass instead of three, and simpler clouds.
+**High gives way in steps** (`Pace.tsx`): first a smaller mirror and coarser mist, then neither and no contact shadows, then fewer dots, and only then medium. Whoever has chosen high by hand keeps it: only the costly effects may give way.
+
+Measured with a software renderer on a busy machine, 960x540, middle of three rounds in turns; processor time per frame, which holds better than the clock:
+
+| | Live before | With the effects of Level 16 | Level 17 |
+|---|---|---|---|
+| High, a frame at a station / in a street / from above | 647 / 594 / 740 ms | 651 / 634 / 703 ms | 567 / 570 / 626 ms |
+| High in rain (two rounds) | 588 and 740 ms | 729 and 740 ms | 591 and 606 ms |
+| Medium, the same three views | 419 / 388 / 471 ms | 427 / 364 / 443 ms | 383 / 358 / 421 ms |
+| Low, the same three views | 246 / 211 / 258 ms | 231 / 234 / 258 ms | 208 / 205 / 236 ms |
+| Draws in a frame, high | 246 / 262 / 281 | 246 / 263 / 280 | 222 / 238 / 253 |
+| First picture, processor time, high / medium / low | 15.6 / 9.5 / 7.2 s | 22.7 / 11.2 / 7.4 s | 11.1 / 8.1 / 5.1 s |
+| Longest stop of script on arrival, six stations, high (one round) | 37 to 121 ms | 40 to 156 ms | 32 to 74 ms |
+| The same, low | 30 to 82 ms | 26 to 107 ms | 24 to 58 ms |
+| Code before the first picture, packed | 703 kB | 717 kB | 523 kB, high 625 kB |
+| Server time to answer `/api/layout` / the biggest code file | 80 ms / 90 ms for each visitor | the same | 2 ms / 5 to 24 ms, only reading the file |
+
+Tried or read, and left out: joining more draws (BatchedMesh): 140 to 250 draws a frame are few already; waves by FFT (Ultra-Water): some ten passes more a frame for water that is seldom on screen; grass blades (WeedsJS): not built; baked walks (three-vat): the crowd is already moved by the graphics chip. No code was taken from these projects.
+
+Weak: still not measured on a real graphics card; `/?speed` shows it. The building of shaders side by side cannot be tried without a browser. The worker that makes people and landmarks is another 127 kB, loaded beside the first view and not before it. The sizes of the steps inside high are judged by eye.
+
+## Level 18: real trains, metro, buses and aircraft (27 Dec)
+New: trains by the published pattern of Western, Central and Harbour, by the hour, with real destinations on the front and on the boards, and a night without trains. Metro lines 1, 2A, 2B, 7 and 9 each on their own part of the viaducts, with real first and last trains, and line 3 in the search. 1,393 real bus routes on the roads they take, with number and goal, and boards at 8,200 stops. Real aircraft over the airport, from one careful request for all viewers. The rules and sources stand in [MAP.md](MAP.md) and [ASSETS.md](ASSETS.md).
+Fixed on the way: one lit name board per destination was one draw each, now all share one; aircraft vanished in the haze after 400 m.
+
+| Measured | Before | Now |
+|---|---|---|
+| Server time per second of the city, 48 people, three worlds of three days | 0.17 to 0.23 ms | 0.17 to 0.24 ms |
+| Page data at the start (layout, packed) | 120 kB | 122 kB |
+| Bus data | | 0.9 MB in 273 files, 22 kB the biggest |
+| Trains that leave Churchgate in a town day (a sixth of the real ones is 81) | 144 | 76 |
+
+Weak: positions between two stops and two answers are estimates. People who are far from home at night can wait for the first train, about three of 48; of 183 possible tasks 90 % were finished in three town days, 93 % before. Buses drive at their usual pace, not by the minute of the feed. The feed gives one direction or variant per number and pair of ends; rare ones with fewer than three trips a day are left out.
+
+## Level 19: the list of events, and the real weather (27 Dec)
+**The list.** A button with the number of events opens a panel at the side of the 3D city and of the flat map; on phones it is a sheet. It shows what is on now, soon and later: what, where, city time and your own minutes, entry, prize, score, who is there and who is on the way. Filters: all, now, sport, festival, party, near me. It stands beside the panel of a person, never over it, and stays open on the next visit (not on phones). Street singers and painters are listed while they really work there.
+**More is on.** `DAILY` in `feasts.py`: twelve small things a day, each held by a resident near home, in another part of the city each time: laughter club, morning, evening and night cricket, newspaper circle, carrom and chess, stories, a talk by somebody who knows the trade, songs, late songs, sunrise stretch. The host sets off in time. If the host does not come within 40 minutes and nobody is there, it is called off and leaves the list.
+**Send somebody.** `POST /api/agents/{id}/send` gives the task without asking any model, and says at once whether it can work: too far, too few coins (works for them first when there is time), asleep, ill, too tired, there already. In a match one can take part or only watch; watching a tournament is free, and only players share the prize. Afterwards the panel and the talk tell what they did. "Go to the cricket match and play" in the talk box works too, also with the name of an event or a part of the city.
+**The real weather.** `world/outside.py` asks MET Norway once for everybody, at most every half an hour and never before Expires, in a thread. Rain, cloud and fog of this hour become the weather of the city, whatever its clock says; the line at the clock shows "Mumbai now" with the degrees. Every change is an event, so a saved world replays exactly. After a refusal it stays away for a day, after errors longer each time. A forecast is good for twelve hours; without one the city makes its own weather, as before.
+**Another source from outside:** `Source(name, url, read, agent, every, timeout, keep)`, `await look()` now and then, and `value`.
+
+| Measured, 48 people | Before | Now |
+|---|---|---|
+| Events announced in a town day | 2 | 16 |
+| Times of the day with nothing on or within half a real hour | 65 % | 5 % |
+| Newcomers sent to an event, 6 town days: arrived in time | | 41 of 45 when told "can be there", 23 of 38 when told "will work first, and may be late" |
+| Visits to events in a town day | 7 | 26 |
+| Server time per tick, runs in turns on a busy machine | 0.12 and 0.14 ms | 0.12 and 0.14 ms |
+| 50 viewers, 63 people (`load.py`) | 0.5 % of one core | 0.6 % of one core |
+| Public news per second and viewer | 161 to 171 bytes | 164 to 166 bytes |
+
+Weak: between half past one and half past five at night only what comes next is on the list. About one visitor or two of the residents come to a small event, because 48 people live in a very large city; the crowd around them is scenery. The numbers of runs that somebody tells are made up by the town, not read from the drawn board. MET Norway knows fog but no haze or dust, so haze is not shown. Its answer could not be tried from here, only its documented form.
+
+## Level 20: a truer map (27 Dec)
+**Places.** The name decides what a place is, not its category, which is often wrong (`tools/city/places.py`). Weak entries stand only when an address close by names them. Addresses also give names of neighbourhoods (1,416), of houses (3,392) and the other names of roads (699). **Houses.** 60,400 more, most of them seen only by the height picture of 2023. **Looks.** 87 of 101 well-known buildings with their known height, stone or colour; art deco, Fort, bazaar, mill, village and hut areas each with their own mix (`tools/city/looks.py`). It costs the browser nothing: a style is one number in the tile. **Search.** Written anew: words that mean the same, sounds, one wrong letter, Hindi and Marathi letters, a part of the city in the question, an honest line when nothing fits, a tag with the name at the spot. Rules and all numbers: `MAP.md`.
+
+| Measured | Before | Level 20 |
+|---|---|---|
+| Buildings | 1,014,328 | 1,074,735 |
+| Spots with a building in the picture of 2023 that have one here, whole city / near stations | 89.5 / 90.7 % | 94.6 / 95.3 % |
+| 350 searches: right one first / among five | 57 / 65 % | 86 / 95 % |
+| Time of a search, middle | 73 ms | 5 ms |
+| Tiles / index of the search | 33.0 / 1.8 MB | 34.9 / 2.6 MB |
+| Time per frame, software renderer, medium: street / station / from above | 190 / 172 / 208 ms | 186 / 181 / 215 ms |
+
+The server does nothing more than before. Weak: 14 of the 101 buildings have no outline with their name. A kind of house is right more often than its colour. Boards of hospitals and schools hang on fewer walls than before (`MAP.md` says why).
+
+**All together, Levels 16 to 20 against the version that was live before** (software renderer, 960x540, processor time per frame, one round):
+
+| | Live before | Now |
+|---|---|---|
+| High: street / station / above / rain | 755 / 705 / 778 / 906 ms | 646 / 847 / 710 / 1034 ms |
+| Medium, the same | 478 / 436 / 502 / 537 ms | 425 / 504 / 477 / 569 ms |
+| Low, the same | 273 / 246 / 296 / 344 ms | 215 / 250 / 249 / 358 ms |
+| 50 viewers, 63 people (`load.py`) | 0.5 % of one core | 0.8 % of one core, 352 MB |
+| Tasks that were finished, no AI (`bench_tasks.py`) | | 172 of 183 |
+
+A train stood at the platform in the first new round of the station; without it High needs 734 ms. Rain costs 4 to 14 % more than before.

@@ -10,6 +10,11 @@ import { uTime } from '../geo'
 import { roofAt, tiles } from './tiles'
 
 // What the search draws into the city: the line of the way on streets and rails, the arrow of the traveller, and the pin on a place.
+/** The name over the pin, dark on a light plate. */
+function nameTag(name: string) {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '600 40px "Figtree Variable", system-ui, sans-serif', text = name.length > 36 ? name.slice(0, 35).trim() + '…' : name; g.font = font; c.width = Math.ceil(g.measureText(text).width) + 48; c.height = 68
+  g.font = font; g.fillStyle = '#fffaf0'; g.beginPath(); g.roundRect(1, 1, c.width - 2, 66, 20); g.fill(); g.fillStyle = '#3a2a20'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, 35); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; return { map, wide: c.width / c.height }
+}
 const line = (color: string, dots: boolean, ghost: boolean) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, depthTest: !ghost, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: false, uniforms: { uW: { value: 2 }, uC: { value: new THREE.Color(color) }, uA: { value: ghost ? .38 : .96 }, uDone: { value: -1 }, uT: uTime },
   vertexShader: 'attribute vec2 aN; attribute float aS; uniform float uW; varying float vX, vS; void main() { vX = gl_VertexID % 2 == 0 ? 1. : -1.; vS = aS; vec3 p = position; p.xz += aN * uW * vX; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
@@ -42,7 +47,7 @@ export function Way() {
   const legs = useMemo(() => (open === 'way' || open === 'go') && plan ? plan.legs.map((l, n) => ({ l, n })).filter(q => q.l.pts.length > 3).map(({ l, n }) => { const m = l.pts.length / 3 >> 1, x = Math.round(l.pts[m * 3]), z = Math.round(l.pts[m * 3 + 1]); return { l, n, x, z, geo: ribbon(l, x, z), mats: [line(l.color, l.mode === 'walk', true), line(l.color, l.mode === 'walk', false)] } }) : [], [open === 'way' || open === 'go', plan])
   useEffect(() => () => legs.forEach(q => { q.geo.dispose(); q.mats.forEach(m => m.dispose()) }), [legs])
   const shape = useMemo(() => ({ pin: pinShape(), dot: new THREE.SphereGeometry(.26, 14, 10), ring: new THREE.RingGeometry(.8, 1, 40).rotateX(-Math.PI / 2), arrow: new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 1.3), new THREE.Vector2(.95, -1), new THREE.Vector2(0, -.5), new THREE.Vector2(-.95, -1)]), { depth: .3, bevelEnabled: false }).rotateX(Math.PI / 2) }), [])
-  const goal = open === 'place' ? place : open === 'way' || open === 'go' ? to : null, high = useRef({ x: 0, z: 0, at: 0, y: 1 })
+  const goal = open === 'place' ? place : open === 'way' || open === 'go' ? to : null, high = useRef({ x: 0, z: 0, at: 0, y: 1 }), tag = useMemo(() => goal && goal.kind !== 'spot' ? nameTag(goal.name) : null, [goal?.name]); useEffect(() => () => tag?.map.dispose(), [tag])
   useFrame((_, dt) => {
     if (get().director || get().replay) tour.current = performance.now()
     const w = THREE.MathUtils.clamp(lens.far * .013, .55, 6); for (const q of legs) for (const m of q.mats) { m.uniforms.uW.value = w * (q.l.mode === 'walk' ? .8 : 1); m.uniforms.uDone.value = open !== 'go' || !trip.on ? -1 : q.n < trip.leg ? 1e9 : q.n === trip.leg ? trip.d : -1 }
@@ -64,7 +69,7 @@ export function Way() {
   }, [events.connected, gl, camera])
   return <>
     <group>{legs.map((q, i) => <group key={i} position={[q.x, 0, q.z]}>{q.mats.map((m, j) => <mesh key={j} geometry={q.geo} material={m} renderOrder={j ? 40 : 39} frustumCulled={false} />)}</group>)}</group>
-    <group ref={pin} visible={!!goal}><mesh geometry={shape.ring} renderOrder={41}><meshBasicMaterial color="#d5432f" transparent opacity={.55} depthTest={false} depthWrite={false} toneMapped={false} /></mesh><group><mesh geometry={shape.pin} renderOrder={42}><meshBasicMaterial color="#d5432f" transparent depthTest={false} toneMapped={false} side={THREE.FrontSide} /></mesh><mesh geometry={shape.dot} position={[0, 2.02, 0]} renderOrder={43} scale={1.05}><meshBasicMaterial color="#fffaf0" transparent depthTest={false} toneMapped={false} /></mesh></group></group>
+    <group ref={pin} visible={!!goal}><mesh geometry={shape.ring} renderOrder={41}><meshBasicMaterial color="#d5432f" transparent opacity={.55} depthTest={false} depthWrite={false} toneMapped={false} /></mesh><group><mesh geometry={shape.pin} renderOrder={42}><meshBasicMaterial color="#d5432f" transparent depthTest={false} toneMapped={false} side={THREE.FrontSide} /></mesh><mesh geometry={shape.dot} position={[0, 2.02, 0]} renderOrder={43} scale={1.05}><meshBasicMaterial color="#fffaf0" transparent depthTest={false} toneMapped={false} /></mesh>{tag && <sprite position={[0, 4.15, 0]} scale={[tag.wide * 1.15, 1.15, 1]} renderOrder={45}><spriteMaterial key={tag.map.uuid} map={tag.map} transparent depthTest={false} toneMapped={false} fog={false} /></sprite>}</group></group>
     <group ref={arrow} visible={false}><mesh geometry={shape.arrow} renderOrder={44}><meshBasicMaterial color="#1a5fc4" transparent depthTest={false} toneMapped={false} side={THREE.DoubleSide} /></mesh><mesh geometry={shape.arrow} renderOrder={43} scale={1.35} position={[0, -.1, -.05]}><meshBasicMaterial color="#ffffff" transparent depthTest={false} toneMapped={false} side={THREE.DoubleSide} /></mesh></group>
   </>
 }

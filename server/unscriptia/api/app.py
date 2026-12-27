@@ -1,5 +1,7 @@
 """HTTP and WebSocket. Watching is open to everyone; everything else needs an account."""
 import asyncio
+import functools
+import gzip
 import hashlib
 import hmac
 import json
@@ -12,16 +14,17 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocketDisconnect
 
 from ..config import ROOT, VERSION, Config
+from ..flights import Flights
 from ..models import llm, safenet
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
-from ..world import characters, layout, life, rules, social, state, tasks
+from ..world import characters, feasts, layout, life, outside, rules, social, state, tasks
 from ..world.engine import Engine
 from .guards import RateLimit, bad, clean
 
@@ -126,6 +129,11 @@ class Tell(BaseModel):
     text: str = Field(min_length=1, max_length=280)
 
 
+class Send(BaseModel):
+    event: str = Field(min_length=2, max_length=20)
+    play: bool = False
+
+
 class Connection(BaseModel):
     provider: str = Field(max_length=20)
     model: str = Field(min_length=1, max_length=120)
@@ -166,6 +174,23 @@ def text_ok(value, limit):
     return value
 
 
+def packed_files(folder):
+    """The code of the page. The build has packed each file already (web/vite.config.ts): the server only hands it out."""
+    class Assets(StaticFiles):
+        async def get_response(self, path, scope):
+            wants = dict(scope["headers"]).get(b"accept-encoding", b"").decode("latin-1")
+            for word, end in (("br", ".br"), ("gzip", ".gz")):
+                if re.search(rf"\b{word}\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))", wants) and re.fullmatch(r"[\w.-]+\.(js|css)", path) and (folder / (path + end)).is_file():
+                    r = await super().get_response(path + end, scope)
+                    r.headers["Content-Encoding"], r.headers["Content-Type"] = word, "text/css; charset=utf-8" if path.endswith("css") else "text/javascript; charset=utf-8"
+                    break
+            else:
+                r = await super().get_response(path, scope)
+            r.headers["Cache-Control"], r.headers["Vary"] = "public, max-age=31536000, immutable", "Accept-Encoding"
+            return r
+    return Assets(directory=folder)
+
+
 def create_app(config=None):
     c = config or Config()
     if c.mode not in ("local", "public"):
@@ -178,7 +203,9 @@ def create_app(config=None):
     store = Store(c.data, secret)
     gateway = Gateway(store, c)
     engine = Engine(store, gateway, c)
+    source = outside.sky(c, VERSION)
     hub, rate = Hub(engine), RateLimit()
+    planes = Flights(c, hub, engine)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -210,10 +237,17 @@ def create_app(config=None):
                 log.exception("backup failed")
             await asyncio.sleep(6 * 3600)
 
+    async def watch_the_sky():
+        """The real weather of Mumbai, asked once for everybody."""
+        while source:
+            await source.look()
+            engine.outside = outside.weather_now(source)
+            await asyncio.sleep(30)
+
     @asynccontextmanager
     async def awake(app):
         engine.warm_up()
-        jobs = [asyncio.create_task(run_world()), asyncio.create_task(keep_backups()), asyncio.create_task(asyncio.to_thread(llm.lib))]
+        jobs = [asyncio.create_task(run_world()), asyncio.create_task(keep_backups()), asyncio.create_task(watch_the_sky()), asyncio.create_task(planes.run()), asyncio.create_task(asyncio.to_thread(llm.lib))]
         yield
         for j in jobs:
             j.cancel()
@@ -319,9 +353,17 @@ def create_app(config=None):
     async def health():
         return dict(ok=True, version=VERSION, seq=engine.s["seq"], viewers=hub.count(), agents=len(engine.s["agents"]))
 
+    # The map of the city never changes while the server runs: it is written and packed once, not for every visitor.
+    @functools.cache
+    def map_of_city():
+        raw = json.dumps(dict(layout.for_browser(), minute=engine.minute, startHour=c.start_hour, local=c.local, rules=rules.RULES), ensure_ascii=False, separators=(",", ":")).encode()
+        return raw, gzip.compress(raw, 9, mtime=0)
+
     @app.get("/api/layout")
-    async def get_layout():
-        return dict(layout.for_browser(), minute=engine.minute, startHour=c.start_hour, local=c.local, rules=rules.RULES)
+    async def get_layout(request: Request):
+        raw, small = map_of_city()
+        packs = "gzip" in request.headers.get("accept-encoding", "")
+        return Response(small if packs else raw, media_type="application/json", headers={"Vary": "Accept-Encoding", **({"Content-Encoding": "gzip"} if packs else {})})
 
     def me(u):
         if not u:
@@ -755,6 +797,21 @@ def create_app(config=None):
         engine.tell(a["id"], text_ok(body.text, 280))
         return dict(ok=True)
 
+    @app.post("/api/agents/{aid}/send")
+    async def send(body: Send, a=Depends(owned), u=Depends(user)):
+        """Sends somebody of mine to an event. No model is asked."""
+        limit("tell" + u["id"], 12, 60, "Give them a moment to think.")
+        how, why = engine.send(a["id"], body.event, body.play)
+        return dict(how=how, why=why)
+
+    @app.get("/api/events/mine")
+    async def my_events(event: str = "", u=Depends(user)):
+        """For the list of events: what came of those who were sent, and for the event that is open in the list, who of my own people can get there."""
+        mine = [a for a in engine.s["agents"].values() if a["owner"] == u["id"]]
+        sent = [x for a in mine for x in engine.outings_of(a)]
+        on = [m for m in engine.s["meetings"].values() if engine.t < m["until"] and m["id"] in {event, *(x["event"] for x in sent)}]
+        return dict(can={m["id"]: {a["id"]: engine.prospect(a, m, m["kind"] in feasts.WATCHES) for a in mine} for m in on}, sent=sent)
+
     # --- keeping it decent ---
     @app.post("/api/report")
     async def report(body: Report, request: Request, u=Depends(maybe_user)):
@@ -876,6 +933,8 @@ def create_app(config=None):
         u = store.session_user(ws.cookies.get(cookie))
         q = asyncio.Queue(300)
         q.put_nowait(json.dumps(dict(hello=state.public_state(engine.s, engine.t), viewers=hub.count() + 1), separators=(",", ":"), ensure_ascii=False))
+        if air := planes.latest():
+            q.put_nowait(air)
         hub.viewers[q] = (u["id"] if u else None, ip)
 
         async def send():
@@ -915,6 +974,17 @@ def create_app(config=None):
             return JSONResponse(dict(detail="Not found."), 404)
         return FileResponse(f, media_type="application/json" if name.endswith("json") else "application/octet-stream", headers={"Content-Encoding": "gzip", "Cache-Control": "public, max-age=31536000, immutable"})
 
+    # --- the bus routes: small packed files as well, made by tools/city/buses.py ---
+    routes, route_name = ROOT / "web" / "public" / "bus", re.compile(r"[0-9a-f]{8}/-?\d{1,3}_-?\d{1,3}\.json")
+    if not routes.exists():
+        routes = ROOT / "web" / "dist" / "bus"
+
+    @app.get("/bus/{version}/{name}")
+    async def bus(version: str, name: str):
+        if not route_name.fullmatch(f"{version}/{name}") or not (routes / version / name).is_file():
+            return JSONResponse(dict(detail="Not found."), 404)
+        return FileResponse(routes / version / name, media_type="application/json", headers={"Content-Encoding": "gzip", "Cache-Control": "public, max-age=31536000, immutable"})
+
     # --- photo textures of walls and roads (CC0, listed in docs/ASSETS.md) ---
     photos, photo_name = ROOT / "web" / "public" / "tex", re.compile(r"[a-z]{1,12}(-[ns])?\.webp")
     if not photos.exists():
@@ -929,14 +999,9 @@ def create_app(config=None):
     # --- the web page ---
     dist = ROOT / "web" / "dist"
     if (dist / "assets").exists():
-        class Assets(StaticFiles):
-            async def get_response(self, path, scope):
-                r = await super().get_response(path, scope)
-                r.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-                return r
         from starlette.middleware.gzip import GZipMiddleware
         app.add_middleware(GZipMiddleware, minimum_size=1000)
-        app.mount("/assets", Assets(directory=dist / "assets"))
+        app.mount("/assets", packed_files(dist / "assets"))
 
         # What search engines, AI assistants, phones and link previews ask for by name.
         plain = {"robots.txt": "text/plain; charset=utf-8", "llms.txt": "text/plain; charset=utf-8", "sitemap.xml": "application/xml", "manifest.webmanifest": "application/manifest+json", "share.jpg": "image/jpeg",

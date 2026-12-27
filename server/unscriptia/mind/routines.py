@@ -11,6 +11,7 @@ GREET_LATE = ["Evening, {other}.", "Still up, {other}?", "Quiet tonight, {other}
 TALK = {
     "rain": ["This rain gets into everything.", "My umbrella has given up on me.", "Trains will be late. Trains are always late in this.", "First rain smells better than any perfume."],
     "clear": ["Look at that sea. It costs nothing.", "Come to the sea wall later. The sunset will be good.", "Too hot already, and it is not even noon."],
+    "fog": ["I cannot see the end of the street.", "Drive slowly in this fog.", "Even the crows are waiting for the fog to lift."],
     "cloudy": ["It wants to rain, I can feel it.", "Good weather for chai.", "The sea has gone the colour of steel."],
     "chaiwala": ["Half a glass, full strength. That is cutting chai.", "Ginger first, then sugar, then gossip.", "I know who is in love by who orders two."],
     "cook": ["Bun, butter, chai. The rest is decoration.", "That table has heard forty years of arguments.", "No outside philosophy, please. Order first."],
@@ -166,7 +167,9 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
         return dict(action="eat", target=near(r, a, s, food_places, 40))
     if needs["food"] < 15 and not food_places and a["money"] < 6 and hungry_plate:
         return dict(action="eat")  # the community kitchen
-    if needs["rest"] < 8 or (night >= 22.5 or night < 5) and not new:  # nobody goes to bed on their first evening in Mumbai
+    # Trains stop for the night: who is out starts for home while there is still one, with some time to spare.
+    last = t is not None and hour >= 14 and here is not home and not a["homeless"] and layout.RAIL.stranded(here["id"], home["id"], t + 1500) and not layout.RAIL.stranded(here["id"], home["id"], t + 200)
+    if needs["rest"] < 8 or last and not new or (night >= 22.5 or night < 5) and not new:  # nobody goes to bed on their first evening in Mumbai
         return dict(action="sleep")
     if needs["food"] < 38 and food_places and a["money"] >= 2:
         return dict(action="eat", target=near(r, a, s, food_places, 40))

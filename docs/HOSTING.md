@@ -144,8 +144,13 @@ Add them to `backend/.env`, then `release.sh restart`. None is needed.
 | `UNSCRIPTIA_TOWN_DAY_HOURS` | 4 | real hours in one city day |
 | `UNSCRIPTIA_AGENTS_PER_USER` | 2 | |
 | `UNSCRIPTIA_WORLD_CALLS_PER_DAY` | 20000 | hard stop for the whole city |
+| `UNSCRIPTIA_REAL_WEATHER` | 1 | the real weather of Mumbai, one request in half an hour to api.met.no that names the address of this site (`UNSCRIPTIA_ORIGIN`). 0 turns it off |
 | `UNSCRIPTIA_MAX_VIEWERS` | 500 | |
 | `UNSCRIPTIA_WARM_DAYS` | 3 | city days that a new, empty city lives before anyone arrives. 0 turns it off |
+| `UNSCRIPTIA_FLIGHTS` | 1 on a public site, else 0 | real aircraft from adsb.lol: one request for all viewers, at most every 216 seconds and 400 a day, only while somebody watches. 0 turns it off |
 | `UNSCRIPTIA_SIGNUPS_PER_IP_DAY` | 3 | new accounts per address and day |
 
 The files `deploy/Dockerfile`, `compose.yml` and `Caddyfile` are from an earlier plan. They are not used here and were never run.
+
+## Packed files
+`npm run build` writes each script and style sheet of the page three times: plain, `.br` and `.gz`. The server picks the one the browser understands, so no work is done per visitor. All of them must be copied to the server; `deploy/send.sh` does that.

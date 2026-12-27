@@ -1,4 +1,5 @@
 import { now, type Act, type Layout, type Line } from '../net'
+import { runFrom, startOf, unpack } from './timetable'
 import { halts, tidy, type Halt } from './metros'
 import { COACH, corridors, DECK, inside, LONG, PLAT, platform, setLines, STAIR, stationsNear, type Corridor, type Frame, type Lines, type Ref } from './tracks'
 export * from './tracks'
@@ -8,7 +9,7 @@ let asked: Promise<Lines> | null = null
 /** The stations of the metro. */
 export let metroHalts: Halt[] = []
 export function useLines(d: Lines) { d.metro = tidy(d.metro); metroHalts = halts(d, d.metro); return setLines(d) }
-export const loadLines = (l: Layout) => asked ??= fetch(`/city/${l.city.v}/lines.json`).then(r => { if (!r.ok) throw new Error('no lines'); return r.json() }).then(useLines).catch(e => { asked = null; throw e })
+export const loadLines = (l: Layout) => asked ??= fetch(`/city/${l.city.v}/lines.json`).then(r => { if (!r.ok) throw new Error('no lines'); unpack(l); return r.json() }).then(useLines).catch(e => { asked = null; throw e })
 /** Metres done after `at` of the t seconds that a run of d metres takes. */
 function moved(d: number, t: number, pull: number, at: number) {
   const top = (pull * t - Math.sqrt(Math.max(0, (pull * t) ** 2 - 4 * pull * d))) / 2, up = top / pull
@@ -19,16 +20,16 @@ const RUN = 50, ROOM = .275 * RUN * RUN + LONG * COACH / 2
 const turns = (c: Corridor | undefined, v: number, way: number) => !!c && (way > 0 ? v + ROOM > c.hi : v - ROOM < c.lo)
 /** The middle of train k of a line at time t: v on its line and its speed, or null if it is not on its way. */
 export function trainAt(l: Layout, line: Line, k: number, t: number) {
-  const s = t - line.off - k * l.trains.period, S = line.stops, end = S[S.length - 1], c = corridors.get(line.corr ?? 'W')
+  const S = line.stops, first = S[0][2], s = t - startOf(l, line, k), end = S[S.length - 1], c = corridors.get(line.corr ?? 'W')
   let v: number, moving = 0
-  if (s < 0) { if (s < -RUN) return null; v = S[0][1] - line.way * (turns(c, S[0][1], -line.way) ? -1 : 1) * .275 * s * s; moving = -.55 * s }
+  if (s < first) { const q = first - s; if (q > RUN) return null; v = S[0][1] - line.way * (turns(c, S[0][1], -line.way) ? -1 : 1) * .275 * q * q; moving = .55 * q }
   else if (s > end[3]) { const q = s - end[3]; if (q > RUN) return null; v = end[1] + line.way * (turns(c, end[1], line.way) ? -1 : 1) * .275 * q * q; moving = .55 * q }
   else { let i = 0; while (i < S.length - 1 && S[i + 1][2] <= s) i++; const p = S[i]; if (s <= p[3] || i === S.length - 1) v = p[1]; else { const d = Math.abs(S[i + 1][1] - p[1]), at = (q: number) => moved(d, p[4], p[5], Math.min(p[4], q)); v = p[1] + line.way * at(s - p[3]); moving = (at(s - p[3] + .1) - at(s - p[3])) * 10 } }
   return { v, moving }
 }
 /** x: the middle of the train on the map. v: the same on its line. */
 export type Running = { line: Line; k: number; v: number; x: number; z: number; moving: number; on: Corridor }
-function* running(l: Layout, t: number, line: Line) { const T = line.stops[line.stops.length - 1][3] + RUN, P = l.trains.period; for (let k = Math.ceil((t - line.off - T) / P); k <= Math.floor((t - line.off + RUN) / P); k++) { const q = trainAt(l, line, k, t); if (q) yield { line, k, ...q } } }
+function* running(l: Layout, t: number, line: Line) { const S = line.stops, from = t - S[S.length - 1][3] - RUN, to = t - S[0][2] + RUN; for (let k = runFrom(l, line, from); startOf(l, line, k) <= to; k++) { const q = trainAt(l, line, k, t); if (q) yield { line, k, ...q } } }
 /** Every train of all lines with a coach less than r metres from a point of the map. */
 export function trainsNear(l: Layout, t: number, x: number, z: number, r: number) {
   const out: Running[] = [], R = r + LONG * COACH / 2, close = new Map<string, Corridor>(); for (const c of corridors.values()) if (c.near(x, z).d < r + 30) close.set(c.id, c)
@@ -42,13 +43,13 @@ export function coachAt(tr: Running, d: number) {
 }
 /** The next trains that stop at a station on one track. */
 export function nextTrains(l: Layout, area: string, { c, t: track }: Ref, n: number, t = now()) {
-  const out: { line: Line; at: number }[] = [], P = l.trains.period
-  for (const line of l.trains.lines) if (line.track === track && (line.corr ?? 'W') === c.id) { const s = line.stops.find(q => q[0] === area); if (s) { let k = Math.ceil((t - line.off - s[3]) / P); for (let i = 0; i < n; i++, k++) out.push({ line, at: line.off + k * P + s[2] }) } }
+  const out: { line: Line; at: number }[] = []
+  for (const line of l.trains.lines) if (line.track === track && (line.corr ?? 'W') === c.id) { const s = line.stops.find(q => q[0] === area); if (s) { const k = runFrom(l, line, t - s[3]); for (let i = 0; i < n; i++) out.push({ line, at: startOf(l, line, k + i) + s[2] }) } }
   return out.sort((a, b) => a.at - b.at).slice(0, n)
 }
 /** Seconds since the last train left each track of a station. */
 export function lastLeft(l: Layout, f: Frame, t = now()) {
-  const out = new Map<string, number>(), P = l.trains.period; for (const line of l.trains.lines) { const s = line.stops.find(q => q[0] === f.area), key = platform(f.area, line.corr ?? 'W', line.track); if (s) { const q = (((t - line.off - s[3]) % P) + P) % P; out.set(key, Math.min(out.get(key) ?? 1e9, q)) } } return out
+  const out = new Map<string, number>(); for (const line of l.trains.lines) { const s = line.stops.find(q => q[0] === f.area), key = platform(f.area, line.corr ?? 'W', line.track); if (s) { const q = t - s[3] - startOf(l, line, runFrom(l, line, t - s[3] + 1e-6) - 1); out.set(key, Math.min(out.get(key) ?? 1e9, q)) } } return out
 }
 const DOOR = 6.9, soft = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k) }
 /** Somebody in the doorway of a coach, looking out. dx, dz: the way the train goes. */

@@ -24,7 +24,8 @@ BUILD_WORDS = [("shop", r"shop|store|bakery|restaurant|caf[eé]|hotel|dukaan|bou
                ("tree", r"\btrees?\b"), ("noticeboard", r"notice ?board"), ("table", r"\btable\b"), ("club", r"\bclub\b|\bunion\b")]
 ITEM_WORDS = [("chai", r"\btea\b|\bchai\b"), ("coffee", r"coffee|caf[eé]"), ("bread", r"bakery|bread|pav\b"), ("cake", r"cakes?"), ("pie", r"\bpies?\b"), ("soup", r"soup"), ("juice", r"juice"), ("dosa", r"dosa|south indian"), ("idli", r"idli"), ("biryani", r"biryani"), ("samosa", r"samosa|snacks?"),
               ("vada pav", r"vada ?pav"), ("kulfi", r"kulfi|ice ?cream"), ("lassi", r"lassi"), ("fruit", r"fruits?|vegetables?"), ("flowers", r"flowers?"), ("book", r"books?"), ("clothes", r"clothes|clothing|boutique|dress\w*|saree?s?"), ("newspaper", r"newspaper"), ("medicine", r"pharmacy|medicines?"), ("tiffin", r"tiffin|lunch")]
-EVENTS = r"party|cricket(?: match)?|tournament|festival|fair|mela|wedding|match|concert|event|celebration|new year|diwali|holi|ganpati|ganeshotsav|eid|christmas|navratri|garba|dahi handi|gudi padwa|sankranti"
+EVENTS = r"laughter club|carrom|chess|party|cricket(?: match)?|tournament|festival|fair|mela|wedding|match|concert|event|celebration|new year|diwali|holi|ganpati|ganeshotsav|eid|christmas|navratri|garba|dahi handi|gudi padwa|sankranti"
+EVENT_SAY = {"cricket": "a cricket match", "festival": "the festival"}
 HOLD = r"party|cricket match|tournament|concert|gathering|get[- ]together|supper|dinner|picnic|meeting|event|fair|song evening|music evening|story evening|celebration|match"
 STEP = dict(op="create", kind="", name="", person="", target="", text="", item="", amount=0, color="", minutes=0)
 
@@ -113,6 +114,10 @@ def one(s, a, raw, at):
     has = lambda p: re.search(rf"\b(?:{p})\b", w)
     n = number(w)
     who = lambda: person_in(s, a, w, at)
+    on = [m for m in s["meetings"].values() if s["t"] < m["until"]]
+    plays = lambda kind: dict(play=True) if kind in ("cricket", "tournament", "match") and has(r"play|bat|bowl|enter|compete|take part|participate|khel\w*") and not has(r"watch|see|cheer") else {}
+    if m := has(r"go|join|attend|visit|play|watch|see|enjoy|enter|take part|celebrate|head|be at") and next((m for m in on if len(m["name"]) > 5 and m["name"].lower() in w), None):
+        return [q("attend", m["id"], name=m["name"], play=bool(plays(m["kind"])))]
     if has(r"pay (?:off |back )?(?:your |all |the |my )*(?:debts?|loans?|dues)|clear (?:your |the )*debts?"):
         return [q("debt")]
     if has(r"marry|get married|wedding with|shaadi|find a (?:wife|husband|partner|spouse)|propose"):
@@ -164,10 +169,13 @@ def one(s, a, raw, at):
         if o or has(r"friends? with|befriend|be friends|become friends"):
             return [q("friend", o["id"] if o else "")]
         return [q("friend", "", max(1, min(3, n or (2 if has("friends") else 1))))]
-    if has(r"join|attend|go to|visit|play|watch|see|enjoy|celebrate|take part in|participate in|dance at") and (m := has(EVENTS)) and not (has(r"go to|visit|see") and (p := place_in(w, at)) and m[0] in layout.PLACES[p]["name"].lower()):
-        kind = next((k for k, p in (("tournament", "tournament"), ("cricket", "cricket"), ("party", "party|concert|new year"), ("wedding", "wedding"), ("fair", "fair|mela"), ("match", "match"),
+    if has(r"join|attend|go to|visit|play|watch|see|enjoy|celebrate|take part in|participate in|dance at|enter|compete in") and (m := has(EVENTS)) and not (has(r"go to|visit|see") and (p := place_in(w, at)) and m[0] in layout.PLACES[p]["name"].lower()):
+        kind = next((k for k, p in (("tournament", "tournament"), ("cricket", "cricket"), ("party", "party|concert|new year"), ("wedding", "wedding"), ("fair", "fair|mela"), ("match", "match"), ("exercise", "laughter club"), ("games", "carrom|chess"),
                                     ("festival", "festival|celebration|diwali|holi|ganpati|ganeshotsav|eid|christmas|navratri|garba|dahi handi|gudi padwa|sankranti")) if has(p)), "")
-        return [q("attend", kind)]
+        area = area_in(w)
+        if area and (m := next((m for m in on if layout.PLACES[m["place"]]["area"] == area and (not kind or m["kind"] == kind)), None)):
+            return [q("attend", m["id"], name=m["name"], play=bool(plays(m["kind"])))]
+        return [q("attend", kind, **plays(kind))]
     if o and has(r"talk|meet|find|speak|say|greet|call|visit|tell|ask|chat|see|look for|go to|mil\w*|baat"):
         return [q("meet", o["id"])]
     if has(r"eat|have (?:your )?(?:lunch|dinner|breakfast|food|a meal)|get (?:some )?food|grab (?:a bite|food|lunch|dinner)|khana"):
@@ -251,7 +259,7 @@ def say(s, k):
             "eat": lambda: f"eat at {place(t)}" if t else "eat something", "sleep": lambda: "sleep", "rest": lambda: f"rest at {place(t)}" if t else "rest", "buy": lambda: f"buy {f'{n} ' if n > 1 else ''}{t}", "give": lambda: f"give {name(t)} {n} coins",
             "earn": lambda: f"earn {n} coins", "save": lambda: f"save up {n} coins", "work": lambda: f"work {n} shifts" if n > 1 else "work a shift", "debt": lambda: "pay back my debts", "job": lambda: f"work as a {t}",
             "learn": lambda: f"finish the course {life.COURSES[t][0]}", "build": lambda: f"{'open' if k.get('item') else 'build'} {k.get('name') or kit.a(t)}", "home": lambda: f"buy a flat{area(t)}", "land": lambda: f"buy land{area(t)}", "expand": lambda: "make my business bigger",
-            "marry": lambda: f"marry {name(t)}" if t else "get married", "child": lambda: "have a child", "host": lambda: f"hold {k.get('name') or 'an event'}", "attend": lambda: f"go to a {t}" if t else "go to an event", "try": lambda: (k.get("text") or "try it")[:80]}[k["kind"]]()
+            "marry": lambda: f"marry {name(t)}" if t else "get married", "child": lambda: "have a child", "host": lambda: f"hold {k.get('name') or 'an event'}", "attend": lambda: (f"go to {k['name'] or 'the event'}" if "name" in k else f"go to {EVENT_SAY.get(t, 'a ' + t)}" if t else "go to an event") + (" and play" if k.get("play") else ""), "try": lambda: (k.get("text") or "try it")[:80]}[k["kind"]]()
 
 
 class Tasks:
@@ -282,6 +290,8 @@ class Tasks:
         return f"I will {words}. I will tell you when it is done."
 
     def task_over(self, a, k, how, why="", quiet=False):
+        if did := self.mem(a["id"]).pop("did", "") if k["steps"][k["at"]]["kind"] == "attend" else "":
+            why = why or did
         self.emit("task", a["id"], dict(task=dict(k, state=how, why=why, over=round(self.t, 1))))
         self.mem(a["id"]).update(task_fails=0, task_wait=0, task_why="")
         what = say(self.s, k["steps"][min(k["at"], len(k["steps"]) - 1)])
@@ -291,7 +301,7 @@ class Tasks:
         elif how == "failed":
             self.emit("memory", a["id"], dict(text=f"I was asked to {what}, but it did not work. {why}", weight=4, guide=True))
         if not quiet:
-            self.emit("owner_msg", a["id"], dict(who="agent", ai=False, about="task", text=f"Done: {', then '.join(say(self.s, x) for x in k['steps'][:4])}." if how == "done" else f"I could not {what}. {why}"))
+            self.emit("owner_msg", a["id"], dict(who="agent", ai=False, about="task", text=f"Done: {', then '.join(say(self.s, x) for x in k['steps'][:4])}.{' ' + did if did else ''}" if how == "done" else f"I could not {what}. {why}"))
 
     # --- is it done? ---
     def step_done(self, a, k, x):
@@ -366,6 +376,8 @@ class Tasks:
         if kind == "child":
             o = self.partner(a)
             return max(0, 52 - (o["money"] if o else 0))
+        if kind == "attend" and (m := self.s["meetings"].get(t)):
+            return 0 if a["id"] in m["guests"] else self.cost_to_go(a, m, x.get("play", False))
         if kind == "host":
             return 0
         return 0
@@ -404,7 +416,7 @@ class Tasks:
             return False
         if self.t < m.get("task_wait", 0):
             return False
-        lacks = self.price_of(a, x) + max(self.way(a, x), 0 if kind in ("save", "eat", "buy", "give", "debt") else 4) - a["money"]
+        lacks = self.price_of(a, x) + max(self.way(a, x), 0 if kind in ("save", "eat", "buy", "give", "debt") or "name" in x and kind == "attend" else 4) - a["money"]
         if kind in ("earn", "work") or lacks > 0:
             return self.earn_for_task(a, needs)
         m["task_try"] = True
@@ -464,6 +476,8 @@ class Tasks:
             return f"{self.s['agents'][t]['name']} is married."
         if kind == "child" and not self.partner(a):
             return "I am not married."
+        if kind == "attend" and "name" in x and not ((m := self.s["meetings"].get(t)) and self.t + self.travel_time(a, m["x"], m["z"]) < m["until"] - 6 * self.minute):
+            return "It was over before I could get there."
         if kind == "expand" and not any(p["owner"] == a["id"] and p["item"] for p in self.s["things"].values()):
             return "I have no business to make bigger."
         return ""
@@ -646,21 +660,22 @@ class Tasks:
         self.start_child(a)
 
     def task_host(self, a, k, x):
-        if sum(o["by"] in self.s["agents"] for o in self.s["meetings"].values()) >= 8:
+        if sum(bool(self.s["agents"].get(o["by"], {}).get("owner")) for o in self.s["meetings"].values()) >= 8:
             return self.fail(a, "The city already has enough planned.")
         name = x.get("name") or f"{social.first(a)}'s {re.sub(r'^(?:an?|the) ', '', (re.search(rf'(?:{HOLD})', x.get('text', ''), re.I) or ['gathering'])[0].lower())}"
         self.act(a, "think", "planning an event", 14, [dict(do="host", place=x["target"] or "", price=x["amount"], text=x.get("text") or name, name=name)], anim="write")
 
     def task_attend(self, a, k, x):
         kind = x["target"]
-        on = [m for m in self.s["meetings"].values() if (not kind or m["kind"] == kind or kind in m["name"].lower()) and m["by"] != a["id"] and a["id"] not in m["guests"] and self.t + self.travel_time(a, m["x"], m["z"]) < m["until"] - 10 * self.minute]
-        now = [m for m in on if m["at"] - self.t - self.travel_time(a, m["x"], m["z"]) < 40 * self.minute]
+        sent, play = kind in self.s["meetings"], x.get("play")
+        on = [m for m in self.s["meetings"].values() if (m["id"] == kind if sent else (not kind or m["kind"] == kind or kind in m["name"].lower()) and m["by"] != a["id"] and a["id"] not in m["guests"]) and self.t + self.travel_time(a, m["x"], m["z"]) < m["until"] - 10 * self.minute]
+        now = [m for m in on if m["at"] - self.t - self.trip(a, m) < 55 * self.minute]
         if not now:
-            return self.earn_for_task(a, self.needs(a)) if on and all(a["money"] < self.cost_to_go(a, m) + 4 for m in on) else False
-        paid = [m for m in now if a["money"] >= self.cost_to_go(a, m)]
+            return self.earn_for_task(a, self.needs(a)) if on and all(a["money"] < self.cost_to_go(a, m, play) + (0 if sent else 4) for m in on) else False
+        paid = [m for m in now if a["money"] >= self.cost_to_go(a, m, play)]
         if not paid:
             return self.earn_for_task(a, self.needs(a))
-        self.join(a, min(paid, key=lambda m: self.travel_time(a, m["x"], m["z"])))
+        self.join(a, min(paid, key=lambda m: self.travel_time(a, m["x"], m["z"])), play)
 
     def task_try(self, a, k, x):
         """Something that only the referee can judge. Its answer decides."""

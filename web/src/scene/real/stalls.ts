@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Parts, uNight, uTime, type V3 } from '../geo'
+import { share } from '../light'
 import { weld, thin } from './far'
 import { STUFF } from './kerb'
 import { BOARD, boardAt, SIGN_COLS, SIGN_ROWS, signMap } from './signs'
@@ -84,7 +85,7 @@ export { uFete } from './fete'
 const paint = (lit: number) => {
   const m = new THREE.MeshStandardMaterial({ roughness: .86, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }); m.customProgramCacheKey = () => 'stuff' + lit
   m.onBeforeCompile = s => {
-    s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uSigns = { value: signMap() }; s.vertexShader = 'attribute vec4 aC; attribute vec2 aB; varying vec4 vC; varying vec2 vB; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vC = aC; vB = aB; vP = position;')
+    share(s); s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uSigns = { value: signMap() }; s.vertexShader = 'attribute vec4 aC; attribute vec2 aB; varying vec4 vC; varying vec2 vB; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vC = aC; vB = aB; vP = position;')
     s.fragmentShader = 'uniform float uNight, uTime; uniform sampler2D uSigns; varying vec4 vC; varying vec2 vB; varying vec3 vP; vec3 gLamp = vec3(0.);\n' + s.fragmentShader.replace('#include <color_fragment>', `vec3 c = vC.rgb; if (vC.a < .3) { c = gl_FrontFacing ? texture2D(uSigns, vB).rgb : vec3(.42); gLamp = gl_FrontFacing ? c * c * uNight * .5 : vec3(0.); } c *= c; if (vC.a > .3 && vC.a < .7) gLamp = c * (.25 + uNight * 2.6) * (vC.a > .45 ? 1. : .3 + .9 * step(.35, fract(dot(floor(vP * 2.7), vec3(.37, .61, .23)) + uTime * .55)));${lit ? ` else gLamp += c * vec3(1., .8, .55) * uNight * ${lit.toFixed(2)};` : ''} diffuseColor.rgb = c;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gLamp;')
   }; return m

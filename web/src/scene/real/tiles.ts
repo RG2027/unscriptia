@@ -1,7 +1,10 @@
 import * as THREE from 'three'
 import type { Layout } from '../../net'
 import type { Built, Shape } from './tile.worker'
+import { gate } from '../gate'
+import { toss } from './arrive'
 import { uNight } from '../geo'
+import { CASTS, MIRRORED, share } from '../light'
 import { cuts, rise } from './landmarks'
 import { HOLY } from './spots'
 import { layers, NAMED } from './photos'
@@ -18,7 +21,7 @@ export type Tile = { key: string; x: number; z: number; group: THREE.Group; edge
 /** Concrete, bricks, nets, tin sheets and steel of buildings that are not finished. The kinds are in sites.ts. Openings are cut out, so a net is two triangles. */
 const siteMat = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
 siteMat.onBeforeCompile = (s, r) => {
-  s.uniforms.uNight = uNight; s.uniforms.tWall = layers(r, 'wall'); s.vertexShader = 'attribute vec2 aU; attribute vec4 aK; varying vec2 vU; varying vec4 vK; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vK = aK; vP = position;')
+  share(s); s.uniforms.uNight = uNight; s.uniforms.tWall = layers(r, 'wall'); s.vertexShader = 'attribute vec2 aU; attribute vec4 aK; varying vec2 vU; varying vec4 vK; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vK = aK; vP = position;')
   s.fragmentShader = NAMED + `uniform float uNight; uniform sampler2DArray tWall; varying vec2 vU; varying vec4 vK; varying vec3 vP; float gLamp = 0.; vec3 gGlow = vec3(0.);
     float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float mild(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y); }
@@ -47,7 +50,7 @@ const YARD = 420
 
 export const tiles = new Map<string, Tile>(), nodes = new Map<string, Node>()
 /** Goes up whenever tiles come or go, so that whoever uses them knows when to look again. */
-export const state = { version: 0, waiting: 0, /** This frame has had its share of new tiles. */ busy: false }
+export const state = { version: 0, waiting: 0, /** This frame has had its share of new tiles. */ busy: false, /** Above 0 while water is on screen: counts frames down. */ water: 0 }
 const root = new THREE.Group(); root.matrixAutoUpdate = false; export const tileRoot = root
 let worker: Worker | null = null, have: Set<string> | null = null
 const asked = new Map<string, number>(), ready: { key: string; tile: Built }[] = [], failed = new Map<string, number>()
@@ -60,10 +63,12 @@ function geometry(s: Shape, uv: number, box?: [number, number]) {
 /** The walls are drawn twice: first only how far away they are, which costs next to nothing, then their paint. So the costly paint of walls, roads and fields is worked out only where it is seen. */
 /** Bytes that go to the graphics chip in this frame. */
 let sent = 0
+const AT = new THREE.Vector3(), EYE = new THREE.Vector3()
 const veil = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })
 function mesh(t: Tile, s: Shape, uv: number, m: THREE.Material, order: number, cast = false) {
   if (!s.i.length) return
-  const g = geometry(s, uv), o = new THREE.Mesh(g, m); sent += s.p.byteLength * 2; if (m === houseMat) { const v = new THREE.Mesh(g, veil); v.renderOrder = -20; v.matrixAutoUpdate = false; v.matrixWorldNeedsUpdate = true; t.group.add(v) } o.renderOrder = order; o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; o.matrixWorldNeedsUpdate = true; t.group.add(o)
+  const g = geometry(s, uv), o = new THREE.Mesh(g, m); sent += s.p.byteLength * 2; if (m === houseMat) { const v = new THREE.Mesh(g, veil); v.renderOrder = -20; v.matrixAutoUpdate = false; v.matrixWorldNeedsUpdate = true; t.group.add(v) } o.renderOrder = order; o.castShadow = cast; if (cast) { o.layers.enable(CASTS); o.layers.enable(MIRRORED) } if (m === waterMat) { const b = g.boundingSphere!; o.onBeforeRender = (_, __, cam) => { if (AT.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(EYE.setFromMatrixPosition(cam.matrixWorld)) - b.radius < 240) state.water = 3 } } // ponds far away do without a mirror
+  o.receiveShadow = true; o.matrixAutoUpdate = false; o.matrixWorldNeedsUpdate = true; t.group.add(o)
 }
 /** The places of worship in one tile, seen from its middle. */
 const holy = (tx: number, tz: number) => HOLY.filter(q => Math.abs(q[1] - tx) < 262 && Math.abs(q[2] - tz) < 262).map(q => [q[0], q[1] - tx, q[2] - tz])
@@ -94,23 +99,24 @@ function add(key: string, b: Built) {
   live(() => { mesh(t, b.raw, 2, siteMat, 0, true); if (b.yards.i.length) { mesh(t, b.yards, 2, siteMat, 0, true); t.yard = t.group.children[t.group.children.length - 1] as THREE.Mesh; t.yard.visible = false } }); live(() => { state.version++ }); state.version++
 }
 function drop(t: Tile) {
-  tiles.delete(t.key); root.remove(t.group); t.group.children.forEach(o => (o as THREE.Mesh).geometry.dispose())
+  tiles.delete(t.key); root.remove(t.group); toss(...t.group.children.map(o => () => (o as THREE.Mesh).geometry.dispose()))
   for (const e of t.edges) for (const n of [e.a, e.b]) { n.e = n.e.filter(q => q !== e); if (!n.e.length) nodes.delete(n.key) }
   state.version++
 }
 /** The open grounds of a tile, where cricket is played and festivals are held: no tree, bed or bench stands in their middle. */
 const grounds = (l: Layout, tx: number, tz: number) => (l.city.grounds ?? []).filter(g => Math.abs(g[0] - tx) < 265 && Math.abs(g[1] - tz) < 265).flatMap(g => [g[0] - tx, g[1] - tz, Math.min(15, g[2])])
+/** The worker is called as soon as the code is there: it loads while the map is still on its way. */
+export function hire() { if (!worker) { worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = e => { asked.delete(e.data.key); if (e.data.error) failed.set(e.data.key, performance.now() + 6000); else ready.push(e.data) } } }
 /** Called every frame. reach: how far around the viewer the city is loaded. */
 export function stream(l: Layout, x: number, z: number, reach: number) {
-  if (!worker) { worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = e => { asked.delete(e.data.key); if (e.data.error) failed.set(e.data.key, performance.now() + 6000); else ready.push(e.data) } }
-  have ??= new Set(l.city.has.split(' '))
+  hire(); have ??= new Set(l.city.has.split(' '))
   const far = (k: string) => { const [a, b] = k.split('_').map(Number); return Math.hypot(Math.max(0, Math.abs(a * 500 + 250 - x) - 250), Math.max(0, Math.abs(b * 500 + 250 - z) - 250)) }
   for (const t of [...tiles.values()]) if (far(t.key) > reach + 260) drop(t); else if (t.yard) t.yard.visible = far(t.key) < Math.min(YARD, reach * .7)
   const want: [number, string][] = []; for (let a = Math.floor((x - reach) / 500); a <= Math.floor((x + reach) / 500); a++) for (let b = Math.floor((z - reach) / 500); b <= Math.floor((z + reach) / 500); b++) { const k = a + '_' + b; if (have.has(k) && !tiles.has(k) && !asked.has(k) && !ready.some(r => r.key === k) && (failed.get(k) ?? 0) < performance.now()) { const d = far(k); if (d < reach) want.push([d, k]) } }
-  want.sort((p, q) => p[0] - q[0]); for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: [...cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), ...grounds(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250)], holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), keep: keep(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), hub: hub(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
+  want.sort((p, q) => p[0] - q[0]); for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker!.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: [...cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), ...grounds(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250)], holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), keep: keep(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), hub: hub(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
   state.waiting = want.length + asked.size + ready.length + (queue.length ? 1 : 0)
   // Never more than a few milliseconds of work in one frame.
-  const t0 = performance.now(); sent = 0; while (performance.now() - t0 < 3 && sent < 1e6 && (queue.length || ready.length)) { if (queue.length) queue.shift()!(); else { const r = ready.shift()!; if (!tiles.has(r.key) && far(r.key) < reach + 260) add(r.key, r.tile) } }
+  const t0 = performance.now(); sent = 0; while (performance.now() - t0 < (gate.shut ? 12 : 3) && (sent < 1e6 || gate.shut) && (queue.length || ready.length)) { if (queue.length) queue.shift()!(); else { const r = ready.shift()!; if (!tiles.has(r.key) && far(r.key) < reach + 260) add(r.key, r.tile) } }
   state.busy = performance.now() - t0 > 2 || sent > 3e5
 }
 export function clear() { for (const t of [...tiles.values()]) drop(t); queue = []; ready.length = 0 }

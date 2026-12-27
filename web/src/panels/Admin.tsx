@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, set, toast, useStore, world } from '../net'
+import { unpack } from '../scene/timetable'
 import { clock, Face, Flags, lasting, Log, NowNext, type Card } from './Log'
 import { Go, Icon, usd } from './ui'
 import { JOB } from './words'
@@ -9,7 +10,7 @@ type Row = Card & { resident: boolean; maker: string; owner: string | null }
 export function AdminPage() {
   const [door, setDoor] = useState<{ open: boolean; key: boolean } | null>(null), [key, setKey] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const look = () => api('/admin/door').then(setDoor).catch(e => setErr(e.message))
-  useEffect(() => { document.title = 'Admin - Unscriptia'; document.documentElement.classList.add('plain'); api('/layout').then(layout => set({ layout })).catch(e => setErr(e.message)); look(); return () => document.documentElement.classList.remove('plain') }, [])
+  useEffect(() => { document.title = 'Admin - Unscriptia'; document.documentElement.classList.add('plain'); api('/layout').then(layout => set({ layout: unpack(layout) })).catch(e => setErr(e.message)); look(); return () => document.documentElement.classList.remove('plain') }, [])
   const said = useStore(s => s.toast)
   if (door?.open) return <><Desk leave={async () => { await api('/admin/close', 'POST', {}).catch(() => {}); await look() }} locked={look} /><div className={'toast' + (said ? ' on' : '')} role="status">{said}</div></>
   return <main className="gate"><h1>Unscriptia</h1>{!door ? <p className="hint">{err || 'One moment…'}</p> : !door.key ? <p className="warn">No admin key is set. Put a line UNSCRIPTIA_ADMIN_KEY=your-own-long-key into the .env file on the server and restart it.</p> :

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SIGHTS } from '../camera/director'
 import { areaAt, begin, live, select, set, spotOf, townMinutes, useStore, world, type Area, type Layout } from '../net'
 import { About } from '../panels/About'
+import { Air } from '../panels/Air'
 import { AgentPanel } from '../panels/AgentPanel'
 import { Events, WhatsOn } from '../panels/Events'
 import { SWITCH_ON } from '../panels/No3d'
@@ -14,9 +15,9 @@ import './light.css'
 
 // The light version: the same living city as a flat map, for devices that cannot draw it in 3D. Nothing here may load three.js.
 function Clock({ night }: { night: (on: boolean) => void }) {
-  const [, tick] = useState(0), weather = useStore(s => s.weather); useEffect(() => { const t = setInterval(() => { tick(n => n + 1); night(dark() > .5) }, 1000); night(dark() > .5); return () => clearInterval(t) }, [])
+  const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => { tick(n => n + 1); night(dark() > .5) }, 1000); night(dark() > .5); return () => clearInterval(t) }, [])
   const m = Math.floor(townMinutes())
-  return <span>Day {Math.floor(m / 1440) + 1}, {String(Math.floor(m / 60) % 24).padStart(2, '0')}:{String(m % 60).padStart(2, '0')}<i> · {weather === 'clear' ? 'clear sky' : weather === 'rain' ? 'raining' : 'cloudy'}</i></span>
+  return <span>Day {Math.floor(m / 1440) + 1}, {String(Math.floor(m / 60) % 24).padStart(2, '0')}:{String(m % 60).padStart(2, '0')}<Air /></span>
 }
 function News() {
   const news = useStore(s => s.news).slice(-3)
@@ -45,6 +46,7 @@ function Stations({ go }: { go: (x: number, z: number) => void }) {
 function Only3d({ life }: { life: string }) {
   return <Sheet title={life ? 'A life story' : 'In the 3D city'}><p>{life ? 'Life stories open in the 3D version.' : 'Signing in, bringing somebody to Mumbai and changing settings need the 3D version.'}</p><p className="row only"><button className="main" onClick={() => { if (life) history.replaceState(null, '', location.pathname + location.search + life); open3d() }}>Open the 3D city</button><button className="soft" onClick={() => set({ dialog: null })}>Stay on the map</button></p></Sheet>
 }
+const eye = (): [number, number] => [view.x, view.z]
 /** What went on so far, for ?speed and for tests. */
 export const seen = { stats, tiles, view, map: null as FlatMap | null }
 
@@ -52,6 +54,7 @@ export function Light() {
   const canvas = useRef<HTMLCanvasElement>(null), [map, setMap] = useState<FlatMap | null>(null), [no3d, setNo3d] = useState(() => !works()), [night, setNight] = useState(false), [life, setLife] = useState(''), begun = useRef(false)
   const { status, layout, sel, dialog, story, replay, viewers, paused, toast } = useStore(); useStore(s => s.people)
   useEffect(() => { begin(); const m = new FlatMap(canvas.current!); seen.map = m; setMap(m); return () => m.close() }, [])
+  const fly = (x: number, z: number) => { select(null); map?.go(x, z, Math.max(view.s, 1.2)) }
   const ready = !!layout && status !== 'loading'
   useEffect(() => { if (map && ready && status === 'live' && !begun.current) { begun.current = true; map.start(); if (sel) map.meet(sel) } }, [map, ready, status])
   useEffect(() => { if (map && sel && begun.current) map.meet(sel) }, [map, sel])
@@ -69,8 +72,8 @@ export function Light() {
       {replay ? <p className="banner past">This is a moment of the past.<button onClick={live}>Back to now</button></p> : no3d && <div className="banner why" role="status"><p>This browser cannot show 3D, so here is the flat map.<details><summary>How to switch 3D on</summary>{SWITCH_ON}</details></p><button className="icon" aria-label="Close" onClick={() => setNo3d(false)}><Icon n="close" s={17} /></button></div>}
     </div>
     <div className={'loading' + (ready ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
-    {sel && <AgentPanel id={sel} />}
-    {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog === 'events' ? <Events go={(x, z) => map?.go(x, z, Math.max(view.s, 1.2))} /> : dialog && <Only3d life={life} />}
+    <Events go={fly} at={eye} />{sel && <AgentPanel id={sel} />}
+    {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog && <Only3d life={life} />}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </div>
 }

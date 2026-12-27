@@ -3,8 +3,8 @@
 build.py calls tidy() at its end. To clean the index of the present map again without building it: python tools/city/tidy.py [an uncleaned find.json]
 Reads $OVERTURE/place.parquet (default ../overture), see overture.py. Without it only names, roads and doubles are cleaned.
 
-What it adds to the format in search.py: areas get a city and the middle of their East and West: [name, x, z, pin, [pin East, pin West], city, [[x, z] or 0, [x, z] or 0]]; roads get other names: [name, area, side, points, "SV Road"];
-items get a rank from 0 to 9 at the end: how many other places name this one in their address. Kinds: also fuel, atm, cinema, police, chemist, gym.
+What it adds to the format in search.py: areas get a city and the middle of their East and West: [name, x, z, pin, [pin East, pin West], city, [[x, z] or 0, [x, z] or 0]]; roads, areas and items get their other names at the end, with " / " between them: [name, area, side, points, "SV Road"];
+items get a rank from 0 to 9 at the end: how many other places name this one in their address.
 """
 import collections
 import gzip
@@ -19,10 +19,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "server"))
 from regions import at  # noqa: E402
 from search import CENTRAL  # noqa: E402
+from places import core, road_key  # noqa: E402
 from unscriptia.api.guards import bad, clean  # noqa: E402
 
 PLACES = Path(os.environ.get("OVERTURE", ROOT.parent / "overture")) / "place.parquet"
-MORE = ["fuel", "atm", "cinema", "police", "chemist", "gym"]
 # Areas that have an East and a West in addresses, with the ways people spell them; then those that have not.
 SIDED = {"Dadar": "", "Matunga": "", "Mahim": "", "Bandra": "", "Khar": "khar road", "Santacruz": "santa ?cruz", "Vile Parle": "vil+e ?parle|parle", "Andheri": "", "Jogeshwari": "", "Goregaon": "gorega?oa?n", "Malad": "", "Kandivali": "kandiv(a?li|ali)|kandiwali", "Borivali": "boriv(a?li|ali)|boriwali",
          "Dahisar": "", "Mira Road": "mira ?road|mira rd", "Bhayandar": "bh?a?yanda?er|bhayanda?r", "Naigaon": "", "Vasai Road": "vasai( road| rd)?", "Nallasopara": "nall?a ?sopara", "Virar": "", "Grant Road": "grant rd", "Byculla": "", "Sion": "", "Kurla": "", "Vidyavihar": "vidya ?vihar", "Ghatkopar": "ghatkoper",
@@ -46,6 +46,8 @@ AD = re.compile(r"\b(best|top|leading|#? ?1|no\.? ?1|affordable|cheap|lowest|off
 PLAIN = {"road", "east", "west", "e", "w", "mumbai", "mum", "bombay", "maharashtra", "india", "the", "of", "and", "at", "in", "near", "branch", "store", "shop", "outlet", "ltd", "pvt", "limited", "private", "dhirubhai", "ambani", "opp"}
 SORT = {"mall": {"mall", "shopping", "centre", "center"}, "hospital": {"hospital", "clinic"}, "park": {"park", "garden", "ground", "national"}, "station": set()}
 FOOD = re.compile(r"pizza|cafe|café|coffee|burger|restaurant|kitchen|food|bakery|sweets|tea |chai|biryani|bar\b|dhaba|mcdonald|kfc|subway|starbucks|ice cream|domino|social", re.I)
+RENAME = {"highstreetphoenixmall": "High Street Phoenix", "highstreetphoenix": "High Street Phoenix"}
+TOLD = {"fuel", "atm", "cinema", "police", "chemist", "gym"}
 # What a place is, by the first words that fit its category in Overture.
 CATEGORY = [(r"^(atm)$", "atm"), (r"gas_station|fueling_station", "fuel"), (r"movie_theater", "cinema"), (r"police_station", "police"), (r"pharmacy", "chemist"), (r"^gym$|fitness", "gym"), (r"^shopping_mall$", "mall"), (r"restaurant|eatery|cafe|coffee|food_service|food_and_drink|juice|^bar$|lounge|beverage_venue|bakery", "food"),
             (r"hospital|outpatient|clinic|emergency|surgery", "hospital"), (r"hotel|lodging|resort|bed_and", "hotel"), (r"bank_or", "bank"), (r"school|college|campus|place_of_learning|library", "school"), (r"worship", "temple"), (r"store|shopping|salon|market|dealer", "shop"), (r"office|b2b|service", "office")]
@@ -189,9 +191,9 @@ class Votes:
 
 def tidy(d, mid, log=print, central=None):
     old = d["kinds"]
-    kinds = [k for k in old if k != "other"] + [k for k in MORE if k not in old] + ["other"]
+    kinds = [k for k in old if k != "other"] + ["other"]
     K = kinds.index
-    items = [dict(n=n, k=old[k], x=x, z=z, a=d["areas"][a][0], s=s, r=r, p=p, h=h) for n, k, x, z, a, s, r, p, h, *_ in d["items"]]
+    items = [dict(n=n, k=old[k], x=x, z=z, a=d["areas"][a][0], s=s, r=r, p=p, h=h, o=o[0] if o else "") for n, k, x, z, a, s, r, p, h, *o in d["items"]]
     xs, zs = [i["x"] for i in items], [i["z"] for i in items]
     places = read_places((min(xs) - 300, min(zs) - 300, max(xs) + 300, max(zs) + 300))
     V = Votes(places, mid, [a[0] for a in d["areas"] if ", " not in a[0]], central) if places else None
@@ -199,18 +201,7 @@ def tidy(d, mid, log=print, central=None):
     for i, p in enumerate(places):
         where[p[0] // 100, p[1] // 100].append(i)
     near = lambda x, z, r=1: (i for a in range(-r, r + 1) for b in range(-r, r + 1) for i in where.get((x // 100 + a, z // 100 + b), ()))
-    has = collections.Counter((i["x"] // 200, i["z"] // 200) for i in items)
     centre = {a[0]: (a[1], a[2]) for a in d["areas"]}
-
-    # --- places that the map left out, of kinds that people look for ---
-    want = [(r"^atm$", "atm", .9), (r"gas_station|fueling_station", "fuel", .77), (r"movie_theater", "cinema", .85), (r"police_station", "police", .77), (r"pharmacy", "chemist", .77), (r"^gym$", "gym", .85), (r"^shopping_mall$", "mall", .8)]
-    for x, z, n, *_, cat, sure in places:
-        k = next((k for rx, k, least in want if sure >= least and re.search(rx, cat)), None)
-        n = clean(n, 80)
-        if k and n and re.search(r"[A-Za-z]{3}", n) and not bad(n) and not re.match(r"(dr|mr|mrs|adv)\b", n, re.I) and any(has[x // 200 + a, z // 200 + b] for a in (-1, 0, 1) for b in (-1, 0, 1)):
-            if k in REAL and not REAL[k].search(n):
-                continue
-            items.append(dict(n=n, k=k, x=round(x), z=round(z), a="", s=0, r=-1, p="", h=""))
 
     # --- names and kinds ---
     out = []
@@ -221,8 +212,8 @@ def tidy(d, mid, log=print, central=None):
             i["own"] = next((j for j in sorted(near(i["x"], i["z"]), key=lambda j: math.hypot(places[j][0] - i["x"], places[j][1] - i["z"])) if math.hypot(places[j][0] - i["x"], places[j][1] - i["z"]) < 60 and words(places[j][2])[:3] == key), None)
             if len(raw) > 48 and i["own"] is not None and (full := clean(places[i["own"]][2], 160)).startswith(raw[:40]) and not bad(full):
                 raw = full  # it was cut in the middle of a word
-            i["n"] = better_name(raw)
-            if not i["n"] or not set(words(i["n"])) - PLAIN - {w for n in centre for w in words(n)} and i["k"] not in ("bus", "park", "school", "temple", "mall", "police"):
+            i["n"] = RENAME.get(re.sub(r"[^a-z]", "", raw.lower())) or better_name(raw)
+            if not i["n"] or not set(words(i["n"])) - PLAIN - {w for n in centre for w in words(n)} and i["k"] not in ("bus", "park", "school", "temple", "mall", "police", "market", "fire", "post", "metro", "sight", "hall", "cinema"):
                 continue
             if re.match(r"(best|top)\b.*\b(in|near)\b", raw, re.I) and not raw.startswith("BEST"):
                 continue
@@ -242,7 +233,7 @@ def tidy(d, mid, log=print, central=None):
                 i["k"] = "other"
             elif i["k"] == "park" and re.search(r"\b(it|tech|technology|business|corporate|industrial|office|knowledge|logistics?) park\b", raw, re.I):
                 i["k"] = "office"
-            elif i["k"] in ("park", "hospital", "bank", "other", "shop", "office", "school") and told in MORE:
+            elif i["k"] in ("park", "hospital", "bank", "other", "shop", "office", "school") and told in TOLD:
                 i["k"] = told
             if i["k"] in ("other", "building", "office") and re.search(r"\bbank\b|^(sbi|hdfc|icici|axis)$", raw, re.I) and not re.search(r"blood|colony|quarters|staff|society|chs|building|tower|bhavan|house", raw, re.I):
                 i["k"] = "bank"
@@ -304,9 +295,12 @@ def tidy(d, mid, log=print, central=None):
 
     # --- roads: one entry for a name in each side of an area ---
     group = collections.defaultdict(lambda: [[], set(), ""])
+    called = d.get("called") or {}
     for j, (n, a, s, pts, *_) in enumerate(d["roads"]):
+        n = re.sub(r"\s*\([^)]{4,40}\)\s*$", "", n)  # Mathuradas Vasanji Road (Andheri Kurla Road): the second name is in `called`
         name, also = road_name(n)
-        if name == "New Link Road" and (s != 2 or not -42500 < pts[0][0] < -26500) or also == "Marine Drive" and pts[0][0] < -9600:
+        also = " / ".join(dict.fromkeys(v for v in ([also] if also else []) + [road_name(v)[0] for v in called.get(road_key(n), ())] if v and v.lower() != name.lower()))
+        if name == "New Link Road" and (s != 2 or not -42500 < pts[0][0] < -26500) or also.startswith("Marine Drive") and pts[0][0] < -9600:
             name, also = n, ""
         for p in pts:
             main = V.around(*p)[0] if V else None
@@ -327,9 +321,8 @@ def tidy(d, mid, log=print, central=None):
         roads.append([n, a, s, [list(p) for q, p in enumerate(pts) if rest is None or q in rest or q == len(pts) - 1], *([also] if also else [])])
     by_name = collections.defaultdict(list)
     for j, r in enumerate(roads):
-        by_name[re.sub(r"[^a-z0-9]", "", r[0].lower())].append(j)
-        if len(r) > 4:
-            by_name[re.sub(r"[^a-z0-9]", "", r[4].lower())].append(j)
+        for v in (r[0], *(r[4].split(" / ") if len(r) > 4 else ())):
+            by_name[re.sub(r"[^a-z0-9]", "", v.lower())].append(j)
     away = lambda j, i: min(math.dist(p, (i["x"], i["z"])) for p in roads[j][3])
     for i in items:
         best = None
@@ -358,7 +351,7 @@ def tidy(d, mid, log=print, central=None):
     # --- one entry for one place ---
     local = {w for n in [*centre, *SIDED, *WHOLE, *SMALL] for w in words(n)} | PLAIN | {"goregoan", "boriwali", "kandivli", "borivli"}
     reach, seen, kept, twice = dict(mall=700, hospital=350, park=1500, school=250, temple=120, station=300, area=900, cinema=300, police=250, office=350), collections.defaultdict(list), [], 0
-    alike = {"mall": "m", "shop": "m", "food": "m", "other": "m", "building": "b", "flats": "b", "office": "b", "bank": "k", "atm": "a"}
+    alike = {"mall": "m", "shop": "m", "food": "m", "other": "m", "building": "b", "flats": "b", "office": "b", "bank": "k", "atm": "a", "market": "m", "salon": "m", "garage": "m"}
     texts = collections.defaultdict(list)
     for p in places:
         texts[p[0] // 150, p[1] // 150].append(" ".join(words(p[2] + " " + p[3])))
@@ -366,7 +359,7 @@ def tidy(d, mid, log=print, central=None):
 
     def rank(i):
         """How many places around it name this one."""
-        if i["k"] in ("shop", "food", "bank", "atm", "bus", "area", "station", "fuel", "chemist", "gym"):
+        if i["k"] in ("shop", "food", "bank", "atm", "bus", "area", "station", "fuel", "chemist", "gym", "salon", "garage"):
             return 0
         core = words(re.split(r" - |,|\(", i["n"])[0])
         while len(core) > 2 and core[-1] in local:
@@ -377,7 +370,7 @@ def tidy(d, mid, log=print, central=None):
         n = sum(texts.get((i["x"] // 150 + a, i["z"] // 150 + b), "").count(core) for a in (-1, 0, 1) for b in (-1, 0, 1))
         return min(9, round(1.45 * math.log2(1 + max(0, n - 1))))
     for i in items:
-        i["w"] = i.get("w") or rank(i)
+        i["w"] = i.get("w") or (8 if i["n"] in d.get("marks", ()) and i["k"] in ("sight", "temple") else rank(i))
     order = sorted(range(len(items)), key=lambda j: (items[j]["k"] == "mall" and -items[j]["w"], j))
     for j in order:
         i = items[j]
@@ -386,11 +379,13 @@ def tidy(d, mid, log=print, central=None):
             core = [w for w in words(i["n"]) if w not in PLAIN] or core
         g = alike.get(i["k"], i["k"])
         key = (g, "".join(core))
+        if i["k"] == "mall":  # Infiniti Mall and Infiniti Mall 2, Growel's 101 Mall and Growels Mall
+            key = (g, re.sub(r"\d|s$", "", key[1]) or key[1])
         r = reach.get(i["k"], 130)
         o = next((o for o in seen[key] if math.dist((o["x"], o["z"]), (i["x"], i["z"])) < (2600 if i["k"] == "mall" == o["k"] and o["w"] >= 4 else r)), None)
         if o:
             twice += 1
-            o["p"], o["w"] = o["p"] or i["p"], max(o["w"], i["w"])
+            o["p"], o["w"], o["o"] = o["p"] or i["p"], max(o["w"], i["w"]), o["o"] or i["o"]
             if o["k"] in ("mall", "hospital", "park", "cinema") and SORT.get(o["k"], set()) & set(words(i["n"])) and (len(i["n"]) < len(o["n"]) or not SORT.get(o["k"], set()) & set(words(o["n"]))) and len(words(i["n"])) >= 2:
                 o["n"] = i["n"]
             continue
@@ -417,7 +412,7 @@ def tidy(d, mid, log=print, central=None):
     names = [a[0] for a in d["areas"] if a[0] in use or a[0] in SIDED or a[0] in WHOLE or a[0] in {r[1] for r in roads} or ", " not in a[0] and len(use.get(a[0], ())) == 0 and a[0]]
     names += [n for n in dict.fromkeys([*use, *(r[1] for r in roads)]) if n and n not in names]
     before = {a[0]: a for a in d["areas"]}
-    middle = lambda l: [round(sorted(i["x"] for i in l)[len(l) // 2]), round(sorted(i["z"] for i in l)[len(l) // 2])] if len(l) > 11 else 0
+    middle = lambda l, least=12: [round(sorted(i["x"] for i in l)[len(l) // 2]), round(sorted(i["z"] for i in l)[len(l) // 2])] if len(l) >= least else 0
     areas, told = [], [(a, v) for a, v in towns.items() if a in centre]
     for a, v in towns.items():
         if a in centre and not (centre[a][1] > -16500 and centre[a][0] > -43500):
@@ -427,19 +422,19 @@ def tidy(d, mid, log=print, central=None):
         side = [[i for i in l if i["s"] == s] for s in (1, 2)]
         pin = lambda q: (c := collections.Counter(i["p"] for i in q if i["p"]).most_common(1)) and len(q) > 11 and c[0][1] > .55 * sum(1 for i in q if i["p"]) and c[0][0] or ""
         both = [pin(q) for q in side]
-        m = middle(l) or (o[1:3] if o else [0, 0])
+        m = middle(l) or (o[1:3] if o else middle(l, 1) or [0, 0])
         up = n.split(", ")[-1]
         town = next((v.most_common(1)[0][0] for a, v in sorted((q for q in told if sum(q[1].values()) > 7), key=lambda q: math.dist(centre[q[0]], m) if q[0] != up else -1)), "Mumbai")  # its own addresses, else those of the next area
         one = pin(l) if not all(side) or both[0] == both[1] else ""
         if not o and len(l) < 40:  # only the edge of it is on the map
             one, both = "", ["", ""]
-        areas.append([n, *(o[1:3] if o and len(l) < 12 else m), one or (o[3] if o and not l else ""), both, town, [middle(q) if n in SIDED or ", " in n and up in SIDED else 0 for q in side]])
+        areas.append([n, *(o[1:3] if o and len(l) < 12 else m), one or (o[3] if o and not l else ""), both, town, [middle(q) if n in SIDED or ", " in n and up in SIDED else 0 for q in side], " / ".join((d.get("alias") or {}).get(n.split(", ")[0], ())[:3])])
     A = {n: j for j, n in enumerate(names)}
     for r in roads:
         r[1] = A[r[1]]
-    rows = [[i["n"], K(i["k"]), i["x"], i["z"], A.get(i["a"], 0), i["s"], i["r"], i["p"], i["h"], i["w"]] for i in items]
+    rows = [[i["n"], K(i["k"]), i["x"], i["z"], A.get(i["a"], 0), i["s"], i["r"], i["p"], i["h"], i["w"], *([i["o"]] if i["o"] else [])] for i in items]
     log("search, cleaned:", len(d["items"]), "->", len(rows), "items,", twice, "doubles,", lost, "in the wrong place;", len(d["roads"]), "->", len(roads), "roads;", len(areas), "areas; with a PIN", sum(bool(r[7]) for r in rows), dict(collections.Counter(kinds[r[1]] for r in rows)))
-    return dict(v=2, kinds=kinds, areas=areas, roads=roads, items=rows)
+    return dict(v=3, kinds=kinds, areas=areas, roads=roads, items=rows)
 
 
 if __name__ == "__main__":

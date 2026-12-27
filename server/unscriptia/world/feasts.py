@@ -8,7 +8,7 @@ import math
 import re
 
 from ..api.guards import bad
-from . import layout, social
+from . import layout, life, social, state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"newyear": "New Year", "ganpati": "Ganeshotsav", "diwali": "Diwali", "holi": "Holi", "eid": "Eid", "christmas": "Christmas", "navratri": "Navratri", "sankranti": "Makar Sankranti", "gudipadwa": "Gudi Padwa",
@@ -16,10 +16,20 @@ NAMES = {"newyear": "New Year", "ganpati": "Ganeshotsav", "diwali": "Diwali", "h
 FIXED = {(12, 31): "newyear", (1, 1): "newyear", (1, 14): "sankranti", (1, 26): "republic", (8, 15): "independence", (12, 25): "christmas"}
 # Six town days pass in one real day, so the town keeps its own round of the other festivals: one on every sixth town day.
 ROUND = ["ganpati", "eid", "diwali", "holi", "navratri", "gudipadwa", "janmashtami"]
-DOES = {"cricket": "playing gully cricket", "tournament": "playing in the tournament", "match": "watching the match", "party": "dancing at the party", "wedding": "celebrating the wedding", "festival": "celebrating {}", "fair": "walking round the fair", "gathering": "sitting together with the others"}
+DOES = {"cricket": "playing gully cricket", "tournament": "playing in the tournament", "match": "playing in the match", "party": "dancing at the party", "wedding": "celebrating the wedding", "festival": "celebrating {}", "fair": "walking round the fair", "gathering": "sitting together with the others",
+        "exercise": "stretching and laughing with the others", "games": "playing carrom and chess", "talk": "listening to the talk", "music": "singing along", "stories": "listening to the stories"}
+WATCHES = {"cricket": "watching the gully cricket", "tournament": "watching the tournament", "match": "watching the match"}  # here somebody can take part or only watch
+LEADS = {"exercise": ("leading the laughter club", "wave"), "games": ("setting up the next board", None), "talk": ("giving a talk", "serve"), "music": ("singing for everybody", "wave"), "stories": ("telling a story", "serve")}
+SIDE = 16  # so many can play at the same time
 KINDS = [("tournament", r"tournament|championship|\bcup\b|league"), ("cricket", r"cricket"), ("match", r"\bmatch\b|football|kabaddi"), ("wedding", r"wedding|shaadi|marriage"), ("fair", r"\bfair\b|\bmela\b|carnival|flea market"),
          ("party", r"party|dance|disco|\bdj\b|concert|new year|birthday|song evening|music")]
-MOST = 14  # events that are known at the same time
+# The small things of every day, each held by somebody who lives there: hour, minutes, kind, who holds it, name, what it is.
+DAILY = [(6.25, 60, "exercise", (), "{who}'s laughter club", "Stretching, breathing and laughing aloud. Everybody can do it"), (7.5, 100, "cricket", (), "Morning cricket with {who}", "Gully cricket before the sun is high"),
+         (9.2, 75, "stories", ("bookseller", "writer", "teacher", "clerk"), "Newspaper circle with {who}", "The morning papers, read aloud"), (10.5, 120, "games", (), "Carrom and chess with {who}", "Two boards in the shade. The winner stays"), (13.0, 90, "stories", ("writer", "bookseller", "taxi driver", "fisher", "boatman", "watchman"), "{who}'s stories of Mumbai", "Old stories of the city, in the lunch hour"),
+         (14.75, 90, "talk", ("teacher", "doctor", "programmer", "nurse", "writer", "gardener", "cook", "tailor", "student", "clerk"), "{who} talks about {topic}", "A talk on the grass. Questions are welcome"), (16.5, 100, "cricket", (), "Gully cricket with {who}", "Gully cricket. Bring your own excuse"),
+         (18.25, 100, "music", ("singer", "film extra", "street painter"), "Songs with {who}", "Old film songs. Everybody sings"), (20.25, 90, "games", (), "Evening carrom with {who}", "Carrom and chess under the lamp"),
+         (21.25, 100, "cricket", (), "Night cricket with {who}", "Tennis ball cricket under the lights"), (22.75, 165, "music", ("singer", "film extra", "chaiwala"), "Late songs with {who}", "Quiet songs for those who cannot sleep"), (29.5, 75, "exercise", (), "Sunrise stretch with {who}", "Stretching while the sky turns light")]
+TOPICS = {"teacher": "learning at any age", "doctor": "a healthy heart", "programmer": "how computers think", "nurse": "first aid at home", "writer": "writing one page a day", "gardener": "plants on a balcony", "cook": "good food for little money", "tailor": "making clothes last", "student": "exams without fear", "clerk": "filling in forms"}
 
 
 def kind_of(words):
@@ -50,6 +60,11 @@ def place_of(g):
     return min((k for k, p in layout.PLACES.items() if p["area"] == g["area"]), key=lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), (g["x"], g["z"])))
 
 
+def goals(queue):
+    """The events that somebody is on the way to or at, also behind a train ride."""
+    return [e for q in queue for e in (q.get("event"), *goals(q.get("queue") or []), *(goals([dict(q["then"])]) if isinstance(q.get("then"), dict) else [])) if e]
+
+
 class Feasts:
     """Mixed into the engine."""
 
@@ -63,11 +78,11 @@ class Feasts:
         return self.t + (((hour - self.hour) % 24) * 60 + day * 1440) * self.minute
 
     # --- the calendar ---
-    def free_ground(self, areas, room=0):
+    def free_ground(self, areas, room=0, near=None):
         """An open ground without another event, in the first of these parts of the city that has one."""
         used = [(m["x"], m["z"]) for m in self.s["meetings"].values()]
         for area in areas:
-            free = [g for g in layout.GROUNDS.get(area, ()) if g["r"] >= room and all(math.dist((g["x"], g["z"]), q) > 70 for q in used)]
+            free = [g for g in layout.GROUNDS.get(area, ()) if g["r"] >= room and (not near or math.dist((g["x"], g["z"]), near) < 1500) and all(math.dist((g["x"], g["z"]), q) > 70 for q in used)]
             if free:
                 return free[0]
         return None
@@ -114,13 +129,30 @@ class Feasts:
             self.host_party(areas, "New Year party", 8)
         elif day % 3 == 0:
             self.host_party(areas[self.r.randrange(min(4, len(areas))):], "", 5)
-        if ground := self.free_ground(areas[day % 2:], 24 if day % 7 == 0 else 0):
-            if day % 7 == 0:
-                self.announce(ground, "tournament", f"The {layout.AREA[ground['area']]['name']} Cup", "Cricket tournament. The winning side shares the prize", self.ahead(15.5), 210, 4)
-            else:
-                self.announce(ground, "cricket", f"Gully cricket at {called(ground)}", "Gully cricket. Bring your own excuse", self.ahead(16.5), 100, news=False)
+        if day % 7 == 0 and (ground := self.free_ground(areas, 24)):
+            self.announce(ground, "tournament", f"The {layout.AREA[ground['area']]['name']} Cup", "Cricket tournament. The winning side shares the prize", self.ahead(15.5), 210, 4)
         if day % 7 == 3 and (ground := self.free_ground(["charniroad", *areas], 18)):
             self.announce(ground, "fair", f"Mela at {called(ground)}", "A fair with rides and food", self.ahead(12), 480)
+
+        self.small_things()
+
+    def small_things(self):
+        """What people hold every day, each in another part of the city, so that something is on or near at every hour."""
+        busy, seen = {m["by"] for m in self.s["meetings"].values()}, set()
+        folk = [a for a in self.s["agents"].values() if not a["owner"] and not a["ai"] and not a["homeless"] and not a["stopped"] and not a.get("hidden") and a["health"] > 40 and a["id"] not in busy and life.adult(a)]
+        self.r.shuffle(folk)
+        for hour, minutes, kind, jobs, name, text in DAILY:
+            bird = 1 if hour < 9 or hour > 24 else -1 if hour > 20 else 0  # early birds hold the early ones, night owls the late ones
+            home = lambda a: layout.HOMES[a["home"]]["door"]
+            fit = lambda a: (bool(jobs) and a["job"] not in jobs, layout.HOMES[a["home"]]["area"] in seen, a["owl"] * bird)
+            for a in sorted(folk, key=fit):
+                area = layout.HOMES[a["home"]]["area"]
+                if kind == "talk" and a["job"] not in TOPICS or not (ground := self.free_ground([area], near=home(a))):
+                    continue
+                folk.remove(a)
+                seen.add(area)
+                self.announce(ground, kind, name.format(who=social.first(a), topic=TOPICS.get(a["job"])), text, self.ahead(hour % 24, hour // 24), minutes, by=a["id"], news=False)
+                break
 
     def host_party(self, areas, name, price):
         """Somebody with some money puts on a party, pays for the music and keeps the tickets."""
@@ -147,8 +179,11 @@ class Feasts:
         """Ended events leave the list. After a tournament the winners share the prize."""
         for m in list(self.s["meetings"].values()):
             if self.t <= m["until"]:
+                if self.t > m["at"] + 40 * self.minute and not m["guests"] and (m["kind"] in LEADS or m["kind"] == "cricket") and (host := self.s["agents"].get(m["by"])) and not host["owner"] and m["id"] not in goals(host["queue"]):
+                    self.emit("news", None, dict(text=f"{m['name']} is called off: {social.first(host)} did not come."))  # nothing stands on the list that does not happen
+                    self.emit("meeting_over", None, dict(id=m["id"]))
                 continue
-            here = [self.s["agents"][g] for g in m["guests"] if g in self.s["agents"]]
+            here = [self.s["agents"][g] for g in m["players"] if g in self.s["agents"]]
             if m["kind"] == "tournament" and here:
                 side = self.r.sample(here, max(1, len(here) // 2))
                 share = min(m["price"] * len(here) + 24, max(0, self.s["shops"]["hall"]["till"] - 20)) // len(side)
@@ -161,41 +196,93 @@ class Feasts:
             self.emit("meeting_over", None, dict(id=m["id"]))
 
     # --- going there ---
-    def cost_to_go(self, a, m):
+    def entry(self, a, m, play=False):
+        """What this event costs somebody at the gate. Whoever only watches a tournament pays nothing."""
+        return 0 if a["id"] in m["guests"] and (not play or a["id"] in m["players"] or m["kind"] != "tournament") or a["id"] == m["by"] or m["kind"] == "tournament" and not play else m["price"]
+
+    def cost_to_go(self, a, m, play=True):
         here, there = self.area(a), layout.AREA[layout.PLACES[m["place"]]["area"]]
-        return m["price"] + (0 if here is there else 2 * layout.RAIL.fare(here["id"], there["id"]))
+        return self.entry(a, m, play) + (0 if here is there else (1 if (a["ticket"] or {}).get("to") == there["id"] else 2) * layout.RAIL.fare(here["id"], there["id"]))  # there and back
 
     def could_join(self, a, m, spare=10):
         """Is there still time, and are the coins there?"""
-        return a["id"] not in m["guests"] and self.t + self.travel_time(a, m["x"], m["z"]) < m["until"] - 20 * self.minute and a["money"] >= self.cost_to_go(a, m) + spare
+        return a["id"] not in m["guests"] and self.t + self.travel_time(a, m["x"], m["z"]) < m["until"] - 20 * self.minute and a["money"] >= self.cost_to_go(a, m, False) + spare
 
     def outing(self, a):
         """People without an AI go to an event by themselves when it is near, they are free and they can pay. True if they go."""
         needs = None
         for m in self.s["meetings"].values():
+            if m["at"] - self.t > 700 or (m["id"], a["id"]) in self.asked or a["id"] in (m.get("couple") or [m["by"]]):
+                continue  # cheap to know, before the way is worked out
             early = m["at"] - self.t - self.travel_time(a, m["x"], m["z"])
-            mine = a["id"] in (m.get("couple") or [m["by"]])
-            if early > (20 if mine else 12) * self.minute or not self.could_join(a, m, 0 if mine else 12):
-                continue
             far = layout.PLACES[m["place"]]["area"] != self.area(a)["id"]
-            if not mine:
-                key = (m["id"], a["id"])
-                if key in self.asked:
-                    continue
-                self.asked.add(key)  # everybody decides once about every event
-                friend = any(self.s["agents"][g]["id"] in a["opinions"] and a["opinions"][g]["score"] >= 4 for g in (m.get("couple") or [m["by"]]) if g in self.s["agents"])
-                chance = {"festival": .55, "wedding": .1, "party": .3, "tournament": .3, "cricket": .3, "fair": .35}.get(m["kind"], .3) * (.5 if far else 1) + (.5 if friend else 0)
-                if self.r.random() > chance:
-                    continue
+            if early > 12 * self.minute or not self.could_join(a, m, 12 if far or m["price"] else 0):
+                continue
+            self.asked.add((m["id"], a["id"]))  # everybody decides once about every event
+            friend = any(self.s["agents"][g]["id"] in a["opinions"] and a["opinions"][g]["score"] >= 4 for g in (m.get("couple") or [m["by"]]) if g in self.s["agents"])
+            chance = {"festival": .55, "wedding": .1, "party": .3, "tournament": .3, "cricket": .45, "fair": .35}.get(m["kind"], .5) * (.5 if far else 1) + (.5 if friend else 0)
+            if self.r.random() > chance:
+                continue
             needs = needs or self.needs(a)
-            if needs["food"] < 25 or needs["rest"] < 15:
+            if needs["food"] < 25 or needs["rest"] < 15 or (call := self.called_for(a)) and call[0] - self.t < 100 * self.minute:
                 continue
             self.join(a, m)
             return True
         return False
 
-    def join(self, a, m):
-        self.walk(a, *self.place_in(a, m), f"going to {m['name'] or m['text']}", [dict(do="guest", event=m["id"])], m["place"])
+    def join(self, a, m, play=None):
+        self.walk(a, *self.place_in(a, m), f"going to {m['name'] or m['text']}", [dict(do="guest", event=m["id"], **(dict(play=play) if play is not None else {}))], m["place"])
+
+    def leg(self, area, p, q):
+        """The metres on foot between two points of one part of the city, along the real way: that can be much longer than it looks. p and q are kept in steps of 60 metres."""
+        key = (area["id"], round(p[0] / 60), round(p[1] / 60), round(q[0]), round(q[1]))
+        if key not in self.trips:
+            if len(self.trips) > 4000:
+                self.trips.clear()
+            self.trips[key] = layout.length(layout.path_between(p, q, self.t, 1.3, area=area)[0])
+        return self.trips[key]
+
+    def trip(self, a, m, start=None):
+        """The seconds it takes somebody to get to an event, with the train and the time at the stations."""
+        at, goal, poor = start or self.pos(a)[:2], (m["x"], m["z"]), a["money"] < 20
+        time = lambda far: far / a["gait"]["speed"] * 1.12 + 10 if far < 420 or poor else far / 7 + 90
+        here, there = layout.between(at, goal)
+        if here is there:
+            return time(self.leg(here, at, goal))
+        if layout.meet(here, there, at, goal):
+            return self.travel_time(a, *goal) * 1.3
+        stop = lambda area: (area["platform"]["x"], area["platform"]["z"])
+        return time(self.leg(here, at, stop(here))) + time(self.leg(there, stop(there), goal)) + layout.RAIL.ride_time(here["id"], there["id"]) + 420
+
+    def called_for(self, a):
+        """When somebody has to set off for an event that they hold, marry at or were sent to, and which one it is. Nobody sleeps through it."""
+        x = state.step_of(a)[1]
+        mine = [m for m in self.s["meetings"].values() if a["id"] not in m["guests"] and self.t < m["until"] - 20 * self.minute and (a["id"] in (m.get("couple") or [m["by"]]) or x and x["kind"] == "attend" and x["target"] == m["id"])]
+        return min(((m["at"] - self.trip(a, m) - 35 * self.minute, m) for m in mine), key=lambda c: c[0], default=None)
+
+    def no_time_for(self, a, x, z, queue):
+        """The event that somebody would miss by a trip to another part of the city now. Whoever is very hungry or tired goes all the same."""
+        call = self.called_for(a)
+        if not call or call[1]["id"] in goals(queue) or call[0] - self.t > 2 * self.travel_time(a, x, z) + 60 * self.minute:
+            return None
+        needs = self.needs(a)
+        return call[1] if needs["food"] > 25 and needs["rest"] > 20 else None
+
+    def keep_word(self, a):
+        """Whoever holds an event goes there in time, and begins nothing long shortly before. True if there is something to do for it."""
+        if not (call := self.called_for(a)) or call[0] - self.t > 50 * self.minute:
+            return False
+        off, m = call
+        mine, needs = a["id"] in (m.get("couple") or [m["by"]]), self.needs(a)
+        if needs["food"] < (22 if mine else 28) or needs["rest"] < 10:
+            return False
+        if self.t < off:
+            self.stand(a, min(120, off - self.t + 1), f"getting ready for {m['name'] or m['text']}")
+            return True
+        if mine and self.could_join(a, m, 0):
+            self.join(a, m)
+            return True
+        return False
 
     def place_in(self, a, m):
         """A free spot in the circle."""
@@ -214,21 +301,115 @@ class Feasts:
         spot = dict(x=round(x, 2), z=round(z, 2), face=round(math.atan2(m["x"] - x, m["z"] - z), 3), pose="stand")
         if self.t < m["at"]:
             return self.act(a, "wait", f"waiting for {m['name'] or m['text']}", min(60, m["at"] - self.t + .5), [q], spot, place=m["place"])
-        host = m["by"] if m["by"] in self.s["agents"] else "hall"
-        if m["price"] and a["id"] not in m["guests"] and host != a["id"]:
-            if a["money"] < m["price"]:
-                return self.fail(a, f"The entry is {m['price']} coins, and you only have {a['money']}.")
-            self.emit("money", a["id"], {"from": a["id"], "to": host, "amount": m["price"], "why": f"tickets: {m['name']}"})
+        kind, host = m["kind"], m["by"] if m["by"] in self.s["agents"] else "hall"
+        play = kind in WATCHES and (a["id"] in m["players"] or len(m["players"]) < SIDE) and (q["play"] if q.get("play") is not None else host == a["id"] or kind != "match" and a["money"] >= self.entry(a, m, True) and self.r.random() < .7)
+        if price := self.entry(a, m, play):
+            if a["money"] < price:
+                return self.fail(a, f"The entry is {price} coins, and you only have {a['money']}.")
+            self.emit("money", a["id"], {"from": a["id"], "to": host, "amount": price, "why": f"tickets: {m['name']}"})
         fest = self.s["festival"]
-        label = DOES.get(m["kind"], DOES["gathering"]).format(fest["name"] if fest else "together")
-        self.emit("guest", a["id"], dict(id=m["id"], name=m["name"] or m["text"], kind=m["kind"]))
+        label, anim = (WATCHES if kind in WATCHES and not play else DOES).get(kind, DOES["gathering"]).format(fest["name"] if fest else "together"), "cheer" if kind in ("party", "tournament", "match", "festival", "cricket") else "wave" if kind == "exercise" else None
+        if host == a["id"] and kind in LEADS:
+            label, anim = LEADS[kind]
+        self.emit("guest", a["id"], dict(id=m["id"], name=m["name"] or m["text"], kind=kind, **(dict(play=play) if kind in WATCHES else {})))
         self.emit("boost", a["id"], dict(need="company", value=35))
         self.emit("boost", a["id"], dict(need="purpose", value=15))
         if host not in ("hall", a["id"]) and self.s["agents"][host]["id"] in a["opinions"]:
-            self.feel(a, self.s["agents"][host], 1, "puts on a good party" if m["kind"] == "party" else "invited everybody")
+            self.feel(a, self.s["agents"][host], 1, "puts on a good party" if kind == "party" else "invited everybody")
         self.emit("memory", a["id"], dict(text=f"I was at {m['name'] or m['text']}.", weight=3))
         self.mood(a, "happy")
-        self.act(a, "look", label, min(m["until"] - self.t, self.r.uniform(35, 80) * self.minute), [dict(do="had_fun")], spot, anim="cheer" if m["kind"] in ("party", "tournament", "match", "festival", "cricket") else None, place=m["place"])
+        self.act(a, "look", label, m["until"] - self.t if host == a["id"] else min(m["until"] - self.t, self.r.uniform(35, 80) * self.minute), [dict(do="had_fun", event=m["id"], play=play)], spot, anim=anim, place=m["place"])
+
+    def do_had_fun(self, a, q, rest):
+        """The visit is over. Whoever was sent there, or lives with an AI, keeps what they did."""
+        m, x = self.s["meetings"].get(q.get("event")), state.step_of(a)[1]
+        if m and (a["owner"] or x and x["kind"] == "attend"):
+            did = self.mem(a["id"])["did"] = self.what_they_did(a, m, q.get("play"))
+            self.emit("memory", a["id"], dict(text=f"{m['name'] or m['text']}: {did}", weight=4))
+        self.decide(a)
+
+    def what_they_did(self, a, m, play):
+        at, minutes = self.pos(a)[:2], (self.t - a["act"]["t0"]) / self.minute
+        met = [social.first(o) for o in self.s["agents"].values() if o["id"] != a["id"] and o["id"] in m["guests"] and not o.get("hidden") and math.dist(self.pos(o)[:2], at) < 12]
+        host = self.s["agents"].get(m["by"])
+        who = social.first(host) if host and host is not a else "somebody"
+        if play:
+            out = self.r.randint(0, 2)
+            text = f"I played and made {self.r.randint(2, 6 + int(minutes / 4))} runs{f', and got {out} of them out' if out else ''}"
+        else:
+            text = {"cricket": "I watched and cheered", "tournament": "I watched and cheered", "match": "I watched and cheered", "party": "I danced", "festival": "I celebrated with everybody", "fair": "I walked round and tried the food", "exercise": "I stretched and laughed", "games": f"I played {self.r.randint(2, 5)} games of carrom",
+                    "wedding": "I celebrated with the couple", "talk": f"I listened to {who}", "music": f"I sang along with {who}", "stories": f"I listened to {who}"}.get(m["kind"], "I sat with the others and talked")
+        return text + (f". I met {' and '.join(met[:2])}{f' and {len(met) - 2} more' if len(met) > 2 else ''}." if met else ".")
+
+    # --- sent by the owner ---
+    def prospect(self, a, m, play=False):
+        """Can somebody get to an event? One word for the page and the reason in plain words: ok, earn, no, way or there."""
+        act, trip = a["act"], self.trip(a, m)
+        if a["stopped"]:
+            return "no", "Stopped by the people who run the city"
+        if m["id"] in goals(a["queue"]):
+            near = act["kind"] not in ("walk", "ride") and math.dist(self.pos(a)[:2], (m["x"], m["z"])) < 15
+            return ("there" if near else "way"), "Waits there for the start" if act["kind"] == "wait" and near else act["label"] if near else "On the way"
+        if act["kind"] in ("jail", "caught"):
+            return "no", "Is with the police now"
+        if act["kind"] in ("hospital", "faint"):
+            return "no", "Is ill and cannot come now"
+        if act["kind"] == "ride":
+            trip += act["until"] - self.t
+        left = m["until"] - 25 * self.minute - self.t - trip * 1.1
+        if left < 0:
+            return "no", f"Too far away: the trip takes {self.span(trip)} of city time, and it ends at {self.time_of(m['until'])}"
+        if self.needs(a)["rest"] < 9:
+            return "no", "Too tired: has to sleep first"
+        cost, asleep = self.cost_to_go(a, m, play), "Asleep, but will get up. " if act["kind"] in ("sleep", "rough") else ""
+        wait = m["at"] - self.t - trip
+        early = (int(self.config.start_hour * 60 + m["at"] / self.minute) // 60 - 1) % 24 < 9
+        if early and wait > 120 * self.minute and self.travel_time(a, *(door := tuple(layout.HOMES[a["home"]]["door"]))) * 1.25 + (270 + 45) * self.minute + self.trip(a, m, door) > m["at"] - self.t:  # home, some sleep, and there
+            return "no", "Too far from home for such an early hour"
+        if a["money"] < cost + (6 if wait > 150 * self.minute else 0):  # a long wait costs a meal
+            if left < 480 * self.minute:
+                return "no", f"Too few coins: it costs {cost} with the trip and a meal, and there are {a['money']}" if a["money"] >= cost else f"Too few coins: it costs {cost} with the trip, and there are {a['money']}"
+            return "earn", f"{asleep}{f'It costs {cost} coins and there are' if cost else 'Has only'} {a['money']}{'' if cost else ' coins'}: will work first, and may be late"
+        return "ok", f"{asleep}Can be there at {self.time_of(max(m['at'], self.t + trip))}{f', costs {cost} coins with the trip' if cost else ''}"
+
+    def outings_of(self, a):
+        """The last events that the owner sent somebody to, and what came of it, the newest first."""
+        out = []
+        for k in reversed(a["tasks"]):
+            x = next((x for x in k["steps"] if x["kind"] == "attend"), None)
+            if x and self.t - k.get("over", self.t) < 1440 * self.minute and k["state"] != "dropped":
+                out.append(dict(who=a["id"], event=x["target"] if x["target"] in self.s["meetings"] else None, name=x.get("name") or "an event", state=k["state"], why=k["why"], t=k["t"], play=bool(x.get("play"))))
+        return out[:4]
+
+    def span(self, seconds):
+        """A time of the town in words."""
+        n = max(1, round(seconds / self.minute))
+        return f"{n} min" if n < 60 else f"{n // 60} h {n % 60} min"
+
+    def send(self, aid, mid, play=False):
+        """The owner sends somebody to an event. It becomes a task at once, without asking any model."""
+        a, m = self.s["agents"][aid], self.s["meetings"].get(mid)
+        if not m or self.t >= m["until"]:
+            return "no", "This event is over"
+        play = bool(play and m["kind"] in WATCHES)
+        how, why = self.prospect(a, m, play)
+        if how == "no" or how in ("way", "there") and a["id"] == m["by"]:
+            return how, why
+        for k in [k for k in a["tasks"] if k["state"] == "open" and k["steps"][k["at"]]["kind"] == "attend" and k["steps"][k["at"]]["target"] == mid]:
+            if k["steps"][k["at"]].get("play", False) == play:
+                return how, why
+            self.task_over(a, k, "dropped", "", quiet=True)
+        name = m["name"] or m["text"]
+        text = f"Go to {name}{' and play' if play else ''}"
+        self.emit("owner_msg", aid, dict(who="owner", text=text))
+        self.emit("command_done", aid)
+        steps = [dict(kind="attend", target=mid, amount=0, name=name, play=play)]
+        self.give_task(a, text, steps)
+        self.emit("owner_msg", aid, dict(who="agent", text=self.promise_words(steps), ai=False))
+        if how not in ("way", "there") or play:
+            self.nudge(aid)
+        self.commit()
+        return (how, why) if how != "ok" else ("way" if m["at"] - self.t < 400 else "ok", why)
 
     def do_host(self, a, q, rest):
         """Somebody puts on an event of their own."""
@@ -245,9 +426,6 @@ class Feasts:
         self.emit("memory", a["id"], dict(text=f"I am putting on {name} at {called(ground)}, {self.time_of(at)}.", weight=5))
         self.mood(a, "hopeful")
         self.act(a, "look", "telling everybody about it", 12, anim="wave")
-
-    def do_had_fun(self, a, q, rest):
-        self.decide(a)
 
     def start_attend(self, a, target, d=None):
         t = target.lower().strip()

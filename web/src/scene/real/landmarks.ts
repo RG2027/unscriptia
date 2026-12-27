@@ -1,11 +1,11 @@
-import { arrive } from './arrive'
+import { arrive, toss } from './arrive'
 import * as THREE from 'three'
 import type { Layout } from '../../net'
-import type { SignAt } from './shapes'
 import { farTree, foliage } from '../foliage'
-import { glowMat, leafMat, Parts, signTexture, solidMat } from '../geo'
+import { glowMat, leafMat, signTexture, solidMat } from '../geo'
+import type { SignAt } from './shapes'
 
-// Famous places of the real city, each at its true position (OpenStreetMap or Overture outline, checked against public coordinates). The builders are in marks.ts, which is loaded when the first one comes near.
+// Famous places of the real city, each at its true position (OpenStreetMap or Overture outline, checked against public coordinates). The builders are in marks.ts; a worker puts them together (forge.ts).
 /** lat, lon: the middle. turn: where the front looks, 0 west, PI / 2 south, PI east. radius: how far it reaches. cut: circles [x, z, r] from the middle where the plain houses of the map are left out; without it one circle of `radius`. */
 export type Mark = { id: string; name: string; lat: number; lon: number; turn: number; radius: number; cut?: [number, number, number][]; arg?: number; more?: boolean }
 const m = (id: string, name: string, lat: number, lon: number, turn: number, radius: number, cut?: [number, number, number][], arg?: number): Mark => ({ id, name, lat, lon, turn, radius, cut, arg })
@@ -70,23 +70,28 @@ export function rise(x: number, z: number) {
 /** The trees on a hill, left here by its builder: x, y, z and size. */
 export const woods: [number, number, number, number][] = []
 type Up = { g: THREE.Group; dead: (() => void)[] }
+type Made = { signs: SignAt[]; woods: typeof woods; parts: Partial<Record<'solid' | 'glow' | 'leaf', THREE.BufferGeometry>> }
+/** Who puts a landmark together: forge.ts hands it to a worker. */
+export const mason = { make: async (_: { mark: string; seed: number; more: boolean; arg?: number }): Promise<Made | null> => null }
 /** Puts up what is near the viewer and takes down what is far. One a frame at most. */
 export class Landmarks {
-  group = new THREE.Group(); private up = new Map<string, Up>(); private make: Record<string, (k: Parts, s: SignAt[], arg?: number) => void>[] = []; private asked = [false, false]; private list: typeof placed; private last = 0
+  group = new THREE.Group(); private up = new Map<string, Up>(); private asked = new Set<string>(); private gone = false; private list: typeof placed; private last = 0
   constructor(l: Layout) { const have = new Set(l.city.has.split(' ')); this.list = placed.filter(q => [0, 1, -1].some(a => [0, 1, -1].some(b => have.has(Math.floor((q.x + a * q.radius * .7) / 500) + '_' + Math.floor((q.z + b * q.radius * .7) / 500))))) }
   update(x: number, z: number, reach: number) {
-    const t = performance.now(); if (t - this.last < 120) return; this.last = t
-    const far = (q: typeof placed[number]) => Math.hypot(q.x - x, q.z - z) - q.radius; for (const [id, u] of this.up) if (far(this.list.find(q => q.id === id)!) > reach + 180) { this.group.remove(u.g); u.dead.forEach(f => f()); this.up.delete(id) }
+    const t = performance.now(); if (this.come) { this.come(); this.come = null; return } if (t - this.last < 120) return; this.last = t
+    const far = (q: typeof placed[number]) => Math.hypot(q.x - x, q.z - z) - q.radius; for (const [id, u] of this.up) if (far(this.list.find(q => q.id === id)!) > reach + 180) { this.group.remove(u.g); toss(...u.dead); this.up.delete(id) }
     let best: typeof placed[number] | null = null, d = reach + 60; for (const q of this.list) if (!this.up.has(q.id) && far(q) < d) { best = q; d = far(q) } if (!best) return
-    const w = best.more ? 1 : 0; if (!this.make[w]) { if (!this.asked[w]) { this.asked[w] = true; (w ? import('./marks2') : import('./marks')).then(o => { this.make[w] = o.make }, () => { this.asked[w] = false; this.last += 4000 }) } return }
-    this.raise(best)
+    if (this.asked.size) return; const q = best; this.asked.add(q.id) // one after the other, put together by a worker
+    void mason.make({ mark: q.id.replace(/\d+$/, ''), seed: [...q.id].reduce((s, c) => s * 31 + c.charCodeAt(0) >>> 0, 7), more: !!q.more, arg: q.arg }).then(m => { if (this.gone) return; if (m) this.asked.delete(q.id); else setTimeout(() => this.asked.delete(q.id), 4000); if (m) this.come = () => this.raise(q, m) })
   }
-  private raise(q: typeof placed[number]) {
-    const k = new Parts([...q.id].reduce((s, c) => s * 31 + c.charCodeAt(0) >>> 0, 7)), signs: SignAt[] = [], g = new THREE.Group(), dead: (() => void)[] = []; woods.length = 0; this.make[q.more ? 1 : 0][q.id.replace(/\d+$/, '')]?.(k, signs, q.arg)
-    if (woods.length) { const geo = farTree('#8fa663'), o = new THREE.InstancedMesh(geo, foliage(), woods.length), m = new THREE.Matrix4(), e = new THREE.Euler(), r = new THREE.Quaternion(), c = new THREE.Vector3(), s = new THREE.Vector3(); woods.forEach(([x, y, z, h], i) => o.setMatrixAt(i, m.compose(c.set(x, y - .35 * h, z), r.setFromEuler(e.set(0, x * 7 + z, 0)), s.set(h, h * .85, h)))); o.receiveShadow = true; o.computeBoundingSphere(); g.add(o); dead.push(() => { geo.dispose(); o.dispose() }) }
-    for (const [part, mat] of [['solid', solidMat], ['glow', glowMat], ['leaf', leafMat]] as const) { const geo = k.merged(part); if (geo) { k[part].forEach(o => o.dispose()); const o = new THREE.Mesh(geo, mat); o.castShadow = part !== 'glow'; o.receiveShadow = true; g.add(o); dead.push(() => geo.dispose()) } }
+  /** What the worker has finished, for the next frame that has room. */
+  private come: (() => void) | null = null
+  private raise(q: typeof placed[number], m: Made) {
+    const { signs, woods } = m, g = new THREE.Group(), dead: (() => void)[] = []
+    if (woods.length) { const geo = farTree('#8fa663'), o = new THREE.InstancedMesh(geo, foliage(), woods.length), M = new THREE.Matrix4(), e = new THREE.Euler(), r = new THREE.Quaternion(), c = new THREE.Vector3(), s = new THREE.Vector3(); woods.forEach(([x, y, z, h], i) => o.setMatrixAt(i, M.compose(c.set(x, y - .35 * h, z), r.setFromEuler(e.set(0, x * 7 + z, 0)), s.set(h, h * .85, h)))); o.receiveShadow = true; o.computeBoundingSphere(); g.add(o); dead.push(() => { geo.dispose(); o.dispose() }) }
+    for (const [part, mat] of [['solid', solidMat], ['glow', glowMat], ['leaf', leafMat]] as const) { const geo = m.parts[part]; if (geo) { const o = new THREE.Mesh(geo, mat); o.castShadow = part !== 'glow'; o.receiveShadow = true; g.add(o); dead.push(() => geo.dispose()) } }
     for (const s of signs) { const map = signTexture(s.text, s.bg, s.ink, 512, Math.max(32, Math.round(512 * s.h / s.w))), mt = new THREE.MeshStandardMaterial({ map, roughness: .85, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .28 }), geo = new THREE.PlaneGeometry(s.w, s.h), o = new THREE.Mesh(geo, mt); o.position.set(...s.p); o.rotation.y = s.face; g.add(o); dead.push(() => { map.dispose(); mt.dispose(); geo.dispose() }) }
     g.position.set(q.x, 0, q.z); g.rotation.y = q.turn; g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.group.add(g); g.updateMatrixWorld(true); arrive(g); this.up.set(q.id, { g, dead })
   }
-  dispose() { for (const u of this.up.values()) u.dead.forEach(f => f()); this.up.clear(); this.group.clear() }
+  dispose() { this.gone = true; for (const u of this.up.values()) u.dead.forEach(f => f()); this.up.clear(); this.group.clear() }
 }
