@@ -144,8 +144,9 @@ def test_the_mall_keeps_its_hours(make):
 
 
 def test_shops_have_their_own_goods_and_names():
-    names = [s["name"] for k in MALLS for s in PLACES[k]["shops"].values()]
-    assert len(names) > 300 and len(set(names)) == len(names)
+    for m in layout.MALLS:  # some have a branch in several malls, but never two in one
+        names = [s["name"] for k in MALLS if layout.building(k) == m for s in PLACES[k]["shops"].values()]
+        assert len(names) >= (300 if m == "phoenix" else 6) and len(set(names)) == len(names)
     for k in MALLS:
         for i, s in PLACES[k]["shops"].items():
             assert layout.SHOPS[i][0] == s["item"] and layout.PLACES[i]["inside"] == k and layout.WORK[i] and layout.VISIT[i]
@@ -154,7 +155,7 @@ def test_shops_have_their_own_goods_and_names():
 def test_the_floors_of_a_mall_hang_together_by_moving_stairs():
     """From every floor to every other one: one gets on where one stands on that floor, and off above or below the same point."""
     floors = {p.get("floor", 0): k for k, p in PLACES.items() if layout.building(k) == "phoenix"}
-    assert sorted(floors) == [-1, 0, 1, 2, 3] and layout.MALLS == ["phoenix"]
+    assert sorted(floors) == [-1, 0, 1, 2, 3] and layout.MALLS[0] == "phoenix"
     spot = lambda k: (layout.VISIT[k][-1]["x"], layout.VISIT[k][-1]["z"])
     for f, k in floors.items():
         assert layout.inside_of(spot(k)) == k and layout.floor(spot(k)[0]) == f and layout.area_at(*spot(k))["id"] == "vidyavihar"
@@ -192,6 +193,36 @@ def test_somebody_goes_up_to_the_film_and_home_again(make):
             e.advance(a)
         assert math.dist(e.pos(a)[:2], (goal["x"], goal["z"])) < .5
     assert any("moving stairs up" in s for s in seen) and any("moving stairs down" in s for s in seen)
+
+
+def rooms():
+    return json.loads(gzip.decompress((ROOT / "web" / "public" / "inside" / layout.CITY["inside"] / "rooms.json").read_bytes()))
+
+
+def test_every_other_mall_stands_open_to_viewers_and_the_near_ones_to_the_people_too():
+    all_ = {r["id"]: r for r in rooms()}
+    assert len(all_) > 40 and {"infinitimalad", "inorbitmalad", "rcity", "viviana", "seawoodsnexus", "palladium", "skycity"} <= set(all_)
+    known = set(layout.MALLS) - {"phoenix"}
+    assert "infinitimalad" in known and len(known) > 8 and known <= set(all_)
+    for k, r in all_.items():
+        assert sum(f["floor"] > 0 for f in r["floors"]) >= 1 and all(f["id"].startswith(k + "_") for f in r["floors"])
+        assert all(f["id"] not in PLACES for f in r["floors"]), "the server has no work with the upper floors"
+        if k in known:
+            assert "outline" not in r and 6 <= len(PLACES[k]["shops"]) <= 10
+            continue
+        c = list(zip(r["outline"][::2], r["outline"][1::2]))
+        assert k not in PLACES and r["name"] and r["town"] and r["doors"]
+        for x, z, ox, oz in r["doors"]:
+            assert min(off((x, z), *e) for e in zip(c, c[1:] + c[:1])) < .3 and not within(c, ox, oz) and 5 < math.dist((x, z), (ox, oz)) < 8
+
+
+def test_the_people_find_a_mall_by_its_name():
+    from unscriptia.world import tasks
+    dadar, malad = ((layout.PLACES[k]["x"], layout.PLACES[k]["z"]) for k in ("dadar2_station", "malad_station"))
+    assert tasks.place_in("go to infiniti mall", dadar) == "infinitimalad" == tasks.place_in("visit infiniti", dadar)
+    assert tasks.place_in("the mall in malad", dadar) == "infinitimalad" == tasks.place_in("go to a mall", malad)
+    assert tasks.place_in("phoenix mall", malad) == "phoenix" == tasks.place_in("go to phoenix marketcity", malad)
+    assert tasks.place_in("raghuleela mall", dadar) == "raghuleelavashi" and tasks.place_in("malad", dadar) == "malad_station"
 
 
 def test_only_who_is_in_the_mall_thinks_of_its_shops():

@@ -22,7 +22,7 @@ RULES = [
     ("Rickshaws", "Long ways inside a suburb can be done by auto-rickshaw, in the old city south of Mahim and Sion by taxi. The meter is paid before the ride. The bus goes from one real bus stop to another, costs 1 or 2 coins and is slower, and for a shorter way the back seat of a scooter costs 1."),
     ("Stealing, cheating and violence", "The police come at once. You give back what you took, pay a fine and sit in the lock-up."),
     ("Noise", "No building work between ten at night and six in the morning."),
-    ("Shops", "Shops close at eleven at night and open at six. Only the tea on the platforms goes on. Phoenix Marketcity is open from eleven in the morning to ten at night."),
+    ("Shops", "Shops close at eleven at night and open at six. Only the tea on the platforms goes on. The malls, Phoenix Marketcity among them, are open from eleven in the morning to ten at night."),
     ("Public goods", "Taxes and fines go to the Ward Office, which pays for schools, clinics and clean streets."),
     ("Community kitchen", "Whoever has nothing left gets one free plate of khichdi a day. It is small, and the line is long."),
 ]

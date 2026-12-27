@@ -49,7 +49,7 @@
 | Light of a covered sky (`skygrey.webp`) | Poly Haven, [overcast_soil_puresky](https://polyhaven.com/a/overcast_soil_puresky) | CC0 1.0 |
 | Light of a night with clouds (`skynight.webp`) | Poly Haven, [kloppenheim_07_puresky](https://polyhaven.com/a/kloppenheim_07_puresky) | CC0 1.0 |
 | The weather of Mumbai now | "Based on data from MET Norway": [Locationforecast 2.0](https://api.met.no/weatherapi/locationforecast/2.0/documentation) of the Norwegian Meteorological Institute, made simpler for this city | CC BY 4.0 and NLOD 2.0; their terms of service are kept in `world/outside.py` |
-| Rooms, furniture, shops and their names (`tools/city/inside.py`, `web/src/scene/inside/`) | Our own design, no floor plan was copied | Same as this project |
+| Rooms, furniture, shops and their names (`tools/city/inside.py`, `tools/city/malls.py`, `web/src/scene/inside/`) | Our own design, no floor plan was copied | Same as this project |
 | The inside of the city bus, its notices and advertisements (`web/src/scene/inside/bus.ts`) | Our own design, no photo or drawing was copied | Same as this project |
 | The insides of rickshaw, taxi and scooter, with the painted ceiling of the taxi (`web/src/scene/inside/small.ts`) | Our own design, no photo or drawing was copied | Same as this project |
 | The cabin and the cockpit of the aircraft, with the airline Gulmohar Air, which does not exist (`web/src/scene/inside/jet.ts`) | Our own design, no photo or drawing was copied | Same as this project |

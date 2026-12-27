@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { aim, flight, flyPlace, lens } from '../camera/Rig'
+import { aim, flight, lens } from '../camera/Rig'
 import { useFind } from '../find/state'
 import { get, now, set, useStore, world } from '../net'
 import { aboard, sit, type News, type Seat } from '../scene/aboard'
@@ -85,7 +85,9 @@ function Buses() {
 /** Every place that one can go into, and who is there now. */
 export function Places() {
   useStore(s => s.people); const [, tick] = useState(0); useEffect(() => { const i = setInterval(() => tick(n => n + 1), 3000); return () => clearInterval(i) }, [])
-  const l = get().layout!, area = (id: string) => l.areas.find(a => a.id === id)?.name ?? ''
-  return <Sheet title="Places you can step into"><h3>Local trains</h3><Trains /><h3>Metro</h3><Metros /><h3>Ferries</h3><Ferries /><h3>Buses near you</h3><Buses /><h3>Rickshaw, taxi, scooter</h3><Hire /><h3>Planes at the airport</h3><Planes /><h3>Homes and a mall</h3><ul className="list doors">{[...rooms()].sort((a, b) => Number(b.kind === 'mall') - Number(a.kind === 'mall')).map(r => { const g = guests(r); return <li key={r.id}><button onClick={() => enter(r)}><Icon n={r.kind === 'home' ? 'home' : 'shop'} /><span><b>{r.name}</b><small>{area(r.area)} · {g.length ? `${g.slice(0, 2).map(a => a.name).join(', ')}${g.length > 2 ? ` and ${g.length - 2} more` : ''} inside now` : 'nobody of our people inside now'}</small></span></button></li> })}</ul>
-    <div className="row"><button className="soft" onClick={() => { const p = l.places.phoenix; set({ dialog: null }); if (p?.doors) flyPlace(p.doors[0][2], p.doors[0][3], true) }}><Icon n="target" s={17} /> See the mall from the street</button></div><p className="hint">More doors open with every update. The insides are our own design; the buildings, tracks and stations lie where they lie in Mumbai.</p></Sheet>
+  const l = get().layout!, all = rooms(), malls = all.filter(r => r.kind === 'mall' && !r.floor).map(r => ({ r, d: Math.hypot(r.cx - aim.x, r.cz - aim.z) })).sort((a, b) => a.d - b.d), where = (r: Room) => r.town ?? l.areas.find(a => a.id === r.area)?.name ?? ''
+  const row = (r: Room, more: string[]) => { const g = floorsOf(r).flatMap(guests); return <li key={r.id}><button onClick={() => enter(r)}><Icon n={r.kind === 'home' ? 'home' : 'shop'} /><span><b>{r.name}</b><small>{[where(r), ...more, g.length ? `${g.slice(0, 2).map(a => a.name).join(', ')}${g.length > 2 ? ` and ${g.length - 2} more` : ''} inside now` : ''].filter(Boolean).join(' · ')}</small></span></button></li> }
+  return <Sheet title="Places you can step into"><h3>Malls, the nearest first</h3><ul className="list doors">{malls.map(({ r, d }) => row(r, [d < 950 ? `${Math.max(50, Math.round(d / 50) * 50)} m away` : `${(d / 1000).toFixed(d < 9500 ? 1 : 0)} km away`, `${floorsOf(r).filter(q => q.floor >= 0).length} floors${floorsOf(r).some(q => q.floor < 0) ? ' and parking' : ''}`]))}</ul>
+    <h3>Local trains</h3><Trains /><h3>Metro</h3><Metros /><h3>Ferries</h3><Ferries /><h3>Buses near you</h3><Buses /><h3>Rickshaw, taxi, scooter</h3><Hire /><h3>Planes at the airport</h3><Planes /><h3>Homes</h3><ul className="list doors">{all.filter(r => r.kind === 'home').map(r => row(r, []))}</ul>
+    <p className="hint">More doors open with every update. The insides are our own design, with invented shops; the buildings, tracks and stations lie where they lie in Mumbai. A mall can be shut or half empty in reality: the map does not say so.</p></Sheet>
 }

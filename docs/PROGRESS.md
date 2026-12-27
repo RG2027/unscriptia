@@ -453,6 +453,27 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 31: 44 more malls, inside (27 Dec)
+New: every larger mall that the map names can be entered, from Infiniti in Malad and R City in Ghatkopar to Viviana in Thane, Nexus Seawoods and Orion in Panvel: 44 buildings with 163 floors, 5,160 shops, 83 cinema screens, food courts, department stores, bowling alleys and a parking under each.
+
+- **Each in its own shape:** a program (`tools/city/malls.py`) lays a loop of corridors into the real outline, as deep in the building as a shop needs, ways across, open halls with moving stairs where corridors meet, and doors where a road is near and nothing stands in front of them.
+- **No two alike:** five sets of colours for floors and walls, other widths of shops, other names. Some shops have a branch in several malls, most names belong to one mall only. Clothes are below, things for the house in the middle, food and films on top.
+- **From the street** each mall has its doors with its name, and nobody parks or sells on the doorstep.
+- **Agents** go shopping, eat, sit and meet in 11 of them, those whose doors a known lane reaches, and rather in the ones near them. The others are for viewers until the lanes lead there.
+- The list of places one can enter shows the malls with the nearest first, with their distance and floors.
+
+The server knows only the ground floor of those 11 malls and about ten shops in each. All upper floors, the parkings and the other 33 malls are plain files of 2.8 MB in all, about 13 kB for a floor, and one is fetched when somebody opens it.
+
+Lighter, too: goods along the walls are drawn without the sides nobody sees, so the third floor of Phoenix needs 223,000 triangles instead of 243,000.
+
+| Typical time for one picture, in software on a test computer | High | Low |
+|---|---|---|
+| Nexus Seawoods, second floor (98 shops), standing inside and from above | 148 and 168 ms | 49 and 68 ms |
+| Phoenix, in the hall | 146 ms | 51 ms |
+| A street beside a station, for comparison | 301 ms | 91 ms |
+
+Weak: only the outlines, the places and the heights are real; the number of floors is worked out from the height. What lies inside is our design, and a mall may be half empty or shut in reality, which the map does not say. In very narrow wings of a building nothing is open. In malls where no agent can go, all people are only seen.
+
 ## Level 30: all of Phoenix Marketcity (27 Dec)
 New: the parking under the mall and the three floors above the ground floor, so the whole building is open: 316 shops, all with their own name and goods.
 

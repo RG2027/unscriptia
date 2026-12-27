@@ -23,7 +23,7 @@ All 83 stations are frozen in `kept.json.gz`. Not built: the branch from Kalyan 
  tools/city/places.py            (part of overture.py convert)  what is a real public place, what the addresses say about names of areas, houses and roads -> .cache/osm/folk.json
  tools/city/harbour.py           water where no tile of the city reaches: the harbour out to Elephanta and the sea beyond the edges; needs water.parquet of Overture, run it after build.py
  tools/city/looks.py             (part of build.py)          how each house looks, and facts about 100 well-known buildings
- tools/city/inside.py            ->  server/unscriptia/world/insides.json, web/public/inside/<version>/   the homes and the mall that one can go into; run it after build.py and extra.py
+ tools/city/inside.py            ->  server/unscriptia/world/insides.json, web/public/inside/<version>/   the homes and the malls that one can go into (with malls.py); run it after build.py and extra.py
  tools/city/above.py             ->  web/public/above/<version>/, web/src/scene/real/abovelist.ts   the city from straight above, for those who fly
   tools/city/busy.py              ->  web/src/scene/real/busydata.ts   how full each station and train is, and what each tile is made of
  tools/city/table.py                                         the same questions as check.py, for 129 areas one by one
@@ -247,15 +247,15 @@ Away from the stations each street is as busy as what stands there: flats, offic
 Tests: `test_city.py` (with `rides.mjs` for the browser's part), `test_busy.py` (with `busy.mjs`) and `test_flights.py`, which never asks the real service.
 
 ## Going inside
-`tools/city/inside.py` opens a house or a mall. A line in `HOUSES` or `MALLS` is all that a new place needs; the rest follows from its outline on the map.
+`tools/city/inside.py` opens a house or a mall. A line in `HOUSES`, or in `CITY` in `tools/city/malls.py`, is all that a new place needs; the rest follows from its outline on the map. Phoenix Marketcity is drawn by hand in `MALLS`. At the end the city itself walks to every spot, and a planter in the way is taken out. The run takes about a minute; with names of malls after the folder it makes only those, for a try.
 
 **What is real.** The outline, the place in the city and the number of floors. **What is ours:** everything behind the walls. Nobody publishes a floor plan of these buildings with a free licence, so none was copied or traced. Phoenix Marketcity has its real outline and, as published, round halls with palms, daylight from above, moving stairs and stone floors; where its corridors and shops lie is our design, and all names of shops are invented.
 
 **Homes.** Six to begin with, each another kind of home of this city, and each one with somebody who has lived there from the first day, so that there is life in it: a fisherman's house, a painter's cottage, a flat with one bedroom, an old family flat, a mechanic's house and a house of one room. The door moves along its wall to where a room fits behind it. Whoever lives there sleeps in the bed, makes tea in the morning and rests on the sofa.
 
-**The mall.** The ground floor has 93 shops, of which 28 are open: people buy, eat, sit and work there. It is open from eleven to ten. The ways inside are lanes of the walking graph, so everybody finds the way as in the street; `test_inside.py` walks to every bed, chair and shelf and lets nobody through a wall or a table.
+**The malls.** They are open from eleven to ten: people buy, eat, sit and work there. The ways inside are lanes of the walking graph, so everybody finds the way as in the street; `test_inside.py` walks to every bed, chair and shelf and lets nobody through a wall or a table. The server knows all of Phoenix, and of each other mall that a lane reaches the ground floor with about ten shops (`slim()`). What only viewers see stands in `rooms.json` beside the plans: the upper floors, and the malls that no lane reaches.
 
-**In the browser** nothing of it is loaded until somebody looks in: then the code (20 kB) and the plan (under 1 kB for a home, 18 kB for the mall). While a room is open, the city outside is neither drawn nor moved, so a room is lighter than a street. From above the walls are cut like those of a doll's house; standing inside, one looks around by dragging and walks through doors, not walls. The shoppers of the mall are scenery like the crowd in the street, as many as fit the hour (`scene/real/busy.ts`).
+**In the browser** nothing of it is loaded until somebody looks in: then the code (20 kB) and the plan (under 1 kB for a home, 10 to 35 kB for the floor of a mall). While a room is open, the city outside is neither drawn nor moved, so a room is lighter than a street. From above the walls are cut like those of a doll's house; standing inside, one looks around by dragging and walks through doors, not walls. The shoppers of the mall are scenery like the crowd in the street, as many as fit the hour (`scene/real/busy.ts`).
 
 ## Riding along
 Whoever watches can get into a vehicle and ride in it: `scene/aboard.ts` says what every vehicle must tell (where it is at a second of the city's clock, what is in the way inside, where one can sit or stand, what comes next), `scene/RideView.tsx` loads its inside when somebody gets in, and the camera goes with it. So far there are the local train, the city bus, the rickshaw, the taxi and the scooter.

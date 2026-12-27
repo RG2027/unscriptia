@@ -220,7 +220,8 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
         goal = r.choices([x for x in far if x != here["id"]], [1 / max(1, d) ** 1.5 for x, d in far.items() if x != here["id"]])[0]
         return dict(action="walk", target=r.choice([k for k in layout.STROLL if layout.PLACES[k]["area"] == goal] or [layout.CLINIC[goal]]))
     if pick == "mall":
-        return dict(action="walk", target=r.choice(layout.MALLS))
+        at = layout.act_at(a["act"])  # rather a near one, and the big one a little more often
+        return dict(action="walk", target=r.choices(layout.MALLS, [(2 if k == "phoenix" else 1) / (1 + (layout.apart((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at) / 7000) ** 2) for k in layout.MALLS])[0])
     if pick == "visit":
         return dict(action="walk", target=near(r, a, s, things, 60))
     if pick == "meeting":

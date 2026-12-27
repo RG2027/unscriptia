@@ -5,6 +5,7 @@ import { corridors, inside, lines, stationsNear } from '../rails'
 import { SHADE } from './far'
 import { STUFF } from './kerb'
 import { taken } from './landmarks'
+import { rooms } from '../rooms'
 import { MIRRORED } from '../light'
 import { festival, told } from './feast'
 import { shapeOf, stuffMat, uFete, type Mould } from './stalls'
@@ -46,10 +47,10 @@ export class Street {
     if (this.job) { const t0 = performance.now(); let n = 0; do { if (this.job.next().done) { this.job = null; break } } while (++n % 4 || performance.now() - t0 < room) }
   }
   /** Which festival it is, and the events nearby: their ground is kept free. */
-  private busy: number[] = []
-  private events(x: number, z: number) { const t = clock(), f = festival(t); this.busy = []; for (const m of told().meetings?.values() ?? []) if (t > m.at - 300 && t < m.until && Math.hypot(m.x - x, m.z - z) < this.reach + 30) this.busy.push(m.x, m.z); uFete.value = f ? 1 : 0; return f + (f && this.hang ? '!' : '') + this.busy.join() + lanes.id }
+  private busy: number[] = []; /** The doors of malls close by: the middle, the way out of it. Nobody parks or sells on their doorstep. */ private doors: number[] = []
+  private events(x: number, z: number) { const t = clock(), f = festival(t); this.busy = []; for (const m of told().meetings?.values() ?? []) if (t > m.at - 300 && t < m.until && Math.hypot(m.x - x, m.z - z) < this.reach + 30) this.busy.push(m.x, m.z); uFete.value = f ? 1 : 0; this.doors = rooms().filter(q => q.kind === 'mall' && !q.floor && Math.abs(q.cx - x) < q.r + this.reach && Math.abs(q.cz - z) < q.r + this.reach).flatMap(q => q.doors.flatMap(([a, b, c, d]) => { const k = Math.hypot(c - a, d - b) || 1; return [a, b, (c - a) / k, (d - b) / k] })); return this.doors.length + '.' + f + (f && this.hang ? '!' : '') + this.busy.join() + lanes.id }
   private *build(x: number, z: number): Generator<void> {
-    const fest = festival(clock()), lamp = fest && this.hang ? this.hang(fest) : null, busy = this.busy
+    const fest = festival(clock()), lamp = fest && this.hang ? this.hang(fest) : null, busy = this.busy, doors = this.doors
     const R = this.reach, list: [number, Float32Array, number][] = [], parked: number[] = [], folk: Stander[] = []
     for (const t of [...tiles.values()]) { if (Math.abs(t.x - x) > 250 + R || Math.abs(t.z - z) > 250 + R) continue; if (!t.clear) yield* sift(t); trim(t); const a = t.clear!; for (let i = 0; i < a.length; i += STEP) { const d = Math.hypot(a[i + 1] - x, a[i + 2] - z); if (d < R) list.push([d, a, i]) } yield }
     list.sort((a, b) => a[0] - b[0]); yield
@@ -60,7 +61,7 @@ export class Street {
     if (lamp) for (const f of stationsNear(x, z, R)) for (const [a, b, face] of f.s.booths) { const [X, Z] = f.out(a + Math.sin(face) * .85, b + Math.cos(face) * .85), m = lamp.gate; if (Math.hypot(X - x, Z - z) > R || v + m.n > this.most[0] * .45 || n + m.m > this.most[1] * .45) continue; copy(m, X, 3.05, Z, f.ang + face); yield } // and over the ticket windows of the stations
     for (const [d, a, i] of list) {
       const kind = a[i], X = a[i + 1], Z = a[i + 2], turn = a[i + 3], luck = a[i + 4], deep = a[i + 5]
-      let off = false; for (let k = 0; k < busy.length; k += 2) if (Math.hypot(busy[k] - X, busy[k + 1] - Z) < (kind === K.wall || kind === K.gate ? 13 : 16)) off = true; if (off || lanes.taken(X, Z, kind <= K.auto ? .92 : kind === K.wall || kind === K.gate ? 1.2 : .65)) continue // nothing stands where buses and riders drive
+      let off = false; for (let k = 0; k < busy.length; k += 2) if (Math.hypot(busy[k] - X, busy[k + 1] - Z) < (kind === K.wall || kind === K.gate ? 13 : 16)) off = true; for (let k = 0; k < doors.length && !off; k += 4) { const dx = X - doors[k], dz = Z - doors[k + 1], u = doors[k + 2], w = doors[k + 3], far = dx * u + dz * w; off = far > -1 && far < 8.5 && Math.abs(dx * w - dz * u) < 7 } if (off || lanes.taken(X, Z, kind <= K.auto ? .92 : kind === K.wall || kind === K.gate ? 1.2 : .65)) continue // nothing stands where buses and riders drive
       if (kind <= K.auto) { parked.push(kind, X, Z, turn, luck); continue }
       if (kind !== K.wall && kind !== K.gate && (luck * 37.7) % 1 > this.some) continue; { const from = folk.length; people(folk, kind, X, Z, turn, luck, deep); for (let q = from + (kind >= K.veg && kind <= K.coconut ? 1 : 0); q < folk.length; q++) folk[q].idle = true }
       const pair = shapeOf(kind, Math.min(5, Math.floor(luck * 6))); if (!pair) continue; const m: Mould = pair[d < this.fine ? 0 : 1]; if (v + m.n > this.most[0] || n + m.m > this.most[1]) continue

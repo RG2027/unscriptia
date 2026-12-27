@@ -31,6 +31,11 @@ export class Put {
     this.quad([[x1, y, z1], [x1, y, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], col, f, d, h, 0, y); this.quad([[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], col, f, d, h, 0, y)
     this.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], col, top, w, d); if (y > .5) this.quad([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -1, 0], col, f, w, d)
   }
+  /** Small goods on a shelf along a wall: a box without the back and the bottom, which nobody sees. */
+  ware(a: number, y: number, b: number, w: number, h: number, d: number, col: Tone, f = 0) {
+    const x0 = a - w / 2, x1 = a + w / 2, y1 = y + h, z0 = b - d / 2, z1 = b + d / 2; this.quad([[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], col, f, w, h, 0, y); this.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], col, f, w, d)
+    this.quad([[x1, y, z1], [x1, y, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], col, f, d, h, 0, y); this.quad([[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], col, f, d, h, 0, y)
+  }
   /** Something flat on the floor or on a table. */
   flat(a: number, y: number, b: number, w: number, d: number, col: Tone, f = 0) { this.quad([[a - w / 2, y, b + d / 2], [a + w / 2, y, b + d / 2], [a + w / 2, y, b - d / 2], [a - w / 2, y, b - d / 2]], [0, 1, 0], col, f, w, d) }
   /** A plate that stands upright and looks to the front. */
@@ -38,7 +43,7 @@ export class Put {
   /** Round and upright: [radius, height] from below. */
   lathe(a: number, b: number, prof: [number, number][], col: Tone, f = 0, seg = 10) {
     const c = rgb(col); for (let k = 1; k < prof.length; k++) { const [r0, y0] = prof[k - 1], [r1, y1] = prof[k], L = Math.hypot(r1 - r0, y1 - y0) || 1, ny = (r0 - r1) / L, nr = (y1 - y0) / L, e = this.o.p.length / 3
-      for (let i = 0; i <= seg; i++) { const t = i / seg * Math.PI * 2, x = Math.sin(t), z = Math.cos(t), n: [number, number, number] = [x * nr, ny, z * nr]; this.corner(a + x * r0, y0, b + z * r0, n, t * Math.max(r0, r1), y0, c, f); this.corner(a + x * r1, y1, b + z * r1, n, t * Math.max(r0, r1), y1, c, f); if (i) this.o.i.push(e + i * 2 - 2, e + i * 2, e + i * 2 - 1, e + i * 2 - 1, e + i * 2, e + i * 2 + 1) } }
+      for (let i = 0; i <= seg; i++) { const t = i / seg * Math.PI * 2, x = Math.sin(t), z = Math.cos(t), n: [number, number, number] = [x * nr, ny, z * nr]; this.corner(a + x * r0, y0, b + z * r0, n, t * Math.max(r0, r1), y0, c, f); this.corner(a + x * r1, y1, b + z * r1, n, t * Math.max(r0, r1), y1, c, f); if (i && r0) this.o.i.push(e + i * 2 - 2, e + i * 2, e + i * 2 - 1); if (i && r1) this.o.i.push(e + i * 2 - 1, e + i * 2, e + i * 2 + 1) } } // a tip has only one triangle for each side
   }
   /** A leaf or a strip of cloth through the air: bends down towards its end. */
   frond(a: number, y: number, b: number, t: number, long: number, drop: number, w: number, col: Tone, f = F.leaves) {

@@ -69,15 +69,29 @@ STYLES = {"beach": ["beach", "juhu", "dadar_beach"], "sea": ["promenade", "beach
 KINDS_OF_PLACE = {"park": "_park", "garden": "_park", "temple": "_temple", "mandir": "_temple", "station": "_station", "mall": "_mall", "college": "_college", "school": "_school", "hospital": "_clinic", "clinic": "_clinic", "police station": "_police", "tea stall": "_chai", "office": "_office"}
 
 
+def mall_in(w, at, area, by_name=False):
+    """The mall that these words mean: by a word of its name, by its part of the city, or the next one if there is one within an hour on foot."""
+    has, far = lambda n: re.search(rf"\b{re.escape(n)}\b", w), lambda k: layout.apart((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at)
+    mall = has("mall") or has("malls")
+    named = [k for k in layout.MALLS if any(has(t) and (mall and not by_name or not area_in(t)) for t in re.findall(r"[a-z]{4,}", layout.PLACES[k]["name"].lower()) if t not in ("mall", "city", "little", "world", "center"))]
+    here = named or [] if by_name else named or [k for k in layout.MALLS if mall and (layout.PLACES[k]["area"] == area if area else far(k) < 4000)]
+    both = [k for k in here if area and layout.PLACES[k]["area"] == area]
+    return min(both or here, key=far, default=None)
+
+
 def place_in(w, at):
     """The place that these words name. Of several with one name the closest. A part of the city means its station."""
     near = lambda ks: min(ks, key=lambda k: layout.apart((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at))
     if w.strip() in layout.PLACES:
         return w.strip()
     has = lambda n: re.search(rf"\b{re.escape(n)}\b", w)
+    area = area_in(w)
+    if has("mall") and (mall := mall_in(w, at, area, by_name=True)):  # before a stall that has the name of the mall behind it
+        return mall
     if n := next((n for n in _LONGEST if len(n) > 3 and has(n)), None):
         return near(NAMES_OF[n])
-    area = area_in(w)
+    if mall := mall_in(w, at, area):
+        return mall
     for n, end in sorted(KINDS_OF_PLACE.items(), key=lambda x: -len(x[0])):
         if has(n):
             here = [k for k in layout.PLACES if k.endswith(end) and (not area or layout.PLACES[k]["area"] == area)]

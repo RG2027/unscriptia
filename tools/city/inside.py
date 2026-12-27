@@ -1,4 +1,4 @@
-"""The places that one can go into: a few homes and the ground floor of a mall. More of them open by adding a line to HOUSES or MALLS.
+"""The places that one can go into: a few homes, and the malls of the city. More of them open by adding a line to HOUSES here or to CITY in malls.py.
 
   python tools/city/inside.py [folder of tiles]    -> server/unscriptia/world/insides.json and web/public/inside/<version>/<place>.json
 
@@ -8,10 +8,14 @@ The server gets the ways, the spots where people stand, sit and sleep, and what 
 
 A plan is drawn in metres: for a home `a` along the front wall from the door and `b` into the house; for a mall `e` to the east and `n` to the north of the middle of the building.
 """
+import collections
+import functools
 import gzip
 import hashlib
+import heapq
 import json
 import math
+import multiprocessing
 import shutil
 import sys
 import tempfile
@@ -21,6 +25,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 import keep
+import malls
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "server"))
@@ -587,6 +592,7 @@ def hall(F, sort, w, d, tone):
 
 
 HALLS = ("dept", "court", "lobby", "screen", "bowl")
+LEAST = dict(dept=(17, 10), court=(15, 10), lobby=(24, 11), screen=(11.5, 13), bowl=(18, 14), grocery=(14, 10))  # smaller than this, a large room makes no sense
 
 
 def furnish(F, sort, w, d, tone):
@@ -655,18 +661,19 @@ def furnish(F, sort, w, d, tone):
 def mall(key, houses, lv=None):
     """The ground floor of a mall, or with lv one of its other floors: the same corridors and halls, but open in the middle of each hall, and with moving stairs instead of doors to the street."""
     m, up = MALLS[key], lv is not None
-    SHOPS, street, me = (lv["shops"], [], f"{key}_f{lv['k']}") if up else (globals()["SHOPS"], m["doors"], key)
+    SHOPS, street, me = (lv["shops"], [], f"{key}_f{lv['k']}") if up else (m.get("shops") or globals()["SHOPS"], m["doors"], key)
+    own, tone, along_ = "house" not in m, m.get("tone", 0), (lv or {}).get("ways") or m["ways"]  # Phoenix is drawn by hand, the others by malls.py
     large = lv["big"] if up else m["big"]
     X, Z = m["at"]
-    house = next(b for b in houses if b.contains(Point(X, Z)))
+    house = m.get("house") or next(b for b in houses if b.contains(Point(X, Z)))
     ew = lambda e, n: (X - n, Z - e)
     back = lambda x, z: (Z - z, X - x)
     shape = Polygon([back(*c) for c in house.exterior.coords])
     p = Plan(X, Z)
     line = lambda pts, w: LineString(pts).buffer(w / 2, cap_style=2, join_style=2)
-    ways = [(pts, w) for pts, w in m["ways"]] + [([edge, corner], w) for _, edge, corner, w in street]
+    ways = [(pts, w) for pts, w in along_] + [([edge, corner], w) for _, edge, corner, w in street]
     halls = [Point(e, n).buffer(r, quad_segs=6) for e, n, r in m["halls"]]
-    walk = unary_union([line(*w) for w in ways] + halls + [Point(c).buffer(w * .5, quad_segs=2) for pts, w in m["ways"] for c in pts]).intersection(shape.buffer(-.05)).simplify(.12)
+    walk = unary_union([line(*w) for w in ways] + halls + [Point(c).buffer(w * .5, quad_segs=2) for pts, w in along_ for c in pts]).intersection(shape.buffer(-.05)).simplify(.12)
     free = shape.buffer(-.7, join_style=2).difference(walk.buffer(.12, join_style=2))
     taken = []
 
@@ -680,7 +687,36 @@ def mall(key, houses, lv=None):
         return None
 
     units = []  # middle of the front, direction inwards, width, depth
-    for name, (e, n, w, d) in large.items():
+    kinds, films = {q[0]: q[1] for q in SHOPS}, None
+    for name, (w, d) in (() if own else large.items()):  # the large rooms go where they fit best, the screens of a cinema close to its foyer
+        fits, (w1, d1) = [], LEAST[kinds[name]]
+        for f in (1, .88, .76, .64, .5):
+            w_, d_ = max(w1, w * f), max(d1, d * f)
+            for ring in [walk.exterior, *walk.interiors] if walk.geom_type == "Polygon" else [g.exterior for g in walk.geoms]:
+                c = list(ring.coords)
+                for a, b in zip(c, c[1:]):
+                    L = math.dist(a, b)
+                    if L < w_ + .6:
+                        continue
+                    u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+                    n = (-u[1], u[0])
+                    if walk.contains(Point((a[0] + b[0]) / 2 + n[0] * .4, (a[1] + b[1]) / 2 + n[1] * .4)):
+                        n = (u[1], -u[0])
+                    for i in range(int((L - w_ - .6) / 2) + 1):
+                        q, e = ((a[0] + u[0] * k + n[0] * .15, a[1] + u[1] * k + n[1] * .15) for k in (.3 + i * 2, .3 + i * 2 + w_))
+                        got = unit(q, e, n, d_, max(d1, d_ * .85))
+                        if got:
+                            mid = (q[0] + e[0]) / 2, (q[1] + e[1]) / 2
+                            fits.append((got[0] * 3 - (math.dist(mid, films) * .3 if films else 0) - min(i * 2, L - w_ - .6 - i * 2) * .05, mid, n, w_, got))
+            if fits:
+                break
+        if not fits:
+            continue
+        _, mid, n, w_, got = max(fits, key=lambda q: q[0])
+        taken.append(got[1])
+        units.append((*mid, n, round(w_ - .2, 2), got[0], name))
+        films = mid if kinds[name] == "lobby" else films
+    for name, (e, n, w, d) in large.items() if own else ():
         front = min((walk.boundary.interpolate(walk.boundary.project(Point(e, n))),), key=lambda q: 0)
         dx, dy = e - front.x, n - front.y
         k = math.hypot(dx, dy)
@@ -690,7 +726,7 @@ def mall(key, houses, lv=None):
         assert got, name
         taken.append(got[1])
         units.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, u, w, got[0], name))
-    widths = lv["widths"] if up else [11, 9.5, 12.5, 10, 13, 9]
+    widths = lv["widths"] if up else m.get("widths") or [11, 9.5, 12.5, 10, 13, 9]
     count = 0
     for ring in [walk.exterior, *walk.interiors] if walk.geom_type == "Polygon" else [g.exterior for g in walk.geoms]:
         pts = list(ring.coords)
@@ -718,7 +754,7 @@ def mall(key, houses, lv=None):
                 else:
                     s += 1
     # The shops that are open lie along the way from the main door; the ones that are not open yet have their shutters down or their windows lit.
-    start = m["doors"][0][1] if not up else m["halls"][1][:2]
+    start = m["doors"][0][1] if not up else m["halls"][min(1, len(m["halls"]) - 1)][:2]
     order = sorted((u for u in units if not u[5] and u[3] >= 7.5 and u[4] >= 7.5), key=lambda u: math.dist(u[:2], start))
     names = [s for s in SHOPS if s[0] not in large]
     feeds, others = [s for s in names if s[1] in FEEDS], [s for s in names if s[1] not in FEEDS]
@@ -726,7 +762,7 @@ def mall(key, houses, lv=None):
     while feeds or others:
         mix += [q.pop(0) for q in (others, others, others, feeds) if q]
     # The first 27 names keep the shops they had, so nobody of the city has to look for another one.
-    first = [s for s in ([] if up else SHOPS[:28]) if s[0] not in large]
+    first = [s for s in ([] if up or not own else SHOPS[:28]) if s[0] not in large]
     feeds, others, old = [s for s in first if s[1] in FEEDS], [s for s in first if s[1] not in FEEDS], []
     while feeds or others:
         old += [q.pop(0) for q in (others, others, feeds) if q]
@@ -743,7 +779,7 @@ def mall(key, houses, lv=None):
         if s:
             given[id(u)] = s
             later.remove(s)
-    if up:  # upstairs many shops are small: whatever is left fits where no table or bed has to
+    if up or not own:  # upstairs many shops are small: whatever is left fits where no table or bed has to
         for u in units:
             if not u[5] and id(u) not in given and later and u[4] >= 6:
                 s = next((s for s in later if s[1] in SMALL or s[1] in ("cloth", "bags", "flowers", "toys", "kitchenware")), None)
@@ -756,6 +792,7 @@ def mall(key, houses, lv=None):
         x, z = ew(u[0], u[1])
         inwards = ew(u[0] + u[2][0], u[1] + u[2][1])
         F = Frame(p, x, z, way(x - inwards[0], z - inwards[1]))
+        i += tone
         s, w, d = given.get(id(u)), u[3], u[4]
         F.floor(2 if s and s[1] in (*FEEDS, "grocery") else 3, (-w / 2, 0), (w / 2, 0), (w / 2, d), (-w / 2, d))
         for a0, b0, a1, b1 in ((w / 2, 0, w / 2, d), (w / 2, d, -w / 2, d), (-w / 2, d, -w / 2, 0)):
@@ -771,7 +808,7 @@ def mall(key, houses, lv=None):
         F.wall(gap, 0, w / 2, 0, 3.0, 4)
         buy, work, more = furnish(F, s[1], w, d, i)
         shop_ways += [[tuple(round(v, 2) for v in F.out(*c)) for c in q] for q in more]
-        world_shops[f"{me}_{SHOPS.index(s) + 1}"] = dict(name=s[0], sort=s[1], x=round(x, 2), z=round(z, 2), w=round(w, 1), d=round(d, 1), face=round((F.f + PI) % math.tau - PI, 3), item=s[2], price=s[3], job=s[4], words=s[5].format(s[0]), visit=buy[:12] if up else buy, work=work, **({} if SHOPS.index(s) < 28 else {"more": 1}))
+        world_shops[f"{me}_{SHOPS.index(s) + 1}"] = dict(name=s[0], sort=s[1], x=round(x, 2), z=round(z, 2), w=round(w, 1), d=round(d, 1), face=round((F.f + PI) % math.tau - PI, 3), item=s[2], price=s[3], job=s[4], words=s[5].format(s[0]), visit=buy[:12] if up else buy, work=work, **({} if own and SHOPS.index(s) < 28 else {"more": 1}))
         doors_in.append(((u[0], u[1]), (u[0] + u[2][0], u[1] + u[2][1])))
         all_seats += buy
     # The walls of the halls and corridors where no shop is, the outer wall, and the floor.
@@ -788,7 +825,7 @@ def mall(key, houses, lv=None):
     # The ways: along the middle of every corridor, with a turning to every shop.
     nodes, holes_in = {}, [Point(e, n).buffer(r - WALKWAY / 2, quad_segs=32) for e, n, r in m["halls"]] if up else []
     lines = []
-    for pts, w in m["ways"]:
+    for pts, w in along_:
         if not up:
             lines.append((pts, w))
             continue
@@ -827,11 +864,13 @@ def mall(key, houses, lv=None):
     for e, n, r in m["halls"]:
         x, z = ew(e, n)
         # The corridors leave a hall in some directions. The moving stairs stand in the widest gap between them, the palms in the others.
-        out_ = sorted(way(*(q - c for q, c in zip(ew(*b), (x, z)))) % math.tau for pts, _ in ways for s in zip(pts, pts[1:]) if LineString(s).distance(Point(e, n)) < 1 for b in s if math.dist(b, (e, n)) > 2)
+        out_ = sorted(way(*(q - c for q, c in zip(ew(*b), (x, z)))) % math.tau for pts, _ in (ways if own else m["ways"]) for s in zip(pts, pts[1:]) if LineString(s).distance(Point(e, n)) < 1 for b in s if math.dist(b, (e, n)) > 2)
         gaps = sorted(((b - a) % math.tau or math.tau, a) for a, b in zip(out_, out_[1:] + out_[:1]))[::-1]
         L, away = (9.6, r * .5) if r > 11 else (8, r * .48)
         bar = lambda t: LineString([(x + math.sin(t) * away + math.sin(t + PI / 2) * q, z + math.cos(t) * away + math.cos(t + PI / 2) * q) for q in (-L / 2, L / 2)])
         big, t0 = max(((g, a + g * f) for g, a in gaps for f in (.5, .4, .6, .3, .7)), key=lambda q: (min([LineString([ew(*c) for c in t]).distance(bar(q[1])) for t in turns] + [2.0]) >= 1.9, q[0]))
+        if not own:  # on every floor in the same place
+            t0 = m.setdefault("turn", {}).setdefault((e, n), t0)
         bx, bz, along = x + math.sin(t0) * away, z + math.cos(t0) * away, t0 + PI / 2
         if not up or lv["k"] < m["floors"] - 1:
             p.items.append(["stairs", *p.at(bx, bz), round(along % math.tau, 3), L, 1.1, 0])
@@ -884,7 +923,7 @@ def mall(key, houses, lv=None):
                 if LineString([near, b]).distance(bar(t0)) < 1.0 or LineString([near, b]).distance(Point(px, pz)) < .85:
                     continue
                 benches.append(dict(x=round(px + math.sin(f) * 1.25, 2), z=round(pz + math.cos(f) * 1.25, 2), face=round((f + PI) % math.tau - PI, 3), pose="sit"))
-    for pts, w in m["ways"]:
+    for pts, w in along_:
         for a, b in zip(pts, pts[1:]):
             L, i = math.dist(a, b), 0
             s = 9.0
@@ -914,13 +953,13 @@ def mall(key, houses, lv=None):
             stands += [dict(x=round(x + s * math.cos(f) * (w / 2 - 1.2) - math.sin(f) * 1.4, 2), z=round(z - s * math.sin(f) * (w / 2 - 1.2) - math.cos(f) * 1.4, 2), face=round(f, 3), pose="stand") for s in (1, -1)]
             looks += [[edge, tuple(round(v, 2) for v in back(s["x"], s["z"]))] for s in stands]
     links = [dict(hw=round(w * 5 - 11), p=[tuple(round(v, 2) for v in ew(*c)) for _, c in sorted(set(q))]) for _, w, q in nodes.values()] + [dict(hw=9, p=[tuple(round(v, 2) for v in ew(*c)) for c in t]) for t in turns + looks] + [dict(hw=2, p=q) for q in split(shop_ways)]
-    out = ew(*m["doors"][0][0]) if not up else (lifts[1]["x"], lifts[1]["z"])
+    out = ew(*m["doors"][0][0]) if not up else (lifts[len(lifts) > 1]["x"], lifts[len(lifts) > 1]["z"])
     ex, ez = ew(*m["doors"][0][1]) if not up else out
     crowd = [[*p.at(s["x"], s["z"]), s["face"], int(s["pose"] == "sit")] for s in [*benches, *look, *all_seats]] + p.marks + [[*p.at(s["x"], s["z"]), s["face"], 2] for q in world_shops.values() if "more" in q for s in q["work"][:2]]  # 1 sits, 2 works there
     open_ = unary_union([Point(e, n).buffer(r - .5, quad_segs=6) for e, n, r in m["halls"]])
     roof = walk.difference(open_)
     roof = [[ring(g), *(ring(Polygon(i)) for i in g.interiors)] for g in getattr(roof, "geoms", [roof]) if g.area > 2]
-    plan = dict(name=lv["name"] if up else m["name"], kind="mall", x=X, z=Z, h=4.8, folk=crowd, roof=roof, floors_up=m["floors"] - (lv["k"] if up else 0), **(dict(wells=wells, open=open_wells) if up else {}), outline=[v for c in list(shape.exterior.coords)[:-1] for v in p.at(*ew(*c))], floors=p.floors, holes=holes, walls=p.walls, items=p.items, shops=p.shops,
+    plan = dict(name=lv["name"] if up else m["name"], kind="mall", **(dict(look=m["look"]) if m.get("look") else {}), x=X, z=Z, h=4.8, folk=crowd, roof=roof, floors_up=m["floors"] - (lv["k"] if up else 0), **(dict(wells=wells, open=open_wells) if up else {}), outline=[v for c in list(shape.exterior.coords)[:-1] for v in p.at(*ew(*c))], floors=p.floors, holes=holes, walls=p.walls, items=p.items, shops=p.shops,
                 ways=[[round(w, 1), *(v for c in pts for v in p.at(*ew(*c)))] for pts, w in (lines if up else ways)], halls=[[*p.at(*ew(e, n)), r] for e, n, r in m["halls"]])
     world = dict(name=lv["name"] if up else m["name"], area=m["area"], kind="mall", lifts=lifts, **(dict(base=key, floor=lv["k"]) if up else {}), outline=[round(v, 1) for c in list(house.exterior.coords)[:-1] for v in c], x=round(ex, 2), z=round(ez, 2), face=round(way(out[0] - ex, out[1] - ez), 3), door=[round(v, 2) for v in out], doors=[[round(v, 2) for v in (*ew(*edge), *ew(*o))] for o, edge, _, _ in street],
                  visit=benches + look, work=stands, r=round(max(math.dist(c, (0, 0)) for c in shape.exterior.coords)), links=links, shops=world_shops, seats=[])
@@ -931,7 +970,7 @@ def parking(key, houses, k):
     """The level under a mall: lanes and bays for cars and scooters between pillars, and the moving stairs up to the halls."""
     m = MALLS[key]
     X, Z = m["at"]
-    house = next(b for b in houses if b.contains(Point(X, Z)))
+    house = m.get("house") or next(b for b in houses if b.contains(Point(X, Z)))
     ew = lambda e, n: (X - n, Z - e)
     back = lambda x, z: (Z - z, X - x)
     shape = Polygon([back(*c) for c in house.exterior.coords]).buffer(-1.2, join_style=2)
@@ -941,16 +980,23 @@ def parking(key, houses, k):
     ground = m["lifts"]  # the feet of the stairs of the ground floor: here they come down at the same points
     cores = [Point(back(q["x"], q["z"])).buffer(7.5) for q in ground]
     lanes, items, spots, ways, bays = [], p.items, [], [], []
-    # Two grids: one along the main building, one along its narrow wing.
-    a, b = m["ways"][-1][0][0], m["ways"][-1][0][-1]
-    tilt = math.atan2(b[1] - a[1], b[0] - a[0]) + PI
-    cut = LineString([(-84, 90), (-84, -30), (-40, -75)])
-    for grid, (o, turn, span) in enumerate((((0, 0), 0.0, (-86, 172, -72, 84)), ((a[0], a[1]), tilt, (-190, -20, -45, 30)))):
+    if "house" not in m:  # Phoenix has two grids: one along the main building, one along its narrow wing
+        a, b = m["ways"][-1][0][0], m["ways"][-1][0][-1]
+        tilt = math.atan2(b[1] - a[1], b[0] - a[0]) + PI
+        grids = [((0, 0), 0.0, (-86, 172, -72, 84), (-66, 40, 142)), ((a[0], a[1]), tilt, (-190, -20, -45, 30), (-178, -100, -34))]
+    else:  # the others one, along the building
+        q = list(shape.minimum_rotated_rectangle.exterior.coords)
+        i = math.dist(q[0], q[1]) < math.dist(q[1], q[2])
+        o, long, wide = ((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2), math.dist(q[i], q[i + 1]) / 2, math.dist(q[i + 1], q[i + 2]) / 2
+        n, rows = max(2, round(long / 34) + 1), max(1, int(wide * 2 / 16.6))
+        grids = [(o, math.atan2(q[i + 1][1] - q[i][1], q[i + 1][0] - q[i][0]), (-long, long, -(rows - 1) * 8.3, (rows - 1) * 8.3 + 1), [(j / (n - 1) * 2 - 1) * (long - 5) for j in range(n)] if rows > 1 else [])]
+    two = "house" not in m
+    for grid, (o, turn, span, over) in enumerate(grids):
         u, v = (math.cos(turn), math.sin(turn)), (-math.sin(turn), math.cos(turn))
         xy = lambda s_, t: (round(o[0] + u[0] * s_ + v[0] * t, 2), round(o[1] + u[1] * s_ + v[1] * t, 2))
-        side = lambda c: (c[0] < -84 or c[0] < -40 and c[1] < -30 + (c[0] + 84) * -45 / 44) == (grid == 1)
+        side = lambda c: not two or (c[0] < -84 or c[0] < -40 and c[1] < -30 + (c[0] + 84) * -45 / 44) == (grid == 1)
         s0, s1, t0, t1 = span
-        cross = [LineString([xy(q, t0 - 9), xy(q, t1 + 9)]) for q in ((-66, 40, 142) if not grid else (-178, -100, -34))]
+        cross = [LineString([xy(q, t0 - 9), xy(q, t1 + 9)]) for q in over]
         i = 0
         while t0 + i * 16.6 < t1:
             t = t0 + i * 16.6
@@ -991,7 +1037,7 @@ def parking(key, houses, k):
             free.append((mid, f, box))
     luck = lambda i: (i * .61803 + (i * i % 17) * .13) % 1
     for i, (mid, f, _) in enumerate(free):
-        n = i % 9 > 6 and mid.x > 100
+        n = i % 9 > 6 and (mid.x > 100 if two else i < len(free) * .3)
         items.append(["bay", *at(mid.x, mid.y), round(f % math.tau, 3), 2.5, 4.9, i])
         if n:  # a corner for two-wheelers
             for q in (-.8, 0, .8):
@@ -1008,7 +1054,7 @@ def parking(key, houses, k):
         lifts.append(dict(q))
         f = q["face"]
         items.append(["stairs", *p.at(q["x"] - math.sin(f) * 6.3, q["z"] - math.cos(f) * 6.3), round(f % math.tau, 3), 9.6, 1.1, 0])
-        items.append(["lobby", *p.at(q["x"] - math.sin(f) * 5.6, q["z"] - math.cos(f) * 5.6), round(f % math.tau, 3), 5.2, 12.0, len(lifts)])
+        items.append(["lobby", *p.at(q["x"] - math.sin(f) * 5.6, q["z"] - math.cos(f) * 5.6), round(f % math.tau, 3), *((5.2, 12.0) if two else (4.2, 11.2)), len(lifts)])
     # Everybody walks along the lanes. Where two of them meet there is a corner, and each stair and spot has its way to the nearest one.
     nodes = [[g, [(g.project(Point(c)), tuple(round(v, 2) for v in c)) for c in g.coords]] for g in lanes]
     for i, (g, pts) in enumerate(nodes):
@@ -1018,10 +1064,23 @@ def parking(key, houses, k):
                 q = round(c.x, 2), round(c.y, 2)
                 pts.append((g.project(c), q))
                 pts2.append((h.project(c), q))
+    # Lanes that hang together. The stairs may cut one off: nobody has to walk there.
+    apart = list(range(len(nodes)))
+    root = lambda i: i if apart[i] == i else root(apart[i])
+    for i, (_, a_) in enumerate(nodes):
+        for j in range(i):
+            if {c for _, c in a_} & {c for _, c in nodes[j][1]}:
+                apart[root(i)] = root(j)
+    size = collections.Counter()
+    for i, (g, _) in enumerate(nodes):
+        size[root(i)] += g.length
+    whole = nodes if two else [q for i, q in enumerate(nodes) if root(i) == size.most_common(1)[0][0]]
+    core = [LineString([back(q["x"] + math.sin(q["face"]) * r, q["z"] + math.cos(q["face"]) * r) for r in (-12.2, -.6)]).buffer(1.7, cap_style=2) for q in ground]
     more = []
     for q in lifts + spots:
         o = back(q["x"], q["z"])
-        g, pts = min(nodes, key=lambda w: w[0].distance(Point(o)))
+        straight = lambda w: LineString([o, w[0].interpolate(w[0].project(Point(o)))])
+        g, pts = min(whole, key=lambda w: w[0].distance(Point(o)) + (0 if two or q in spots else 99 * any(c_.intersects(straight(w)) for c_ in core)))
         c = g.interpolate(g.project(Point(o)))
         c = round(c.x, 2), round(c.y, 2)
         pts.append((g.project(Point(c)), c))
@@ -1045,23 +1104,160 @@ def parking(key, houses, k):
     assert all(q[1] in seen for q in more[:len(lifts)]), "a stair of the parking leads nowhere"
     spots = [q for q in spots if tuple(round(v, 2) for v in back(q["x"], q["z"])) in seen]
     links = [dict(hw=9, p=[tuple(round(v, 2) for v in ew(*c)) for _, c in sorted(set(pts))]) for _, pts in nodes if pts[0][1] in seen] + [dict(hw=9, p=[tuple(round(v, 2) for v in ew(*c)) for c in q]) for q in more if q[1] in seen]
+    if not two:  # nothing is parked on the way from the stairs to the lane
+        foot = unary_union([LineString(q).buffer(1.0) for q in more[:len(lifts)]])
+        items[:] = [q for q in items if q[0] not in ("bay", "car", "scooter", "pillar") or Point(back(q[1] + X, q[2] + Z)).buffer(2.4 if q[0] != "pillar" else .8).disjoint(foot)]
     ring = [v for c in list(shape.exterior.coords)[:-1] for v in at(*c)]
     p.floors.append([6, *ring])
     c = list(shape.exterior.coords)
     p.walls += [[*at(*a_), *at(*b_), 0, 3.6, 9] for a_, b_ in zip(c, c[1:])]
-    name = f"{m['name']}, parking"
+    name, one = f"{m['name']}, parking", len(lifts) > 1
     plan = dict(name=name, kind="mall", park=True, x=X, z=Z, h=3.6, folk=[[*p.at(q["x"], q["z"]), q["face"], 0] for q in spots], roof=[], floors_up=1, outline=ring, floors=p.floors, holes=[], walls=p.walls, items=items, shops=[],
                 ways=[[3.4, *(v for _, c in sorted(set(pts)) for v in at(*c))] for _, pts in nodes if pts[0][1] in seen], halls=[])
-    world = dict(name=name, area=m["area"], kind="mall", base=key, floor=k, lifts=lifts, outline=[round(v, 1) for c in list(house.exterior.coords)[:-1] for v in c], x=lifts[1]["x"], z=lifts[1]["z"], face=lifts[1]["face"], door=[lifts[1]["x"], lifts[1]["z"]], doors=[],
+    world = dict(name=name, area=m["area"], kind="mall", base=key, floor=k, lifts=lifts, outline=[round(v, 1) for c in list(house.exterior.coords)[:-1] for v in c], x=lifts[one]["x"], z=lifts[one]["z"], face=lifts[one]["face"], door=[lifts[one]["x"], lifts[one]["z"]], doors=[],
                  visit=spots, work=spots[:2], r=round(max(math.dist(c, (0, 0)) for c in shape.exterior.coords)), links=links, shops={}, seats=[])
     return world, plan
+
+
+def slim(w, items, most=10):
+    """What the server keeps of a mall made by rule: its corridors, and the ways to a few shops near the main door. The other shops and floors are only for those who look, so they cost the server nothing."""
+    near, wide = {}, {}
+    for q in w["links"]:
+        for a, b in zip(q["p"], q["p"][1:]):
+            a, b = tuple(a), tuple(b)
+            if a != b:
+                near.setdefault(a, set()).add(b)
+                near.setdefault(b, set()).add(a)
+                wide[a, b] = wide[b, a] = max(q["hw"], wide.get((a, b), 0))
+    first = tuple(w["door"])
+    far, back, todo = {first: 0.0}, {}, [(0.0, first)]
+    while todo:
+        d, c = heapq.heappop(todo)
+        if d > far[c]:
+            continue
+        for n in near[c]:
+            if d + math.dist(c, n) < far.get(n, 1e9) - 1e-6:
+                far[n], back[n] = d + math.dist(c, n), c
+                heapq.heappush(todo, (far[n], n))
+    at = lambda s: min(far, key=lambda c: math.dist(c, (s["x"], s["z"])))
+    pieces = [(a, b, LineString([a, b])) for a, b in wide if a < b]
+
+    @functools.cache
+    def beside(x, z):
+        a, b, l = min(pieces, key=lambda q: q[2].distance(Point(x, z)))
+        c = l.interpolate(l.project(Point(x, z)))
+        return a, b, (c.x, c.y)
+
+    def edge(s):
+        """The piece of way beside a spot, and the point on it from where one steps over to the spot."""
+        return beside(s["x"], s["z"])
+
+    def clean(s):
+        """True if the way to a spot leads past the furniture, not over it."""
+        a, b, c = edge(s)
+        way_, c = [(s["x"], s["z"]), c], a if far[a] < far[b] else b
+        while c != first and math.dist(c, (s["x"], s["z"])) < 40:
+            way_.append(c)
+            c = back[c]
+        line = LineString([*way_, c])
+        for kind, x, z, turn, a, b in items:
+            if kind in ("low", "sacks", "case", "rail", "gondola", "potstand", "appliance", "rolls", "rack", "shelf", "till", "counter", "tankstand", "bookrow", "easels", "buckets", "game", "cycle") and math.dist((x, z), (s["x"], s["z"])) < 25:
+                u, v = (math.cos(turn) * a / 2, -math.sin(turn) * a / 2), (math.sin(turn) * b / 2, math.cos(turn) * b / 2)
+                if line.intersection(Polygon([(x + p * u[0] + q * v[0], z + p * u[1] + q * v[1]) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))])).length > .3:
+                    return False
+        return True
+    order = sorted(w["shops"].items(), key=lambda q: far[at(q[1]["work"][0])])
+    order = [(k, q) for k, q in order if q["sort"] not in ("court", "lobby", "screen", "bowl") and any(clean(v) for v in q["visit"]) and clean(q["work"][0])]
+    feeds = [q for q in order if q[1]["sort"] in FEEDS][:3]
+    others, sorts = [], set()
+    for q in order:
+        if q[1]["sort"] not in FEEDS and q[1]["sort"] not in sorts and len(others) < most - len(feeds):
+            others.append(q)
+            sorts.add(q[1]["sort"])
+    shops = {k: dict(q, visit=[s for s in q["visit"] if clean(s)]) for k, q in feeds + others}
+    shops = {k: dict(q, visit=(sorted(q["visit"], key=lambda s: s["pose"] != "sit")[:3] + [s for s in q["visit"] if s["pose"] != "sit"][:1]) if q["sort"] in FEEDS else q["visit"][:3], work=q["work"][:1]) for k, q in shops.items()}
+    seats, stand = [s for s in w["visit"] if s["pose"] == "sit"][:8], [s for s in w["visit"] if s["pose"] != "sit"][:4]
+    used = {}
+    keep_ = lambda a, b: (used.setdefault(a, set()).add(b), used.setdefault(b, set()).add(a))
+    for (a, b), hw in wide.items():
+        if hw >= 12:
+            keep_(a, b)
+    for s in [*seats, *stand, *w["work"], *(s for q in shops.values() for s in (*q["visit"], *q["work"]))]:
+        a, b, _ = edge(s)
+        keep_(a, b)
+        for c in (a, b):
+            while c != first:
+                keep_(c, back[c])
+                c = back[c]
+    for c in list(used):  # a corner where nothing turns is none
+        if len(used[c]) == 2 and c not in {tuple(d[2:]) for d in w["doors"]}:
+            a, b = used[c]
+            if LineString([a, b]).distance(Point(c)) < .03 and wide[a, c] == wide[c, b] and b not in used[a]:
+                used[a].remove(c), used[b].remove(c)
+                keep_(a, b)
+                wide[a, b] = wide[b, a] = wide[a, c]
+                del used[c]
+    # Pieces of way: from a door, an end or a crossing to the next one.
+    links, done = [], set()
+    ends = [tuple(d[2:]) for d in w["doors"]]
+    for a in [*ends, *(c for c in used if len(used[c]) != 2), *used]:
+        for b in sorted(used[a]):
+            if (a, b) in done:
+                continue
+            p = [a, b]
+            done |= {(a, b), (b, a)}
+            while len(used[p[-1]]) == 2:
+                n = next(iter(used[p[-1]] - {p[-2]}), None)
+                if n is None or (p[-1], n) in done or wide[p[-1], n] != wide[a, b]:
+                    break
+                done |= {(p[-1], n), (n, p[-1])}
+                p.append(n)
+            links.append(dict(hw=wide[a, b], p=p))
+    return dict(w, shops=shops, visit=seats + stand, links=links, outline=w["outline"])
+
+
+def walked(known, plans):
+    """Lets the city itself walk to every spot of these malls. A planter or a stand in the way is taken out, and a spot behind anything else is given up."""
+    from unscriptia.world import layout  # it reads what was just saved
+    for k, w in known.items():
+        q, start = plans[k], layout.before(k)
+        things = [(i, i[1] + q["x"], i[2] + q["z"], math.cos(i[3]), math.sin(i[3]), i[4], i[5]) for i in q["items"] if i[4] and i[5] and i[0] not in ("stairs", "palm", "gate", "desk2", "bed", "seat", "mat", "matting")]
+        gone = []
+
+        def blocks(s):
+            way_, out = layout.path_between((start["x"], start["z"]), (s["x"], s["z"]))[0], []
+            pts = [(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) for a, b in zip(way_, way_[1:]) for n in [max(1, int(math.dist(a, b) / .1))] for j in range(n + 1)]
+            for i, x, z, c, n, a, b in things:
+                if sum(abs((u - x) * c - (v - z) * n) < a / 2 + .1 and abs((u - x) * n + (v - z) * c) < b / 2 + .1 for u, v in pts if abs(u - x) < 6 and abs(v - z) < 6) > 3:
+                    out.append(i)
+            return out
+
+        def good(s):
+            b = blocks(s)
+            gone.extend(i for i in b if i[0] in ("planter", "kiosk"))
+            return all(i[0] in ("planter", "kiosk") for i in b)
+        w["visit"] = [s for s in w["visit"] if good(s)]
+        w["work"] = [s for s in w["work"] if good(s)]
+        for i, p in list(w["shops"].items()):
+            p["visit"], p["work"] = [s for s in p["visit"] if good(s)], [s for s in p["work"] if good(s)]
+            if not p["visit"] or not p["work"]:
+                del w["shops"][i]
+        assert w["visit"] and w["work"] and len(w["shops"]) > 5, k
+        q["items"] = [i for i in q["items"] if i not in gone]
+
+
+_MAKE = None  # what the helpers of main() run
+
+
+def _made(job):
+    return _MAKE(job)
 
 
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else next((ROOT / "web" / "public" / "city").iterdir())
     suburbs = json.loads((WORLD / "suburbs.json").read_text(encoding="utf8"))
     homes = [dict(h, area=a["id"]) for a in suburbs["areas"] for h in a["homes"]]
-    points = {k: (homes[v[0]]["x"], homes[v[0]]["z"]) for k, v in HOUSES.items()} | {k: m["at"] for k, m in MALLS.items()}
+    points = {k: (homes[v[0]]["x"], homes[v[0]]["z"]) for k, v in HOUSES.items()} | {k: m["at"] for k, m in MALLS.items()} | {k: (x, z) for k, _, x, z in malls.CITY}
     with tempfile.TemporaryDirectory() as t:
         for x, z in points.values():
             for i in (-1, 0, 1):
@@ -1069,9 +1265,18 @@ def main():
                     f = folder / f"{int(x // keep.TILE) + i}_{int(z // keep.TILE) + j}.bin"
                     if f.exists():
                         shutil.copy(f, t)
-        houses = [Polygon(b[2][0]) for tile in keep.read(t).values() for b in tile["b"]]
-    near = lambda q, far: [b if b.is_valid else b.buffer(0) for b in houses if b.distance(Point(q)) < far]
-    world, plans = {}, {}
+        tiles = keep.read(t).values()
+    houses, roads = [(Polygon(b[2][0]), b[1]) for tile in tiles for b in tile["b"]], [LineString(q[3]) for tile in tiles for q in tile["r"] if len(q[3]) > 1]
+    near = lambda q, far: [b if b.is_valid else b.buffer(0) for b, _ in houses if b.distance(Point(q)) < far]
+    # The lanes that the people of the city know, for the malls they can walk to.
+    more, lanes = json.loads((WORLD / "extra.json").read_text(encoding="utf8"))["lanes"], []
+    for a in suburbs["areas"]:
+        for g in (a["graph"], more.get(a["id"])):
+            n = list(zip(g["n"][::2], g["n"][1::2])) if g else []
+            lanes += [(a["id"], LineString([n[i], n[j]])) for i, j, _ in zip(*[iter(g["e"])] * 3) if min(i, j) >= g.get("road", 0)] if g else []
+    find = json.loads(gzip.decompress((folder / "find.json").read_bytes()))
+    town = lambda x, z: collections.Counter(find["areas"][q[4]][0] for q in find["items"] if math.dist(q[2:4], (x, z)) < 150 and 0 <= q[4] < len(find["areas"])).most_common(1)
+    world, plans, rooms = {}, {}, []
     for k in HOUSES:
         world[k], plans[k] = home(k, near(points[k], 3), homes)
     for k in MALLS:
@@ -1080,16 +1285,74 @@ def main():
         world[f"{k}_p"], plans[f"{k}_p"] = parking(k, near(points[k], 3), -1)
         for lv in LEVELS.get(k, ()):
             world[f"{k}_f{lv['k']}"], plans[f"{k}_f{lv['k']}"] = mall(k, near(points[k], 3), lv)
-    text = {k: json.dumps(v, separators=(",", ":"), ensure_ascii=False) for k, v in plans.items()}
+    pool = [*SHOPS, *FIRST, *SECOND, *THIRD]
+    only = sys.argv[2:]  # for a try: the names of a few malls
+
+    def make(job):
+        """One mall with all its floors."""
+        k, name, x, z = job
+        known, mine = None, {}
+        house, height = min(((b, h) for b, h in houses if b.distance(Point(x, z)) < 25), key=lambda q: q[0].distance(Point(x, z)))
+        house = house if house.is_valid else malls.biggest(house.buffer(0))
+        c = house.centroid if house.contains(house.centroid) else house.representative_point()
+        about = house.buffer(100)
+        others = [b if b.is_valid else b.buffer(0) for b, _ in houses if b.distance(about) == 0 and not b.contains(house.representative_point())]
+        close = [(a, l) for a, l in lanes if l.distance(house) < 60]
+        m, _ = malls.design(k, name, house, (round(c.x), round(c.y)), height, unary_union([l for _, l in close] or [r.intersection(about) for r in roads if r.intersects(about)]), unary_union(others), pool)
+        MALLS[k] = m
+        w, mine[k] = mall(k, ())
+        m["lifts"] = w["lifts"]
+        up = []
+        for lv in m["levels"]:
+            q, mine[f"{k}_f{lv['k']}"] = mall(k, (), lv)
+            assert all(math.dist((a["x"], a["z"]), (b["x"], b["z"])) < .02 for a, b in zip(w["lifts"], q["lifts"])), f"the moving stairs of {k} do not meet"
+            up.append(dict(id=f"{k}_f{lv['k']}", floor=lv["k"], name=lv["name"]))
+        try:
+            q, mine[f"{k}_p"] = parking(k, (), -1)
+            up.append(dict(id=f"{k}_p", floor=-1, name=q["name"]))
+        except (AssertionError, ValueError, KeyError) as e:  # too small for lanes and stairs
+            mine.pop(f"{k}_p", None)
+            print(k, "has no parking:", e)
+        # Somebody of the city can come here if a lane that they know leads to a door, and nothing stands between.
+        free = []
+        for d in w["doors"]:
+            p = Point(d[2:])
+            a, l = min(close, key=lambda q: q[1].distance(p), default=(None, None))
+            free.append(a if l and l.distance(p) < 60 and not any(b.intersects(LineString([p, l.interpolate(l.project(p))])) for b in [*others, house.buffer(-.2)]) else None)
+        if free[0]:
+            w["area"] = free[0]
+            known = slim(w, [(q[0], q[1] + w_x, q[2] + w_z, *q[3:6]) for q in mine[k]["items"] for w_x, w_z in [m["at"]]])
+            for i, a in enumerate(free):  # a door that no lane leads to is only for the eye
+                if a != free[0]:
+                    for q in known["links"]:
+                        if math.dist(q["p"][0], w["doors"][i][2:]) < .02:
+                            q["p"] = q["p"][::-1]
+            room = dict(id=k, floors=up)
+        else:
+            room = dict(id=k, name=name, town=(town(x, z) or [("", 0)])[0][0], x=w["x"], z=w["z"], face=w["face"], r=w["r"], outline=w["outline"], doors=w["doors"], floors=up)
+        return k, known, mine, room
+
+    global _MAKE
+    _MAKE = make
+    with multiprocessing.get_context("fork").Pool(4) as pool_:  # each of them for itself, so the order does not matter
+        for k, known, mine, room in pool_.imap(_made, [c for c in malls.CITY if not only or c[0] in only]):
+            plans |= mine
+            rooms.append(room)
+            if known:
+                world[k] = known
+    save = lambda v: (WORLD / "insides.json").write_text(json.dumps(dict(v=v, places=world), separators=(",", ":"), ensure_ascii=False), encoding="utf8")
+    save("")
+    walked({k: world[k] for k in world if k in {c[0] for c in malls.CITY}}, plans)
+    text = {k: json.dumps(v, separators=(",", ":"), ensure_ascii=False) for k, v in plans.items()} | {"rooms": json.dumps(rooms, separators=(",", ":"), ensure_ascii=False)}
     v = hashlib.sha1("".join(text.values()).encode()).hexdigest()[:10]
     shutil.rmtree(OUT, ignore_errors=True)
     (OUT / v).mkdir(parents=True)
     for k, s in text.items():
         (OUT / v / f"{k}.json").write_bytes(gzip.compress(s.encode(), 9, mtime=0))
-    (WORLD / "insides.json").write_text(json.dumps(dict(v=v, places=world), separators=(",", ":"), ensure_ascii=False), encoding="utf8")
-    for k, w in world.items():
-        q = plans[k]
-        print(k, w["area"], w["name"], "walls", len(q["walls"]), "things", len(q["items"]), "shops", len(w.get("shops", ())), "of", len(q["shops"]), "spots", len(w["visit"]), "size", len(text[k]) // 1000, "kB")
+    save(v)
+    for k, q in plans.items():
+        w = world.get(k)
+        print(k, w["area"] if w else "only to look at", q["name"], "walls", len(q["walls"]), "things", len(q["items"]), "shops", sum(1 for s in q["shops"] if s[0]), "of", len(q["shops"]), "known", len(w.get("shops", ())) if w else 0, "size", len(text[k]) // 1000, "kB")
     print(v)
 
 
