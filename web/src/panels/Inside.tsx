@@ -12,7 +12,7 @@ import { boatOf, ferryBeside, ferryChoices, ferrySeat, inFerry } from '../scene/
 import { hourOf, inTube, tube, tubeBeside, tubeChoices, tubeSeat } from '../scene/tube'
 import { busBeside, clock, busesNear, carBeside, hail, inBus, NAMES, type Small } from '../scene/road'
 import { board, seatWith } from '../scene/RideView'
-import { indoors, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
+import { floorsOf, indoors, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
 import { whereIs } from '../where'
 import { Icon, Sheet } from './ui'
 
@@ -21,7 +21,8 @@ export function enter(r: Room) { flight.to = null; useFind.setState({ open: '' }
 /** Gets into a vehicle, alone or with the one who is followed. */
 function getIn(seat: Seat, who = false) { flight.to = null; useFind.setState({ open: '' }); aboard.along = who; board(seat, who ? 'with' : 'door', who) }
 const spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
-const guests = (r: Room) => [...world.agents.values()].filter(a => { if (a.act.ride) return false; whereIs(a, now(), spot); return roomAt(spot.x, spot.z)?.id === r.id })
+const guests = (r: Room) => [...world.agents.values()].filter(a => { if (a.act.ride) return false; whereIs(a, now(), spot); return roomAt(spot.x, spot.z, a.act.floor)?.id === r.id })
+const FLOOR: Record<number, string> = { [-1]: 'Parking', 0: 'Ground floor', 1: 'First floor', 2: 'Second floor', 3: 'Third floor' }
 const ICON = { train: 'train', bus: 'bus', auto: 'auto', taxi: 'taxi', scooter: 'scooter', plane: 'plane', metro: 'metro', ferry: 'ferry' } as const
 type Near = { name: string; seat: Seat; who: boolean } | null
 /** At a place that one can go into, or beside a train that stands: the way in. Inside: where one is, how one looks, and the way out. */
@@ -41,7 +42,9 @@ export function Doorway() {
       <span className="what"><Icon n={ICON[seat.kind]} s={18} />{told ? <span><b>{told.title}</b><small aria-live="off">{told.text}</small></span> : <small>Getting in…</small>}</span>
       {R && next && <button className="soft" onClick={() => { const part = R.partFor(next.id); if (part === seat.part) sit(R, next.id); else board({ ...seat, part }, next.id, true) }}>{next.name}</button>}
       <button className="main" onClick={() => { aboard.along = false; set({ aboard: null, follow: false }) }}><Icon n="back" s={17} /> Get off</button></div> }
+  const floors = r ? floorsOf(r) : []
   if (r) return <div className={'doorbar' + side} role="status">
+    {floors.length > 1 && <span className="floors" role="group" aria-label="Floors">{floors.map(q => <button key={q.id} aria-pressed={q.id === r.id} aria-label={FLOOR[q.floor] ?? `Floor ${q.floor}`} title={FLOOR[q.floor] ?? `Floor ${q.floor}`} onClick={() => set({ room: q.id, sel: null, follow: false })}>{q.floor < 0 ? 'P' : q.floor || 'G'}</button>)}</span>}
     <span className="what"><Icon n={r.kind === 'home' ? 'home' : 'shop'} s={18} /><b>{r.name}</b>{!open && <small>Opening the door…</small>}</span>
     {open && !sel && <button className="soft" onClick={() => { indoors.shot = { id: r.id, eye: !eye } }}>{eye ? 'See from above' : 'Stand inside'}</button>}
     <button className="main" onClick={() => set({ room: null, follow: false })}><Icon n="back" s={17} /> Go outside</button></div>

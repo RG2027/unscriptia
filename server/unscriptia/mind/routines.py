@@ -153,7 +153,7 @@ def near(r, a, s, options, reach=110):
     # The next suburb is a train ride away. That is a decision of its own, not an accident.
     here = layout.area_at(*at)["id"]
     options = [k for k in options if (layout.PLACES.get(k) or s["things"].get(k) or {}).get("area", here) == here] or options
-    return r.choices(options, [1 / (1 + (math.dist(where(k), at) / (reach * 7)) ** 2) for k in options])[0]
+    return r.choices(options, [1 / (1 + (layout.apart(where(k), at) / (reach * 7)) ** 2) for k in options])[0]
 
 
 def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_plate=False, t=None):
@@ -187,16 +187,19 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
         return dict(action="walk", target=f"{here['id']}_station")
     if mall and hour < 21 and r.random() < .78:
         shops = layout.shops_in(mall)
+        if r.random() < .7:  # mostly on the same floor
+            shops = [k for k in shops if layout.PLACES[k]["inside"] == mall] or shops
         goods = [k for k in shops if (x := s["shops"].get(k)) and x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"] - 16]
         meals = [k for k in shops if k in food_places]
-        pick = r.choices(("look", "buy", "eat", "sit"), (3, 1.6 if goods else 0, 1.6 if meals and needs["food"] < 80 and a["money"] > 14 else 0, 1.2))[0]
+        seats = [k for k in (mall, *shops) if k in layout.SITS]
+        pick = r.choices(("look", "buy", "eat", "sit"), (3, 1.6 if goods else 0, 1.6 if meals and needs["food"] < 80 and a["money"] > 14 else 0, 1.2 if seats else 0))[0]
         if pick == "buy":
             return dict(action="buy", target=r.choice(goods))
         if pick == "eat":
             return dict(action="eat", target=r.choice(meals))
         if pick == "sit":
-            return dict(action="rest", target=r.choice([k for k in (mall, *shops) if k in layout.SEATS]))
-        return dict(action="walk", target=r.choice(shops))
+            return dict(action="rest", target=r.choice(seats))
+        return dict(action="walk", target=r.choice(shops or [layout.building(mall)]))
     # What is in another suburb costs two tickets and half a day. Whoever cannot pay, is hungry or would come back in the night does not think of it.
     away = needs["food"] > 55 and 6 <= hour < 15 and a["money"] > 18
     can = lambda area: away or area == here["id"]
@@ -226,7 +229,7 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
         return dict(action="rest", target=near(r, a, s, layout.SEATS, 60))
     if pick == "buy":
         shops = [k for k, x in s["things"].items() if k in things and x["item"] and x["stock"] > 0 and x["price"] <= a["money"] and x["owner"] != a["id"]]
-        fun = [k for k, x in s["shops"].items() if x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"] and can(layout.PLACES[k]["area"])]
+        fun = [k for k, x in s["shops"].items() if "floor" not in layout.PLACES[k] and x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"] and can(layout.PLACES[k]["area"])]
         return dict(action="buy", target=near(r, a, s, shops + fun, 60)) if shops or fun else dict(action="work")
     return dict(action="work")
 

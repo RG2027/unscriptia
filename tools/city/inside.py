@@ -103,6 +103,71 @@ MALLS = {
         doors=[((-7, -56), (-10.2, -50.4), (-26, -24), 11), ((-219, -127.6), (-213.6, -126), (-196, -121), 6.5)],
         big={"Rozana Hypermarket": (88, 56, 36, 20)}),
 }
+WALKWAY = 4.3  # how wide the floor is that goes round an open hall upstairs
+
+
+def _more(sort, *shops):
+    """Shops upstairs: name, what is sold, price."""
+    return [(name, sort, item, price, "hotel keeper", "looking after {}") for name, item, price in shops]
+
+
+FIRST = [
+    *_more("dept", ("Rang Mahal Department Store", "bedsheet", 9)),
+    *_more("cloth", ("Indigo Jharokha", "indigo kurta", 11), ("Banarasi Baithak", "silk saree", 19), ("Cotton Kahani", "cotton shirt", 7), ("Jodhpur Tailors", "jodhpuri suit", 20), ("Barsaat Jackets", "jacket", 13),
+           ("Chikan Chowkhat", "chikan kurta", 12), ("Shaadi Saaj", "wedding turban", 15), ("Patola Pathshala", "patola saree", 18), ("Bandhani Bagh", "bandhani dupatta", 7), ("Kala Kothi", "black dress", 14),
+           ("Safed Poshak", "white shirt", 8), ("Gamcha Garage", "gamcha", 2), ("Nanhe Miyan", "baby clothes", 5), ("Dor and Dhaga", "linen trousers", 10), ("Kanjivaram Katta", "temple border saree", 19)),
+    *_more("shoes", ("Paduka Point", "sandals", 6), ("Juta Junction", "leather shoes", 14), ("Ghungroo Heels", "heels", 11), ("Pahadi Boots", "boots", 15)),
+    *_more("gems", ("Kundan Kona", "kundan necklace", 18), ("Payal Pavilion", "anklet", 8), ("Moti Mandap", "pearl string", 15), ("Time Tamasha", "wall clock", 9), ("Dhoop Chashma", "sun hat", 5)),
+    *_more("bags", ("Batua Bagh", "purse", 7), ("Musafir Trunks", "travel bag", 12)),
+    *_more("beauty", ("Kajal Kutir", "kajal", 2), ("Chandan Counter", "sandalwood paste", 4), ("Gulab Jal Company", "rose water", 3)),
+    *_more("living", ("Charpai and Co", "woven stool", 8), ("Diwan Dukaan", "bolster", 6)), *_more("carpets", ("Dhurrie Darwaza", "dhurrie", 12),), *_more("kitchenware", ("Tamba Pital", "copper jug", 7), ("Kulhad Kala", "clay cups", 3)),
+    *_more("sports", ("Akhada Fitness Store", "skipping rope", 3), ("Shuttle and Bat", "shuttlecocks", 3)), *_more("toys", ("Kathputli Theatre Toys", "string puppet", 6), ("Chor Police Games", "board game", 7)),
+    *_more("books", ("Panna Palat Books", "novel", 6),), *_more("phones", ("Charger Chacha", "charger", 5), ("Tring Tring Mobiles", "phone cover", 4)), *_more("electro", ("Awaaz Audio", "speaker", 13),),
+    *_more("salon", ("Resham Hair Room", "hair wash", 5), ("Nakhun Nail Bar", "nail paint", 3)), *_more("pharmacy", ("Swasthya Corner", "vitamins", 5),), *_more("cafe", ("Balcony Coffee House", "cappuccino", 5), ("Cutting Chai Counter", "cutting chai", 1)),
+    *_more("juice", ("Nimbu Paani Point", "nimbu paani", 2),), *_more("ice", ("Matka Ice Cream", "ice cream", 4),), *_more("sweets", ("Jalebi Jharokha", "jalebi", 3),), *_more("flowers", ("Gajra Gali", "gajra", 1),), *_more("art", ("Warli Walls", "warli painting", 11),),
+    *_more("cloth", ("Mulmul Mandli", "mulmul kurti", 6), ("Paithani Peti", "paithani saree", 20), ("Achkan Adda", "achkan", 16), ("Salwar Sangam", "salwar suit", 9), ("Kolhapur Knits", "sweater", 10), ("Phulkari Phatak", "phulkari shawl", 12), ("Lungi Lagaan", "lungi", 3), ("Block Print Bari", "printed skirt", 8),
+           ("Dhoti Dalan", "dhoti", 5), ("Rainbow Rassi", "tie-dye top", 5), ("Maroon Mor", "evening gown", 17)),
+    *_more("shoes", ("Tip Top Tillewale", "embroidered juttis", 8), ("School Bell Shoes", "school shoes", 7)), *_more("gems", ("Nathni Nook", "nose ring", 6), ("Sona Sandook", "gold chain", 20)), *_more("bags", ("Potli Pitara", "potli", 4), ("Backpack Basti", "backpack", 9)),
+    *_more("beauty", ("Neem and Haldi", "face pack", 3),), *_more("living", ("Jhoola House", "swing cushion", 6), ("Razai Raja", "quilt", 10)), *_more("art", ("Mandala Mahal", "clay lamp", 2),), *_more("toys", ("Gudiya Gaon", "rag doll", 4),), *_more("music", ("Sitar Sadan", "sitar strings", 5),),
+    *_more("books", ("Notebook Nagar", "notebook", 2),), *_more("cafe", ("Mezzanine Mocha", "iced latte", 5),), *_more("flowers", ("Kamal Kunj", "lotus", 3),), *_more("sports", ("Kabaddi Kit", "knee pads", 4),), *_more("carpets", ("Chatai Chowk", "reed mat", 5),), *_more("salon", ("Threading Thikana", "threading", 1),),
+]
+SECOND = [
+    *_more("court", ("Sab Ka Khana Food Court", "thali", 6)),
+    *_more("food", ("Dum Dum Biryani", "dum biryani", 7), ("Pav Bhaji Paltan", "pav bhaji", 4), ("Malabar Leaf", "appam", 5), ("Wok and Roll", "fried rice", 5), ("Amritsari Angan", "chole kulche", 5), ("Bengal Bhoj", "fish thali", 9), ("Puran Poli Pangat", "puran poli", 3), ("Litti Chokha Lounge", "litti chokha", 4),
+          ("Tawa Pulao House", "tawa pulao", 4), ("Sizzling Sigdi", "sizzler", 9), ("Dosa Darbar", "masala dosa", 4)),
+    *_more("cafe", ("Upar Wali Chai", "ginger chai", 2), ("Monsoon Mocha", "mocha", 5)), *_more("bakery", ("Pav Wala Bakers", "fresh pav", 1), ("Khari Biscuit Company", "khari", 2)), *_more("ice", ("Barf Gola Bar", "barf gola", 2),), *_more("juice", ("Ganna Ras", "sugarcane juice", 2),), *_more("sweets", ("Laddoo Lane", "laddoo", 2),),
+    *_more("electro", ("Digital Duniya", "keyboard", 10), ("Cool Coolers", "air cooler", 17)), *_more("phones", ("Selfie Stop", "tripod", 5),), *_more("games", ("Joystick Junglee", "game controller", 8), ("Coin and Lever", "arcade coins", 2)),
+    *_more("cloth", ("Metre Mein Kapda", "cloth by the metre", 4), ("Kids Kabila", "school uniform", 6), ("Jogger Junction", "joggers", 7), ("Office Office", "formal shirt", 9), ("Taupe and Tussar", "tussar stole", 9)),
+    *_more("shoes", ("Barefoot Bhai", "slippers", 3),), *_more("books", ("Exam Express", "guide book", 5), ("Comic Katta", "comic", 2)), *_more("toys", ("Lagori Land", "lagori set", 3), ("Bhopu Balloons", "balloon", 1)), *_more("music", ("Tabla Tarang", "tabla", 16),), *_more("cycles", ("Do Pahiya", "bicycle lamp", 6),),
+    *_more("living", ("Nivaas Interiors", "photo frame", 4),), *_more("kitchenware", ("Pressure Cooker Palace", "pressure cooker", 9),), *_more("spices", ("Kesar Cupboard", "saffron", 12), ("Papad Parade", "papad", 2)), *_more("salon", ("Moustache Manzil", "beard trim", 4),), *_more("pharmacy", ("Dant Dost Dental Shop", "toothbrush", 1),),
+    *_more("studio", ("Passport Photo Palace", "passport photo", 2),), *_more("desk", ("Yatra Desk", "bus ticket guide", 2), ("Mobile Recharge Mandal", "recharge card", 3)), *_more("pets", ("Moti Pet Supplies", "dog biscuits", 2),), *_more("art", ("Kaagaz Craft", "origami paper", 2),), *_more("flowers", ("Bonsai Baba", "bonsai", 8),), *_more("play", ("Chhota Circus", "soft play ticket", 4),),
+    *_more("food", ("Misal Mandir", "misal pav", 3), ("Goan Gully", "vindaloo", 8), ("Hyderabadi Haveli", "mirchi ka salan", 6), ("Schezwan Station", "schezwan rice", 4), ("Undhiyu Utsav", "undhiyu", 5), ("Kathi Roll Kotha", "kathi roll", 3), ("Frankie Farishta", "frankie", 3), ("Vada Pav Vatika", "vada pav", 1)),
+    *_more("cafe", ("Brun Maska Balcony", "brun maska", 2),), *_more("ice", ("Rabdi Rink", "rabdi", 3),), *_more("sweets", ("Modak Mahal", "modak", 2),), *_more("juice", ("Amla Aam", "mango panna", 2),),
+    *_more("electro", ("Pankha Palace", "ceiling fan", 11), ("Remote Control Ram", "remote control", 3)), *_more("phones", ("Number One Network", "SIM card", 2),), *_more("cloth", ("Raincoat Rani", "gumboots", 6), ("Sabse Sasta Sweaters", "muffler", 3), ("Night Queen Nighties", "nightdress", 5), ("Chaddi Buddy", "shorts", 3)),
+    *_more("shoes", ("Studs and Spikes", "football boots", 12),), *_more("books", ("Sangeet and Stories", "poetry book", 5), ("Atlas Aur Globe", "globe", 7)), *_more("toys", ("Train Set Tiwari", "toy train", 9), ("Rubik Ramesh", "puzzle cube", 3)), *_more("living", ("Study Table Sabha", "desk lamp", 7), ("Bunk Bed Bungalow", "pillow", 4)),
+    *_more("kitchenware", ("Mixer Mausi", "mixer jar", 6), ("Dabba and Dibba", "lunch box", 4)), *_more("spices", ("Haldi Mirchi", "chilli powder", 2),), *_more("carpets", ("Darzi Depot", "sewing thread", 1),), *_more("sports", ("Chess Chaturanga", "chess set", 6),), *_more("bags", ("Dabbawala Bags", "lunch bag", 4),), *_more("gems", ("Alarm Clock Aunty", "alarm clock", 4),), *_more("beauty", ("Itra Express", "deodorant", 3),),
+]
+THIRD = [
+    *_more("lobby", ("Teesri Ghanti Cinemas", "film ticket", 5),), *_more("screen", *((f"Teesri Ghanti Screen {i}", "samosa", 2) for i in range(1, 7))),
+    *_more("bowl", ("Girti Pins Bowling", "bowling game", 6),), *_more("court", ("Chhat Par Dining Hall", "buffet dinner", 10),),
+    *_more("food", ("Nizam Ki Handi", "haleem", 8), ("Coastal Katta", "prawn curry", 10), ("Pind Pangat", "sarson ka saag", 7), ("Udupi Upstairs", "idli", 3), ("Naga Smokehouse", "smoked pork", 10), ("Persian Pastry Room", "berry pulao", 9), ("Pizza Pehelwan", "paneer pizza", 7), ("Midnight Maggi", "noodles", 3)),
+    *_more("cafe", ("Interval Coffee", "espresso", 4), ("Rooftop Irani", "irani chai", 2)), *_more("ice", ("Sitaphal Scoops", "sitaphal ice cream", 4),), *_more("juice", ("Kokum Cooler", "kokum sherbet", 2),), *_more("sweets", ("Shrikhand Shrine", "shrikhand", 3),), *_more("bakery", ("Mawa Cake Mansion", "mawa cake", 4),),
+    *_more("games", ("Token Tower", "game tokens", 3), ("Laser Lathi", "laser game", 5), ("Racing Rickshaws", "racing game", 4)), *_more("play", ("Uchhal Kood Trampolines", "trampoline ticket", 5),), *_more("music", ("Karaoke Kothri", "karaoke hour", 6),), *_more("sports", ("Snooker Sabha", "snooker cue", 8),),
+    *_more("salon", ("Foot Massage Mandal", "foot massage", 6),), *_more("studio", ("Purani Filmi Photos", "costume photo", 5),), *_more("books", ("Filmi Posters and Books", "film poster", 4),), *_more("toys", ("Popcorn Toys", "film toy", 5),), *_more("cloth", ("Fan Club Tees", "star T-shirt", 6),), *_more("desk", ("Party Plot Planners", "birthday card", 2),),
+    *_more("food", ("Kebab Katha", "seekh kebab", 6), ("Awadhi Aangan", "galouti kebab", 9), ("Chettinad Chimney", "pepper chicken", 8), ("Kashmiri Kahwa House", "rogan josh", 10), ("Rajwadi Rasoi", "dal baati", 7), ("Sindhi Sagar", "dal pakwan", 4), ("Bamboo Shoot Bistro", "thukpa", 5), ("Kerala Kayal", "karimeen", 9), ("Jain Jalpaan", "farsan", 3), ("Soup Sarai", "tomato soup", 3),
+          ("Tiffin Terrace", "poha", 2), ("Barbecue Baraat", "grilled corn", 3)), *_more("cafe", ("Last Show Coffee", "black coffee", 3), ("Board Game Baithak", "hot chocolate", 4)), *_more("ice", ("Paan Kulfi Paradise", "paan kulfi", 3),), *_more("sweets", ("Gulab Jamun Junction", "gulab jamun", 2),), *_more("bakery", ("Eggless Ekta", "eggless pastry", 3),), *_more("juice", ("Solkadhi Sky Bar", "solkadhi", 2),),
+    *_more("games", ("Pinball Pandit", "pinball game", 3), ("Virtual Vahan", "driving game", 5), ("Air Hockey Akhada", "air hockey game", 3)), *_more("play", ("Ballpit Bachpan", "ball pit ticket", 3), ("Bhool Bhulaiya Maze", "maze ticket", 4)), *_more("music", ("Dance Floor Dhamaka", "dance class", 5), ("Open Mic Manch", "open mic ticket", 3)),
+    *_more("salon", ("Oil and Steam Ashram", "steam bath", 7),), *_more("books", ("Reading Room Rahat", "magazine", 2),), *_more("sports", ("Table Tennis Toli", "table tennis hour", 3), ("Dumbbell Dangal Gym", "gym pass", 8)), *_more("art", ("Pottery Wheel Pathshala", "clay pot", 4), ("Rangoli Room", "rangoli colours", 2)), *_more("studio", ("Shaadi Shoot Studio", "couple portrait", 7),), *_more("gems", ("Trophy Tower", "trophy", 6),), *_more("beauty", ("Makeup Manch", "stage make-up", 5),),
+    *_more("spices", ("Supari Stop", "sweet supari", 1), ("Popcorn Masala Mart", "popcorn masala", 2)), *_more("phones", ("Ticket Printer Tinku", "phone charger", 4),), *_more("beauty", ("Attar After Dark", "night perfume", 7),), *_more("shoes", ("Dancing Shoes Dada", "dancing shoes", 9),),
+]
+LEVELS = {
+    "phoenix": [
+        dict(k=1, name="Phoenix Marketcity, first floor", shops=FIRST, widths=[14, 12, 16, 11, 13, 17], big={"Rang Mahal Department Store": (88, 56, 38, 22)}),
+        dict(k=2, name="Phoenix Marketcity, second floor", shops=SECOND, widths=[12, 15, 11, 13.5, 17, 12], big={"Sab Ka Khana Food Court": (-14, 56, 62, 24)}),
+        dict(k=3, name="Phoenix Marketcity, third floor", shops=THIRD, widths=[17, 14, 19, 15, 17, 16],
+             big={"Teesri Ghanti Cinemas": (-11, 36, 48, 17), **{f"Teesri Ghanti Screen {i + 1}": (e, 56, 18, 26) for i, e in enumerate((-41, -21, -1, 72, 92, 112))}, "Girti Pins Bowling": (75, -8, 34, 20), "Chhat Par Dining Hall": (-112, -72, 26, 16)}),
+    ],
+}
 
 
 def way(x, z):
@@ -417,6 +482,113 @@ def special(F, sort, w, d, tone):
     return buy, work, [[(0, 0), (0, 1.0), (0, d - 2.6)], *links[1:], [(0, 1.9), (-A + 1.6, 1.9)]]
 
 
+def hall(F, sort, w, d, tone):
+    """The large rooms upstairs: a department store, a food court, the foyer and the screens of a cinema, a bowling alley."""
+    A, buy, work, put, spot = w / 2, [], [], F.put, F.spot
+    links = [[(0, 0), (0, 1.35)]]
+    if sort == "dept":  # clothes in front, beds and lamps on one side behind, pots and carpets on the other
+        rows = [(3.2, "rail"), (5.8, "rail"), (8.4, "case"), (11.0, "low"), (13.6, "potstand"), (16.2, "rolls")]
+        xs = [-A + 3 + i * 3.1 for i in range(int((w - 5) / 3.1))]
+        for b, kind in rows:
+            if b > d - 4:
+                break
+            for i, a in enumerate(xs):
+                if abs(a) < 1.4:
+                    continue
+                put(kind, a, b, 0, 1.6, .8, tone + i)
+                if i % 3 == 0:
+                    buy.append(spot(a, b - 1.05, PI))
+            links.append([(xs[0], b - 1.3), (0, b - 1.3), (xs[-1], b - 1.3)])
+        for s_ in (-1, 1):
+            put(("drapes", "sports")[s_ > 0], s_ * (A - .25), d / 2, -s_ * PI / 2, d - 4, .45, tone)
+        put("shelf", 0, d - .28, 0, w - 9, .45, 3)
+        put("till", 0, 1.9 + d * .72, 0, 2.4, .6, tone)
+        work += [spot(0, 1.9 + d * .72 + .75)]
+        put("figure", -3.4, .8, 0, 0, 0, tone)
+        put("figure", 3.4, .8, 0, 0, 0, tone + 1)
+        return buy, work, links + [[(0, 1.35), (0, 1.9 + d * .72 - 1)], [(0, 1.9 + d * .72 - 1), (2.2, 1.9 + d * .72 - 1), (2.2, 1.9 + d * .72 + .75), (0, 1.9 + d * .72 + .75)]]
+    if sort == "court":  # counters along the back, long tables and small ones in front
+        c, n = d - 2.7, max(2, int((w - 3) / 5.2))
+        for i in range(n):
+            a = (i + .5) / n * (w - 2) - A + 1
+            put("counter", a, c, 0, 4.4, .8, 6 if i % 3 else 7)
+            put("stallsign", a, c - .1, 0, 4.4, .9, tone + i)
+            put("oven" if i % 2 else "shelf", a - .8, d - .4, 0, 1.6 if i % 2 else 2.2, .6 if i % 2 else .4, 8)
+            work.append(spot(a, c + .95))
+            buy.append(spot(a - .8, c - 1.0, PI))
+            if i:
+                put("divider", a - (w - 2) / n / 2, d - 1.3, 0, .12, 2.6, tone)
+        links += [[(-A + 1.2, c - 1.0), (0, c - 1.0), (A - .7, c - 1.0)], [(A - .7, c - 1.0), (A - .7, c + .95), (-A + 1.4, c + .95)], [(0, 1.35), (0, c - 1.0)]]
+        rows, cols = max(1, int((c - 3.4) / 2.7)), max(2, int((w - 2) / 3.0))
+        for i in range(rows):
+            b = 2.6 + i * 2.7
+            links.append([(-A + 1.0, b + 1.35), (0, b + 1.35), (A - 1.0, b + 1.35)])
+            for j in range(cols):
+                a = (j + .5) / cols * (w - 1.6) - A + .8
+                if abs(a) < 1.6:
+                    continue
+                put("tableset", a, b, 0, .75, .75, tone + i)
+                buy += [spot(a - .72, b, PI / 2, "sit"), spot(a + .72, b, -PI / 2, "sit")]
+        return buy, work, links + [[(-A + 1.0, 1.35), (0, 1.35), (A - 1.0, 1.35)]]
+    if sort == "lobby":  # tickets on one side, popcorn on the other, posters all round
+        for s_ in (-1, 1):
+            put("counter", s_ * (A / 2 + 1), d - 2.6, 0, A - 5, .8, 7 if s_ < 0 else 6)
+            put("board", s_ * (A / 2 + 1), d - .1, 0, A - 5, 1.1, tone + s_)
+            for k in range(3):
+                a = s_ * (A / 2 + 1) + (k - 1) * 3.4
+                work.append(spot(a, d - 1.65))
+                buy.append(spot(a, d - 3.7, PI))
+            put("frames", s_ * (A - .1), d / 2, -s_ * PI / 2, d - 5, .2, tone + s_)
+        put("popcorn", A / 2 + 4.6, d - 2.5, 0, 0, 0, tone)
+        put("popcorn", A / 2 - 2.6, d - 2.5, 0, 0, 0, tone)
+        put("star", 0, d - .15, 0, 4.4, 3.0, tone)
+        for s_ in (-1, 1):
+            for k in range(3):
+                a = s_ * (4.6 + k * 4.4)
+                put("roundsofa", a, 5.4, 0, 1.5, 0, tone + k)
+                buy += [spot(a + math.sin(t) * 1.0, 5.4 + math.cos(t) * -1.0, t, "sit") for t in (0, PI / 2, -PI / 2)]
+        put("queue", -A / 2 - 1, d - 5.6, 0, 7, 1.6, tone)
+        return buy, work, links + [[(0, 1.35), (0, 3.3), (0, d - 3.7)], [(-A + 1.4, 3.3), (0, 3.3), (A - 1.4, 3.3)], [(-A + 1.4, 7.4), (0, 7.4), (A - 1.4, 7.4)], [(-A + 1.4, 3.3), (-A + 1.4, d - 3.7), (0, d - 3.7), (A - 1.4, d - 3.7), (A - 1.4, 3.3)],
+                                   [(-A + 1.4, d - 3.7), (-A + 1.4, d - 1.65), (-3.6, d - 1.65)], [(A - 1.4, d - 3.7), (A - 1.4, d - 1.65), (3.6, d - 1.65)]]
+    if sort == "screen":  # one comes in at the back, the rows go down to the screen
+        put("screen", 0, d - .5, 0, w - 2.6, 5.0, tone)
+        rows = int((d - 7.5) / 1.25)
+        for i in range(rows):  # 0 is the front row
+            b = d - 5.2 - i * 1.25
+            for s_ in (-1, 1):
+                n = int((A - 1.9) / .62)
+                put("seats", s_ * (.75 + n * .31), b, PI, n * .62, .9, i)
+                f0 = (F.f + PI) % math.tau
+                for k in range(n):  # who sits here is only seen, for the higher rows are no place for the people of the city
+                    if i > 1 and (k * 7 + i * 5 + s_) % 4 < 2:
+                        F.p.marks.append([*F.p.at(*F.out(s_ * (.75 + .31 + k * .62), b)), round(f0, 3), 1, round(i * .03 + .02, 2)])
+                if i < 2:
+                    buy += [spot(s_ * (.75 + .31 + k * .62), b, PI, "sit") for k in range(0, n, 2)]
+        put("steps", 0, d - 5.2 - (rows - 1) * .625, 0, 1.4, rows * 1.25, rows)
+        put("velvet", -A + .12, d / 2 + 1, PI / 2, d - 3, .2, 0)
+        put("velvet", A - .12, d / 2 + 1, -PI / 2, d - 3, .2, 0)
+        work.append(spot(.9, 1.1, -PI / 2))
+        return buy, work, links + [[(0, 1.35), (A - .75, 1.35), (A - .75, d - 4.3), (0, d - 4.3), (-A + .75, d - 4.3)]]
+    # Bowling: lanes to the back wall, seats and a counter in front.
+    n = int((w - 9) / 2.1)
+    for i in range(n):
+        a = -A + 1.6 + i * 2.1
+        put("lane", a, (d + 5.6) / 2, 0, 1.25, d - 6.0, i)
+        if i % 2 == 0:
+            put("balls", a + 1.05, 5.0, 0, .7, 1.2, tone + i)
+            put("seat", a + .5, 3.0, 0, 1.8, .7, tone)
+            buy += [spot(a + .1, 3.0 - .1, PI, "sit"), spot(a + .9, 3.0 - .1, PI, "sit"), spot(a, 5.2, PI)]
+    put("counter", A - 3.2, d - 4.0, 0, 5, .8, 7)
+    put("board", A - 3.2, d - .1, 0, 5, 1.1, tone)
+    put("shoes", A - .25, 3.0 + (d - 9) / 2, -PI / 2, d - 9, .45, tone)
+    work.append(spot(A - 3.2, d - 3.05))
+    buy.append(spot(A - 3.2, d - 5.0, PI))
+    return buy, work, links + [[(-A + 1.0, 1.35), (0, 1.35), (A - 3.2, 1.35), (A - 3.2, d - 5.0), (A - .5, d - 5.0), (A - .5, d - 3.05), (A - 3.2, d - 3.05)], [(-A + 1.0, 4.1), (0, 4.1), (A - 3.2, 4.1)]]
+
+
+HALLS = ("dept", "court", "lobby", "screen", "bowl")
+
+
 def furnish(F, sort, w, d, tone):
     """What stands in one shop: sets the furniture and returns the spots of those who buy, those who sit and those who sell."""
     A, buy, work = w / 2, [], []
@@ -441,6 +613,8 @@ def furnish(F, sort, w, d, tone):
                 put("tableset", a, b, 0, .75, .75, tone)
                 buy += [spot(a - .72, b, PI / 2, "sit"), spot(a + .72, b, -PI / 2, "sit")]
         return buy, work, links
+    if sort in HALLS:
+        return hall(F, sort, w, d, tone)
     if sort in SPECIAL:
         return special(F, sort, w, d, tone)
     put("till", -A + 1.6 if w < 14 else 0, d - 1.5, 0, 1.8, .6, tone)
@@ -478,8 +652,11 @@ def furnish(F, sort, w, d, tone):
     return buy, work, links
 
 
-def mall(key, houses):
-    m = MALLS[key]
+def mall(key, houses, lv=None):
+    """The ground floor of a mall, or with lv one of its other floors: the same corridors and halls, but open in the middle of each hall, and with moving stairs instead of doors to the street."""
+    m, up = MALLS[key], lv is not None
+    SHOPS, street, me = (lv["shops"], [], f"{key}_f{lv['k']}") if up else (globals()["SHOPS"], m["doors"], key)
+    large = lv["big"] if up else m["big"]
     X, Z = m["at"]
     house = next(b for b in houses if b.contains(Point(X, Z)))
     ew = lambda e, n: (X - n, Z - e)
@@ -487,7 +664,7 @@ def mall(key, houses):
     shape = Polygon([back(*c) for c in house.exterior.coords])
     p = Plan(X, Z)
     line = lambda pts, w: LineString(pts).buffer(w / 2, cap_style=2, join_style=2)
-    ways = [(pts, w) for pts, w in m["ways"]] + [([edge, corner], w) for _, edge, corner, w in m["doors"]]
+    ways = [(pts, w) for pts, w in m["ways"]] + [([edge, corner], w) for _, edge, corner, w in street]
     halls = [Point(e, n).buffer(r, quad_segs=6) for e, n, r in m["halls"]]
     walk = unary_union([line(*w) for w in ways] + halls + [Point(c).buffer(w * .5, quad_segs=2) for pts, w in m["ways"] for c in pts]).intersection(shape.buffer(-.05)).simplify(.12)
     free = shape.buffer(-.7, join_style=2).difference(walk.buffer(.12, join_style=2))
@@ -503,7 +680,7 @@ def mall(key, houses):
         return None
 
     units = []  # middle of the front, direction inwards, width, depth
-    for name, (e, n, w, d) in m["big"].items():
+    for name, (e, n, w, d) in large.items():
         front = min((walk.boundary.interpolate(walk.boundary.project(Point(e, n))),), key=lambda q: 0)
         dx, dy = e - front.x, n - front.y
         k = math.hypot(dx, dy)
@@ -513,7 +690,7 @@ def mall(key, houses):
         assert got, name
         taken.append(got[1])
         units.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, u, w, got[0], name))
-    widths = [11, 9.5, 12.5, 10, 13, 9]
+    widths = lv["widths"] if up else [11, 9.5, 12.5, 10, 13, 9]
     count = 0
     for ring in [walk.exterior, *walk.interiors] if walk.geom_type == "Polygon" else [g.exterior for g in walk.geoms]:
         pts = list(ring.coords)
@@ -541,15 +718,15 @@ def mall(key, houses):
                 else:
                     s += 1
     # The shops that are open lie along the way from the main door; the ones that are not open yet have their shutters down or their windows lit.
-    start = m["doors"][0][1]
+    start = m["doors"][0][1] if not up else m["halls"][1][:2]
     order = sorted((u for u in units if not u[5] and u[3] >= 7.5 and u[4] >= 7.5), key=lambda u: math.dist(u[:2], start))
-    names = [s for s in SHOPS if s[0] not in m["big"]]
+    names = [s for s in SHOPS if s[0] not in large]
     feeds, others = [s for s in names if s[1] in FEEDS], [s for s in names if s[1] not in FEEDS]
     mix = []
     while feeds or others:
         mix += [q.pop(0) for q in (others, others, others, feeds) if q]
     # The first 27 names keep the shops they had, so nobody of the city has to look for another one.
-    first = [s for s in SHOPS[:28] if s[0] not in m["big"]]
+    first = [s for s in ([] if up else SHOPS[:28]) if s[0] not in large]
     feeds, others, old = [s for s in first if s[1] in FEEDS], [s for s in first if s[1] not in FEEDS], []
     while feeds or others:
         old += [q.pop(0) for q in (others, others, feeds) if q]
@@ -566,8 +743,15 @@ def mall(key, houses):
         if s:
             given[id(u)] = s
             later.remove(s)
+    if up:  # upstairs many shops are small: whatever is left fits where no table or bed has to
+        for u in units:
+            if not u[5] and id(u) not in given and later and u[4] >= 6:
+                s = next((s for s in later if s[1] in SMALL or s[1] in ("cloth", "bags", "flowers", "toys", "kitchenware")), None)
+                if s:
+                    given[id(u)] = s
+                    later.remove(s)
     given |= {id(u): next(s for s in SHOPS if s[0] == u[5]) for u in units if u[5]}
-    world_shops, doors_in, shop_ways = {}, [], []
+    world_shops, doors_in, shop_ways, all_seats = {}, [], [], []
     for i, u in enumerate(sorted(units, key=lambda u: math.dist(u[:2], start))):
         x, z = ew(u[0], u[1])
         inwards = ew(u[0] + u[2][0], u[1] + u[2][1])
@@ -578,7 +762,7 @@ def mall(key, houses):
             F.wall(a0, b0, a1, b1, 4.6, 2)
             p.walls[-1].append(i * 2 + (b0 == b1))  # each shop has a colour, its back wall a stronger one
         F.wall(-w / 2, 0, w / 2, 0, 4.6, 5, 3.0)
-        p.shops.append([s[0] if s else "", s[1] if s else "", *p.at(x, z), round(F.f % math.tau, 3), round(w, 2), round(d, 2), i, f"{key}_{SHOPS.index(s) + 1}" if s else ""])
+        p.shops.append([s[0] if s else "", s[1] if s else "", *p.at(x, z), round(F.f % math.tau, 3), round(w, 2), round(d, 2), i, f"{me}_{SHOPS.index(s) + 1}" if s else ""])
         if not s:
             F.wall(-w / 2, 0, w / 2, 0, 3.0, 6 if i % 3 else 7)
             continue
@@ -587,11 +771,12 @@ def mall(key, houses):
         F.wall(gap, 0, w / 2, 0, 3.0, 4)
         buy, work, more = furnish(F, s[1], w, d, i)
         shop_ways += [[tuple(round(v, 2) for v in F.out(*c)) for c in q] for q in more]
-        world_shops[f"{key}_{SHOPS.index(s) + 1}"] = dict(name=s[0], sort=s[1], x=round(x, 2), z=round(z, 2), w=round(w, 1), d=round(d, 1), face=round((F.f + PI) % math.tau - PI, 3), item=s[2], price=s[3], job=s[4], words=s[5].format(s[0]), visit=buy, work=work, **({} if SHOPS.index(s) < 28 else {"more": 1}))
+        world_shops[f"{me}_{SHOPS.index(s) + 1}"] = dict(name=s[0], sort=s[1], x=round(x, 2), z=round(z, 2), w=round(w, 1), d=round(d, 1), face=round((F.f + PI) % math.tau - PI, 3), item=s[2], price=s[3], job=s[4], words=s[5].format(s[0]), visit=buy[:12] if up else buy, work=work, **({} if SHOPS.index(s) < 28 else {"more": 1}))
         doors_in.append(((u[0], u[1]), (u[0] + u[2][0], u[1] + u[2][1])))
+        all_seats += buy
     # The walls of the halls and corridors where no shop is, the outer wall, and the floor.
     fronts = unary_union([LineString([(u[0] - u[2][1] * u[3] / 2, u[1] + u[2][0] * u[3] / 2), (u[0] + u[2][1] * u[3] / 2, u[1] - u[2][0] * u[3] / 2)]).buffer(.5, cap_style=2) for u in units])
-    mouths = unary_union([Point(edge).buffer(w / 2 + .1) for _, edge, _, w in m["doors"]])
+    mouths = unary_union([Point(edge).buffer(w / 2 + .1) for _, edge, _, w in street] or [Point(9e5, 0)])
     for g in getattr(walk.boundary.difference(fronts).difference(mouths), "geoms", []):
         c = list(g.coords)
         for a, b in zip(c, c[1:]):
@@ -601,21 +786,42 @@ def mall(key, houses):
     p.floors.insert(0, [4, *ring(walk)] if not walk.interiors else [4, *ring(walk)])
     holes = [ring(Polygon(i)) for i in walk.interiors]
     # The ways: along the middle of every corridor, with a turning to every shop.
-    nodes = {}
-    for pts, w in [(pts, w) for pts, w in m["ways"]] + [([out, edge, corner], w) for out, edge, corner, w in m["doors"]]:
+    nodes, holes_in = {}, [Point(e, n).buffer(r - WALKWAY / 2, quad_segs=32) for e, n, r in m["halls"]] if up else []
+    lines = []
+    for pts, w in m["ways"]:
+        if not up:
+            lines.append((pts, w))
+            continue
+        rest = LineString(pts).difference(unary_union(holes_in))
+        lines += [([tuple(round(v, 2) for v in c) for c in g.coords], w) for g in getattr(rest, "geoms", [rest]) if g.length > .5]
+    for e, n, r in m["halls"] if up else []:  # two halves of a ring, so that each has a beginning and an end
+        c = [(round(e + math.sin(t * PI / 12) * (r - WALKWAY / 2), 2), round(n + math.cos(t * PI / 12) * (r - WALKWAY / 2), 2)) for t in range(25)]
+        lines += [(c[:13], WALKWAY), (c[12:24] + c[:1], WALKWAY)]
+    for pts, w in lines + [([out, edge, corner], w) for out, edge, corner, w in street]:
         L = LineString(pts)
         nodes[tuple(pts)] = [L, w, [(L.project(Point(c)), tuple(c)) for c in pts]]
     turns = []
-    for front, _ in doors_in:
-        best = min(nodes.values(), key=lambda q: q[0].distance(Point(front)))
+
+    def join(front, among=None):
+        """The point where the way to a door leaves the corridor."""
+        best = min(among or nodes.values(), key=lambda q: q[0].distance(Point(front)))
         s = best[0].project(Point(front))
         c = best[0].interpolate(s)
         near = min(best[2], key=lambda q: abs(q[0] - s))
         corner = near[1] if abs(near[0] - s) < 1.2 else (round(c.x, 2), round(c.y, 2))
         best[2].append((s, corner))
-        turns.append([corner, front])
+        return corner
+    if up:  # where the corridors reach the rings
+        rings = list(nodes.values())[len(lines) - 2 * len(m["halls"]):]
+        for pts, w in lines[:len(lines) - 2 * len(m["halls"])]:
+            for c in (pts[0], pts[-1]):
+                q = min(rings, key=lambda q: q[0].distance(Point(c)))
+                if q[0].distance(Point(c)) < .3:
+                    q[2].append((q[0].project(Point(c)), c))
+    for front, _ in doors_in:
+        turns.append([join(front), front])
     # Furniture of the corridors: benches, plants and small stands in the middle, where nobody walks; pillars between the shops; moving stairs in the halls.
-    benches, stands, look, looks = [], [], [], []
+    benches, stands, look, looks, lifts, wells, open_wells = [], [], [], [], [], [], []
     corridors = [LineString([ew(*c) for c in q]) for q, _ in [*ways, *((q, 1) for q in looks)]]
     clear = lambda x, z, far: all(LineString([ew(*c) for c in t]).distance(Point(x, z)) > far for t in turns)
     for e, n, r in m["halls"]:
@@ -626,7 +832,37 @@ def mall(key, houses):
         L, away = (9.6, r * .5) if r > 11 else (8, r * .48)
         bar = lambda t: LineString([(x + math.sin(t) * away + math.sin(t + PI / 2) * q, z + math.cos(t) * away + math.cos(t + PI / 2) * q) for q in (-L / 2, L / 2)])
         big, t0 = max(((g, a + g * f) for g, a in gaps for f in (.5, .4, .6, .3, .7)), key=lambda q: (min([LineString([ew(*c) for c in t]).distance(bar(q[1])) for t in turns] + [2.0]) >= 1.9, q[0]))
-        p.items.append(["stairs", *p.at(x + math.sin(t0) * away, z + math.cos(t0) * away), round((t0 + PI / 2) % math.tau, 3), L, 1.1, 0])
+        bx, bz, along = x + math.sin(t0) * away, z + math.cos(t0) * away, t0 + PI / 2
+        if not up or lv["k"] < m["floors"] - 1:
+            p.items.append(["stairs", *p.at(bx, bz), round(along % math.tau, 3), L, 1.1, 0])
+        foot = bx + math.sin(along) * (L / 2 + 1.5), bz + math.cos(along) * (L / 2 + 1.5)
+        lifts.append(dict(x=round(foot[0], 2), z=round(foot[1], 2), face=round((along + 2 * PI) % math.tau - PI, 3), pose="stand"))
+        here = tuple(round(v, 2) for v in back(*foot))
+        if up:
+            looks.append([join(here, [q for q in nodes.values() if q[0].distance(Point(e, n)) < r]), here])
+            # The hall is open down to the ground floor, but for the bridge that carries the moving stairs. The stairs from the floor below come up beside it.
+            strip = LineString([(bx + math.sin(along) * q, bz + math.cos(along) * q) for q in (-r, r)]).buffer(1.9, cap_style=2)
+            inner = away - 3.6
+            dx, dz = x + math.sin(t0) * inner, z + math.cos(t0) * inner
+            half = math.sqrt((r - WALKWAY) ** 2 - inner ** 2)
+            landing = LineString([(dx - math.sin(along) * q, dz - math.cos(along) * q) for q in (L / 2 - .1, half + .6)]).buffer(1.6, cap_style=2)
+            well = Point(x, z).buffer(r - WALKWAY, quad_segs=8).difference(strip).difference(landing)
+            for g in getattr(well, "geoms", [well]):
+                if g.area > 6:
+                    c = [p.at(*q) for q in list(g.exterior.coords)[:-1]]
+                    holes.append([v for q in c for v in q])
+                    open_wells.append(holes[-1])
+                    p.walls += [[*a, *b, 0, 1.12, 8] for a, b in zip(c, c[1:] + c[:1])]
+            p.items.append(["stairs", *p.at(dx, dz), round(along % math.tau, 3), L, 1.1, 1])
+            wells.append([*p.at(x, z), r - WALKWAY, lv["k"]])
+            for f in (0.5, PI - .5):  # leaning on the rail, looking down
+                t = t0 + PI + f - PI / 2
+                c = x + math.sin(t) * (r - WALKWAY + .55), z + math.cos(t) * (r - WALKWAY + .55)
+                look.append(dict(x=round(c[0], 2), z=round(c[1], 2), face=round((t + 2 * PI) % math.tau - PI, 3), pose="stand"))
+                q = tuple(round(v, 2) for v in back(*c))
+                looks.append([join(q, [o for o in nodes.values() if o[0].distance(Point(e, n)) < r]), q])
+            continue
+        looks.append([(e, n), here])
         for t in (out_[0] + .62, out_[-1] - .62):  # where people stop and look around
             c = x + math.sin(t) * (r - 2.6), z + math.cos(t) * (r - 2.6)
             if LineString([(x, z), c]).distance(bar(t0)) > 1.6:
@@ -654,7 +890,7 @@ def mall(key, houses):
             s = 9.0
             while s < L - 8:
                 c = (a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L)
-                if all(math.dist(c, h[:2]) > h[2] + 3.4 for h in m["halls"]) and all(math.dist(c, LineString([a, b]).interpolate(LineString([a, b]).project(Point(q[0]))).coords[0]) > 2.6 for q in doors_in) and all(LineString([edge, corner]).distance(Point(c)) > w + 1 for _, edge, corner, w in m["doors"]):
+                if all(math.dist(c, h[:2]) > h[2] + 3.4 for h in m["halls"]) and all(math.dist(c, LineString([a, b]).interpolate(LineString([a, b]).project(Point(q[0]))).coords[0]) > (4.4 if up else 2.6) for q in doors_in) and all(LineString([edge, corner]).distance(Point(c)) > w + 1 for _, edge, corner, w in m["doors"]):
                     x, z = ew(*c)
                     f = way(-(b[1] - a[1]), -(b[0] - a[0]))
                     kind = ("seat", "planter", "kiosk")[i % 3]
@@ -668,7 +904,7 @@ def mall(key, houses):
                     s += 11
                 else:
                     s += 1
-    for (oe, on), edge, corner, w in m["doors"]:
+    for (oe, on), edge, corner, w in street:
         x, z = ew(*edge)
         o = ew(oe, on)
         f = way(o[0] - x, o[1] - z)
@@ -678,16 +914,146 @@ def mall(key, houses):
             stands += [dict(x=round(x + s * math.cos(f) * (w / 2 - 1.2) - math.sin(f) * 1.4, 2), z=round(z - s * math.sin(f) * (w / 2 - 1.2) - math.cos(f) * 1.4, 2), face=round(f, 3), pose="stand") for s in (1, -1)]
             looks += [[edge, tuple(round(v, 2) for v in back(s["x"], s["z"]))] for s in stands]
     links = [dict(hw=round(w * 5 - 11), p=[tuple(round(v, 2) for v in ew(*c)) for _, c in sorted(set(q))]) for _, w, q in nodes.values()] + [dict(hw=9, p=[tuple(round(v, 2) for v in ew(*c)) for c in t]) for t in turns + looks] + [dict(hw=2, p=q) for q in split(shop_ways)]
-    out = ew(*m["doors"][0][0])
-    ex, ez = ew(*m["doors"][0][1])
-    crowd = [[*p.at(s["x"], s["z"]), s["face"], int(s["pose"] == "sit")] for s in [*benches, *look, *(s for q in world_shops.values() for s in q["visit"])]] + [[*p.at(s["x"], s["z"]), s["face"], 2] for q in world_shops.values() if "more" in q for s in q["work"][:2]]  # 1 sits, 2 works there
+    out = ew(*m["doors"][0][0]) if not up else (lifts[1]["x"], lifts[1]["z"])
+    ex, ez = ew(*m["doors"][0][1]) if not up else out
+    crowd = [[*p.at(s["x"], s["z"]), s["face"], int(s["pose"] == "sit")] for s in [*benches, *look, *all_seats]] + p.marks + [[*p.at(s["x"], s["z"]), s["face"], 2] for q in world_shops.values() if "more" in q for s in q["work"][:2]]  # 1 sits, 2 works there
     open_ = unary_union([Point(e, n).buffer(r - .5, quad_segs=6) for e, n, r in m["halls"]])
     roof = walk.difference(open_)
     roof = [[ring(g), *(ring(Polygon(i)) for i in g.interiors)] for g in getattr(roof, "geoms", [roof]) if g.area > 2]
-    plan = dict(name=m["name"], kind="mall", x=X, z=Z, h=4.8, folk=crowd, roof=roof, floors_up=m["floors"], outline=[v for c in list(shape.exterior.coords)[:-1] for v in p.at(*ew(*c))], floors=p.floors, holes=holes, walls=p.walls, items=p.items, shops=p.shops,
-                ways=[[round(w, 1), *(v for c in pts for v in p.at(*ew(*c)))] for pts, w in ways], halls=[[*p.at(*ew(e, n)), r] for e, n, r in m["halls"]])
-    world = dict(name=m["name"], area=m["area"], kind="mall", outline=[round(v, 1) for c in list(house.exterior.coords)[:-1] for v in c], x=round(ex, 2), z=round(ez, 2), face=round(way(out[0] - ex, out[1] - ez), 3), door=[round(v, 2) for v in out], doors=[[round(v, 2) for v in (*ew(*edge), *ew(*o))] for o, edge, _, _ in m["doors"]],
+    plan = dict(name=lv["name"] if up else m["name"], kind="mall", x=X, z=Z, h=4.8, folk=crowd, roof=roof, floors_up=m["floors"] - (lv["k"] if up else 0), **(dict(wells=wells, open=open_wells) if up else {}), outline=[v for c in list(shape.exterior.coords)[:-1] for v in p.at(*ew(*c))], floors=p.floors, holes=holes, walls=p.walls, items=p.items, shops=p.shops,
+                ways=[[round(w, 1), *(v for c in pts for v in p.at(*ew(*c)))] for pts, w in (lines if up else ways)], halls=[[*p.at(*ew(e, n)), r] for e, n, r in m["halls"]])
+    world = dict(name=lv["name"] if up else m["name"], area=m["area"], kind="mall", lifts=lifts, **(dict(base=key, floor=lv["k"]) if up else {}), outline=[round(v, 1) for c in list(house.exterior.coords)[:-1] for v in c], x=round(ex, 2), z=round(ez, 2), face=round(way(out[0] - ex, out[1] - ez), 3), door=[round(v, 2) for v in out], doors=[[round(v, 2) for v in (*ew(*edge), *ew(*o))] for o, edge, _, _ in street],
                  visit=benches + look, work=stands, r=round(max(math.dist(c, (0, 0)) for c in shape.exterior.coords)), links=links, shops=world_shops, seats=[])
+    return world, plan
+
+
+def parking(key, houses, k):
+    """The level under a mall: lanes and bays for cars and scooters between pillars, and the moving stairs up to the halls."""
+    m = MALLS[key]
+    X, Z = m["at"]
+    house = next(b for b in houses if b.contains(Point(X, Z)))
+    ew = lambda e, n: (X - n, Z - e)
+    back = lambda x, z: (Z - z, X - x)
+    shape = Polygon([back(*c) for c in house.exterior.coords]).buffer(-1.2, join_style=2)
+    shape = shape if shape.geom_type == "Polygon" else max(shape.geoms, key=lambda g: g.area)
+    p = Plan(X, Z)
+    at = lambda e, n: p.at(*ew(e, n))
+    ground = m["lifts"]  # the feet of the stairs of the ground floor: here they come down at the same points
+    cores = [Point(back(q["x"], q["z"])).buffer(7.5) for q in ground]
+    lanes, items, spots, ways, bays = [], p.items, [], [], []
+    # Two grids: one along the main building, one along its narrow wing.
+    a, b = m["ways"][-1][0][0], m["ways"][-1][0][-1]
+    tilt = math.atan2(b[1] - a[1], b[0] - a[0]) + PI
+    cut = LineString([(-84, 90), (-84, -30), (-40, -75)])
+    for grid, (o, turn, span) in enumerate((((0, 0), 0.0, (-86, 172, -72, 84)), ((a[0], a[1]), tilt, (-190, -20, -45, 30)))):
+        u, v = (math.cos(turn), math.sin(turn)), (-math.sin(turn), math.cos(turn))
+        xy = lambda s_, t: (round(o[0] + u[0] * s_ + v[0] * t, 2), round(o[1] + u[1] * s_ + v[1] * t, 2))
+        side = lambda c: (c[0] < -84 or c[0] < -40 and c[1] < -30 + (c[0] + 84) * -45 / 44) == (grid == 1)
+        s0, s1, t0, t1 = span
+        cross = [LineString([xy(q, t0 - 9), xy(q, t1 + 9)]) for q in ((-66, 40, 142) if not grid else (-178, -100, -34))]
+        i = 0
+        while t0 + i * 16.6 < t1:
+            t = t0 + i * 16.6
+            i += 1
+            line = LineString([xy(s0, t), xy(s1, t)]).intersection(shape.buffer(-3.2))
+            for g in getattr(line, "geoms", [line]):
+                if g.length < 14:
+                    continue
+                c = list(g.coords)
+                lanes.append(g)
+                n = int(g.length / 24)
+                for q in range(n):
+                    e_ = g.interpolate((q + .5) / n * g.length)
+                    if side((e_.x, e_.y)) and all(l.distance(e_) > 5 for l in cross):
+                        w = way(*(j - h for j, h in zip(ew(*c[-1]), ew(*c[0]))))
+                        items.append(["arrow", *at(e_.x, e_.y), round((w + (PI if i % 2 else 0)) % math.tau, 3), .9, 3.2, 0])
+            for q in range(int((s1 - s0) / 2.6)):
+                s_ = s0 + 1.3 + q * 2.6
+                for sg in (-1, 1):
+                    mid = Point(xy(s_, t + sg * 5.8))
+                    box = Polygon([xy(s_ - 1.25, t + sg * 3.35), xy(s_ + 1.25, t + sg * 3.35), xy(s_ + 1.25, t + sg * 8.2), xy(s_ - 1.25, t + sg * 8.2)])
+                    if not side((mid.x, mid.y)) or not shape.contains(box) or any(l.distance(box) < 3.2 for l in cross) or any(k_.intersects(box) for k_ in cores):
+                        continue
+                    f = way(*(j - h for j, h in zip(ew(*xy(s_, t)), ew(mid.x, mid.y))))
+                    bays.append((mid, f, box))
+                    if q % 3 == 0 and sg > 0:
+                        e_ = Point(xy(s_ - 1.3, t + 8.3))
+                        if shape.buffer(-.5).contains(e_):
+                            items.append(["pillar", *at(e_.x, e_.y), round(f % math.tau, 3), .7, .7, q // 3 + i])
+        lanes += [g for l in cross for g in [l.intersection(shape.buffer(-3.2))] for g in getattr(g, "geoms", [g]) if g.length > 14]
+    # No lane leads through the stairs.
+    stair = unary_union([LineString([back(q["x"] + math.sin(q["face"]) * r, q["z"] + math.cos(q["face"]) * r) for r in (-12.2, .4)]).buffer(3.6, cap_style=2) for q in ground])
+    lanes = [g for l in lanes for g in [l.difference(stair)] for g in getattr(g, "geoms", [g]) if g.length > 5]
+    # Bays of the second grid may not lie over those of the first.
+    free = []
+    for mid, f, box in bays:
+        if all(box.intersection(o_).area < .3 for _, _, o_ in free) and all(l.distance(box) > 2.6 for l in lanes):
+            free.append((mid, f, box))
+    luck = lambda i: (i * .61803 + (i * i % 17) * .13) % 1
+    for i, (mid, f, _) in enumerate(free):
+        n = i % 9 > 6 and mid.x > 100
+        items.append(["bay", *at(mid.x, mid.y), round(f % math.tau, 3), 2.5, 4.9, i])
+        if n:  # a corner for two-wheelers
+            for q in (-.8, 0, .8):
+                if luck(i * 3 + q) < .8:
+                    items.append(["scooter", *p.at(ew(mid.x, mid.y)[0] + math.cos(f) * q, ew(mid.x, mid.y)[1] - math.sin(f) * q), round((f + (.12 if q else 0)) % math.tau, 3), 0, 0, i + round(q * 2)])
+        elif luck(i) < .72:
+            items.append(["car", *at(mid.x, mid.y), round((f + (PI if luck(i + 5) < .3 else 0)) % math.tau, 3), 0, 0, i])
+        if i % 41 == 7:
+            x, z = ew(mid.x, mid.y)
+            q = x + math.sin(f) * 3.0, z + math.cos(f) * 3.0
+            spots.append(dict(x=round(q[0], 2), z=round(q[1], 2), face=round((f + 2 * PI) % math.tau - PI, 3), pose="stand"))
+    lifts = []
+    for q in ground:
+        lifts.append(dict(q))
+        f = q["face"]
+        items.append(["stairs", *p.at(q["x"] - math.sin(f) * 6.3, q["z"] - math.cos(f) * 6.3), round(f % math.tau, 3), 9.6, 1.1, 0])
+        items.append(["lobby", *p.at(q["x"] - math.sin(f) * 5.6, q["z"] - math.cos(f) * 5.6), round(f % math.tau, 3), 5.2, 12.0, len(lifts)])
+    # Everybody walks along the lanes. Where two of them meet there is a corner, and each stair and spot has its way to the nearest one.
+    nodes = [[g, [(g.project(Point(c)), tuple(round(v, 2) for v in c)) for c in g.coords]] for g in lanes]
+    for i, (g, pts) in enumerate(nodes):
+        for h, pts2 in nodes[:i]:
+            c = g.intersection(h)
+            if c.geom_type == "Point":
+                q = round(c.x, 2), round(c.y, 2)
+                pts.append((g.project(c), q))
+                pts2.append((h.project(c), q))
+    more = []
+    for q in lifts + spots:
+        o = back(q["x"], q["z"])
+        g, pts = min(nodes, key=lambda w: w[0].distance(Point(o)))
+        c = g.interpolate(g.project(Point(o)))
+        c = round(c.x, 2), round(c.y, 2)
+        pts.append((g.project(Point(c)), c))
+        more.append([c, (round(o[0], 2), round(o[1], 2))])
+    # Only what hangs together with the first stair is a way.
+    near = {}
+    for _, pts in nodes:
+        r = [c for _, c in sorted(set(pts))]
+        for c, d in zip(r, r[1:]):
+            near.setdefault(c, set()).add(d)
+            near.setdefault(d, set()).add(c)
+    for c, d in more:
+        near.setdefault(c, set()).add(d)
+        near.setdefault(d, set()).add(c)
+    seen, todo = set(), [more[0][1]]
+    while todo:
+        c = todo.pop()
+        if c not in seen:
+            seen.add(c)
+            todo += near[c]
+    assert all(q[1] in seen for q in more[:len(lifts)]), "a stair of the parking leads nowhere"
+    spots = [q for q in spots if tuple(round(v, 2) for v in back(q["x"], q["z"])) in seen]
+    links = [dict(hw=9, p=[tuple(round(v, 2) for v in ew(*c)) for _, c in sorted(set(pts))]) for _, pts in nodes if pts[0][1] in seen] + [dict(hw=9, p=[tuple(round(v, 2) for v in ew(*c)) for c in q]) for q in more if q[1] in seen]
+    ring = [v for c in list(shape.exterior.coords)[:-1] for v in at(*c)]
+    p.floors.append([6, *ring])
+    c = list(shape.exterior.coords)
+    p.walls += [[*at(*a_), *at(*b_), 0, 3.6, 9] for a_, b_ in zip(c, c[1:])]
+    name = f"{m['name']}, parking"
+    plan = dict(name=name, kind="mall", park=True, x=X, z=Z, h=3.6, folk=[[*p.at(q["x"], q["z"]), q["face"], 0] for q in spots], roof=[], floors_up=1, outline=ring, floors=p.floors, holes=[], walls=p.walls, items=items, shops=[],
+                ways=[[3.4, *(v for _, c in sorted(set(pts)) for v in at(*c))] for _, pts in nodes if pts[0][1] in seen], halls=[])
+    world = dict(name=name, area=m["area"], kind="mall", base=key, floor=k, lifts=lifts, outline=[round(v, 1) for c in list(house.exterior.coords)[:-1] for v in c], x=lifts[1]["x"], z=lifts[1]["z"], face=lifts[1]["face"], door=[lifts[1]["x"], lifts[1]["z"]], doors=[],
+                 visit=spots, work=spots[:2], r=round(max(math.dist(c, (0, 0)) for c in shape.exterior.coords)), links=links, shops={}, seats=[])
     return world, plan
 
 
@@ -710,6 +1076,10 @@ def main():
         world[k], plans[k] = home(k, near(points[k], 3), homes)
     for k in MALLS:
         world[k], plans[k] = mall(k, near(points[k], 3))
+        MALLS[k]["lifts"] = world[k]["lifts"]
+        world[f"{k}_p"], plans[f"{k}_p"] = parking(k, near(points[k], 3), -1)
+        for lv in LEVELS.get(k, ()):
+            world[f"{k}_f{lv['k']}"], plans[f"{k}_f{lv['k']}"] = mall(k, near(points[k], 3), lv)
     text = {k: json.dumps(v, separators=(",", ":"), ensure_ascii=False) for k, v in plans.items()}
     v = hashlib.sha1("".join(text.values()).encode()).hexdigest()[:10]
     shutil.rmtree(OUT, ignore_errors=True)

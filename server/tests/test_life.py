@@ -112,18 +112,19 @@ def test_the_owner_hears_why_something_is_impossible(make):
 
 
 def test_an_ai_works_at_a_task_without_more_model_calls(make, tmp_path):
-    """One answer to the owner, then code goes after it: a task costs no more than a free life."""
-    calls = {}
-    for given in (False, True):
-        e = make(folder=tmp_path / str(given))
-        aid = add_ai(e, add_user(e), "Lata Test", "A calm tailor.")
-        run(e, 3)
-        if given:
-            e.tell(aid, "Earn 40 coins, then learn cooking")
-        run(e, 7200)
-        calls[given] = sum(x["why"] != "talk" for x in kinds(e, aid, "model_reply"))  # talks depend on who comes by
-        if given:
-            assert e.s["agents"][aid]["tasks"][0]["steps"][0]["kind"] == "earn" and e.s["agents"][aid]["tasks"][0]["at"] >= 1
+    """One answer to the owner, then code goes after it: a task costs no more than a free life. Counted over five lives, because a single one has many or few talks and meals by chance."""
+    calls = {False: 0, True: 0}
+    for seed in range(1, 6):
+        for given in calls:
+            e = make(seed, folder=tmp_path / f"{given}{seed}")
+            aid = add_ai(e, add_user(e), "Lata Test", "A calm tailor.")
+            run(e, 3)
+            if given:
+                e.tell(aid, "Earn 40 coins, then learn cooking")
+            run(e, 7200)
+            calls[given] += sum(x["why"] != "talk" for x in kinds(e, aid, "model_reply"))  # talks depend on who comes by
+            if given:
+                assert e.s["agents"][aid]["tasks"][0]["steps"][0]["kind"] == "earn" and e.s["agents"][aid]["tasks"][0]["at"] >= 1
     assert calls[True] <= calls[False] + 1, calls
 
 

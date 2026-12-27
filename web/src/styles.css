@@ -175,5 +175,6 @@ button, a, summary, label { -webkit-tap-highlight-color: transparent; }
 .doors li button > svg { flex: none; }
 @media (max-width: 760px) { .roomy { display: none; } .doorbar[role=status] { flex-wrap: wrap; justify-content: center; } .doorbar .what { width: 100%; justify-content: center; } .doorbar.beside { bottom: auto; top: calc(var(--t) + 58px); } .doorbar.beside .what { display: none; } }
 @media (min-width: 761px) { .doorbar.beside { left: calc((100vw - 392px) / 2); } }
+.floors { display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: rgba(43, 30, 30, .07); } .floors button { min-width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; } .floors button[aria-pressed=true] { background: var(--ink, #2b1e1e); color: #fff; } .floors button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .hud.finding .doorbar { display: none; }
 @media (max-width: 1100px) { .hud:has(.doorbar[role=status]) .news { display: none; } }

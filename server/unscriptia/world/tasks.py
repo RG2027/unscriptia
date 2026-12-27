@@ -65,13 +65,13 @@ for _k, _p in layout.PLACES.items():
     NAMES_OF.setdefault(_p["name"].lower(), []).append(_k)
 _LONGEST = sorted(NAMES_OF, key=lambda n: -len(n))
 STYLES = {"beach": ["beach", "juhu", "dadar_beach"], "sea": ["promenade", "beach", "juhu"], "marine drive": ["promenade"], "sea wall": ["promenade"], "cinema": ["cinema"], "market": ["market", "bazaar"], "bookshop": ["books"], "gateway": ["gateway"], "film city": ["studio"], "national park": ["forest"],
-          "chowpatty": ["beach"], "azad maidan": ["maidan"], "shivaji park": ["park"], "bandstand": ["bandstand"], "phoenix": ["phoenix"], "phoenix mall": ["phoenix"], "market city": ["phoenix"], "marketcity": ["phoenix"]}
+          "chowpatty": ["beach"], "azad maidan": ["maidan"], "shivaji park": ["park"], "bandstand": ["bandstand"], "phoenix": ["phoenix"], "phoenix mall": ["phoenix"], "market city": ["phoenix"], "marketcity": ["phoenix"], "food court": ["phoenix_f2_1"], "bowling": ["phoenix_f3_8"], "multiplex": ["phoenix_f3_1"]}
 KINDS_OF_PLACE = {"park": "_park", "garden": "_park", "temple": "_temple", "mandir": "_temple", "station": "_station", "mall": "_mall", "college": "_college", "school": "_school", "hospital": "_clinic", "clinic": "_clinic", "police station": "_police", "tea stall": "_chai", "office": "_office"}
 
 
 def place_in(w, at):
     """The place that these words name. Of several with one name the closest. A part of the city means its station."""
-    near = lambda ks: min(ks, key=lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at))
+    near = lambda ks: min(ks, key=lambda k: layout.apart((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at))
     if w.strip() in layout.PLACES:
         return w.strip()
     has = lambda n: re.search(rf"\b{re.escape(n)}\b", w)
@@ -88,14 +88,14 @@ def place_in(w, at):
     if area:
         return next((k for k in (f"{area}_station", f"{area}_street") if k in layout.PLACES), None)
     words = [x for x in re.findall(r"[a-z]{4,}", w) if x not in ("take", "walk", "train", "with", "from", "that", "place", "there", "home", "visit", "road", "near", "mumbai", "then")]
-    found = [k for n, ks in NAMES_OF.items() for k in ks if words and all(x in n for x in words)]
+    found = [k for n, ks in NAMES_OF.items() for k in ks if words and all(x in n for x in words) and layout.PLACES[k].get("inside", k) == k]  # a shop in a mall only by its whole name: there are hundreds
     return near(found) if found else None
 
 
 def person_in(s, a, w, at):
     """Somebody who is named in these words: the whole name first, then a first name, the nearest first."""
     people = [o for o in s["agents"].values() if o["id"] != a["id"] and not o.get("hidden")]
-    far = lambda o: math.dist(layout.act_at(o["act"]), at)
+    far = lambda o: layout.apart(layout.act_at(o["act"]), at)
     has = lambda n: re.search(rf"\b{re.escape(n)}\b", w)
     whole = [o for o in people if has(o["name"].lower())]
     return min(whole or [o for o in people if len(o["name"].split()[0]) > 2 and has(o["name"].lower().split()[0])], key=far, default=None)
@@ -505,7 +505,7 @@ class Tasks:
     def task_buy(self, a, k, x):
         here = self.pos(a)[:2]
         t = x["target"]
-        sellers = [(math.dist(here, (layout.PLACES[i]["x"], layout.PLACES[i]["z"])), i) for i, p in self.s["shops"].items() if p["item"] == t and p["stock"] > 0 and p["price"] <= a["money"] and self.open_now(i)]
+        sellers = [(layout.apart(here, (layout.PLACES[i]["x"], layout.PLACES[i]["z"])), i) for i, p in self.s["shops"].items() if p["item"] == t and p["stock"] > 0 and p["price"] <= a["money"] and self.open_now(i)]
         sellers += [(math.dist(here, (p["x"], p["z"])), i) for i, p in self.s["things"].items() if p["item"] == t and p["stock"] > 0 and p["price"] <= a["money"] and p["owner"] != a["id"]]
         fare = lambda i: 0 if (area := (layout.PLACES.get(i) or self.s["things"].get(i))["area"]) == self.area(a)["id"] else layout.RAIL.fare(self.area(a)["id"], area)
         can = [(d, i) for d, i in sellers if fare(i) + (self.s["shops"].get(i) or self.s["things"][i])["price"] <= a["money"]]

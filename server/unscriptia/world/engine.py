@@ -311,6 +311,11 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
     def walk(self, a, x, z, label, queue, place=None, by=None, law=False):
         """Go somewhere: on foot, by bus or rickshaw when it is far, and by train to another part of the city. Never across a red light, or hardly ever."""
         px, pz, _ = self.pos(a)
+        if step := layout.stairs((px, pz), (x, z)):
+            on, off, up = step
+            words = f"on the moving stairs {'up' if up > 0 else 'down'}, {label}"
+            ride = [dict(do="act", kind="look", label=words, seconds=round(9 * abs(up) + 2, 1), spot=on, place=place), dict(do="act", kind="look", label=words, seconds=1.5, spot=off, place=place)]
+            return self.walk(a, on["x"], on["z"], label, [*ride, dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)], None, by, law)
         here, there = layout.between((px, pz), (x, z))
         if here is not there and not layout.meet(here, there, (px, pz), (x, z)):
             if not by and not law and (m := self.no_time_for(a, x, z, queue)):
@@ -391,10 +396,12 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
     def travel_time(self, a, x, z):
         """About how many seconds it takes to get somewhere, trains and rickshaws included."""
         px, pz, _ = self.pos(a)
+        floors = abs(layout.floor(px) - layout.floor(x))
+        (px, pz), (x, z) = layout.flat((px, pz)), layout.flat((x, z))
         speed, (here, there) = a["gait"]["speed"], layout.between((px, pz), (x, z))
 
         def local(p, q):
-            d = math.dist(p, q) * 1.45
+            d = math.dist(p, q) * 1.45 + 40 * floors
             if self.bus(a, d):
                 return d / 5.5 + 35
             return d / speed + 10 if d < 420 or a["money"] < 20 and not self.pillion(a, d) else d / 7 + 25
@@ -466,7 +473,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         """The place with that id or name, and of several with one name the closest."""
         t, at = target.lower().strip(), self.pos(a)[:2]
         found = [k for k, p in layout.PLACES.items() if t and (k == t or t in p["name"].lower() or k in t.split())]
-        return t if t in layout.PLACES else min(found, key=lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at), default=None)
+        return t if t in layout.PLACES else min(found, key=lambda k: layout.apart((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at), default=None)
 
     def thing(self, target):
         t = target.lower().strip()
@@ -488,9 +495,9 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
 
     def start_rest(self, a, target, d):
         place = self.near_place(a, target)
-        if (target.lower() in ("home", "at home") or place not in layout.SEATS and self.r.random() < .5) and self.at_home(a, "resting at home", self.r.uniform(60, 150)):
+        if (target.lower() in ("home", "at home") or place not in layout.SITS and self.r.random() < .5) and self.at_home(a, "resting at home", self.r.uniform(60, 150)):
             return
-        if place not in layout.SEATS:
+        if place not in layout.SITS:
             place = self.nearby(a, layout.REST)
         name = layout.PLACES[place]["name"]
         seats = [s for s in layout.VISIT[place] if s["pose"] == "sit"]
@@ -578,7 +585,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
                 return
             places = places or layout.workplaces(a["job"], base)
             if paying:
-                (place, label, shop), job = min(paying, key=lambda o: math.dist((layout.WORK[o[0][0]][0]["x"], layout.WORK[o[0][0]][0]["z"]), here) + self.r.random() * 20)
+                (place, label, shop), job = min(paying, key=lambda o: layout.apart((layout.WORK[o[0][0]][0]["x"], layout.WORK[o[0][0]][0]["z"]), here) + self.r.random() * 20)
                 places, anim = [(place, label, shop)], layout.JOBS[job][1]
         place, label, shop = next((w for w in places if self.free_spot(layout.WORK[w[0]], a)), places[0])
         self.go(a, place, "going to work", lambda spot: [dict(do="act", kind="work", label=label, seconds=self.r.uniform(90, 200), spot=spot, anim=anim, place=place),
@@ -610,8 +617,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
 
     def food_places(self, a, anywhere=False):
         """Where they can eat now: in this part of the city, because a ticket costs more than a meal."""
-        here = self.area(a)["id"]
-        out = [k for k, x in self.s["shops"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or layout.PLACES[k]["area"] == here) and self.open_now(k)]
+        here, mall = self.area(a)["id"], layout.building(layout.inside_of(self.pos(a)[:2]) or "")
+        out = [k for k, x in self.s["shops"].items() if ("floor" not in (p := layout.PLACES[k]) or anywhere or layout.building(p["inside"]) == mall) and x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or layout.PLACES[k]["area"] == here) and self.open_now(k)]
         return out + [k for k, x in self.s["things"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or x["area"] == here) and x["owner"] != a["id"]]
 
     def start_eat(self, a, target, d):
@@ -724,7 +731,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         ox, oz, oface = self.pos(o)
         ax, az, _ = self.pos(a)
         if self.travel_time(a, ox, oz) > 100 and "to" in step:
-            goal = min((s for k in layout.STROLL for s in layout.VISIT.get(k, ())), key=lambda s: math.dist((s["x"], s["z"]), (ox, oz)))
+            goal = min((s for k in layout.STROLL for s in layout.VISIT.get(k, ())), key=lambda s: layout.apart((s["x"], s["z"]), (ox, oz)))
             return self.walk(a, goal["x"], goal["z"], f"going to find {o['name'].split()[0]}", [dict(do="seek", step=step, tries=tries)])
         if o["act"]["kind"] == "walk":
             self.act(o, "wait", f"waiting for {a['name'].split()[0]}", 5, o["queue"][:0])

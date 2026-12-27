@@ -453,6 +453,28 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 30: all of Phoenix Marketcity (27 Dec)
+New: the parking under the mall and the three floors above the ground floor, so the whole building is open: 316 shops, all with their own name and goods.
+
+- **Parking:** lanes, about 1,200 bays, 850 cars and 120 scooters, pillars with the colours of their zone, and the way up to each hall.
+- **First floor:** a department store and 78 shops. **Second floor:** a food court with eleven kitchens and about 60 tables, and 78 shops.
+- **Third floor:** a cinema with its foyer and six screens on which a film runs, a bowling alley, a dining hall and 56 more places.
+- **The halls** are open from the third floor down to the ground, with a rail to lean on, and moving stairs lead from floor to floor.
+
+Whoever looks in chooses the floor with P, G, 1, 2 and 3 in the bar at the bottom. Whoever follows somebody goes up and down with them. Agents take the moving stairs by themselves: they go up to eat, look, buy or see a film.
+
+How it works: the city stays a plane for the server. A floor lies on the same plane a thousand kilometres farther north, so nobody upstairs is ever near to somebody downstairs, and every old rule about ways and distances holds there too. The browser brings the points back over the house. Only the floor that one looks at is fetched and drawn.
+
+| Typical time for one picture, in software on a test computer, two at a time | High | Low |
+|---|---|---|
+| Ground floor, in the hall | 160 ms | 52 ms |
+| First floor, in the hall and from above | 175 and 162 ms | 55 and 42 ms |
+| Third floor, in the hall and from above | 186 and 189 ms | 54 and 44 ms |
+| Parking, in a lane and from above | 150 and 179 ms | 47 and 44 ms |
+| A street beside a station, for comparison | 330 ms | 108 ms |
+
+Weak: the number of floors and the outline are real, from the map; which shop is where, the names, the cinema and the parking are our own design. The cars in the parking stand still. The people who fill the seats of the screens are only seen, they are no agents.
+
 ## Level 29: every shop of Phoenix's ground floor (27 Dec)
 New: the 65 shops of the ground floor of Phoenix Marketcity that had their shutters down are open; now all 93 are. Besides more food, clothes and jewellery there are salons with mirrors and chairs, pharmacies, opticians, furniture, rugs and curtains, steel pots, spices, electronics, bicycles, an aquarium shop, art, a photo studio, a play zone with a slide, a bank, a travel desk and a parcel counter. Each shop has its own colours. Agents can buy and sit in all of them; they work in the first 28, the others have staff of their own, so that half the trades of the city do not end up in one mall. Whoever stands in the mall sees more people around: those behind ten walls are no longer drawn instead.
 

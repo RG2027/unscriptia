@@ -70,7 +70,7 @@ def test_every_place_on_the_real_map_can_be_reached():
     for a in REAL:
         ways, sid = layout.STREETS[a["id"]], a["id"]
         start = (a["tickets"][0]["x"], a["tickets"][0]["z"])
-        spots = [(s["x"], s["z"]) for k, v in (*layout.VISIT.items(), *layout.WORK.items()) if layout.PLACES[k]["area"] == sid for s in v]
+        spots = [(s["x"], s["z"]) for k, v in (*layout.VISIT.items(), *layout.WORK.items()) if layout.PLACES[k]["area"] == sid and "floor" not in layout.PLACES[k] for s in v]  # for the floors of a mall see test_inside.py
         spots += [h["door"] for v in (layout.HOMES, layout.PLOTS, layout.NOOKS) for h in v if h["area"] == sid] + [(s["x"], s["z"]) for v in a["doors"].values() for s in v]
         for s in spots:
             path, _ = ways.path(start, s)
@@ -425,7 +425,7 @@ def test_vehicles_never_drive_on_platforms_or_footbridges(make, tmp_path):
             a = person(e, area, money=60)
             a["act"].update(kind="idle", x=lane.p[i][0], z=lane.p[i][1])
             assert math.dist(e.pos(a)[:2], lane.p[i]) < .1
-            goal = max(((p["x"], p["z"]) for p in layout.PLACES.values() if p["area"] == area), key=lambda q: math.dist(q, lane.p[i]))
+            goal = max(((p["x"], p["z"]) for p in layout.PLACES.values() if p["area"] == area and "floor" not in p), key=lambda q: math.dist(q, lane.p[i]))
             e.walk(a, *goal, "going far", [], None)
             for o in e.s["agents"].values():  # asleep at home, so that nobody stands in the way
                 if o is not a:

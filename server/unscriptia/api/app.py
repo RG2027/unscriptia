@@ -986,7 +986,7 @@ def create_app(config=None):
         return FileResponse(routes / version / name, media_type="application/json", headers={"Content-Encoding": "gzip", "Cache-Control": "public, max-age=31536000, immutable"})
 
     # --- the rooms that one can go into: a small packed plan each, made by tools/city/inside.py ---
-    rooms, plan_name = ROOT / "web" / "public" / "inside", re.compile(r"[0-9a-f]{10}/[a-z_]{2,40}\.json")
+    rooms, plan_name = ROOT / "web" / "public" / "inside", re.compile(r"[0-9a-f]{10}/[a-z0-9_]{2,40}\.json")
     if not rooms.exists():
         rooms = ROOT / "web" / "dist" / "inside"
 

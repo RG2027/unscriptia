@@ -21,7 +21,7 @@ const told = new Map<string, string>()
 
 /** What is worth watching? Talks first, then people who build, travel or work. Nobody asleep, and nobody twice in a row. */
 function worth(a: Agent, by: Layout['areas'][number]) {
-  const k = a.act.kind, left = a.act.until - now(); if (k === 'sleep' || roomAt(...spotOf(a)) || (left < 6 && k !== 'talk')) return 0
+  const k = a.act.kind, left = a.act.until - now(); if (k === 'sleep' || roomAt(...spotOf(a), a.act.floor) || (left < 6 && k !== 'talk')) return 0
   if (k !== 'talk' && told.get(a.id) === a.act.label) return 0
   const v = k === 'talk' ? 7 : k === 'build' ? 6 : a.act.ride ? 4 : k === 'work' ? 2.6 : k === 'walk' ? 1.5 : 1.2
   return v * v * (far(a, by) < 900 ? 2 : 1) * (get().me?.agents.includes(a.id) ? 1.6 : 1) * (lately.includes(a.id) || (a.act.with && lately.includes(a.act.with)) ? .06 : 1)
@@ -43,7 +43,7 @@ function watch() {
   const d = get().director; if (!d) return stop()
   if (document.hidden) return
   const age = (performance.now() - d.since) / 1000, a = d.who ? world.agents.get(d.who) : null
-  if (!d.who ? age > 9 : !a || a.act.kind === 'sleep' || roomAt(...spotOf(a)) || age > (a.act.kind === 'talk' ? 45 : a.act.kind === 'build' ? 26 : 15)) next()
+  if (!d.who ? age > 9 : !a || a.act.kind === 'sleep' || roomAt(...spotOf(a), a.act.floor) || age > (a.act.kind === 'talk' ? 45 : a.act.kind === 'build' ? 26 : 15)) next()
 }
 export function start() { if (get().director || get().replay) return; clearInterval(timer); next(true); timer = window.setInterval(watch, 1000) }
 /** Ends the tour. The person on screen can stay chosen. */

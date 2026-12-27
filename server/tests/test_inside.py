@@ -42,6 +42,17 @@ def off(p, a, b):
     return math.dist(p, (a[0] + dx * t, a[1] + dz * t))
 
 
+def start(k):
+    """Where whoever comes to this place begins to walk in it: before the door, or upstairs where the moving stairs end."""
+    p = PLACES[k]["lifts"][0] if PLACES[k].get("floor") else layout.before(k)
+    return p["x"], p["z"]
+
+
+def moved(k):
+    """How far the plane of this floor lies from the ground of the city."""
+    return PLACES[k]["x"] - layout.flat((PLACES[k]["x"], 0))[0]
+
+
 def cross(a, b, c, d):
     side = lambda p, q, r: (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
     return side(a, b, c) * side(a, b, d) < -1e-6 and side(c, d, a) * side(c, d, b) < -1e-6
@@ -60,29 +71,38 @@ def spots(k):
 
 @pytest.mark.parametrize("k", list(PLACES))
 def test_a_plan_fits_its_house_and_every_spot_is_reached_on_foot(k):
-    q, c = plan(k), corners(k)
-    walls = [((w[0] + q["x"], w[1] + q["z"]), (w[2] + q["x"], w[3] + q["z"])) for w in q["walls"] if w[4] < 1 and w[6] != 5]
-    front = layout.before(k)
-    assert not within(c, front["x"], front["z"])
+    q, c, up = plan(k), corners(k), moved(k)
+    walls = [((w[0] + q["x"] + up, w[1] + q["z"]), (w[2] + q["x"] + up, w[3] + q["z"])) for w in q["walls"] if w[4] < 1 and w[6] != 5]
+    grid = {}  # which walls are near a point
+    for w in walls:
+        for x, z in fine(w, 4):
+            for i in (-1, 0, 1):
+                for j in (-1, 0, 1):
+                    grid.setdefault((int(x // 5) + i, int(z // 5) + j), set()).add(w)
+    front = start(k)
+    assert within(c, *front) == ("floor" in PLACES[k])
     for p in spots(k):
         at = p["x"], p["z"]
         assert within(c, *at) or min(off(at, *e) for e in zip(c, c[1:] + c[:1])) < .3, p
-        way, _ = layout.path_between((front["x"], front["z"]), at)
-        assert math.dist(way[-1], at) < .2 and layout.length(way) < math.dist(way[0], way[-1]) * 3 + 25, p
-        assert not [w for w in walls for a, b in zip(way, way[1:]) if cross(a, b, *w)], (p, "through a wall")
+        way, _ = layout.path_between(front, at)
+        assert layout.floor(at[0]) == PLACES[k].get("floor", 0) and math.dist(way[-1], at) < .2 and layout.length(way) < math.dist(way[0], way[-1]) * 3 + 25, p
+        assert not [w for a, b in zip(way, way[1:]) for w in set().union(*(grid.get((int(x // 5), int(z // 5)), ()) for x, z in fine((a, b), 4))) if cross(a, b, *w)], (p, "through a wall")
 
 
 @pytest.mark.parametrize("k", list(PLACES))
 def test_nobody_walks_through_a_table(k):
     """On the real way of everybody who goes in there, to every spot. Only a bed or a bench may be crossed, by whoever goes to rest on it."""
-    big = {"sofa", "cupboard", "kitchen", "fridge", "desk", "bench", "tv", "counter", "till", "shelf", "gondola", "rack", "kiosk", "planter", "palm", "stairs", "station", "ballpit", "slide", "jars", "sacks", "pots", "potstand", "tvwall", "appliance", "tanks", "tankstand", "cycle", "rolls", "drapes", "easels", "frames"}
-    q, front, things = plan(k), layout.before(k), []
+    big = {"sofa", "cupboard", "kitchen", "fridge", "desk", "bench", "tv", "counter", "till", "shelf", "gondola", "rack", "kiosk", "planter", "palm", "stairs", "station", "ballpit", "slide", "jars", "sacks", "pots", "potstand", "tvwall", "car", "pillar", "lane", "queue", "divider", "roundsofa", "popcorn", "screen", "appliance", "tanks", "tankstand", "cycle", "rolls", "drapes", "easels", "frames"}
+    q, front, things, up = plan(k), start(k), [], moved(k)
     for kind, x, z, turn, w, d, _ in q["items"]:
         if kind in big:
-            things.append((kind, x + q["x"], z + q["z"], math.cos(turn), math.sin(turn), *((1.3, 1.3) if kind == "palm" else (d * 2.3, w) if kind == "stairs" else (w, d))))
+            things.append((kind, x + q["x"] + up, z + q["z"], math.cos(turn), math.sin(turn), *((1.3, 1.3) if kind == "palm" else (1.7, 4.0) if kind == "car" else (1.6, 1.6) if kind == "roundsofa" else (.9, .6) if kind == "popcorn" else (d * 2.3, w) if kind == "stairs" else (w, d))))
     for p in spots(k):
-        way = list(fine(layout.path_between((front["x"], front["z"]), (p["x"], p["z"]))[0]))
+        way = list(fine(layout.path_between(front, (p["x"], p["z"]))[0]))
+        near = {(int(x // 8) + i, int(z // 8) + j) for x, z in way for i in (-1, 0, 1) for j in (-1, 0, 1)}
         for kind, x, z, c, n, w, d in things:
+            if max(w, d) < 16 and (int(x // 8), int(z // 8)) not in near:
+                continue  # nowhere near this way
             assert sum(abs((a - x) * c - (b - z) * n) < w / 2 and abs((a - x) * n + (b - z) * c) < d / 2 for a, b in way) <= 5, (p, kind, x, z)
 
 
@@ -125,10 +145,53 @@ def test_the_mall_keeps_its_hours(make):
 
 def test_shops_have_their_own_goods_and_names():
     names = [s["name"] for k in MALLS for s in PLACES[k]["shops"].values()]
-    assert len(names) == 93 and len(set(names)) == len(names)
+    assert len(names) > 300 and len(set(names)) == len(names)
     for k in MALLS:
         for i, s in PLACES[k]["shops"].items():
             assert layout.SHOPS[i][0] == s["item"] and layout.PLACES[i]["inside"] == k and layout.WORK[i] and layout.VISIT[i]
+
+
+def test_the_floors_of_a_mall_hang_together_by_moving_stairs():
+    """From every floor to every other one: one gets on where one stands on that floor, and off above or below the same point."""
+    floors = {p.get("floor", 0): k for k, p in PLACES.items() if layout.building(k) == "phoenix"}
+    assert sorted(floors) == [-1, 0, 1, 2, 3] and layout.MALLS == ["phoenix"]
+    spot = lambda k: (layout.VISIT[k][-1]["x"], layout.VISIT[k][-1]["z"])
+    for f, k in floors.items():
+        assert layout.inside_of(spot(k)) == k and layout.floor(spot(k)[0]) == f and layout.area_at(*spot(k))["id"] == "vidyavihar"
+        for g, o in floors.items():
+            step = layout.stairs(spot(k), spot(o))
+            if f == g:
+                assert step is None
+                continue
+            on, off_, up = step
+            assert up == g - f and layout.floor(on["x"]) == f and layout.floor(off_["x"]) == g
+            assert layout.flat((on["x"], on["z"])) == layout.flat((off_["x"], off_["z"]))
+        out = layout.stairs(spot(k), (-10000.0, -2494.0))
+        assert out is None if not f else out[2] == -f, "whoever goes away comes down to the street first"
+    assert layout.apart(spot("phoenix_f3"), spot("phoenix_f1")) < 700 < math.dist(spot("phoenix_f3"), spot("phoenix_f1"))
+
+
+def test_somebody_goes_up_to_the_film_and_home_again(make):
+    e = make(seed=2)
+    a = next(iter(e.s["agents"].values()))
+    e.s["agents"][a["id"]]["money"] = 400
+    door, seen = layout.before("phoenix"), []
+    e.act(a, "look", "at the mall", 1, spot=door, place="phoenix")
+    film = next(i for i, s in PLACES["phoenix_f3"]["shops"].items() if s["sort"] == "lobby")
+    for goal in (layout.VISIT[film][0], layout.VISIT["phoenix_p"][0], layout.VISIT["phoenix_f1"][0], door):
+        e.walk(a, goal["x"], goal["z"], "on the way", [dict(do="act", kind="look", label="there", seconds=1, spot=goal, place="phoenix")])
+        for _ in range(40):
+            act = a["act"]
+            if act.get("path"):
+                assert len({layout.floor(p[0]) for p in act["path"]}) == 1, "nobody walks through a ceiling"
+                assert layout.length(act["path"]) < 900
+            seen.append(act["label"])
+            if act["label"] == "there":
+                break
+            e.t = act["until"]
+            e.advance(a)
+        assert math.dist(e.pos(a)[:2], (goal["x"], goal["z"])) < .5
+    assert any("moving stairs up" in s for s in seen) and any("moving stairs down" in s for s in seen)
 
 
 def test_only_who_is_in_the_mall_thinks_of_its_shops():
@@ -138,6 +201,7 @@ def test_only_who_is_in_the_mall_thinks_of_its_shops():
     within = layout.around((s["x"], s["z"]))
     assert "phoenix" in out and not any(k in m["shops"] for k in out)
     assert sum(k in m["shops"] for k in within) >= 20
+    assert not any("floor" in layout.PLACES[k] for k in out)
     assert layout.inside_of((s["x"], s["z"])) == "phoenix" and layout.inside_of((m["door"][0], m["door"][1])) is None
 
 

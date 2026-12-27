@@ -81,8 +81,52 @@ PLACES, SHOPS, VISIT, WORK, HOMES, PLOTS, NOOKS, BENCHES, AREAS = {}, {}, {}, {}
 # --- the real map, both sides of the line, from OpenStreetMap ---
 _load = lambda name: json.loads((Path(__file__).parent / name).read_text(encoding="utf8"))
 _REAL, _EXTRA = _load("suburbs.json"), _load("extra.json")
+# --- floors ---
+# The city is a plane, x and z. The other floors of a building lie on the same plane, but a thousand kilometres to the north for each: so nobody upstairs is ever near to somebody downstairs,
+# and every rule about distances, ways and places holds there too. floor() and flat() take a point back; the browser does the same (web/src/net.ts).
+STOREY = 1_000_000
+CELLAR = 9  # the storey below the ground has this number on the plane
+
+
+def floor(x):
+    """The floor of a point: 0 is the ground, -1 the parking below it."""
+    n = round(-x / STOREY)
+    return -1 if n == CELLAR else n
+
+
+def upstairs(x, k):
+    """The same point on floor k."""
+    return x - (CELLAR if k < 0 else k) * STOREY
+
+
+def flat(p):
+    """A point as seen from above, whatever floor it is on."""
+    n = round(-p[0] / STOREY)
+    return (round(p[0] + n * STOREY, 2), p[1]) if n else (p[0], p[1])
+
+
+def apart(p, q):
+    """Metres between two points. A floor counts like 60 metres."""
+    k = floor(p[0]) - floor(q[0])
+    return math.dist(p, q) if not k else math.dist(flat(p), flat(q)) + 60 * abs(k)
+
+
+def _raised(p):
+    """A floor of a mall with all its points moved to where they lie on the plane."""
+    k = p.get("floor", 0)
+    if not k:
+        return p
+    up = lambda x: round(upstairs(x, k), 2)
+    spot = lambda s: dict(s, x=up(s["x"]))
+    spots = lambda q: [spot(s) for s in q]
+    shops = {i: dict(spot(q), visit=spots(q["visit"]), work=spots(q["work"])) for i, q in p["shops"].items()}
+    return dict(spot(p), outline=[up(v) if i % 2 == 0 else v for i, v in enumerate(p["outline"])], door=[up(p["door"][0]), p["door"][1]], visit=spots(p["visit"]), work=spots(p["work"]), lifts=spots(p["lifts"]), shops=shops,
+                links=[dict(q, p=[[up(c[0]), c[1]] for c in q["p"]]) for q in p["links"]])
+
+
 _INSIDE = _load("insides.json")  # the homes and the mall that one can go into (tools/city/inside.py)
-MALLS = [k for k, p in _INSIDE["places"].items() if p["kind"] == "mall"]
+_INSIDE["places"] = {k: _raised(p) for k, p in _INSIDE["places"].items()}
+MALLS = [k for k, p in _INSIDE["places"].items() if p["kind"] == "mall" and "floor" not in p]
 CITY = dict({k: v for k, v in _REAL["city"].items() if k != "sea"}, inside=_INSIDE["v"])
 STREETS = {}
 # What people do there for a living: kind of place, trade, words, and who pays (the office pays for schools and clinics).
@@ -198,17 +242,26 @@ def _begins(p):
 def _add_inside(k, p):
     """A home or a mall that can be entered. A shop in a mall is a place of its own."""
     base = dict(area=p["area"], inside=k)
+    if "floor" in p:
+        base["floor"] = p["floor"]
     PLACES[k] = dict(base, name=p["name"], x=p["x"], z=p["z"], w=8, d=8, face=p["face"], style=p["kind"], r=p["r"], outline=p["outline"], doors=p.get("doors") or [[p["x"], p["z"], *p["door"]]])
     VISIT[k], WORK[k] = p["visit"], p["work"] or p["visit"][-1:]
     if p["kind"] == "home":
         HOMES[p["home"]].update(x=p["x"], z=p["z"], face=p["face"], door=p["door"], inside=k, beds=p["beds"], stove=p["stove"])
         return
-    SHOPS[k] = ("", 0, 0, 140)
-    ALSO.setdefault("watchman", []).append((k, f"watching the doors of {p['name']}", k))
     for i, q in p["shops"].items():
         PLACES[i] = dict(base, name=q["name"], x=q["x"], z=q["z"], w=q["w"], d=q["d"], face=q["face"], style="shop")
         VISIT[i], WORK[i] = q["visit"], q["work"]
         SHOPS[i] = (q["item"], q["price"], 40, 90)
+        if q["sort"] in ("cafe", "bakery", "ice", "juice", "food", "sweets", "court"):
+            FOOD.setdefault(q["item"], min(70, 18 + 7 * q["price"]))
+        elif q["item"] not in FOOD:
+            FUN.setdefault(q["item"], min(20, 9 + q["price"]))
+    if "floor" in p:  # upstairs everybody has staff of their own, and the watchmen stand at the doors below
+        return
+    SHOPS[k] = ("", 0, 0, 140)
+    ALSO.setdefault("watchman", []).append((k, f"watching the doors of {p['name']}", k))
+    for i, q in p["shops"].items():
         if not q.get("more"):  # the other shops have their own staff: else half the trades of the city would work in one mall
             ALSO.setdefault(q["job"], []).append((i, q["words"], i))
     STROLL.append(k)
@@ -229,6 +282,7 @@ for _k, _q in _EXTRA["places"].items():
 for _k, _q in _INSIDE["places"].items():
     _add_inside(_k, _q)
 MAX_HOMES = len(HOMES)
+SITS = {*SEATS, *(k for k, v in VISIT.items() if "floor" in PLACES[k] and any(s["pose"] == "sit" for s in v))}  # wherever there is a seat; SEATS are those that come to mind in the street
 SITES = {"plot": PLOTS, "nook": NOOKS}
 AREA = {a["id"]: a for a in AREAS}
 
@@ -283,6 +337,7 @@ def covers(area, x, z):
 
 @functools.lru_cache(maxsize=60000)
 def _around(x, z):
+    x, z = flat((x, z))
     near = sorted(AREAS, key=lambda a: math.hypot(a["x"] - x, a["platform"]["z"] - z))[:5]
     return next((a for a in near if covers(a, x, z)), near[0])
 
@@ -344,7 +399,7 @@ def meet(a, b, p, q):
 def workplaces(job, at):
     """Every (place, label, shop) of a trade: first those in the same part of the city, the nearest first."""
     (place, _, label, shop), here = JOBS[job], area_at(*at)["id"]
-    return sorted([(place, label, shop), *ALSO.get(job, [])], key=lambda w: (PLACES[w[0]]["area"] != here) * 1e6 + math.dist((WORK[w[0]][0]["x"], WORK[w[0]][0]["z"]), at))
+    return sorted([(place, label, shop), *ALSO.get(job, [])], key=lambda w: (PLACES[w[0]]["area"] != here) * 1e6 + apart((WORK[w[0]][0]["x"], WORK[w[0]][0]["z"]), at))
 
 
 # --- trains at a station ---
@@ -373,7 +428,7 @@ def in_train(area, spot):
 
 def before(k):
     """A spot in front of the door of a place that can be entered."""
-    p = _INSIDE["places"][k]
+    p = _INSIDE["places"][building(k)]
     return dict(x=p["door"][0], z=p["door"][1], face=p["face"], pose="stand")
 
 
@@ -383,8 +438,29 @@ def meeting_place(k):
 
 
 def shops_in(mall):
-    """The open shops of a mall."""
-    return list(_INSIDE["places"][mall]["shops"])
+    """The open shops of a mall, those on the floor of the given one first."""
+    whole = building(mall)
+    return [i for k in sorted((k for k, p in _INSIDE["places"].items() if building(k) == whole), key=lambda k: k != mall) for i in _INSIDE["places"][k].get("shops") or ()]
+
+
+def building(k):
+    """The mall that a floor of it belongs to; any other place is its own building."""
+    return _INSIDE["places"][k].get("base", k) if k in _INSIDE["places"] else k
+
+
+def stairs(p, q):
+    """The way by moving stairs from the floor of one point towards that of another: (where one gets on, where one gets off, floors up). Both spots are None for points on one floor, or when no stairs lead there."""
+    f, g = floor(p[0]), floor(q[0])
+    k = inside_of(p) if f else inside_of(q)
+    if f == g and (not f or inside_of(p) == inside_of(q)) or k is None:
+        return None
+    whole = building(k)
+    if f and (g == f or not g or building(inside_of(q) or "") != whole):
+        g = 0  # out of this building: down to the street first
+    floors = {p_.get("floor", 0): p_["lifts"] for p_ in _INSIDE["places"].values() if p_.get("base") == whole or p_ is _INSIDE["places"][whole]}
+    at = flat(p) if f else flat(q)
+    i = min(range(len(floors[f])), key=lambda i: math.dist(flat((floors[f][i]["x"], floors[f][i]["z"])), at))
+    return floors[f][i], floors[g][i], g - f
 
 
 def inside_of(at):
@@ -405,13 +481,13 @@ SHOPS_SEEN = 24  # so many shops of a mall somebody in it has in mind
 
 def around(at, most=44):
     """The places that somebody at a point would think of: their own part of the city, its neighbours, and every station. Of a mall its shops only for those who are in it."""
-    far = lambda p: math.dist(at, (p["x"], p["z"]))
-    here = inside_of(at)
+    far = lambda p: apart(at, (p["x"], p["z"]))
+    here = building(inside_of(at) or "")
     near = {a["id"] for a in sorted(AREAS, key=lambda a: far(a["platform"]))[:3]}
-    list_ = sorted((k for k, p in PLACES.items() if (p["area"] in near or p["style"] == "station") and (p.get("inside", k) in (k, here))), key=lambda k: far(PLACES[k]))
+    list_ = sorted((k for k, p in PLACES.items() if (p["area"] in near or p["style"] == "station") and (p.get("inside", k) in (k, here) if "floor" not in p else building(p["inside"]) == here)), key=lambda k: far(PLACES[k]))
     if not here:
         return list_[:most]
-    shops = [k for k in list_ if PLACES[k].get("inside", k) != k]  # the nearest shops, but not only shops: there is a city outside
+    shops = [k for k in list_ if PLACES[k].get("inside", k) != k or "floor" in PLACES[k]]  # the nearest shops, but not only shops: there is a city outside
     rest = set(shops[SHOPS_SEEN:])
     return [k for k in list_ if k not in rest][:most]
 
@@ -478,4 +554,5 @@ def along(path, dist):
 
 
 def for_browser():
-    return dict(places=PLACES, homes=HOMES, plots=PLOTS, nooks=NOOKS, seats=BENCHES, areas=[{k: a[k] for k in ("id", "name", "x", "platform", "real", "corr", "ang")} for a in AREAS], trains=RAIL.for_browser(), city=dict(CITY, grounds=[[g["x"], g["z"], g["r"]] for v in GROUNDS.values() for g in v]))
+    low = lambda p: dict(p, x=flat((p["x"], 0))[0], **(dict(outline=[flat((v, 0))[0] if i % 2 == 0 else v for i, v in enumerate(p["outline"])], lifts=[[flat((q["x"], 0))[0], q["z"], q["face"]] for q in _INSIDE["places"][p["inside"]]["lifts"]]) if "outline" in p and p["style"] == "mall" else {}))
+    return dict(places={k: low(p) if "inside" in p else p for k, p in PLACES.items()}, homes=HOMES, plots=PLOTS, nooks=NOOKS, seats=BENCHES, areas=[{k: a[k] for k in ("id", "name", "x", "platform", "real", "corr", "ang")} for a in AREAS], trains=RAIL.for_browser(), city=dict(CITY, grounds=[[g["x"], g["z"], g["r"]] for v in GROUNDS.values() for g in v]))

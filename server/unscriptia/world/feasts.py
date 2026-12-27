@@ -249,6 +249,9 @@ class Feasts:
     def trip(self, a, m, start=None):
         """The seconds it takes somebody to get to an event, with the train and the time at the stations."""
         at, goal, poor = start or self.pos(a)[:2], (m["x"], m["z"]), a["money"] < 20
+        if step := layout.stairs(at, goal):  # by the moving stairs, and on from there
+            on, off, up = step
+            return self.trip(a, dict(m, x=on["x"], z=on["z"]), at) + 10 * abs(up) + self.trip(a, m, (off["x"], off["z"]))
         time = lambda far: far / a["gait"]["speed"] * 1.12 + 10 if far < 420 or poor else far / 7 + 90
         here, there = layout.between(at, goal)
         if here is there:

@@ -15,6 +15,8 @@ export type Act = {
   waits?: [number, number][]
   /** The road that his bus comes along to the stop. */
   lead?: [number, number][]
+  /** Upstairs in a building, or -1 below it. Without it: on the ground. */
+  floor?: number
   /** Not on foot: in a rickshaw or an ambulance. */
   by?: 'auto' | 'bus' | 'bike' | 'ambulance'
 }
@@ -43,7 +45,7 @@ export type Line = { id: string; name: string; corr?: string; way: 1 | -1; track
   row?: number; a?: number; b?: number; runs?: number[] }
 export type Area = { id: string; name: string; x: number; corr?: string; ang?: number; platform: { x: number; z: number; name: string } }
 export type Layout = {
-  places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string; board?: [number, number, number]; cart?: [number, number, number]; /** What can be entered: how far it reaches, its walls and its doors. A shop in it names it in `inside`. */ r?: number; outline?: number[]; doors?: [number, number, number, number][]; inside?: string }>
+  places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string; board?: [number, number, number]; cart?: [number, number, number]; /** What can be entered: how far it reaches, its walls and its doors. A shop in it names it in `inside`. */ r?: number; outline?: number[]; doors?: [number, number, number, number][]; inside?: string; /** Which floor of a mall this is or lies on, and where its moving stairs begin: x, z, direction. */ floor?: number; lifts?: [number, number, number][] }>
   homes: Site[]; plots: Site[]; nooks: Site[]
   areas: Area[]; seats: [number, number, number][]; rules: [string, string][]
   trains: { period: number; lines: Line[]; rows?: Row[]; changes?: [string, string, number][] }
@@ -64,6 +66,9 @@ export type News = { t: number; text: string; agent?: string }
 
 type Ev = { t: number; type: string; agent?: string; data: any }
 export type Tape = { start: number; end: number; before?: boolean; at: number; who: string; base: Ev[]; events: Ev[] }
+/** The server keeps other floors on the same plane, a thousand kilometres to the north for each, and the ninth for the one below the ground (layout.py). Here they come back over the house, with their number. */
+const STOREY = 1e6
+export function settle(act: Act): Act { const n = Math.round(-act.x / STOREY); if (!n) return act; const up = (x: number) => Math.round((x + n * STOREY) * 100) / 100; return { ...act, x: up(act.x), floor: n === 9 ? -1 : n, ...(act.path ? { path: act.path.map(p => [up(p[0]), p[1]] as [number, number]) } : {}) } }
 /** The live world. It changes many times a second, so React only watches the counters in the store. */
 export const world = { agents: new Map<string, Agent>(), things: new Map<string, Thing>(), meetings: new Map<string, Meeting>(), festival: null as Festival, offset: 0, paused: false, pausedAt: 0, /** Real aircraft over the city, as the server heard of them last. */ planes: null as Planes | null }
 
@@ -135,10 +140,10 @@ function sync(t: number) {
 function apply(e: Ev) {
   const a = e.agent ? world.agents.get(e.agent) : undefined, d = e.data
   switch (e.type) {
-    case 'agent_added': world.agents.set(e.agent!, d.agent); set(s => ({ people: s.people + 1 })); break
+    case 'agent_added': world.agents.set(e.agent!, { ...d.agent, act: settle(d.agent.act) }); set(s => ({ people: s.people + 1 })); break
     case 'agent_removed': world.agents.delete(e.agent!); set(s => ({ people: s.people + 1, sel: s.sel === e.agent ? null : s.sel })); break
-    case 'walk': if (a) { const p = d.path[d.path.length - 1]; a.act = { ...d, kind: 'walk', t0: e.t, x: p[0], z: p[1], face: 0 } } break
-    case 'act': if (a) a.act = { ...d, t0: e.t }; break
+    case 'walk': if (a) { const p = d.path[d.path.length - 1]; a.act = settle({ ...d, kind: 'walk', t0: e.t, x: p[0], z: p[1], face: 0 }) } break
+    case 'act': if (a) a.act = settle({ ...d, t0: e.t }); break
     case 'say': if (a) a.say = { text: d.text, at: e.t, ai: d.ai, to: d.to }; break
     case 'mood': if (a) a.mood = d.mood; break
     case 'job': if (a) a.job = d.job; break
@@ -175,7 +180,7 @@ export function connect() {
     if (x.hello) {
       wait = 800
       const h = x.hello
-      world.agents = new Map(Object.entries(h.agents)); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null
+      world.agents = new Map((Object.entries(h.agents) as [string, Agent][]).map(([k, a]) => [k, { ...a, act: settle(a.act) }])); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null
       world.offset = h.t - performance.now() / 1000; world.paused = h.paused; world.pausedAt = h.t
       set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, weather: h.weather, air: h.air ?? null, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
       if (moment) watch(...moment)
@@ -205,7 +210,7 @@ let next = 0, moment: [string, number] | null = null
 export function seek(t: number) {
   const r = get().replay; if (!r) return
   for (const e of r.events) if (e.type === 'thing_added') world.things.delete(e.data.thing.id)
-  const were = new Set(r.base.map(e => e.agent)); for (const [id, a] of world.agents) { a.say = undefined; if (!were.has(id) && !r.events.some(e => e.agent === id && e.t <= t)) a.act = { kind: 'sleep', t0: 0, until: 0, label: '', x: a.act.x, z: a.act.z, face: 0 } }
+  const were = new Set(r.base.map(e => e.agent)); for (const [id, a] of world.agents) { a.say = undefined; if (!were.has(id) && !r.events.some(e => e.agent === id && e.t <= t)) a.act = { kind: 'sleep', t0: 0, until: 0, label: '', x: a.act.x, z: a.act.z, floor: a.act.floor, face: 0 } }
   r.base.forEach(apply); next = 0; while (next < r.events.length && r.events[next].t <= t) apply(r.events[next++])
   world.pausedAt = t; world.offset = t - performance.now() / 1000; world.paused = get().still; set(s => ({ built: s.built + 1 }))
 }
