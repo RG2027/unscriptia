@@ -385,6 +385,22 @@ baseMat.onBeforeCompile = (s, r) => {
   s.fragmentShader = 'uniform float uWet, uTime; uniform sampler2DArray tGround, tGroundN; varying vec2 vG; varying vec3 vP; float gRough = 0., gMetal = 0., gOpen = 1., gShine = 0.; vec2 gFine = vec2(-1., 1.); vec3 gGlow = vec3(0.), gShow = vec3(0.);' + ONLY + MIRROR + '\n' + NOISE + YARD + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + LIE('tGroundN', 'vec3(vG / gWide, gLay)', '.75') + FINE).replace('#include <lights_fragment_end>', LAST).replace('#include <color_fragment>', `vec2 g = vG; vec3 c = between(g, uTown); ${PUDDLE} diffuseColor.rgb = c * c * 1.05;` + EYE)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor - gRough, .08, 1.);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clamp(gGlow, vec3(0.), vec3(30.));')
 }
+/** The ground far below an aircraft, from the pictures of above.ts. Near the viewer it leaves room for the ground that is drawn in full. */
+export const distant = { uNear: { value: 700 }, make(side: number) {
+  const m = once(new THREE.MeshStandardMaterial({ roughness: 1 })); m.onBeforeCompile = s => {
+    share(s)
+    s.uniforms.uNear = distant.uNear; s.uniforms.uSide = { value: side }; s.uniforms.uNight = uNight
+    s.vertexShader = 'uniform float uSide; varying vec2 vG, vFar;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vG = position.zx / uSide + .5; vFar = (modelMatrix * vec4(position, 1.)).xz - cameraPosition.xz;')
+    s.fragmentShader = 'uniform float uNear, uNight; varying vec2 vG, vFar;\n' + s.fragmentShader.replace('#include <map_fragment>', `{ float r = length(vFar) + (fract(sin(dot(floor(vG * 1500.), vec2(12.9898, 78.233))) * 43758.547) - .5) * 90.; if (r < uNear) discard; }
+      #ifdef USE_MAP
+      diffuseColor.rgb = texture2D(map, vG).rgb * vec3(.86, .9, .9);
+      #endif`)
+      // after dark: the lit windows of houses, not of water and woods; far away they melt into a glow
+      .replace('#include <emissivemap_fragment>', `if (uNight > .01) { vec2 a = dFdx(vG), b = dFdy(vG); float det = a.x * b.y - a.y * b.x, k = min(log2(.22 / max(length(a), length(b))), 8.7), town = smoothstep(-.004, .02, diffuseColor.r - diffuseColor.g) * smoothstep(.0, .02, diffuseColor.r - diffuseColor.b); vec3 sum = vec3(.012, .009, .006);
+        for (int i = 0; i < 2; i++) { float n = exp2(floor(k) + float(i)); vec2 g = vG * n, q = floor(g); float h = fract(sin(dot(q, vec2(41.31, 289.7))) * 43758.547), j = fract(h * 57.3); vec2 o = (g - q - .3 - .4 * vec2(h, j)) / n, p = vec2(o.x * b.y - o.y * b.x, a.x * o.y - a.y * o.x) / det; sum += (h > .9 ? vec3(.85, .92, 1.) : vec3(1., .68, .34)) * smoothstep(1.7, .3, length(p)) * step(.5, h) * (.25 + j) * (i == 0 ? 1. - fract(k) : fract(k)) * .7; }
+        totalEmissiveRadiance += sum * town * uNight; }`)
+  }; m.customProgramCacheKey = () => 'distant'; return m
+} }
 /** Broken stone with sleepers in it. u: metres from the middle of the track, metres along it. */
 export const bedMat = layer(5, paint(new THREE.MeshStandardMaterial({ roughness: 1 }), { uv: 2, grounds: true, normal: LIE('tGroundN', 'vec3(vP.xz / 1.5, G_BALLAST)', '1.2'), color: `
   float a = abs(vU.x), fw = fwidth(vU.y) + .001, chip = light(pic(tGround, vP.xz / 1.5, G_BALLAST)) * .5; vec3 c = vec3(.47, .425, .385) * twice(tGround, vP.xz / 1.5, G_BALLAST) * (.85 + .25 * soft(vP.xz * .3)); c = mix(c, vec3(.42, .33, .26), smoothstep(1.4, .2, a) * .35);

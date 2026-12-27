@@ -52,6 +52,8 @@
 | Rooms, furniture, shops and their names (`tools/city/inside.py`, `web/src/scene/inside/`) | Our own design, no floor plan was copied | Same as this project |
 | The inside of the city bus, its notices and advertisements (`web/src/scene/inside/bus.ts`) | Our own design, no photo or drawing was copied | Same as this project |
 | The insides of rickshaw, taxi and scooter, with the painted ceiling of the taxi (`web/src/scene/inside/small.ts`) | Our own design, no photo or drawing was copied | Same as this project |
+| The cabin and the cockpit of the aircraft, with the airline Gulmohar Air, which does not exist (`web/src/scene/inside/jet.ts`) | Our own design, no photo or drawing was copied | Same as this project |
+| The city from above (`web/public/above/`) | Painted by `tools/city/above.py` from the tiles of our own map; no satellite picture is in it | ODbL 1.0, as the map: © OpenStreetMap contributors |
 | Names and places of the bus stops for the server (`server/unscriptia/world/halts.json`) | Taken from the bus routes above by `tools/city/halts.py` | As the bus routes above |
 | The inside of the local train, its notices and advertisements (`web/src/scene/inside/coach.ts`) | Our own design; the order of the coaches from the FAQ of [irfca.org](https://irfca.org/faq/faq-mu.html), a fact and no copied text | Same as this project |
 | All 3D models, other textures, icons, animation and sound | Made in code in this project | Same as this project |

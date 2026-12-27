@@ -1,5 +1,5 @@
 // Riding along in something that moves. This file knows no vehicle: each kind says for itself where it is, what is inside and where one can sit. Without imports: the timetable, the camera and the flat map read it too.
-export type Kind = 'train' | 'bus' | 'auto' | 'taxi' | 'scooter'
+export type Kind = 'train' | 'bus' | 'auto' | 'taxi' | 'scooter' | 'plane'
 /** What the viewer rides in: the kind, which one of them, and which part of it (the coach of a train, 0 at the front). */
 export type Seat = { kind: Kind; id: string; part: number }
 export const same = (a: Seat | null, b: Seat | null) => !!a && !!b && a.kind === b.kind && a.id === b.id && a.part === b.part
@@ -30,6 +30,8 @@ export interface Ride {
   half: [number, number]
   /** Where the camera stands when one has got off: metres to its left, to its front, and up. */
   away: [number, number, number]
+  /** Or where on the map the camera goes, when one gets off high up in the air. */
+  home?: [number, number]
 }
 export const aboard = {
   /** What is ridden and drawn from inside, with the camera in it. */
@@ -47,7 +49,7 @@ export const aboard = {
   /** A wish to the camera: he has got off, look at it from outside. */
   out: false,
   /** From where: the numbers of the last vehicle. */
-  away: [17, -7, 7] as [number, number, number],
+  away: [17, -7, 7] as [number, number, number], home: null as [number, number] | null,
   /** He has got in with the one he follows, and wants to do so again. */
   along: false,
 }

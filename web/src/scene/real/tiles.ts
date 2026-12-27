@@ -50,7 +50,7 @@ const YARD = 420
 
 export const tiles = new Map<string, Tile>(), nodes = new Map<string, Node>()
 /** Goes up whenever tiles come or go, so that whoever uses them knows when to look again. */
-export const state = { version: 0, waiting: 0, /** This frame has had its share of new tiles. */ busy: false, /** Above 0 while water is on screen: counts frames down. */ water: 0 }
+export const state = { version: 0, waiting: 0, /** Up to here every tile stands. */ full: 0, /** This frame has had its share of new tiles. */ busy: false, /** Above 0 while water is on screen: counts frames down. */ water: 0 }
 const root = new THREE.Group(); root.matrixAutoUpdate = false; export const tileRoot = root
 let worker: Worker | null = null, have: Set<string> | null = null
 const asked = new Map<string, number>(), ready: { key: string; tile: Built }[] = [], failed = new Map<string, number>()
@@ -114,7 +114,7 @@ export function stream(l: Layout, x: number, z: number, reach: number) {
   for (const t of [...tiles.values()]) if (far(t.key) > reach + 260) drop(t); else if (t.yard) t.yard.visible = far(t.key) < Math.min(YARD, reach * .7)
   const want: [number, string][] = []; for (let a = Math.floor((x - reach) / 500); a <= Math.floor((x + reach) / 500); a++) for (let b = Math.floor((z - reach) / 500); b <= Math.floor((z + reach) / 500); b++) { const k = a + '_' + b; if (have.has(k) && !tiles.has(k) && !asked.has(k) && !ready.some(r => r.key === k) && (failed.get(k) ?? 0) < performance.now()) { const d = far(k); if (d < reach) want.push([d, k]) } }
   want.sort((p, q) => p[0] - q[0]); for (const [, k] of want) { if (asked.size >= 6) break; asked.set(k, performance.now()); worker!.postMessage({ key: k, url: `${location.origin}/city/${l.city.v}/${k}.bin`, cut: [...cuts(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), ...grounds(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250)], holy: holy(+k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), keep: keep(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250), hub: hub(l, +k.split('_')[0] * 500 + 250, +k.split('_')[1] * 500 + 250) }) }
-  state.waiting = want.length + asked.size + ready.length + (queue.length ? 1 : 0)
+  state.full = Math.min(reach - 40, ...want.map(q => q[0]), ...[...asked.keys(), ...ready.map(r => r.key)].map(far)); state.waiting = want.length + asked.size + ready.length + (queue.length ? 1 : 0)
   // Never more than a few milliseconds of work in one frame.
   const t0 = performance.now(); sent = 0; while (performance.now() - t0 < (gate.shut ? 12 : 3) && (sent < 1e6 || gate.shut) && (queue.length || ready.length)) { if (queue.length) queue.shift()!(); else { const r = ready.shift()!; if (!tiles.has(r.key) && far(r.key) < reach + 260) add(r.key, r.tile) } }
   state.busy = performance.now() - t0 > 2 || sent > 3e5

@@ -14,6 +14,7 @@ import { heard } from './heard'
 import { murk, night, wet as wetGround } from './weather'
 import { aim, lens } from '../camera/Rig'
 import { aboard } from './aboard'
+import { air } from './air'
 import { indoors, roomOf } from './rooms'
 
 // hour, top, horizon, sun colour, sun strength, sky fill, ground fill, fill strength
@@ -54,7 +55,7 @@ export function Sky() {
     const h = hour(), i = KEYS.findIndex((k, n) => h >= k[0] && h <= KEYS[n + 1][0]), a = KEYS[i], b = KEYS[i + 1], f = (h - a[0]) / (b[0] - a[0]), mix = (n: 1 | 2 | 3 | 5 | 6) => A.set(a[n]).lerp(C.set(b[n]), f)
     grey.current += ((weather === 'rain' ? .8 : weather === 'fog' ? .3 + .35 * much : weather === 'cloudy' ? .34 : 0) - grey.current) * Math.min(1, dt * .4); wet.current += ((weather === 'rain' ? .5 + .5 * much : 0) - wet.current) * Math.min(1, dt * .5); murk.value += ((weather === 'fog' ? .3 + .7 * much : 0) - murk.value) * Math.min(1, dt * .4)
     const g = grey.current, light = Math.min(1, (a[4] + (b[4] - a[4]) * f) / 3), dull = GREY.clone().multiplyScalar((.25 + .75 * light) * (1 - .34 * wet.current)), day = h > 5.6 && h < 19.3
-    dome.uniforms.top.value.copy(mix(1).lerp(dull, g).lerp(C.copy(dull).lerp(OPEN, .45 * light), murk.value * .8)); dome.uniforms.low.value.copy(mix(2).lerp(dull, g * .9)); fog.color.copy(dome.uniforms.low.value); const far = REACH[level] * (.55 + .45 * Math.min(1, lens.far / 90)); fog.near = far * (.48 - g * .24) * (1 - murk.value * .85); fog.far = far * (1.02 - g * .3) * (1 - murk.value * .5); wetGround.value = wet.current
+    dome.uniforms.top.value.copy(mix(1).lerp(dull, g).lerp(C.copy(dull).lerp(OPEN, .45 * light), murk.value * .8)); dome.uniforms.low.value.copy(mix(2).lerp(dull, g * .9)); fog.color.copy(dome.uniforms.low.value); /* up in an aircraft one sees much farther */ const far = Math.max(REACH[level] * (.55 + .45 * Math.min(1, lens.far / 90)), 4100 * THREE.MathUtils.smoothstep(air.high, 10, 170)); fog.near = far * (.48 - g * .24) * (1 - murk.value * .85); fog.far = far * (1.02 - g * .3) * (1 - murk.value * .5); wetGround.value = wet.current
     // Lightning brightens the clouds and, for a moment, the street.
     const flash = heard.flash; if (flash > .01) { dome.uniforms.top.value.lerp(C.set('#c9d4ff'), flash * .5); dome.uniforms.low.value.lerp(C.set('#e4e9ff'), flash * .55) }
     const day01 = day ? (h - 5.6) / 13.7 : ((h < 12 ? h + 24 : h) - 19.3) / 10.3, ang = Math.PI * (day01 * .84 + .08); dir.set(Math.cos(ang) * .85, Math.sin(ang) * .82 + .12, .62 - .22 * Math.sin(ang)).normalize(); const room = !!indoors.on; if (room) dir.set(.36, .86, .37).normalize() // in a room the light comes from its lamps, high above

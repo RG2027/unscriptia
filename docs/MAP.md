@@ -23,6 +23,7 @@ All 83 stations are frozen in `kept.json.gz`. Not built: the branch from Kalyan 
  tools/city/places.py            (part of overture.py convert)  what is a real public place, what the addresses say about names of areas, houses and roads -> .cache/osm/folk.json
  tools/city/looks.py             (part of build.py)          how each house looks, and facts about 100 well-known buildings
  tools/city/inside.py            ->  server/unscriptia/world/insides.json, web/public/inside/<version>/   the homes and the mall that one can go into; run it after build.py and extra.py
+ tools/city/above.py             ->  web/public/above/<version>/, web/src/scene/real/abovelist.ts   the city from straight above, for those who fly
   tools/city/busy.py              ->  web/src/scene/real/busydata.ts   how full each station and train is, and what each tile is made of
  tools/city/table.py                                         the same questions as check.py, for 129 areas one by one
  tools/city/visits.py            ->  server/tests/visits.json   300 searches of visitors and 50 famous places, drawn from the raw map with a fixed seed
@@ -237,6 +238,8 @@ How much floor one person needs, how far people walk and what a change costs are
 Away from the stations each street is as busy as what stands there: flats, offices, workshops and lanes of small houses in tiles of 500 m (`busydata.ts`, 40 kB, 13 kB packed), and the places on the name boards of the tiles around. The town has no calendar: its days are counted, and every seventh, when the city cup is played, is its Sunday; a festival keeps the hours of a Sunday. Run `busy.py` again after `build.py`, `buses.py` or a change of `service.py`. `node server/tests/busy.mjs --table < layout.json`, with the answer of `/api/layout`, prints all stations at four hours.
 
 **Aircraft.** `server/unscriptia/flights.py` asks adsb.lol for everybody at once, at most every 216 seconds and 400 times a day, only while somebody watches, and waits longer after errors. `scene/real/skyway.ts` flies them on. Who comes in low in line with a runway lands on it. Military aircraft and those whose owners ask for privacy are left out. Without an answer for nine minutes the modelled aircraft are back.
+
+**Riding in an aircraft.** One can get into any that lands or has just taken off, real or ours (`scene/air.ts`, `scene/inside/jet.ts`). Houses are drawn up to 800 m around the viewer; what lies beyond comes from 48 pictures of 4 km by 4 km that `tools/city/above.py` paints from our own tiles, 4 m to a dot, for 13.5 km around the airport. A browser loads the few around the aircraft (about 80 kB each) and only while somebody flies (`scene/real/above.ts`). Run the tool again after the tiles have changed. The last 240 m before the wheels touch are ours: the way down gets flat there.
 
 Tests: `test_city.py` (with `rides.mjs` for the browser's part), `test_busy.py` (with `busy.mjs`) and `test_flights.py`, which never asks the real service.
 

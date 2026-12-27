@@ -409,3 +409,16 @@ Weak: the inside is our own design. How full a bus is follows the hour only, not
 What a browser loads to get in: 4 kB. The server chooses a stop in about 1 ms, only when somebody sets off for a long way.
 
 Weak: one cannot say where to go. The insides are our own design. Where no real stop is near a home, nobody there takes a bus: 16 of 119 long ways that were tried go by bus. In a few streets that the map leaves very narrow a bus still comes close to the houses. The steering of traffic that nobody rides in is as before. It was tried in a page without a real browser window and not on a real phone.
+
+## Level 26: a flight over Mumbai (27 Dec)
+New: one can get into any plane that lands in Mumbai or has just taken off, real or ours: a window seat on either side, one behind the wing, the aisle, or the cockpit with working instruments. 24 rows with passengers, row numbers, screens that tell height, speed and the time to the landing. From the window one sees the real city: houses in full near by, and beyond them pictures from above of 13.5 km around the airport, painted from our own map, with lights after dark.
+Fixed on the way: a landing aircraft came down onto the runway in a straight line, now it flattens out and lifts its nose; and one that turned off the runway jumped by 20 m.
+Not yet: nobody of the city flies, their lives are in Mumbai; the cabin is one kind of jet for every aircraft; above 800 m the ride ends.
+
+| Typical time for one picture, in software on a test computer | High | Low |
+|---|---|---|
+| Beside the station | 268 ms | 89 ms |
+| In the cockpit | 131 ms | 39 ms |
+| At the window | 143 ms | 40 ms |
+
+What a browser loads to get in: 7 kB, then about 80 kB for each 4 km of the way. The server does nothing for it but hand out these files.

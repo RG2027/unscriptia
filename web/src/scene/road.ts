@@ -44,7 +44,7 @@ export function leaves(q: Spot): [number, number][] { const seat = q.look === 1,
 /** How full a bus is at an hour, 0 to 1: the way to work and back, less at noon, nearly empty at night. day: 0 Sunday. */
 export function inBus(h: number, day: number) { const C: [number, number][] = [[0, .06], [5, .08], [7, .5], [8.5, .92], [10, .85], [12, .5], [15, .48], [17, .74], [18.5, .98], [20, .8], [21.5, .42], [23, .16], [24, .06]]; let i = 1; while (i < C.length - 1 && C[i][0] < h) i++; const [a, p] = C[i - 1], [b, q] = C[i]; return (p + (q - p) * (h - a) / (b - a)) * (day === 0 ? .55 : day === 6 ? .78 : 1) }
 
-const clock = (s: number) => s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')} s` : `${Math.ceil(s)} s`
+export const clock = (s: number) => s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')} s` : `${Math.ceil(s)} s`
 const far = (m: number) => m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`
 /** A city bus to ride in. */
 export function busRide(_: Layout, seat: Seat): Ride | null {

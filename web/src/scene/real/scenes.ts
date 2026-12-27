@@ -3,20 +3,15 @@ import { lacquerMat, Parts, seeded } from '../geo'
 import { STANDS } from './airfield'
 import { RUNWAYS, spotOf } from './landmarks'
 import { Fleet, People } from './moving'
-import { Skyway } from './skyway'
+import { air, type PlaneNow } from '../air'
+import { aboard } from '../aboard'
+import { plane } from './jet'
+import { modelled, Skyway } from './skyway'
 import { sees, view } from './far'
 import { world } from '../../net'
 
 // Life at the well-known places: aircraft that stand, land and take off, ferries and fishing boats, and people who queue, sit on the sea wall, wash, film, play or carry lunch boxes. Browser only; loaded when the city stands.
 const PI = Math.PI, WHITE = '#eef0f0', rnd = seeded
-/** A twin jet, 37.6 m long, 35.8 m wide. The nose looks to +z. */
-function plane() {
-  const k = new Parts(31), prof: [number, number][] = [[0, 0], [.7, .5], [1.3, 1.6], [1.75, 3.2], [1.97, 5], [1.97, 26], [1.7, 30], [1.1, 34], [.45, 37], [0, 37.6]]; k.add(new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(q[0], q[1])), 14), WHITE, { p: [0, 3.7, 18.8], r: [-PI / 2, 0, 0] }, 'solid', .05); k.add(new THREE.CylinderGeometry(1.99, 1.99, 24, 14, 1, true, PI * .72, PI * .56), '#33506b', { p: [0, 3.68, .8], r: [-PI / 2, 0, 0] })
-  const wing = (span: number, root: number, tip: number, sweep: number, y: number, z: number, rise: number, c: string, up = false) => { for (const e of up ? [1] : [1, -1]) { const s = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(span, -sweep), new THREE.Vector2(span, -sweep - tip), new THREE.Vector2(0, -root)]), g = new THREE.ExtrudeGeometry(s, { depth: .34, bevelEnabled: false }); if (up) g.rotateY(-PI / 2).rotateX(0); else g.rotateX(PI / 2); if (up) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [a, b, d] = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, a, d, b) } g.computeVertexNormals() } else { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * e, p.getY(i) + p.getX(i) * rise, p.getZ(i)); if (e < 0 && g.index === null) { for (let i = 0; i < p.count; i += 3) { const v = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, v[0], v[1], v[2]) } } g.computeVertexNormals() } k.add(g, c, { p: [0, y, z] }, 'solid', .05) } }
-  wing(17.9, 7, 1.6, 8.4, 3, 4, .09, '#cfd4d6'); wing(6.2, 3.6, 1.3, 3.2, 4.7, -13.2, .1, '#cfd4d6'); const fin = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(5.8, -4.6), new THREE.Vector2(5.8, -6.8), new THREE.Vector2(0, -6)]), { depth: .36, bevelEnabled: false }); fin.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, -.18, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); fin.computeVertexNormals(); k.add(fin, '#ffffff', { p: [0, 5.3, -11] }, 'solid', .02)
-  for (const e of [-1, 1]) { k.cyl(1.12, .9, 4.2, '#e2e5e6', [e * 5.75, 2.1, 5.2], [PI / 2, 0, 0], 12); k.cyl(.95, .95, .1, '#26282b', [e * 5.75, 2.1, 7.32], [PI / 2, 0, 0], 12); k.slab(.3, 1.2, 2.6, '#cfd4d6', [e * 5.75, 3.2, 4.4]); k.cyl(.55, .55, .5, '#1d1d20', [e * 3.6, .55, -1], [0, 0, PI / 2], 10); k.cyl(.12, .12, 1.9, '#8f979b', [e * 3.6, 1.6, -1], undefined, 5); k.slab(.24, 1.6, .9, '#ffffff', [e * 17.9, 5.3, -4.7]) } k.cyl(.4, .4, .4, '#1d1d20', [0, .4, 13.6], [0, 0, PI / 2], 9); k.cyl(.1, .1, 1.7, '#8f979b', [0, 1.4, 13.6], undefined, 5)
-  k.slab(2, .5, .5, '#26343c', [0, 4.55, 16.9], [.5, 0, 0]); k.ball(.18, '#ff4030', [17.9, 4.7, -4], undefined, 'glow', 5); k.ball(.18, '#40ff70', [-17.9, 4.7, -4], undefined, 'glow', 5); k.ball(.24, '#fff6e0', [0, 2, 17.5], undefined, 'glow', 6); for (const e of [-1, 1]) k.ball(.26, '#fff6e0', [e * 2.3, 2.9, 4], undefined, 'glow', 6); return k
-}
 /** A wooden ferry of the harbour: two decks, awning, tyres along the side. */
 function ferry() { const k = new Parts(32), s = new THREE.Shape([[-2.4, -8], [2.4, -8], [2.7, -2], [2.5, 4], [1.4, 8], [0, 9.6], [-1.4, 8], [-2.5, 4], [-2.7, -2]].map(q => new THREE.Vector2(q[0], -q[1]))), g = new THREE.ExtrudeGeometry(s, { depth: 1.9, bevelEnabled: false }); k.add(g, '#2f6fae', { p: [0, -.5, 0], r: [-PI / 2, 0, 0] }); k.slab(5.2, .16, 15, '#e8e4da', [0, 1.45, -.6]); for (const e of [-1, 1]) { for (let i = 0; i < 6; i++) k.cyl(.06, .06, 4.6, WHITE, [e * 2.2, 3.7, -6.6 + i * 2.4], undefined, 5); for (const y of [2.2, 4.6]) k.slab(.06, .5, 12.6, y > 3 ? '#c8432f' : WHITE, [e * 2.3, y, -.6]); for (let i = 0; i < 6; i++) k.add(new THREE.TorusGeometry(.4, .14, 5, 10), '#1d1d20', { p: [e * 2.72, .9, -6 + i * 2.2], r: [0, PI / 2, 0] }) } k.slab(4.9, .14, 12.8, '#b99a6b', [0, 3.75, -.6]); k.slab(5.2, .1, 13.4, '#e8ae3c', [0, 6.05, -.6]); k.slab(2, 1.9, 1.8, WHITE, [0, 2.5, 4.6]); k.slab(1.7, .7, .08, '#51626c', [0, 2.8, 5.52]); for (let i = 0; i < 5; i++) for (const y of [1.8, 4.1]) k.slab(3.6, .1, .5, '#a5703f', [0, y, -5.6 + i * 2]); k.ball(.16, '#fff0c8', [0, 6.4, 5], undefined, 'glow', 6); k.cyl(.04, .05, 2.4, '#5b4634', [0, 7, -6.4], undefined, 5); return k }
 /** A trawler as they lie at Sassoon Dock and Versova: high bow, small cabin, poles with nets and flags. */
@@ -45,7 +40,13 @@ const jetMat = lacquerMat.clone(); jetMat.onBeforeCompile = (s, r) => { lacquerM
 const SEEN = 3200, TAILS: Record<string, number> = { AIC: 0, IGO: 1, AXB: 2, SEJ: 0, AKJ: 2 }
 export class Scenes {
   group = new THREE.Group(); private people: People; private jets: Fleet; private boats: Fleet; private ships: Fleet; private boxes: Fleet; private some: number; private sky = new Skyway(RUNWAYS.slice(2), spotOf)
-  constructor(base: THREE.Vector3, level: string) { const n = { high: 1, medium: .8, low: .45 }[level] ?? 1; this.some = n; this.people = new People(Math.round(150 * n), base); this.jets = new Fleet(plane(), 46, base, jetMat, 36, [[110, .3], [420, .8]]); this.boats = new Fleet(trawler(), 60, base, undefined, 9); this.ships = new Fleet(ferry(), 24, base, undefined, 16); this.boxes = new Fleet(dabba(), 14, base, lacquerMat, 1.6); this.group.add(this.people.group, ...this.jets.m, ...this.boats.m, ...this.ships.m, ...this.boxes.m) }
+  constructor(base: THREE.Vector3, level: string) { this.open(); const n = { high: 1, medium: .8, low: .45 }[level] ?? 1; this.some = n; this.people = new People(Math.round(150 * n), base); this.jets = new Fleet(plane(), 46, base, jetMat, 36, [[110, .3], [420, .8]]); this.boats = new Fleet(trawler(), 60, base, undefined, 9); this.ships = new Fleet(ferry(), 24, base, undefined, 16); this.boxes = new Fleet(dabba(), 14, base, lacquerMat, 1.6); this.group.add(this.people.group, ...this.jets.m, ...this.boats.m, ...this.ships.m, ...this.boxes.m) }
+  /** The aircraft that one can ride in: those that land or have just taken off. */
+  private open() {
+    const real = (t: number): PlaneNow[] => this.sky.at(t).flatMap(p => { if (!p.go || p.y > 900) return []; const q = this.sky.at(t + .25).find(o => o.id === p.id) ?? p; return [{ id: p.id, name: p.name || 'Plane', go: p.go, x: p.x, y: p.y, z: p.z, turn: p.turn, pitch: p.pitch, v: Math.hypot(q.x - p.x, q.z - p.z) * 4, left: p.left ?? 0 }] })
+    const ours = (t: number): PlaneNow[] => modelled(MAIN, t).map(p => ({ id: p.id, name: p.go === 'in' ? 'A plane that lands' : 'A plane that leaves', go: p.go!, x: p.x, y: p.y, z: p.z, turn: p.turn, pitch: p.pitch, v: p.v, left: p.left ?? 0 }))
+    air.list = t => this.sky.live(world.planes, t) ? real(t) : ours(t); air.plane = (id, t) => (/^(in|out)-?\d+$/.test(id) ? ours(t) : real(t)).find(p => p.id === id) ?? null
+  }
   update(t: number, x: number, z: number, hour: number, cam: THREE.Camera) {
     this.people.begin(cam); let left = Math.round(150 * this.some); for (const f of FOLK) if (hour >= f.from && hour < f.to && Math.hypot(f.x - x, f.z - z) < f.far + 40) f.who.forEach((p, i) => { if (left < 1 || i / f.who.length > this.some + .1 || Math.hypot(p.x - x, p.z - z) > f.far) return; left--; if (p.stroll) { const T = (t * .9 / p.stroll + i * .37) % 2, k = T < 1 ? T : 2 - T, a = p.turn + (T < 1 ? 0 : PI), s = Math.sin(p.turn), c = Math.cos(p.turn), d = (k - .5) * p.stroll; this.people.put(p.x + s * d, .05, p.z + c * d, a, i * 7 + 3, t * 4.8 + i, 1) } else this.people.put(p.x, p.look > 4 ? 4.4 - (p.look - 5) * 1.32 : p.look > 3 ? .62 : p.look ? -.36 : .06, p.z, p.turn + Math.sin(t * .3 + i) * .12, i * 7 + 3, 0, 0, p.look ? 1 : 0) }); this.people.end()
     this.boats.begin(); this.ships.begin(); for (const b of DOTS) if (Math.hypot(b.x - x, b.z - z) < 950) (b.kind === 'ferry' ? this.ships : this.boats).put(b.x, Math.sin(t * .8 + b.p) * .12 - .1, b.z, b.t + Math.sin(t * .2 + b.p) * .05, Math.sin(t * .7 + b.p) * .02)
@@ -55,17 +56,14 @@ export class Scenes {
     this.fly(t, x, z)
   }
   private fly(t: number, x: number, z: number) {
-    const J = this.jets; J.begin(); const [ax, az, bx, bz] = MAIN, L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, turn = Math.atan2(dx, dz), near = Math.hypot(ax + dx * L / 2 - x, az + dz * L / 2 - z) < 4600
+    const J = this.jets; J.begin(); const [ax, az, bx, bz] = MAIN, L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, near = Math.hypot(ax + dx * L / 2 - x, az + dz * L / 2 - z) < 4600
     const paint = (i: number, c: number) => J.tint(i, C.copy(TAIL[c % TAIL.length]).lerp(new THREE.Color('#ffffff'), .72)); STANDS.forEach((s, i) => { if (Math.hypot(s[0] - x, s[1] - z) < 1100 && (i * 7 + Math.floor(t / 900)) % 5) paint(J.put(s[0], 0, s[1], s[2]), i) })
-    // Real aircraft, as long as the server has news of them. Else one of our own lands and one leaves.
-    if (this.sky.live(world.planes, t)) { for (const p of this.sky.update(world.planes!, t, (a, b, c) => { const d = Math.hypot(a - view.x, b - view.y, c - view.z); return d > SEEN || !sees(a, b, c, 60) })) if (Math.hypot(p.x - view.x, p.y - view.y, p.z - view.z) < SEEN) paint(J.put(p.x, p.y, p.z, p.turn, p.pitch), TAILS[p.name.slice(0, 3)] ?? 3) }
-    else if (near) {
-      const T = 150, n = Math.floor(t / T), s = t - n * T // one lands and one leaves in 150 seconds, both to the west on 27
-      { const down = 34, v = 72, stop = 30; const d = s < down ? 480 - (down - s) * v : 480 + (s - down < stop ? v * (s - down) - (v - 14) / stop / 2 * (s - down) ** 2 : v * stop - (v - 14) / 2 * stop + 14 * (s - down - stop)); if (d < L - 60 && s < 110) { const y = Math.max(0, (480 - d) * .0524), q = s < down ? -.05 : Math.max(-.05, -.05 + (s - down) * .02); const off = Math.max(0, s - 88) * 12; paint(J.put(ax + dx * Math.min(d, 480 + v * stop - (v - 14) / 2 * stop + 14 * (88 - down - stop) + 20) - off, y, az + dz * d - Math.max(0, s - 88) * 10, turn - Math.min(1.45, Math.max(0, s - 86) * .4), Math.min(0, q)), n) } }
-      { const u = s - 88 < 0 ? s - 88 + T : s - 88, a = 2.1, lift = 76 / a, d = 150 + (u < lift ? a * u * u / 2 : 76 * lift / 2 + 84 * (u - lift)), y = u < lift ? 0 : (u - lift) ** 2 * .22 > (u - lift) * 11 ? (u - lift) * 11 - 137 : (u - lift) ** 2 * .22; if (u < 74) paint(J.put(ax + dx * d, Math.max(0, y), az + dz * d, turn, u < lift - 3 ? 0 : -Math.min(.2, (u - lift + 3) * .05)), n + 3) }
-    } J.end()
+    // Real aircraft, as long as the server has news of them. Else one of our own lands and one leaves. The one that the viewer sits in is drawn from inside (inside/jet.ts).
+    const own = aboard.on?.seat.id ?? ''; if (this.sky.live(world.planes, t)) { for (const p of this.sky.update(world.planes!, t, (a, b, c) => { const d = Math.hypot(a - view.x, b - view.y, c - view.z); return d > SEEN || !sees(a, b, c, 60) })) if (p.id !== own && Math.hypot(p.x - view.x, p.y - view.y, p.z - view.z) < SEEN) paint(J.put(p.x, p.y, p.z, p.turn, p.pitch), TAILS[p.name.slice(0, 3)] ?? 3) }
+    else if (near || own) for (const p of modelled(MAIN, t)) if (p.id !== own && Math.hypot(p.x - view.x, p.y - view.y, p.z - view.z) < SEEN) paint(J.put(p.x, p.y, p.z, p.turn, p.pitch), p.n)
+    J.end()
   }
-  dispose() { this.people.dispose(); for (const f of [this.jets, this.boats, this.ships, this.boxes]) f.dispose() }
+  dispose() { air.list = () => []; air.plane = () => null; this.people.dispose(); for (const f of [this.jets, this.boats, this.ships, this.boxes]) f.dispose() }
 }
 /** The long runway, from its eastern end: aircraft come in over the houses of Kurla and leave over Juhu. */
 const MAIN = (() => { const r = RUNWAYS.reduce((a, b) => Math.hypot(b[0] - b[2], b[1] - b[3]) > Math.hypot(a[0] - a[2], a[1] - a[3]) ? b : a); return r[1] < r[3] ? r : [r[2], r[3], r[0], r[1]] })()

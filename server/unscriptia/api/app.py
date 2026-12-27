@@ -996,6 +996,17 @@ def create_app(config=None):
             return JSONResponse(dict(detail="Not found."), 404)
         return FileResponse(rooms / version / name, media_type="application/json", headers={"Content-Encoding": "gzip", "Cache-Control": "public, max-age=31536000, immutable"})
 
+    # --- pictures of the city from above, for those who fly: made by tools/city/above.py ---
+    skies, sheet_name = ROOT / "web" / "public" / "above", re.compile(r"[0-9a-f]{10}/-?\d{1,3}_-?\d{1,3}\.webp")
+    if not skies.exists():
+        skies = ROOT / "web" / "dist" / "above"
+
+    @app.get("/above/{version}/{name}")
+    async def above(version: str, name: str):
+        if not sheet_name.fullmatch(f"{version}/{name}") or not (skies / version / name).is_file():
+            return JSONResponse(dict(detail="Not found."), 404)
+        return FileResponse(skies / version / name, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
     # --- photo textures of walls and roads (CC0, listed in docs/ASSETS.md) ---
     photos, photo_name = ROOT / "web" / "public" / "tex", re.compile(r"[a-z]{1,12}(-[ns])?\.webp")
     if not photos.exists():

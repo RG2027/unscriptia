@@ -10,6 +10,7 @@ import { coachOf } from './rails'
 import { whereIs } from '../where'
 import { seatIn, trainRide } from './ride'
 import { busRide, MARK, road, seatOf, smallRide } from './road'
+import { planeRide } from './air'
 import { hired } from './lift'
 
 // Riding along. The inside of a vehicle comes when somebody gets in, and goes when he gets off. Once a frame, before anything else moves, this file says where the vehicle is: everything else reads it there.
@@ -17,6 +18,7 @@ import { hired } from './lift'
 export interface Cabin { group: Group; crowd?: Group; heads: number; update(t: number, dt: number, at: Pose, cam: Camera, agents: { x: number; z: number }[]): void; dispose(): void }
 const small = { ride: smallRide, cabin: () => import('./inside/small').then(m => (l: Layout, r: Ride, level: 'low' | 'medium' | 'high') => new m.SmallInside(l, r, level)) }
 const KINDS: Record<Kind, { ride: (l: Layout, s: Seat) => Ride | null; cabin: () => Promise<(l: Layout, r: Ride, level: 'low' | 'medium' | 'high') => Cabin> }> = {
+  plane: { ride: planeRide, cabin: () => import('./inside/jet').then(m => (l, r, level) => new m.JetInside(l, r, level)) },
   auto: small, taxi: small, scooter: small,
   bus: { ride: busRide, cabin: () => import('./inside/bus').then(m => (l, r, level) => new m.BusInside(l, r, level)) },
   train: { ride: trainRide, cabin: () => import('./inside/coach').then(m => (l, r, level) => new m.Coach(l, r, level)) },
@@ -34,7 +36,7 @@ export function RideView() {
       const was = gl.getRenderTarget(); gl.setRenderTarget((stage.composer as { inputBuffer?: WebGLRenderTarget } | null)?.inputBuffer ?? null); const ready = gl.compileAsync(o.group, camera, scene); gl.setRenderTarget(was); await Promise.race([ready, new Promise(f => setTimeout(f, 2500))]); if (gone) return
       const old = aboard.on; aboard.on = ride; aboard.at = ride.pose(aboard.t = now()) ?? at; if (!old || old.seat.id !== seat.id || old.seat.part !== seat.part) { sit(ride, aboard.place, true); if (get().follow) { const who = he(get().sel); if (who) facing(who) } set(s => ({ cuts: s.cuts + 1 })) } setView(o)
     }, () => { if (!gone) { set({ aboard: null }); toast('This one cannot be opened just now.') } })
-    return () => { gone = true; setView(null); o?.dispose(); if (!get().aboard && aboard.on) { aboard.away = aboard.on.away; aboard.on = null; aboard.out = !get().follow && !get().room && !get().director } }
+    return () => { gone = true; setView(null); o?.dispose(); if (!get().aboard && aboard.on) { aboard.away = aboard.on.away; aboard.home = aboard.on.home ?? null; aboard.on = null; aboard.out = !get().follow && !get().room && !get().director } }
   }, [seat?.kind, seat?.id, seat?.part, level, l])
   useFrame((_, raw) => {
     const s = get(), R = aboard.on

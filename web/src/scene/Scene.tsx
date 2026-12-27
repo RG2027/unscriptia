@@ -1,3 +1,4 @@
+import { air } from './air'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, SMAA } from '@react-three/postprocessing'
 import type { BloomEffect, EffectComposer as Composer } from 'postprocessing'
@@ -65,7 +66,7 @@ function Finish({ level, composer }: { level: 'low' | 'medium' | 'high'; compose
   useEffect(() => { let gone = false; const go = (n = 0) => { finer().then(() => { if (!gone) came(1) }, () => { if (n < 4) setTimeout(() => { if (!gone) go(n + 1) }, 3000) }) }; if (level === 'high' && !fine) go(); return () => { gone = true } }, [level])
   useFrame(() => {
     const h = hour(), w = wet.value; if (indoors.on) { grade.mood(12.5, 0, 0); if (extra) { extra.corners.enabled = pace.ease < 2; extra.mist.ease(false); extra.mist.amount = 0; extra.mirror.off() } return } grade.mood(h, w, stage.grey); if (!extra || gate.shut) return
-    const ease = pace.ease; extra.shade.update(gl, aim.x, aim.z); extra.corners.enabled = ease < 2; extra.mist.ease(ease > 0); extra.mist.amount = ease < 2 ? hazeOf(h, w, stage.grey) : 0
+    const ease = pace.ease; extra.shade.update(gl, aim.x, aim.z); extra.corners.enabled = ease < 2; { const c = extra.corners.configuration, r = air.high ? .22 : 1.1; if (c.aoRadius !== r) c.aoRadius = r } /* a wall right beside the eyes shows grain otherwise */ extra.mist.ease(ease > 0); extra.mist.amount = ease < 2 ? hazeOf(h, w, stage.grey) : 0
     if (extra.tick++ % 12 === 0) { const c = camera.position, n = night() * (.35 + extra.mist.amount), near = n > .02 ? stage.lamps.filter(p => Math.hypot(p[0] - c.x, p[2] - c.z) < 90).sort((a, b) => Math.hypot(a[0] - c.x, a[2] - c.z) - Math.hypot(b[0] - c.x, b[2] - c.z)) : []; extra.mist.lamps.forEach((v, i) => { const p = near[i]; if (p) v.set(p[0] - origin.x, p[1], p[2] - origin.z, n * .06); else v.w = 0 }) }
     const water = state.water-- > 0; if (ease < 2 && (w > .06 || water)) extra.mirror.draw(gl, scene, camera as THREE.PerspectiveCamera, water, ease ? .7 : 1); else extra.mirror.off()
   })

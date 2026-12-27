@@ -1,6 +1,7 @@
 """Real aircraft: with a made-up server and a clock that stands still. The real one is never asked."""
 import asyncio
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -141,3 +142,13 @@ def test_a_new_viewer_gets_the_last_answer_and_the_bus_files_are_served(tmp_path
         r = c.get(f"/bus/{v}/{name}")
         assert r.status_code == 200 and set(r.json()) == {"r", "p", "s"} and "immutable" in r.headers["cache-control"]
         assert c.get(f"/bus/{v}/../../../README.md").status_code == 404 and c.get(f"/bus/00000000/{name}").status_code == 404
+
+
+def test_the_pictures_from_above_are_served_and_nothing_else(tmp_path):
+    folder = next(p for p in (Path(__file__).resolve().parents[2] / "web" / "public" / "above").iterdir() if p.is_dir())
+    with TestClient(create_app(Config(data=tmp_path, warm_days=0))) as c:
+        r = c.get(f"/above/{folder.name}/{next(folder.iterdir()).name}")
+        assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and "immutable" in r.headers["cache-control"]
+        for bad in ("none.webp", "..%2f..%2findex.html", "1_1.png", "99_99.webp"):
+            assert c.get(f"/above/{folder.name}/{bad}").status_code == 404
+        assert c.get("/above/0000000000/" + next(folder.iterdir()).name).status_code == 404
