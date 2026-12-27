@@ -1,3 +1,4 @@
+import { spoken } from '../lingo'
 import { Canvas } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import { api, get, rewind, select, set, toast, useStore } from '../net'
@@ -52,7 +53,7 @@ export function Story({ id }: { id: string }) {
         <h3>Day {d.day}{d.day === s.today && <small> today</small>}</h3>
         <div>{d.diary && <p className="diary">{d.diary}</p>}
           {d.events.map((e: any, i: number) => { const t = told(e, a.name); return t && <p key={i} className={'fact ' + t[2]}><b>{t[0]}</b>{t[1] && <span>{t[1]}</span>}{e.type !== 'attempt' && <button className="quiet" onClick={() => rewind(a.id, e.t)}><Icon n="play" s={14} /> Watch</button>}</p> })}
-          {d.quote && <p className="quote">“{d.quote.text}”<span>{d.quote.to ? `to ${d.quote.to}` : 'to a passer-by'}, one of {d.talks} things said that day</span><button className="quiet" onClick={() => rewind(a.id, d.quote.t)}><Icon n="play" s={14} /> Watch</button></p>}
+          {d.quote && <p className="quote">“{spoken(d.quote.text)}”<span>{d.quote.to ? `to ${d.quote.to}` : 'to a passer-by'}, one of {d.talks} things said that day</span><button className="quiet" onClick={() => rewind(a.id, d.quote.t)}><Icon n="play" s={14} /> Watch</button></p>}
           {d.day === s.first && <p className="fact"><b>{first(a.name)} {a.resident ? 'was here when the city opened' : 'arrived in Mumbai'}</b></p>}</div>
       </li>)}</ol>
       <p className="hint">{s.mine ? 'Only you can see the diary. Everyone else sees the public events.' : a.resident ? 'Lives by free routines, and the diary is open to everyone.' : 'The diary is private. Only the owner can read it.'}</p>

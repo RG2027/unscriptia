@@ -1,3 +1,4 @@
+import { spoken } from './lingo'
 import type { Shot } from './camera/director'
 import type { Seat } from './scene/aboard'
 import { create } from 'zustand'
@@ -145,7 +146,7 @@ function apply(e: Ev) {
     case 'agent_removed': world.agents.delete(e.agent!); set(s => ({ people: s.people + 1, sel: s.sel === e.agent ? null : s.sel })); break
     case 'walk': if (a) { const p = d.path[d.path.length - 1]; a.act = settle({ ...d, kind: 'walk', t0: e.t, x: p[0], z: p[1], face: 0 }) } break
     case 'act': if (a) a.act = settle({ ...d, t0: e.t }); break
-    case 'say': if (a) a.say = { text: d.text, at: e.t, ai: d.ai, to: d.to }; break
+    case 'say': if (a) a.say = { text: spoken(d.text), at: e.t, ai: d.ai, to: d.to }; break
     case 'mood': if (a) a.mood = d.mood; break
     case 'job': if (a) a.job = d.job; break
     case 'room': if (a) { a.homeless = d.homeless; set(s => ({ people: s.people + 1 })) } break

@@ -1,3 +1,4 @@
+import { spoken } from '../lingo'
 import { useEffect, useState } from 'react'
 import { recordClip } from '../clip'
 import { hold, live, now, seek, set, toast, useStore, world, type Tape } from '../net'
@@ -7,7 +8,7 @@ import { Icon } from './ui'
 function title(r: Tape) {
   const a = world.agents.get(r.who), own = r.events.filter(e => e.agent === r.who && Math.abs(e.t - r.at) < 3), said = own.find(e => e.type === 'say')
   const fact = a && own.filter(e => e.type !== 'say').map(e => told(e, a.name)).find(Boolean)
-  return fact ? fact[0] : a && said ? `${a.name.split(' ')[0]}: “${said.data.text}”` : a ? `A moment with ${a.name}` : 'The city, a moment ago'
+  return fact ? fact[0] : a && said ? `${a.name.split(' ')[0]}: “${spoken(said.data.text)}”` : a ? `A moment with ${a.name}` : 'The city, a moment ago'
 }
 /** The bar under a moment of the past: play, move through it, save it as a clip, share its link, or go back. */
 export function Replay({ r }: { r: Tape }) {

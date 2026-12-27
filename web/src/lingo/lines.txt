@@ -1,0 +1,303 @@
+# What the people of the city say, in English | Hindi | Marathi. The words in braces are filled in. Nothing in Hindi or Marathi tells whether a man or a woman speaks, because the city does not know it.
+Morning, {other}. | सुप्रभात, {other}। | सुप्रभात, {other}.
+Good to see you, {other}. | मिलकर अच्छा लगा, {other}। | भेटून बरं वाटलं, {other}.
+{other}! You are out early. | {other}! आज इतनी सुबह-सुबह? | {other}! आज इतक्या लवकर?
+Ah, {other}. Walk slower, will you? | अरे {other}, ज़रा धीरे चलो ना। | अरे {other}, जरा हळू चल ना.
+Hello, {other}. Busy day? | नमस्ते {other}, आज बहुत काम है क्या? | नमस्कार {other}, आज खूप काम आहे का?
+You are new here, {other}! I am {me}. Welcome to Mumbai. | यहाँ नया चेहरा, {other}! मेरा नाम {me}। मुंबई में स्वागत है। | इथे नवीन चेहरा, {other}! माझं नाव {me}. मुंबईत स्वागत आहे.
+So you are {other}. I am {me}, from down the lane. Have you eaten? | अच्छा, तो {other} यही है। मेरा नाम {me}, इसी गली में घर है। खाना हुआ? | अच्छा, म्हणजे {other} तो हाच चेहरा. माझं नाव {me}, याच गल्लीत घर आहे. जेवण झालं का?
+New face! I am {me}. If you need anything, {other}, ask me first. | नया चेहरा! मेरा नाम {me}। कुछ भी चाहिए हो, {other}, तो पहले मुझसे कहना। | नवीन चेहरा! माझं नाव {me}. काहीही लागलं, {other}, तर आधी मला सांग.
+Welcome, {other}. I am {me}. The city is loud, but it grows on you. | स्वागत है, {other}। मेरा नाम {me}। शहर में शोर बहुत है, पर धीरे-धीरे प्यार हो जाता है। | स्वागत, {other}. माझं नाव {me}. शहरात गोंगाट खूप आहे, पण हळूहळू प्रेम जडतं.
+Thank you, {other}. I only got here today. | शुक्रिया, {other}। आज यहाँ मेरा पहला दिन है। | धन्यवाद, {other}. आज इथे माझा पहिलाच दिवस आहे.
+I came with one bag and no plan, {other}. | मेरे पास एक बैग है और कोई प्लान नहीं, {other}। | माझ्याकडे एक बॅग आहे आणि प्लॅन काहीच नाही, {other}.
+Is it always this loud, {other}? I like it. | यहाँ हमेशा इतना शोर रहता है, {other}? मुझे तो पसंद आया। | इथे नेहमी इतका गोंगाट असतो का, {other}? मला आवडलं.
+You are the first person here who asked my name. | यहाँ सबसे पहले मेरा नाम आपने ही पूछा। | इथे सगळ्यात आधी माझं नाव तुम्हीच विचारलं.
+Evening, {other}. | नमस्ते, {other}। शाम हो गई। | नमस्कार, {other}. संध्याकाळ झाली.
+Still up, {other}? | अब तक नींद नहीं आई, {other}? | अजून झोप नाही आली, {other}?
+Quiet tonight, {other}. | आज रात बड़ी शांति है, {other}। | आज रात्री किती शांत आहे, {other}.
+Good evening, {other}. | शुभ संध्या, {other}। | शुभ संध्याकाळ, {other}.
+This rain gets into everything. | ये बारिश हर जगह घुस जाती है। | हा पाऊस सगळीकडे शिरतो.
+My umbrella has given up on me. | मेरे छाते ने हार मान ली। | माझ्या छत्रीने हार मानली.
+Trains will be late. Trains are always late in this. | ट्रेनें लेट होंगी। बारिश में हमेशा होती हैं। | गाड्या उशिरा येणार. पावसात नेहमी असंच होतं.
+First rain smells better than any perfume. | पहली बारिश की ख़ुशबू के आगे हर इत्र फीका। | पहिल्या पावसाच्या वासापुढे सगळी अत्तरं फिकी.
+Look at that sea. It costs nothing. | उस समुंदर को देखो। एक पैसा नहीं लगता। | तो समुद्र बघ. एक पैसाही लागत नाही.
+Come to the sea wall later. The sunset will be good. | बाद में समुंदर किनारे आना। आज सूर्यास्त बढ़िया होगा। | नंतर समुद्राच्या कट्ट्यावर ये. आज सूर्यास्त मस्त दिसेल.
+Too hot already, and it is not even noon. | अभी से इतनी गर्मी, और दोपहर भी नहीं हुई। | आत्ताच एवढं ऊन, आणि अजून दुपारही झाली नाही.
+I cannot see the end of the street. | गली का दूसरा सिरा दिखता ही नहीं। | गल्लीचं दुसरं टोक दिसतच नाही.
+Drive slowly in this fog. | इस कोहरे में गाड़ी धीरे चलाना। | या धुक्यात गाडी हळू चालव.
+Even the crows are waiting for the fog to lift. | कौवे भी कोहरा छँटने का इंतज़ार कर रहे हैं। | कावळेसुद्धा धुकं सरायची वाट बघतायत.
+It wants to rain, I can feel it. | बारिश होने वाली है, मुझे लग रहा है। | पाऊस येणार, मला जाणवतंय.
+Good weather for chai. | चाय वाला मौसम है। | चहाचं वातावरण आहे.
+The sea has gone the colour of steel. | समुंदर का रंग स्टील जैसा हो गया है। | समुद्राचा रंग स्टीलसारखा झालाय.
+Half a glass, full strength. That is cutting chai. | आधा गिलास, पूरी कड़क। यही है कटिंग चाय। | अर्धा ग्लास, पूर्ण कडक. हीच कटिंग चहा.
+Ginger first, then sugar, then gossip. | पहले अदरक, फिर शक्कर, फिर गपशप। | आधी आलं, मग साखर, मग गप्पा.
+I know who is in love by who orders two. | जो दो चाय मँगाए, समझो प्यार में है। | जो दोन चहा मागवतो, तो प्रेमात आहे असं समज.
+Bun, butter, chai. The rest is decoration. | बन, मक्खन, चाय। बाक़ी सब सजावट है। | बन, मस्का, चहा. बाकी सगळी सजावट.
+That table has heard forty years of arguments. | उस मेज़ ने चालीस साल की बहसें सुनी हैं। | त्या टेबलाने चाळीस वर्षांचे वाद ऐकलेत.
+No outside philosophy, please. Order first. | बाहर का ज्ञान यहाँ नहीं चलेगा। पहले ऑर्डर दो। | बाहेरचं तत्त्वज्ञान इथे नको. आधी ऑर्डर द्या.
+Extra green chutney? You are brave. | हरी चटनी और ज़्यादा? बड़ी हिम्मत है। | हिरवी चटणी अजून जास्त? मोठी हिंमत आहे.
+Office crowd eats standing, laughing, late. | ऑफ़िस वाले खड़े-खड़े खाते हैं, हँसते हुए, और देर से। | ऑफिसवाले उभ्यानेच खातात, हसत हसत, आणि उशिरा.
+The secret is the garlic. Do not tell anyone. | असली राज़ लहसुन है। किसी को बताना मत। | खरं गुपित लसूण आहे. कोणाला सांगू नकोस.
+Sweet, spicy or both? Both is the answer. | मीठा, तीखा या दोनों? जवाब है, दोनों। | गोड, तिखट की दोन्ही? उत्तर आहे, दोन्ही.
+Eat it fast, before it goes soft. | जल्दी खाओ, नहीं तो नरम पड़ जाएगी। | पटकन खा, नाहीतर मऊ पडेल.
+The crows here are better thieves than anyone. | यहाँ के कौवों से बड़ा चोर कोई नहीं। | इथल्या कावळ्यांपेक्षा मोठा चोर कोणी नाही.
+Squeeze with your eyes, not your fingers. | आँखों से दबाओ, उँगलियों से नहीं। | डोळ्यांनी दाबून बघ, बोटांनी नाही.
+Two coins a mango. It smells like more. | दो सिक्के का एक आम। ख़ुशबू तो ज़्यादा की है। | दोन नाण्यांना एक आंबा. वास तर जास्तीचा येतोय.
+Marigolds sell out before any festival. | हर त्योहार से पहले गेंदा ख़त्म हो जाता है। | प्रत्येक सणाआधी झेंडू संपतो.
+Teak listens. Plywood argues. | सागवान बात सुनता है। प्लाईवुड बहस करता है। | सागवान ऐकतं. प्लायवुड वाद घालतं.
+Measure twice, then once more. | दो बार नापो, फिर एक बार और। | दोनदा मोजा, मग अजून एकदा.
+Wood is getting scarce at the works. | कारख़ाने में लकड़ी कम पड़ रही है। | कारखान्यात लाकूड कमी पडतंय.
+Every guest wants the sea view. I have four. | हर मेहमान को समुंदर वाला कमरा चाहिए। मेरे पास चार ही हैं। | प्रत्येक पाहुण्याला समुद्र दिसणारी खोली हवी. माझ्याकडे चारच आहेत.
+The lift is resting today. | आज लिफ़्ट आराम पर है। | आज लिफ्ट आराम करतेय.
+Somebody left one shoe again. Always one. | फिर कोई एक जूता भूल गया। हमेशा एक ही। | पुन्हा कोणीतरी एक बूट विसरलं. नेहमी एकच.
+Someone put the poems under Cooking again. | फिर किसी ने कविताएँ रसोई वाली किताबों में रख दीं। | पुन्हा कोणीतरी कविता पाककृतींच्या पुस्तकांत ठेवल्या.
+I sold a book and it came back with notes. | एक किताब बेची थी, वापस आई तो किनारों पर टिप्पणियाँ लिखी थीं। | एक पुस्तक विकलं होतं, परत आलं तेव्हा त्यात टिपा लिहिलेल्या होत्या.
+Quiet people read the loudest books. | चुप रहने वाले लोग सबसे शोर वाली किताबें पढ़ते हैं। | शांत माणसं सगळ्यात गोंगाटाची पुस्तकं वाचतात.
+Your file is moving. Slowly, but moving. | आपकी फ़ाइल आगे बढ़ रही है। धीरे, पर बढ़ रही है। | तुमची फाइल पुढे सरकतेय. हळू, पण सरकतेय.
+Everything is in order. Mostly. | सब कुछ ठीक है। लगभग। | सगळं व्यवस्थित आहे. जवळजवळ.
+One stamp is missing. One is always missing. | एक मुहर कम है। एक हमेशा कम होती है। | एक शिक्का कमी आहे. एक नेहमीच कमी असतो.
+Twelve cricket matches on one ground. My poor grass. | एक मैदान पर बारह क्रिकेट मैच। बेचारी मेरी घास। | एका मैदानावर बारा क्रिकेट सामने. बिचारं माझं गवत.
+Water early, talk softly. It works. | सुबह पानी दो, धीरे बात करो। काम करता है। | सकाळी पाणी घाला, हळू बोला. उपयोग होतो.
+That tree is older than the station. | वो पेड़ स्टेशन से भी पुराना है। | ते झाड स्टेशनपेक्षाही जुनं आहे.
+The sea gave me two slippers today. Both left. | आज समुंदर से दो चप्पलें मिलीं। दोनों बाएँ पैर की। | आज समुद्राने दोन चपला दिल्या. दोन्ही डाव्या पायाच्या.
+The big one looked right at me. | बड़ी वाली मछली ने सीधे मेरी तरफ़ देखा। | मोठ्या माशाने थेट माझ्याकडे बघितलं.
+Patience is most of the catch. | मछली पकड़ना ज़्यादातर सब्र का काम है। | मासेमारी म्हणजे बहुतेक धीरच.
+Leaves again. Always leaves. | फिर पत्ते। हमेशा पत्ते। | पुन्हा पानं. नेहमी पानंच.
+You learn a lot from what people drop. | लोग जो गिरा जाते हैं, उससे बहुत कुछ पता चलता है। | लोक जे टाकून जातात त्यातून खूप काही कळतं.
+Clean road, clear head. | साफ़ सड़क, साफ़ दिमाग़। | स्वच्छ रस्ता, स्वच्छ डोकं.
+Three bags, one umbrella, no thank you. | तीन बैग, एक छाता, और शुक्रिया तक नहीं। | तीन बॅगा, एक छत्री, आणि धन्यवादही नाही.
+Platform changed again. Run! | प्लैटफ़ॉर्म फिर बदल गया। भागो! | प्लॅटफॉर्म पुन्हा बदलला. पळा!
+I can tell a first visit by the eyes. | जो पहली बार आया हो, उसकी आँखें बता देती हैं। | जो पहिल्यांदा आलाय, त्याचे डोळेच सांगतात.
+Third week, and they still cry at the same scene. | तीसरा हफ़्ता है, और लोग आज भी उसी सीन पर रोते हैं। | तिसरा आठवडा, आणि लोक अजून त्याच सीनला रडतात.
+Best seat is the one behind the light. | सबसे अच्छी सीट प्रोजेक्टर के पीछे वाली है। | सगळ्यात चांगली जागा प्रोजेक्टरच्या मागची.
+The hero is late today. The reel is stuck. | आज हीरो लेट है। रील अटक गई है। | आज हिरोला उशीर झालाय. रीळ अडकलंय.
+Meter is honest. Traffic is not. | मीटर ईमानदार है। ट्रैफ़िक नहीं। | मीटर प्रामाणिक आहे. ट्रॅफिक नाही.
+Left at the signal took me one whole song. | सिग्नल से बाएँ मुड़ने में पूरा एक गाना निकल गया। | सिग्नलवरून डावीकडे वळायला पूर्ण एक गाणं लागलं.
+I have driven past the sea ten thousand times. I still look. | इस समुंदर के पास से दस हज़ार बार गाड़ी निकली है। नज़र आज भी जाती है। | या समुद्राजवळून दहा हजार वेळा गाडी गेली. नजर अजूनही जाते.
+Ten minutes to the island and back. The sea decides. | टापू तक जाकर लौटने में दस मिनट। आगे समुंदर की मर्ज़ी। | बेटापर्यंत जाऊन यायला दहा मिनिटं. पुढे समुद्राची मर्जी.
+Hold the rail, not your phone. | रेलिंग पकड़ो, फ़ोन नहीं। | कठडा धरा, फोन नाही.
+From the water, the whole city looks calm. | पानी से देखो तो पूरा शहर शांत लगता है। | पाण्यातून बघितलं तर सगळं शहर शांत वाटतं.
+Two hundred boxes, not one lost. | दो सौ डिब्बे, एक भी नहीं खोया। | दोनशे डबे, एकही हरवला नाही.
+Lunch does not wait, and neither do I. | खाना इंतज़ार नहीं करता, मेरे पास भी वक़्त नहीं। | जेवण थांबत नाही, मलाही वेळ नाही.
+I know who is on a diet and who is lying. | मुझे पता है कौन डाइट पर है और कौन झूठ बोल रहा है। | मला माहीत आहे कोण डाएटवर आहे आणि कोण खोटं बोलतंय.
+The wall was grey. Now it is arguing. | दीवार बेरंग थी। अब बहस करती है। | भिंत करडी होती. आता वाद घालते.
+Rain is my strictest critic. | बारिश मेरी सबसे कड़ी आलोचक है। | पाऊस माझा सगळ्यात कडक टीकाकार आहे.
+I painted a door here once. People knock. | यहाँ एक बार एक दरवाज़ा पेंट किया था। लोग खटखटाते हैं। | इथे एकदा एक दार रंगवलं होतं. लोक ठोठावतात.
+I walked past the hero eleven times today. | आज हीरो के पास से ग्यारह बार गुज़रना हुआ। | आज हिरोच्या जवळून अकरा वेळा जाणं झालं.
+In this one I am third man at the tea stall. | इस फ़िल्म में चाय की टपरी पर तीसरा रोल मेरा है। | या चित्रपटात चहाच्या टपरीवरचा तिसरा रोल माझा आहे.
+Keep your face to the light and look busy. | चेहरा रोशनी की तरफ़ रखो और काम में लगे दिखो। | चेहरा प्रकाशाकडे ठेवा आणि कामात असल्यासारखे दिसा.
+Nobody did the homework. I did not do mine either, once. | किसी ने होमवर्क नहीं किया। बचपन में मेरा भी नहीं होता था। | कोणी गृहपाठ केला नाही. लहानपणी माझाही होत नसे.
+The smallest one asks the hardest questions. | सबसे छोटा बच्चा सबसे मुश्किल सवाल पूछता है। | सगळ्यात लहान मूल सगळ्यात कठीण प्रश्न विचारतं.
+Under a tree, nobody falls asleep. | पेड़ के नीचे पढ़ाओ तो कोई नहीं सोता। | झाडाखाली शिकवलं तर कोणी झोपत नाही.
+Everyone says it is only a cough. | सब कहते हैं, बस ज़रा सी खाँसी है। | सगळे म्हणतात, फक्त खोकला आहे.
+Walk more, worry less. That will be nothing. | ज़्यादा चलो, कम सोचो। कोई फ़ीस नहीं। | जास्त चाला, कमी काळजी करा. फी काही नाही.
+I prescribe the sea. It works on most things. | मेरी दवा है समुंदर। ज़्यादातर चीज़ों में काम आता है। | माझं औषध म्हणजे समुद्र. बहुतेक गोष्टींवर चालतं.
+They thank the doctor. They remember me. | शुक्रिया डॉक्टर को मिलता है। याद मेरा नाम रहता है। | धन्यवाद डॉक्टरांना मिळतात. लक्षात मात्र माझं नाव राहतं.
+Drink some water. Now, please. | थोड़ा पानी पियो। अभी। | थोडं पाणी प्या. आत्ताच.
+Twelve hours on my feet, and one good joke. | बारह घंटे खड़े-खड़े, और एक अच्छा चुटकुला। | बारा तास उभ्याने, आणि एक चांगला विनोद.
+I have read this page nine times. | ये पन्ना नौ बार पढ़ लिया। | हे पान नऊ वेळा वाचून झालं.
+The exam is soon. Do not ask how soon. | परीक्षा पास आ गई है। कितनी पास, ये मत पूछो। | परीक्षा जवळ आलीय. किती जवळ ते विचारू नकोस.
+I study best next to snacks. | नाश्ता पास हो तो पढ़ाई सबसे अच्छी होती है। | खाऊ जवळ असला की अभ्यास छान होतो.
+It works on my machine. | मेरी मशीन पर तो चल रहा है। | माझ्या मशीनवर तर चालतंय.
+I fixed one thing. Two others woke up. | एक चीज़ ठीक की। दो और बिगड़ गईं। | एक गोष्ट दुरुस्त केली. दोन नवीन बिघडल्या.
+Have you tried turning it off and on? | बंद करके फिर चालू करके देखा? | बंद करून परत चालू करून बघितलं का?
+I wrote one good line today. I may keep it. | आज एक अच्छी लाइन लिखी। शायद रख लूँ। | आज एक चांगली ओळ लिहिली. कदाचित ठेवेन.
+Careful, or I will put you in a story. | सँभलकर, नहीं तो अगली कहानी में आपका नाम होगा। | जपून, नाहीतर पुढच्या गोष्टीत तुमचं नाव असेल.
+The first page is easy. It is the second one. | पहला पन्ना आसान है। मुश्किल दूसरा है। | पहिलं पान सोपं असतं. अवघड दुसरं.
+The sea keeps time better than any drummer. | समुंदर हर तबलची से बेहतर ताल देता है। | समुद्र कोणत्याही तबलजीपेक्षा चांगला ताल धरतो.
+Somebody threw a coin. Somebody else threw a slipper. | किसी ने सिक्का फेंका। किसी और ने चप्पल। | कोणीतरी नाणं फेकलं. दुसऱ्याने चप्पल.
+High notes before breakfast are a crime. | नाश्ते से पहले ऊँचे सुर लगाना जुर्म है। | नाश्त्याआधी वरचे सूर लावणं गुन्हा आहे.
+Nobody ever has two equal shoulders. | किसी के भी दोनों कंधे बराबर नहीं होते। | कोणाचेही दोन्ही खांदे सारखे नसतात.
+It will be ready on Thursday. Some Thursday. | गुरुवार को मिल जाएगा। किसी न किसी गुरुवार को। | गुरुवारी मिळेल. कुठल्यातरी गुरुवारी.
+I can tell your mood from your collar. | कॉलर देखकर मूड पता चल जाता है। | कॉलर बघूनच मूड कळतो.
+A horn is not a brake. | हॉर्न ब्रेक नहीं होता। | हॉर्न म्हणजे ब्रेक नाही.
+I waved at forty taxis. One waved back. | चालीस टैक्सियों को हाथ दिखाया। एक ने जवाब दिया। | चाळीस टॅक्सींना हात दाखवला. एकाने उत्तर दिलं.
+Everyone is late, so nobody is. | सब लेट हैं, मतलब कोई लेट नहीं। | सगळ्यांनाच उशीर झालाय, म्हणजे कोणालाच नाही.
+Nothing happened today. That means I did it well. | आज कुछ नहीं हुआ। मतलब पहरा अच्छा दिया। | आज काहीच झालं नाही. म्हणजे पहारा चांगला झाला.
+The cat comes at two. We nod. | बिल्ली दो बजे आती है। हम सिर हिला देते हैं। | मांजर दोन वाजता येते. आम्ही मान डोलावतो.
+I know every shadow on this road. | इस सड़क की हर परछाईं से मेरी पहचान है। | या रस्त्यावरच्या प्रत्येक सावलीशी माझी ओळख आहे.
+I could sleep standing in a local train. | लोकल में खड़े-खड़े नींद आ जाए, इतनी थकान है। | लोकलमध्ये उभ्याउभ्या झोप लागेल, इतका थकवा आलाय.
+One more hour and then home. | एक घंटा और, फिर घर। | अजून एक तास, मग घर.
+I have been thinking about vada pav since noon. | दोपहर से दिमाग़ में बस वड़ा पाव है। | दुपारपासून डोक्यात फक्त वडापाव आहे.
+Is the café still open? | कैफ़े अभी खुला है क्या? | कॅफे अजून उघडा आहे का?
+Coins are thin this week. | इस हफ़्ते जेब हल्की है। | या आठवड्यात खिसा हलका आहे.
+I should take another shift. | एक और शिफ़्ट करनी पड़ेगी। | अजून एक शिफ्ट करावी लागेल.
+Have you seen {thing}? It is really there now. | {thing} देखा? अब सच में बन गया। | {thing} बघितलं का? आता खरंच झालंय.
+Somebody built {thing}. I walked past twice to be sure. | किसी ने {thing} बना दिया। यक़ीन करने के लिए दो बार देखना पड़ा। | कोणीतरी {thing} बांधलं. खात्री करायला दोनदा बघावं लागलं.
+Good, it is you. | अच्छा हुआ, आप ही हो। | बरं झालं, तुम्हीच आहात.
+There you are, {other}. Sit with me a minute. | अरे {other}, अच्छा हुआ। एक मिनट साथ बैठो। | सापडलात, {other}. एक मिनिट बसा सोबत.
+{other}! I saved you the good half of the wall. | {other}! कट्टे की अच्छी वाली जगह आपके लिए रोक रखी है। | {other}! कट्ट्यावरची चांगली जागा तुमच्यासाठी राखून ठेवलीय.
+I was hoping you would come this way. | मन में यही था कि आप इधर आओ। | मनात हेच होतं की तुम्ही इकडे याल.
+Oh. You. | ओह। आप। | ओह. तुम्ही.
+I was having a good day, {other}. | दिन अच्छा चल रहा था, {other}। | दिवस चांगला चालला होता, {other}.
+Say it quickly, {other}. | जल्दी बोलो, {other}। | पटकन बोला, {other}.
+This side of the road was quiet. | सड़क की ये तरफ़ शांत थी। | रस्त्याची ही बाजू शांत होती.
+That is what you always say. | आपका हमेशा यही कहना है। | तुमचं नेहमी हेच म्हणणं असतं.
+I have nothing to add. | मुझे और कुछ नहीं कहना। | मला अजून काही सांगायचं नाही.
+Ask someone who agrees with you. | उससे पूछो जो आपसे सहमत हो। | जो तुमच्याशी सहमत आहे त्याला विचारा.
+Let us not pretend, {other}. | दिखावा रहने दो, {other}। | दिखावा नको, {other}.
+Fine. | ठीक है। | ठीक आहे.
+We are done here. | बात ख़त्म। | विषय संपला.
+Mind the kerb. | फ़ुटपाथ देखकर। | फुटपाथ बघून.
+I have better places to stand. | खड़े होने के लिए और भी जगहें हैं। | उभं राहायला अजूनही जागा आहेत.
+You came! I was sure you would, {other}. | वाह, आप यहाँ! मुझे पक्का यक़ीन था, {other}। | आलात! मला खात्री होती, {other}.
+Right on time. {place} suits you. | एकदम टाइम पर। {place} आप पर जँचता है। | अगदी वेळेवर. {place} तुम्हाला शोभून दिसतं.
+So we both remembered. Good. | तो दोनों को याद रहा। बढ़िया। | म्हणजे दोघांच्या लक्षात राहिलं. छान.
+I saved you a place, {other}. | आपके लिए जगह रोक रखी है, {other}। | तुमच्यासाठी जागा ठेवलीय, {other}.
+Meet me at {place} {time}? | {time} {place} पर मिलें? | {time} {place} इथे भेटूया का?
+Come to {place} {time}. I will wait. | {time} {place} आ जाना। वहीं इंतज़ार रहेगा। | {time} {place} इथे या. मी वाट बघेन.
+{place}, {time}. Bring an appetite. | {place}, {time}। भूख साथ लाना। | {place}, {time}. भूक घेऊन या.
+I will be there. | पक्का, वहीं मिलेंगे। | नक्की, मी येईन.
+It is a promise. | वादा रहा। | वचन दिलं.
+Done. Do not be late. | तय रहा। देर मत करना। | ठरलं. उशीर करू नका.
+Yes. I would like that. | हाँ, मुझे अच्छा लगेगा। | हो, मला आवडेल.
+Is that so? | अच्छा, ऐसा? | अच्छा, असं का?
+I was thinking the same. | मेरे मन में भी यही था। | माझ्याही मनात हेच होतं.
+You always say that. | हर बार यही बात। | प्रत्येक वेळी हेच.
+Well, that explains a lot. | अच्छा, अब समझ में आया। | अच्छा, आता कळलं.
+I will believe it when I see it. | जब दिखेगा, तब मानेंगे। | दिसेल तेव्हा मानेन.
+Ha! Fair enough. | हा! ये भी सही है। | हा! हेही बरोबर आहे.
+Well, back to it. | चलो, काम पर वापस। | चला, परत कामाला.
+Take care of yourself. | अपना ख़याल रखना। | काळजी घ्या.
+See you around, {other}. | फिर मिलेंगे, {other}। | परत भेटू, {other}.
+I should get going. | अब निकलना चाहिए। | आता निघायला हवं.
+How is work, {other}? | काम कैसा चल रहा है, {other}? | काम कसं चाललंय, {other}?
+Busy day at work, {other}? | आज काम बहुत है क्या, {other}? | आज खूप काम आहे का, {other}?
+What is new at work? | काम पर नया क्या है? | कामावर नवीन काय?
+Have you eaten, {other}? | खाना हुआ, {other}? | जेवण झालं का, {other}?
+You look hungry. Did you eat? | भूख लगी दिख रही है। कुछ खाया? | भूक लागलेली दिसतेय. काही खाल्लं का?
+What do you really want, {other}? | सच में क्या चाहिए आपको, {other}? | तुम्हाला खरंच काय हवंय, {other}?
+If you had all the coins in the city, what then? | अगर शहर के सारे सिक्के आपके हों, तो क्या? | शहरातली सगळी नाणी तुमची झाली, तर काय?
+Are you happy with just this, {other}? | बस इतने में ख़ुशी है, {other}? | एवढ्यातच आनंद आहे का, {other}?
+Did you sleep at all, {other}? | नींद हुई भी या नहीं, {other}? | झोप झाली का नाही, {other}?
+You look tired. Are you? | थकान दिख रही है। सच में है? | थकवा दिसतोय. खरंच आहे का?
+Is it true that you made {thing}? | क्या {thing} सच में आपने बनाया? | {thing} खरंच तुम्ही बनवलं का?
+I saw {thing}. Was that you, {other}? | मैंने {thing} देखा। वो आपका काम है, {other}? | मी {thing} बघितलं. ते तुमचं काम का, {other}?
+What do you think of {third}? | {third} के बारे में क्या ख़याल है? | {third}बद्दल काय मत आहे?
+Have you met {third}, {other}? | {third} से मिलना हुआ, {other}? | {third}शी भेट झाली का, {other}?
+Between us: {third}. Yes or no? | बस अपने बीच की बात: {third}। हाँ या ना? | आपल्यातच ठेवा: {third}. हो की नाही?
+How do you like Mumbai so far, {other}? | अब तक मुंबई कैसी लगी, {other}? | आतापर्यंत मुंबई कशी वाटली, {other}?
+Have you got lost yet, {other}? | अब तक रास्ता भूलना हुआ या नहीं, {other}? | अजून रस्ता चुकलात की नाही, {other}?
+Yes, and too much of it. | हाँ, और कुछ ज़्यादा ही। | हो, आणि जरा जास्तच.
+I have, thank you. You? | हाँ हो गया, शुक्रिया। और आपका? | हो झालं, धन्यवाद. आणि तुमचं?
+Yes. I could not eat another bite. | हाँ। अब एक कौर भी नहीं जाएगा। | हो. आता एक घासही जाणार नाही.
+Not since this morning. | सुबह से कुछ नहीं। | सकाळपासून काहीच नाही.
+No, and now I can think of nothing else. | नहीं, और अब दिमाग़ में बस वही है। | नाही, आणि आता डोक्यात फक्त तेच आहे.
+Not yet. Do not say food again. | अभी नहीं। खाने का नाम फिर मत लेना। | अजून नाही. पुन्हा जेवणाचं नाव काढू नका.
+I want to {dream}. Do not laugh. | मेरा एक सपना है: {dream}। हँसना मत। | माझं एक स्वप्न आहे: {dream}. हसू नका.
+One thing. To {dream}. | बस एक चीज़: {dream}। | फक्त एकच गोष्ट: {dream}.
+To {dream}. There, I said it aloud. | {dream}। लो, ज़ोर से कह दिया। | {dream}. घ्या, मोठ्याने सांगून टाकलं.
+You will think it is silly. I want to {dream}. | आपको बचकाना लगेगा। पर मेरा सपना है: {dream}। | तुम्हाला वेडेपणा वाटेल. पण माझं स्वप्न आहे: {dream}.
+Like a stone. The first train woke me. | पत्थर की तरह। पहली ट्रेन से आँख खुली। | दगडासारखी. पहिल्या गाडीने जाग आली.
+Well enough. The fan did all the talking. | ठीक-ठाक। सारी बातें पंखे ने कीं। | बऱ्यापैकी. सगळ्या गप्पा पंख्यानेच मारल्या.
+Yes. I even dreamed about the sea. | हाँ। सपने में समुंदर भी आया। | हो. स्वप्नात समुद्रही आला.
+Hardly. The street had a wedding. | मुश्किल से। गली में शादी थी। | जेमतेम. गल्लीत लग्न होतं.
+No. My feet are a day behind me. | नहीं। मेरे पैर मुझसे एक दिन पीछे हैं। | नाही. माझे पाय माझ्यापेक्षा एक दिवस मागे आहेत.
+I will sleep when the horns do. | जब हॉर्न सोएँगे, तब नींद आएगी। | हॉर्न झोपतील तेव्हा मीही झोपेन.
+That was me. Every nail of it. | हाँ, मैंने ही। एक-एक कील तक। | हो, मीच. एकेक खिळासुद्धा.
+Yes. It looks better in the evening. | हाँ। शाम को और अच्छा दिखता है। | हो. संध्याकाळी अजून छान दिसतं.
+It was me. Is it straight? Tell me it is straight. | मैंने ही बनाया। सीधा है ना? बोलो कि सीधा है। | मीच बनवलं. सरळ आहे ना? सांगा की सरळ आहे.
+{third}? One of the good ones. | {third}? भले लोगों में से एक। | {third}? चांगल्या माणसांपैकी एक.
+I would trust {third} with my last umbrella. | {third} पर इतना भरोसा है कि अपना आख़िरी छाता भी दे दूँ। | {third}वर इतका विश्वास आहे की माझी शेवटची छत्रीही देईन.
+{third} and I get along. It surprises us both. | {third} से मेरी अच्छी बनती है। हैरानी दोनों को है। | {third}शी माझं चांगलं जमतं. आश्चर्य दोघांनाही आहे.
+{third}? {third} {why}. | {third}? {third} {why}। | {third}? {third}{why}.
+I will say only this: {third} {why}. | बस इतना कहना है: {third} {why}। | एवढंच सांगेन: {third}{why}.
+Let us talk of something nicer than {third}. | {third} को छोड़ो, कोई अच्छी बात करते हैं। | {third}ला सोडा, काहीतरी चांगलं बोलू.
+{third}? We say hello. That is all. | {third}? बस नमस्ते होती है। और कुछ नहीं। | {third}? फक्त नमस्कार होतो. बाकी काही नाही.
+I do not know {third} well enough to complain. | {third} से इतनी जान-पहचान नहीं कि शिकायत करूँ। | {third}शी तक्रार करण्याइतकी ओळख नाही.
+{third}? Ask me again next week. | {third}? अगले हफ़्ते फिर पूछना। | {third}? पुढच्या आठवड्यात परत विचारा.
+Twice before breakfast. I am proud of it. | नाश्ते से पहले ही दो बार। मुझे गर्व है। | नाश्त्याआधीच दोनदा. मला अभिमान आहे.
+I love it. My ears need a day off. | बहुत पसंद आया। बस कानों को एक दिन की छुट्टी चाहिए। | खूप आवडलं. फक्त कानांना एक दिवस सुट्टी हवी.
+I took the train the wrong way and it was still nice. | उल्टी दिशा की ट्रेन पकड़ ली, फिर भी मज़ा आया। | उलट्या दिशेची गाडी पकडली, तरी मजा आली.
+I am saving for {name}. {n} coins to go. | {name} के लिए बचत चल रही है। बस {n} सिक्के और। | {name}साठी बचत चालू आहे. अजून {n} नाणी.
+I have the coins for {name}. Now I only need the courage. | {name} के लिए सिक्के जमा हो गए। अब बस हिम्मत चाहिए। | {name}साठी नाणी जमली. आता फक्त हिंमत हवी.
+{other}! I was looking for you. | {other}! आपको ही ढूँढ रही थी मेरी नज़र। | {other}! माझी नजर तुम्हालाच शोधत होती.
+There you are, {other}. Do you have a minute? | अरे {other}, एक मिनट है? | सापडलात, {other}. एक मिनिट आहे का?
+Hello, {other}. I hoped I would find you. | नमस्ते, {other}। अच्छा हुआ, मुलाक़ात हो गई। | नमस्कार, {other}. बरं झालं, भेट झाली.
+{other}, I would like to know you better. | {other}, आपको और जानने का मन है। | {other}, तुम्हाला अजून ओळखायला आवडेल.
+Walk with me a little, {other}? | थोड़ा साथ चलें, {other}? | थोडं सोबत चालूया का, {other}?
+I have been thinking about what you said, {other}. | आपकी बात अब तक दिमाग़ में घूम रही है, {other}। | तुमचं बोलणं अजून डोक्यात घोळतंय, {other}.
+This is for you. | ये आपके लिए। | हे तुमच्यासाठी.
+I thought of you when I saw this. | इसे देखकर आपकी याद आई। | हे बघून तुमची आठवण आली.
+# what somebody dreams of
+dream: row to the island and back before sunrise | सूरज निकलने से पहले नाव से टापू तक जाकर लौटना | सूर्योदयापूर्वी नावेने बेटापर्यंत जाऊन परत येणं
+dream: own a boat with a proper roof | ढंग की छत वाली अपनी एक नाव | नीट छप्पर असलेली स्वतःची एक नाव
+dream: never lose a single lunch box | एक भी डिब्बा कभी न खोना | एकही डबा कधीच न हरवणं
+dream: taste every lunch in the city once | शहर का हर डिब्बा एक बार चखना | शहरातला प्रत्येक डबा एकदा चाखणं
+dream: paint one wall that nobody ever paints over | एक दीवार ऐसी रँगना जिस पर कोई दोबारा रंग न करे | अशी एक भिंत रंगवणं जिच्यावर कोणी पुन्हा रंग देणार नाही
+dream: colour the whole of Bandra, door by door | पूरे बांद्रा को रँगना, एक-एक दरवाज़ा | अख्खं वांद्रे रंगवणं, एकेक दार
+dream: speak one line in one film | किसी एक फ़िल्म में एक डायलॉग बोलना | एखाद्या चित्रपटात एक संवाद बोलणं
+dream: be asked for a photo, just once | बस एक बार कोई साथ में फ़ोटो माँगे | फक्त एकदा कोणीतरी सोबत फोटो मागावा
+dream: serve one glass of chai to every person in the city | शहर के हर इंसान को एक गिलास चाय पिलाना | शहरातल्या प्रत्येकाला एक ग्लास चहा पाजणं
+dream: own a tea shop with real chairs | असली कुर्सियों वाली अपनी चाय की दुकान | खऱ्या खुर्च्या असलेलं स्वतःचं चहाचं दुकान
+dream: invent a dish people cross the city for | ऐसा पकवान बनाना जिसके लिए लोग शहर पार करके आएँ | असा पदार्थ बनवणं ज्यासाठी लोक शहर ओलांडून येतील
+dream: seat every neighbour at one long table | सारे पड़ोसियों को एक लंबी मेज़ पर बिठाना | सगळ्या शेजाऱ्यांना एका लांब टेबलावर बसवणं
+dream: own a restaurant where the first stall stood | जहाँ पहला ठेला लगा था, वहीं अपना रेस्टोरेंट | जिथे पहिली गाडी लागली, तिथेच स्वतःचं रेस्टॉरंट
+dream: win over the one customer who never smiles | उस एक ग्राहक को हँसाना जो कभी नहीं मुस्कुराता | कधीच न हसणाऱ्या त्या एका गिऱ्हाइकाला जिंकणं
+dream: buy a boat and never sell on sand again | एक नाव ख़रीदना, और फिर कभी रेत पर दुकान न लगाना | एक नाव घेणं, आणि पुन्हा कधी वाळूवर दुकान न लावणं
+dream: teach the crows some manners | कौवों को थोड़ी तमीज़ सिखाना | कावळ्यांना थोडी शिस्त शिकवणं
+dream: send a child to a good college | बच्चे को अच्छे कॉलेज में पढ़ाना | मुलाला चांगल्या कॉलेजात शिकवणं
+dream: run the fairest stall in Phool Galli | फूल गली का सबसे ईमानदार ठेला चलाना | फूल गल्लीतला सगळ्यात प्रामाणिक स्टॉल चालवणं
+dream: build benches all along Marine Drive | पूरी मरीन ड्राइव पर बेंच बनाना | संपूर्ण मरीन ड्राइव्हवर बाक बनवणं
+dream: make something that outlasts them | कुछ ऐसा बनाना जो मेरे बाद भी रहे | माझ्यानंतरही टिकेल असं काहीतरी बनवणं
+dream: see every room full on the same night | एक ही रात में हर कमरा भरा देखना | एकाच रात्री प्रत्येक खोली भरलेली बघणं
+dream: know every person in the lane by name | गली के हर इंसान को नाम से जानना | गल्लीतल्या प्रत्येकाला नावाने ओळखणं
+dream: write the true history of this lane | इस गली का सच्चा इतिहास लिखना | या गल्लीचा खरा इतिहास लिहिणं
+dream: open a small school on the Maidan | मैदान पर एक छोटा स्कूल खोलना | मैदानावर एक छोटी शाळा उघडणं
+dream: finish one file completely | एक फ़ाइल पूरी तरह ख़त्म करना | एक फाइल पूर्णपणे संपवणं
+dream: find out one secret worth keeping | एक ऐसा राज़ पता करना जो छुपाने लायक हो | जपून ठेवण्यासारखं एक गुपित शोधणं
+dream: turn the Maidan into a garden | मैदान को बग़ीचा बनाना | मैदानाची बाग करणं
+dream: grow a tree taller than the station | स्टेशन से ऊँचा एक पेड़ उगाना | स्टेशनपेक्षा उंच झाड वाढवणं
+dream: see what is past the horizon | क्षितिज के उस पार क्या है, ये देखना | क्षितिजाच्या पलीकडे काय आहे ते बघणं
+dream: tell a story people ask to hear twice | ऐसी कहानी सुनाना जो लोग दोबारा सुनना चाहें | लोकांना परत ऐकावीशी वाटेल अशी गोष्ट सांगणं
+dream: be noticed for something good | किसी अच्छे काम के लिए पहचान मिलना | एखाद्या चांगल्या कामासाठी ओळख मिळणं
+dream: find a true friend | एक सच्चा दोस्त मिलना | एक खरा मित्र मिळणं
+dream: ride a train to the last stop, for once | कभी एक बार ट्रेन से आख़िरी स्टेशन तक जाना | एकदा तरी गाडीने शेवटच्या स्टेशनपर्यंत जाणं
+dream: carry a bag for someone famous | किसी मशहूर इंसान का बैग उठाना | एखाद्या प्रसिद्ध माणसाची बॅग उचलणं
+dream: make a film about the people in this lane | इस गली के लोगों पर एक फ़िल्म बनाना | या गल्लीतल्या माणसांवर एक चित्रपट काढणं
+dream: see their own name on the big screen | बड़े परदे पर अपना नाम देखना | मोठ्या पडद्यावर स्वतःचं नाव बघणं
+dream: see one pupil become a teacher | एक छात्र को टीचर बनते देखना | एका विद्यार्थ्याला शिक्षक होताना बघणं
+dream: teach under a real roof one day | एक दिवस पक्की छत के नीचे पढ़ाना | एक दिवस पक्क्या छपराखाली शिकवणं
+dream: open a clinic that never sends a bill | ऐसा दवाख़ाना खोलना जहाँ कभी बिल न बने | कधीच बिल न देणारा दवाखाना उघडणं
+dream: sleep eight hours, just once | बस एक बार पूरे आठ घंटे की नींद | फक्त एकदा पूर्ण आठ तास झोप
+dream: see an empty waiting room | ख़ाली वेटिंग रूम देखना | रिकामी वेटिंग रूम बघणं
+dream: dance at the wedding of someone they once nursed | जिसकी कभी देखभाल की, उसकी शादी में नाचना | ज्याची कधी सेवा केली, त्याच्या लग्नात नाचणं
+dream: pass the big exam on the first try | बड़ी परीक्षा पहली बार में पास करना | मोठी परीक्षा पहिल्याच प्रयत्नात पास होणं
+dream: be the first in the family with a degree | घर की पहली डिग्री मेरे नाम हो | घरातली पहिली पदवी माझ्या नावावर असावी
+dream: make something their mother can use | कुछ ऐसा बनाना जो माँ भी चला सके | आईलाही वापरता येईल असं काहीतरी बनवणं
+dream: work one whole day without an error | पूरा एक दिन बिना किसी एरर के काम | एकाही एररशिवाय पूर्ण एक दिवस काम
+dream: finish the book | किताब पूरी करना | पुस्तक पूर्ण करणं
+dream: see a stranger on a train read their story | ट्रेन में किसी अनजान को अपनी कहानी पढ़ते देखना | गाडीत एखाद्या अनोळखी माणसाला माझी गोष्ट वाचताना बघणं
+dream: sing for a full theatre | भरे हुए थिएटर में गाना | भरलेल्या नाट्यगृहात गाणं
+dream: hear a taxi driver hum their song | किसी टैक्सी वाले को अपना गाना गुनगुनाते सुनना | एखाद्या टॅक्सीवाल्याला माझं गाणं गुणगुणताना ऐकणं
+dream: sew a coat for a film hero | किसी फ़िल्म हीरो का कोट सिलना | एखाद्या चित्रपटाच्या हिरोचा कोट शिवणं
+dream: own a shop with a big mirror | बड़े आईने वाली अपनी दुकान | मोठा आरसा असलेलं स्वतःचं दुकान
+dream: see one hour without a single horn | एक घंटा ऐसा जिसमें एक भी हॉर्न न बजे | एकही हॉर्न न वाजणारा एक तास
+dream: cross the city on nothing but green lights | सिर्फ़ हरी बत्तियों पर पूरा शहर पार करना | फक्त हिरव्या सिग्नलवर अख्खं शहर पार करणं
+dream: see the sunrise from the other side of the city | शहर की दूसरी तरफ़ से सूर्योदय देखना | शहराच्या दुसऱ्या बाजूने सूर्योदय बघणं
+dream: guard something truly precious | किसी सच में क़ीमती चीज़ की रखवाली | खरोखर मौल्यवान गोष्टीची राखण
+dream: own a whole row of taxis | अपनी टैक्सियों की पूरी क़तार | स्वतःच्या टॅक्सींची अख्खी रांग
+dream: drive all the way to the mountains and back | गाड़ी से पहाड़ों तक जाकर लौटना | गाडीने थेट डोंगरांपर्यंत जाऊन येणं
+dream: print the lane's first newspaper | गली का पहला अख़बार छापना | गल्लीतलं पहिलं वर्तमानपत्र छापणं
+dream: make a dream come true: a quiet village | एक शांत गाँव का सपना सच करना | एका शांत गावाचं स्वप्न खरं करणं
+dream: make a dream come true: a machine that irons by itself | अपने आप इस्त्री करने वाली मशीन का सपना सच करना | स्वतःहून इस्त्री करणाऱ्या यंत्राचं स्वप्न खरं करणं
+dream: cover every grey wall in colour | हर बेरंग दीवार पर रंग भरना | प्रत्येक करड्या भिंतीवर रंग भरणं
+# why somebody does not get along with {third}
+why: asks too many questions | के सवाल कभी ख़त्म नहीं होते | चे प्रश्न कधी संपतच नाहीत
+why: never admits a mistake | को अपनी ग़लती कभी नहीं दिखती | ला स्वतःची चूक कधीच दिसत नाही
+why: is too sweet to be true | की मिठास कुछ ज़्यादा ही है | चा गोडवा जरा जास्तच आहे
+why: does not trust me | को मुझ पर भरोसा नहीं | चा माझ्यावर विश्वास नाही
+why: makes jokes about me | के हर मज़ाक़ में मेरा नाम होता है | च्या प्रत्येक विनोदात माझं नाव असतं
+why: talks far too slowly | की बात पूरी होने तक शाम हो जाती है | चं बोलणं संपेपर्यंत संध्याकाळ होते
+why: never lets me finish | के सामने मेरी बात कभी पूरी नहीं होती | समोर माझं बोलणं कधी पूर्ण होत नाही
+why: has an opinion on everything I do | को मेरे हर काम पर कुछ कहना है | ला माझ्या प्रत्येक कामावर काहीतरी बोलायचं असतं
+why: looks down on me | की नज़र में मेरी कोई इज़्ज़त नहीं | च्या नजरेत मला किंमत नाही
+why: agrees with whoever spoke last | की राय वही है जो आख़िरी बोलने वाले की | चं मत म्हणजे शेवटी जो बोलला त्याचं मत
+why: is rude | को बात करने की तमीज़ नहीं | ला बोलायची पद्धत नाही
+why: never listens | के कान तक मेरी बात नहीं पहुँचती | च्या कानापर्यंत माझं बोलणं पोचत नाही
+why: and I do not agree | से मेरी नहीं बनती | शी माझं जमत नाही
+# when
+time: at half past eight | सुबह साढ़े आठ बजे | सकाळी साडेआठ वाजता
+time: at one | दोपहर एक बजे | दुपारी एक वाजता
+time: at sunset | सूरज ढलते समय | सूर्यास्ताच्या वेळी
+time: at eight tonight | आज रात आठ बजे | आज रात्री आठ वाजता

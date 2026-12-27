@@ -453,6 +453,17 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 43: they talk in Hindi and Marathi (28 Dec)
+New: the site stays in English, and the people of the city speak the language of the viewer's choice: English, Hindi or Marathi. The choice is in Settings, "What the people speak". Without a choice it is Hindi where the clock of the device is an Indian one, and English everywhere else.
+
+- **Every line by hand:** 220 sentences, 62 dreams, 13 opinions about others and 4 times of day, each in both languages, in `web/src/lingo/lines.txt`. No sentence tells whether a man or a woman speaks, because the city does not know it.
+- **Nothing for the server:** it sends each line in English as before. The page finds the line again and fills in the names. The list comes only for who wants it (18 kB compressed).
+- **Everywhere they speak:** over their heads in the city, on the flat map, in a life story and in a replay.
+
+`server/tests/test_lingo.py` stops a release when a sentence has no translation, and lets the city talk to see that the page finds what was really said.
+
+Weak: somebody with an AI speaks as that AI writes. A dream in an owner's own words stays in English, and so do the news and what people do. The letters come from the device, so they look a little different from one to the next.
+
 ## Level 42: people of the city in offices and hospitals (28 Dec)
 New: 67 hospitals and 53 office houses, near as many stations, are places of the city.
 
