@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import type { Layout, Line } from '../../net'
-import { into, out, type Pose, type Ride } from '../aboard'
-import { glowMat, Parts, uNight } from '../geo'
+import type { Pose, Ride } from '../aboard'
+import { Parts, uNight } from '../geo'
 import { bulb, rod } from '../vehicles'
-import { emu, emuMat, People } from '../real/moving'
+import { emu, emuMat } from '../real/moving'
 import { inTrain, leg } from '../real/busy'
 import { festival } from '../real/feast'
-import { cabOf, IN, kindOf, news, platformSide, runIn, seedOf, spotsIn, whoIs, type Spot } from '../ride'
+import { cabOf, IN, kindOf, news, platformSide, runIn, seedOf, spotsIn, type Spot } from '../ride'
+import { Riders } from './riders'
+import { Shell } from './shape'
 import { LINE } from '../tracks'
 
 // A coach of a local train from inside: the shell that all trains have, and in it what only a passenger sees. Benches, racks with bags, handles that swing, fans, notices, the map of the line, the lamp board with the next station, and people who get on and off. Our own design after the coaches that run in Mumbai.
@@ -50,30 +52,27 @@ function fittings(k: Parts, coach: number) {
 /** Words that every passenger knows, and three advertisements for shops that do not exist. */
 const NOTICES: [string, string, string, string][] = [['#f4f0e4', '#b01f24', 'DO NOT LEAN OUT', 'of a running train'], ['#f4f0e4', '#17407a', 'PULL CHAIN', 'only in danger. Penalty for misuse'], ['#1f5f46', '#ffffff', 'KEEP YOUR COACH CLEAN', 'It is your train'], ['#f3c62f', '#7a1616', 'Vidyuto Coaching', '8th to 12th . Science . First week free'], ['#14407c', '#ffffff', 'NO SMOKING', 'No spitting'], ['#c2185b', '#ffffff', 'Hirvani Sarees', 'Wedding collection, near the station'], ['#f4f0e4', '#5b2f63', 'SEATS FOR SENIOR CITIZENS', 'Please offer yours'], ['#0e7282', '#ffffff', 'Zorvi Medical', 'Open 24 hours . Home delivery']]
 const CELL = [512, 128] as const
-/** Somebody of the crowd in the coach: at his place, or on the way in or out. */
-type Guest = { id: number; from: number; /** 1 comes in, -1 goes out, 0 stays. */ way: 1 | -1 | 0; at: number; x: number; z: number; face: number; steps: number }
-export class Coach {
-  group = new THREE.Group(); heads = 0; full = 0
-  private dead: (() => void)[] = []; private straps: THREE.InstancedMesh; private bars: [number, number][]; private blades: THREE.InstancedMesh; private led: { g: CanvasRenderingContext2D; map: THREE.CanvasTexture; text: string }; private lit: THREE.MeshStandardMaterial[] = []
-  private people: People; private base = new THREE.Vector3(1e9, 0, 0); private spots: Spot[]; private first: number[]; private seats: (Guest | null)[]; private going: (Guest & { spot: Spot; side: number })[] = []; private leg = -1; private seed: number; private pull = 0; private was = 0; private side = 0; private most: number
+/** The way of a passenger from his place out on the platform. */
+function outside(q: Spot, side: number): [number, number][] { const inner = Math.abs(q.x) > .5 && Math.abs(q.z - q.door) > .75; return [[q.x, q.z], ...(inner ? [[Math.sign(q.x) * .22, q.z] as [number, number]] : []), [q.x * .2 + side * .25, q.door + (q.z > q.door ? .3 : -.3) * (inner ? 1 : .6)], [side * 1.5, q.door], [side * 2.5, q.door + (q.z > q.door ? .8 : -.8)]] }
+export class Coach extends Shell {
+  heads = 0; full = 0
+  private straps: THREE.InstancedMesh; private bars: [number, number][]; private blades: THREE.InstancedMesh; private led: { g: CanvasRenderingContext2D; map: THREE.CanvasTexture; text: string }; private lit: THREE.MeshStandardMaterial[] = []
+  private riders: Riders; private leg = -1; private pull = 0; private was = 0
   private line: Line; private k: number
   constructor(private l: Layout, ride: Ride, level: 'low' | 'medium' | 'high') {
-    const [id, run] = runIn(ride.seat), coach = ride.seat.part, cab = cabOf(coach), line = this.line = l.trains.lines.find(q => q.id === id)!; this.k = run; this.seed = seedOf(line, run, coach); this.group.name = 'coach'; this.group.rotation.order = 'YXZ'
+    super(); const [id, run] = runIn(ride.seat), coach = ride.seat.part, cab = cabOf(coach), line = this.line = l.trains.lines.find(q => q.id === id)!; this.k = run; this.group.name = 'coach'
     const shell = emu(cab, kindOf(coach) === 'B', cab < 0 ? 'LOCAL 12' : '', true); fittings(shell, coach)
-    for (const [kind, mat] of [['solid', emuMat], ['glow', glowMat]] as const) { const g = shell.merged(kind); if (!g) continue; const o = new THREE.Mesh(g, mat); o.castShadow = kind === 'solid'; o.receiveShadow = true; o.frustumCulled = false; this.group.add(o); this.dead.push(() => g.dispose()) }
+    this.build(shell)
     // handles: a strap and a ring that hang from the rails
     const s = new Parts(3); s.slab(.028, .2, .006, '#4a4c50', [0, -.1, 0]); s.box(.05, .035, .05, '#5a5c60', [0, 0, 0], undefined, .01); const tri: [number, number][] = [[0, -.19], [-.085, -.335], [.085, -.335]]; tri.forEach((p, i) => { const q = tri[(i + 1) % 3]; rod(s, [0, p[1], p[0]], [0, q[1], q[0]], .0105, .0105, '#f0ede2', 5) }); const strap = s.merged('solid')!
     this.bars = handles(coach); this.straps = new THREE.InstancedMesh(strap, emuMat, this.bars.length); this.straps.frustumCulled = false; this.group.add(this.straps); this.dead.push(() => { strap.dispose(); this.straps.dispose() })
     const f = new Parts(4); for (let i = 0; i < 3; i++) f.slab(.17, .006, .07, '#8b8f92', [Math.cos(i * 2.094) * .1, 0, Math.sin(i * 2.094) * .1], [.3, -i * 2.094, 0]); f.cyl(.03, .03, .03, '#5a5c60', [0, 0, 0], undefined, 8); const fan = f.merged('solid')!, fans = FANS.filter(z => !cab || z * cab < 7.9); this.blades = new THREE.InstancedMesh(fan, emuMat, fans.length); this.blades.userData.z = fans; this.blades.frustumCulled = false; this.group.add(this.blades); this.dead.push(() => { fan.dispose(); this.blades.dispose() })
     this.signs(coach, line, level === 'low' ? .5 : 1)
     this.led = this.board(coach, level === 'low' ? .5 : 1)
-    this.spots = spotsIn(coach); this.seats = this.spots.map(() => null); this.first = this.spots.map((_, i) => i).sort((a, b) => this.spots[a].much - this.spots[b].much); this.most = { high: 130, medium: 84, low: 42 }[level]; this.people = new People(this.most + 20, this.base); this.dead.push(() => this.people.dispose())
+    this.riders = new Riders({ spots: spotsIn(coach), most: { high: 130, medium: 84, low: 42 }[level], seed: seedOf(line, run, coach), floor: F, size: [2, 10.4], down: false, pace: [.8, 5, 6.5, 8], way: outside }); this.dead.push(() => this.riders.dispose())
   }
   /** What has to be drawn beside the coach: the people stand on the map, not in the frame of the coach. */
-  get crowd() { return this.people.group }
-  private quad(w: number, h: number, u: [number, number, number, number], x: number, y: number, z: number, turn: number, to: THREE.BufferGeometry[]) { const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv; for (let i = 0; i < 4; i++) a.setXY(i, u[0] + a.getX(i) * u[2], u[1] + a.getY(i) * u[3]); g.applyMatrix4(M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, turn, 0)), ONE)); to.push(g) }
-  private join(list: THREE.BufferGeometry[]) { const g = new THREE.BufferGeometry(), n = list.length, p = new Float32Array(n * 12), m = new Float32Array(n * 12), u = new Float32Array(n * 8), idx: number[] = []; list.forEach((q, i) => { p.set(q.attributes.position.array, i * 12); m.set(q.attributes.normal.array, i * 12); u.set(q.attributes.uv.array, i * 8); idx.push(...[...q.index!.array].map(v => v + i * 4)); q.dispose() }); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(idx); return g }
-  private show(g: THREE.BufferGeometry, map: THREE.Texture, glow: number) { const mat = new THREE.MeshStandardMaterial({ map, roughness: .7, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: glow }), o = new THREE.Mesh(g, mat); o.frustumCulled = false; this.group.add(o); this.dead.push(() => { g.dispose(); mat.dispose(); map.dispose() }); return mat }
+  get crowd() { return this.riders.group }
   /** Notices between the windows and at the ends, and over each door the map of the line with every stop of this train. */
   private signs(coach: number, line: Line, fine: number) {
     const [W, H] = CELL, cv = document.createElement('canvas'), rows = 5; cv.width = W * 2 * fine; cv.height = H * rows * fine; const g = cv.getContext('2d')!; g.scale(fine, fine); g.textAlign = 'center'; g.textBaseline = 'middle'
@@ -94,32 +93,15 @@ export class Coach {
     const b = box.merged('solid')!, o = new THREE.Mesh(b, emuMat); o.frustumCulled = false; this.group.add(o); this.dead.push(() => b.dispose()); this.show(this.join(quads), map, 1.1); return { g, map, text: '' }
   }
   private write(text: string) { const q = this.led; if (q.text === text) return; q.text = text; const g = q.g; g.fillStyle = '#0d0c0b'; g.fillRect(0, 0, 640, 80); g.fillStyle = '#ffa52e'; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = 54; do g.font = `800 ${s--}px "Figtree Variable", Arial, sans-serif`; while (s > 16 && g.measureText(text).width > 612); g.fillText(text, 320, 43); g.fillStyle = 'rgba(13,12,11,.5)'; for (let x = 0; x < 640; x += 5) g.fillRect(x, 0, 1.4, 80); for (let y = 0; y < 80; y += 5) g.fillRect(0, y, 640, 1.4); q.map.needsUpdate = true }
-  /** Who is where: worked out anew at each stop. Those who get off walk to the door, then others come in. */
-  private change(leg: number, much: number, t: number, fresh: boolean) {
-    let n = 0; const mine = this.spots.map((q, i) => whoIs(q, i, this.seed, leg, much)), side = this.side || 1; for (const i of this.first) if (mine[i] >= 0 && n++ >= this.most) mine[i] = -1 // a weak machine draws fewer: those who came first
-    this.spots.forEach((q, i) => { const old = this.seats[i], id = mine[i], doorway = Math.abs(q.x) > .7 && Math.abs(q.z - q.door) < .7; if (old?.id === id) return; const wait = doorway ? 0 : .8 + (i * .61803 % 1) * 5; if (old && !fresh) this.going.push({ ...old, way: -1, at: t + wait, spot: q, side }); this.seats[i] = id < 0 ? null : { id, from: i, way: fresh ? 0 : 1, at: fresh ? t : t + 6.5 + (i * .7548 % 1) * 8 + (doorway ? 3 : 0), x: q.x, z: q.z, face: q.face, steps: i } })
-  }
-  /** Somebody between his place and the platform. k: 0 at his place, 1 out on the platform. */
-  private walk(q: Spot, side: number, k: number): [number, number, number, number] {
-    const inner = Math.abs(q.x) > .5 && Math.abs(q.z - q.door) > .75, pts: [number, number][] = [[q.x, q.z], ...(inner ? [[Math.sign(q.x) * .22, q.z] as [number, number]] : []), [q.x * .2 + side * .25, q.door + (q.z > q.door ? .3 : -.3) * (inner ? 1 : .6)], [side * 1.5, q.door], [side * 2.5, q.door + (q.z > q.door ? .8 : -.8)]]
-    let L = 0; const s = pts.map((p, i) => L += i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), d = Math.max(0, Math.min(1, k)) * L; let i = 1; while (i < pts.length - 1 && s[i] < d) i++; const a = pts[i - 1], b = pts[i], u = (d - s[i - 1]) / (s[i] - s[i - 1] || 1); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[0] - a[0], b[1] - a[1]), L]
-  }
   update(t: number, dt: number, at: Pose, cam: THREE.Camera, agents: { x: number; z: number }[]) {
     const { l, line, k } = this; this.group.position.set(at.x, at.y, at.z); this.group.rotation.set(at.pitch, at.turn, at.roll, 'YXZ')
     const acc = dt > 0 ? (at.moving - this.was) / dt : 0; this.was = at.moving; if (Math.abs(acc) < 3) this.pull += (acc - this.pull) * Math.min(1, dt * 3); const s = Math.min(1, at.moving / 17)
     this.bars.forEach(([x, z], i) => { const a = i * 1.7, w = at.roll * 5 + s * (.07 * Math.sin(t * 3.1 + a) + .03 * Math.sin(t * 5.3 + a * 2)), f = this.pull * .11 + s * .06 * Math.sin(t * 2.7 + a * 1.3); this.straps.setMatrixAt(i, M.compose(P.set(x, R - .3, z), Q.setFromEuler(E.set(f, 0, w)), ONE)) }); this.straps.instanceMatrix.needsUpdate = true
     ;(this.blades.userData.z as number[]).forEach((z, i) => this.blades.setMatrixAt(i, M.compose(P.set(0, R - .17, z), Q.setFromEuler(E.set(0, t * 17 + i, 0)), ONE))); this.blades.instanceMatrix.needsUpdate = true; for (const m of this.lit) m.emissiveIntensity = .08 + uNight.value * .5
     const n = news(l, line, k, t), beat = Math.floor(t / 3.5) % 3; this.write(n.stands ? beat === 1 ? line.name.toUpperCase() : n.name.toUpperCase() : beat === 2 ? line.name.toUpperCase() : beat ? n.name.toUpperCase() : 'NEXT STATION')
-    if (n.stands) { if (!this.side) this.side = platformSide(at) } else if (at.moving > 6) this.side = 0
+    const C = this.riders; if (n.stands) { if (!C.side) C.side = platformSide(at) } else if (at.moving > 6) C.side = 0
     // People change while the train stands, half a second after it has stopped. Whoever looks in later finds them in their places.
-    const g = leg(l, line, k, t), step = n.stands && n.leg > 0 ? n.leg : g.i, many = .12 + .88 * inTrain(l, line, Math.min(step, line.stops.length - 2), g.h, festival(t) !== '' ? 0 : g.day); if (step !== this.leg) { const fresh = this.leg < 0; if (fresh || !n.stands || n.left < 23.5) { this.leg = step; this.change(step, n.last ? 0 : many, t, fresh) } }
-    if (Math.hypot(at.x - this.base.x, at.z - this.base.z) > 300) { this.base.set(Math.round(at.x / 100) * 100, 0, Math.round(at.z / 100) * 100); this.people.group.position.copy(this.base) } const C = this.people; C.begin(cam); let heads = 0; const eye = into(at, cam.position.x, cam.position.z), here = agents.map(a => into(at, a.x, a.z)).filter(a => Math.abs(a[0]) < 2 && Math.abs(a[1]) < 10.4)
-    const put = (x: number, z: number, face: number, id: number, phase: number, walk: number, look: number) => { if (Math.hypot(x - eye[0], z - eye[1]) < (look === 1 ? .5 : .74) || here.some(a => Math.hypot(a[0] - x, a[1] - z) < .42)) return; const [X_, Z_] = out(at, x, z); C.put(X_, at.y + F - z * Math.sin(at.pitch), Z_, at.turn + face, id, phase, walk, look); heads++ }
-    this.spots.forEach((q, i) => { const p = this.seats[i]; if (!p) return; const luck = Math.abs(Math.sin(p.id * 1.37 + i)) % 1, a = q.look === 1 ? 0 : (luck - .5) * .14, b = q.look === 1 ? 0 : (luck * 13 % 1 - .5) * .16
-      if (p.way === 1) { if (t < p.at) return; const d = 1 - (t - p.at) * 1.15 / this.walk(q, this.side || 1, 0)[3]; if (d > 0) { const w = this.walk(q, this.side || 1, d); return put(w[0], w[1], w[2] + Math.PI, p.id, t * 6 + i, 1, 0) } p.way = 0 }
-      put(q.x + a, q.z + b, q.face + (q.look === 1 ? 0 : (luck - .5) * .9) + s * .02 * Math.sin(t * 1.9 + i), p.id, luck * 6 + t * .4, 0, q.look === 3 && luck < .35 ? 0 : q.look) })
-    this.going = this.going.filter(p => { if (t < p.at) { put(p.x, p.z, p.face, p.id, 0, 0, p.spot.look); return true } const d = (t - p.at) * 1.15 / this.walk(p.spot, p.side, 0)[3]; if (d >= 1) return false; const w = this.walk(p.spot, p.side, d); put(w[0], w[1], w[2], p.id, t * 6 + p.from, 1, 0); return true })
-    C.end(); this.heads = heads; this.full = many
+    const g = leg(l, line, k, t), step = n.stands && n.leg > 0 ? n.leg : g.i, many = .12 + .88 * inTrain(l, line, Math.min(step, line.stops.length - 2), g.h, festival(t) !== '' ? 0 : g.day); if (step !== this.leg) { const fresh = this.leg < 0; if (fresh || !n.stands || n.left < 23.5) { this.leg = step; C.change(step, n.last ? 0 : many, t, fresh) } }
+    C.draw(t, at, cam, agents, s); this.heads = C.heads; this.full = many
   }
-  dispose() { this.dead.forEach(f => f()) }
 }

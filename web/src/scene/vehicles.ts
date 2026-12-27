@@ -32,6 +32,8 @@ function sitter(k: Parts, at: P3, o: { top: string; low: string; skin: string; h
     }
   })
 }
+/** A driver in khaki with his hands at the wheel. */
+export const driver = (k: Parts, at: P3) => sitter(k, at, { top: '#a88d5f', low: '#5a5144', skin: '#8d5834', hand: [.2, .3, .5], foot: [.13, -.5, .5], lean: .02 })
 /** The body of a car from slices across it: (z, half width, lower edge, upper edge). It grows narrower above the belt line. */
 const slices = (list: [number, number, number, number][], belt = 9, seg = 18, soft = .42) => list.map(([z, w, y0, y1]) => Array.from({ length: seg }, (_, j) => { const a = (j + .5) / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), y = (y0 + y1) / 2 + Math.sign(c) * Math.abs(c) ** soft * (y1 - y0) / 2; return new THREE.Vector3(-Math.sign(s) * Math.abs(s) ** soft * w * (1 - Math.max(0, y - belt) * .3), y, z) }))
 function saloon(k: Parts, o: { body: string; roof: string; low: [number, number, number, number][]; glass: [number, number, number, number][]; top: [number, number, number, number][]; belt: number; a: [P3, P3]; b: [P3, P3]; c: [P3, P3]; axles: [number, number]; r: number; doors: number[] }) {

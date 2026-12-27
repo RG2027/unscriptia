@@ -252,7 +252,7 @@ Tests: `test_city.py` (with `rides.mjs` for the browser's part), `test_busy.py` 
 **In the browser** nothing of it is loaded until somebody looks in: then the code (20 kB) and the plan (under 1 kB for a home, 18 kB for the mall). While a room is open, the city outside is neither drawn nor moved, so a room is lighter than a street. From above the walls are cut like those of a doll's house; standing inside, one looks around by dragging and walks through doors, not walls. The shoppers of the mall are scenery like the crowd in the street, as many as fit the hour (`scene/real/busy.ts`).
 
 ## Riding along
-Whoever watches can get into a vehicle and ride in it: `scene/aboard.ts` says what every vehicle must tell (where it is at a second of the city's clock, what is in the way inside, where one can sit or stand, what comes next), `scene/RideView.tsx` loads its inside when somebody gets in, and the camera goes with it. The first one is the local train.
+Whoever watches can get into a vehicle and ride in it: `scene/aboard.ts` says what every vehicle must tell (where it is at a second of the city's clock, what is in the way inside, where one can sit or stand, what comes next), `scene/RideView.tsx` loads its inside when somebody gets in, and the camera goes with it. The first two are the local train and the city bus.
 
 **The local train.** Every train of the timetable can be entered while it stands at a platform, from the list "Places you can step into", or together with an agent who rides in it. There are places at both doors, at a window, in the passage and in first class; one can also walk about.
 
@@ -260,7 +260,11 @@ Whoever watches can get into a vehicle and ride in it: `scene/aboard.ts` says wh
 
 **The crowd.** `ride.ts` has about 130 places in a coach, taken in the order in which people take them: windows, benches, doors, straps, wherever there is room. How many are taken follows the line, the way and the hour (`busy.ts`). When the train stops, some walk out to the side of the platform and others come in; most stay. Everybody who looks sees the same people. A weak machine draws fewer.
 
-**In the browser** the inside is 6 kB, loaded when somebody gets in. The city goes by at 17 m/s and is built as it comes. Nothing of it asks the server.
+**The bus.** Every bus that drives near the viewer can be entered: beside one that stands or crawls, or from the list. It is the same bus that everybody sees in the street (`real/moving.ts`), with the number, the way and the stops of the timetable; it brakes for others, waits at red lights and stands at its stops, and on board it moves first in each frame, so that nothing shakes. There are places at the door, at a window, in front beside the driver and at the back. 41 seats, two doors on the left; how full it is follows the hour (`road.ts`, a guess and no count). Two buses of the same number look alike.
+
+**People of the city take the bus** when they count their coins: a way of a kilometre or more, with 8 to 44 coins in the pocket, from five in the morning to eleven at night; it costs 1 or 2 coins. With more they hire a rickshaw. Their bus comes to where they stand at the road and not to the next stop of the timetable; it shows the number of a route that uses that road, if there is one.
+
+**In the browser** the inside is 5 or 6 kB, loaded when somebody gets in. The city goes by at 17 m/s and is built as it comes. Nothing of it asks the server.
 
 ## Look at it
 `node server/tests/panels.mjs http://localhost:8000/ <picture folder> [file with the admin key]` walks through the page on a computer and two phones.

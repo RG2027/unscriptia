@@ -112,7 +112,7 @@ function speak(text: string, volume: number, after: number) {
 function aloud(t: number) {
   const R = aboard.on!, n = R.news(aboard.t), next = n.next; if (!next || document.hidden) return; const near = n.left < 26 && n.left > 14, key = R.seat.id + next + near; if (told === key || !(near || aboard.at && aboard.at.moving > 5 && n.left > 40)) return; const first = told === ''; told = key; if (first && !near) return
   const p = here(aboard.at!.x, aboard.at!.y + 3.2, aboard.at!.z, 6, 3, .3); [[0, 784], [.38, 587]].forEach(([q, f]) => { tone(p, 'sine', [[0, f], [1, f]], .9, .2, t + q, .01, .08); tone(p, 'sine', [[0, f * 2.01], [1, f * 2]], .6, .05, t + q, .01, .05) }); count('chime')
-  const text = near ? `${next}.` : `Next station, ${next}.`; meter.said = text; speak(text, .7, 1300)
+  const text = near ? `${next}.` : `Next ${R.seat.kind === 'bus' ? 'stop' : 'station'}, ${next}.`; meter.said = text; speak(text, .7, 1300)
 }
 /** The next train is announced on the platform: three notes, then a voice of the visitor's own computer. Nothing is sent anywhere. */
 function announce(t: number) {

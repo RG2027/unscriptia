@@ -362,6 +362,26 @@ def test_far_ways_are_done_by_rickshaw_when_the_money_is_there(make):
     assert not b["act"].get("by") and b["money"] == 5
 
 
+def test_who_counts_the_coins_takes_the_bus(make):
+    e = make()
+    a = person(e, "goregaon", money=30)
+    x, z, _ = e.pos(a)
+    goal = max(((p["x"], p["z"]) for p in layout.PLACES.values() if p["area"] == "goregaon"), key=lambda q: math.dist(q, (x, z)))
+    e.walk(a, *goal, "going far", [], None)
+    if not a["act"].get("by"):  # first to the street
+        until = a["act"]["until"]
+        run(e, a, lambda: e.t >= until + .5)
+    act = a["act"]
+    assert act["by"] == "bus" and 28 <= a["money"] < 30 and act["label"].startswith("in a bus") and act["waits"][0] == [0, 7.0]
+    until = act["until"]
+    assert until - e.t > layout.length(act["path"]) / 5.5  # it stands for a while first
+    assert math.dist(act["path"][-1], goal) < 60 and a["queue"][0]["do"] == "walk"
+    run(e, a, lambda: e.t >= until + .5)
+    assert math.dist(e.pos(a)[:2], goal) < 60 and a["money"] >= 28
+    # at night no bus runs, and a short way is done on foot
+    assert e.bus(a, 800) == 0 and e.bus(dict(a, money=60), 5000) == 0 and e.bus(dict(a, money=5), 5000) == 0
+
+
 def test_vehicles_never_drive_on_platforms_or_footbridges(make, tmp_path):
     """Who hires a rickshaw on a platform walks out to the street first."""
     rides = 0

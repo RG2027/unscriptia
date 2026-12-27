@@ -50,6 +50,7 @@
 | Light of a night with clouds (`skynight.webp`) | Poly Haven, [kloppenheim_07_puresky](https://polyhaven.com/a/kloppenheim_07_puresky) | CC0 1.0 |
 | The weather of Mumbai now | "Based on data from MET Norway": [Locationforecast 2.0](https://api.met.no/weatherapi/locationforecast/2.0/documentation) of the Norwegian Meteorological Institute, made simpler for this city | CC BY 4.0 and NLOD 2.0; their terms of service are kept in `world/outside.py` |
 | Rooms, furniture, shops and their names (`tools/city/inside.py`, `web/src/scene/inside/`) | Our own design, no floor plan was copied | Same as this project |
+| The inside of the city bus, its notices and advertisements (`web/src/scene/inside/bus.ts`) | Our own design, no photo or drawing was copied | Same as this project |
 | The inside of the local train, its notices and advertisements (`web/src/scene/inside/coach.ts`) | Our own design; the order of the coaches from the FAQ of [irfca.org](https://irfca.org/faq/faq-mu.html), a fact and no copied text | Same as this project |
 | All 3D models, other textures, icons, animation and sound | Made in code in this project | Same as this project |
 | `web/public/share.jpg`, app icons | A picture of our own city and our own drawing, made with `tools/share.py` | Same as this project |

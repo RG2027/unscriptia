@@ -104,7 +104,7 @@ const clock = (s: number) => s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.
 export function trainRide(l: Layout, seat: Seat): Ride | null {
   const [id, k] = runIn(seat), line = l.trains.lines.find(q => q.id === id), coach = seat.part; if (!line?.stops) return null
   return {
-    seat, floor: IN.floor, places: PLACES, partFor: p => coachFor(p, coach), step: (x, z, dx, dz) => step(coach, x, z, dx, dz),
+    seat, half: [1.62, 10.3], away: [17, -7, 7], floor: IN.floor, places: PLACES, partFor: p => coachFor(p, coach), step: (x, z, dx, dz) => step(coach, x, z, dx, dz),
     pose: t => { const q = runOf(l, id, k, t); return q && pose(q, coach, t) },
     news: t => { const n = news(l, line, k, t); return { title: line.name, text: n.stands ? n.last ? `${n.name}, the last station` : `At ${n.name}, leaves in ${clock(n.left)}` : `Next: ${n.name} in ${clock(n.left)}`, left: n.left, next: n.stands ? '' : n.name, gone: n.gone ? `${n.name}. This train goes no further.` : null } },
   }

@@ -39,17 +39,19 @@ export class Way {
     return out.filter(q => q[1] - q[0] > 10)
   }
 }
+/** Two names of one place, as people write them on a board. */
+export const plain = (n: string) => n.replace(/ Or /g, ' / ').replace(/[\s/]+$/, '')
 /** All that is loaded. */
 export class Ways {
   all = new Map<string, Way>(); version = 0; private cells = new Map<string, Cell>(); private size: number
   constructor(size: number) { this.size = size }
   has(key: string) { return this.cells.has(key) }
   put(key: string, c: Cell) {
-    if (this.cells.has(key)) return; this.cells.set(key, c); this.version++; const [a, b] = key.split('_').map(Number), X = (a + .5) * this.size, Z = (b + .5) * this.size
+    if (this.cells.has(key)) return; for (const s of c.s) s[0] = plain(s[0]); this.cells.set(key, c); this.version++; const [a, b] = key.split('_').map(Number), X = (a + .5) * this.size, Z = (b + .5) * this.size
     for (const [r, s, p, w, halts] of c.p) {
       const id = 'g' + r, m = c.r[r], x: number[] = [], z: number[] = [], half: number[] = []; let u = 0, v = 0; for (let i = 0; i < p.length; i += 2) { u += p[i]; v += p[i + 1]; x.push(X + u / 4); z.push(Z + v / 4) }
       for (let i = 0, k = 0, h = 40; i < x.length; i++) { if (w[k] === i) { h = w[k + 1]; k += 2 } half.push(h / 10) }
-      let q = this.all.get(id); if (!q) this.all.set(id, q = new Way(id, m[0], m[1], Math.max(3, m[2]) * 60, r * 137.3 % (Math.max(3, m[2]) * 60), m[3], m[4])); q.add(s, x, z, half, halts)
+      let q = this.all.get(id); if (!q) this.all.set(id, q = new Way(id, m[0], plain(m[1]), Math.max(3, m[2]) * 60, r * 137.3 % (Math.max(3, m[2]) * 60), m[3], m[4])); q.add(s, x, z, half, halts)
     }
   }
   drop(key: string) { const c = this.cells.get(key); if (!c) return; this.cells.delete(key); this.version++; for (const [r, s] of c.p) { const q = this.all.get('g' + r); if (!q) continue; q.drop(s); if (!q.parts.length) this.all.delete('g' + r) } }

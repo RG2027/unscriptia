@@ -370,3 +370,20 @@ Weak: 65 shops of the mall are still closed and have empty rooms; only its groun
 | Work of the server | | unchanged, no file of it changed |
 
 Weak: the inside is our own design after the coaches of Mumbai, not a copy of one; the coach is half a metre narrower than a real one. Ladies' coaches, those for the disabled and for luggage are not marked. All lines have the same inside. Nobody hangs outside the doors or sits on the roof, on purpose. The platform side is known at 76 of the 78 stops that were tried; at the two others the crowd uses the left door. It was tried in a page without a real browser window and not on a real phone.
+
+## Level 24: riding in a city bus (27 Dec)
+**Get in.** Beside a bus that stands or crawls there is a button, and the list "Places you can step into" has the buses near you. It is the same bus that drives in the street, with its real number, way and stops. One stands at the door or at the back, sits at a window or looks out in front beside the driver, walks about, and gets off anywhere. The next stop is on the lamp board and is called out.
+
+**People of the city take it too**, when they count their coins: they wait at the road, the bus comes, they get in and sit at a window. Whoever follows one of them can ride along.
+
+**On the way** a bus now looks along the line between its axles, slows down before a corner, clears a crossing once its nose is over the line, and has its doors on the left, where the footpath is.
+
+| Measured (software renderer, 960x540, Andheri at 9 o'clock) | High | Low |
+|---|---|---|
+| Beside the station | 162 ms | 81 ms |
+| At the back of the bus | 180 ms | 83 ms |
+| At a window of the bus | 147 ms | 80 ms |
+
+What a browser loads to get in: 5 kB. On the server only the choice between walking, the bus and a rickshaw is new.
+
+Weak: the inside is our own design. How full a bus is follows the hour only, not the line. The bus of somebody of the city stops where he stands at the road, not at the next stop, and may drive through a parked car at the kerb. Cars and buses do not brake for the strangers in the street, who keep to the footpath and the zebra. It was tried in a page without a real browser window and not on a real phone.

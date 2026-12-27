@@ -4,8 +4,9 @@ import { useFind } from '../find/state'
 import { get, now, set, useStore, world } from '../net'
 import { aboard, sit, type News, type Seat } from '../scene/aboard'
 import { festival } from '../scene/real/feast'
-import { inTrain, leg } from '../scene/real/busy'
+import { inTrain, leg, weekday } from '../scene/real/busy'
 import { choices, fullness, news, seatIn, waiting } from '../scene/ride'
+import { busBeside, busesNear, inBus } from '../scene/road'
 import { board, seatWith } from '../scene/RideView'
 import { indoors, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
 import { whereIs } from '../where'
@@ -26,20 +27,20 @@ export function Doorway() {
       const close = lens.far < 170 && flight.to === null, l = get().layout, s = get(); setNear(close ? roomNear(aim.x, aim.z, 38) : null); setOpen(!!indoors.on); setEye(indoors.eye)
       setTold(aboard.on?.news(aboard.t) ?? null); setPlace(aboard.place); if (s.aboard || s.room || !l) return setRide(null)
       const his = s.follow ? seatWith(s.sel) : null, a = his && world.agents.get(s.sel!); if (his && a) return setRide(q => q?.who && q.seat.id === his.id ? q : { name: a.name.split(' ')[0], seat: his, who: true })
-      const w = close && !s.sel ? waiting(l, now(), aim.x, aim.z) : null; setRide(q => w ? q?.seat.id === w.seat.id && q.seat.part === w.seat.part ? q : { ...w, who: false } : null)
+      const w = close && !s.sel ? waiting(l, now(), aim.x, aim.z) ?? busBeside(aim.x, aim.z) : null; setRide(q => w ? q?.seat.id === w.seat.id && q.seat.part === w.seat.part ? q : { ...w, who: false } : null)
     }, 300); return () => clearInterval(i)
   }, [])
   const r = roomOf(room), side = sel ? ' beside' : ''
   if (seat) { const R = aboard.on, i = R ? R.places.findIndex(p => p.id === place) : -1, next = R && R.places[(i + 1) % R.places.length]
     return <div className={'doorbar' + side} role="status">
-      <span className="what"><Icon n="train" s={18} />{told ? <span><b>{told.title}</b><small aria-live="off">{told.text}</small></span> : <small>Getting in…</small>}</span>
+      <span className="what"><Icon n={seat.kind} s={18} />{told ? <span><b>{told.title}</b><small aria-live="off">{told.text}</small></span> : <small>Getting in…</small>}</span>
       {R && next && <button className="soft" onClick={() => { const part = R.partFor(next.id); if (part === seat.part) sit(R, next.id); else board({ ...seat, part }, next.id, true) }}>{next.name}</button>}
       <button className="main" onClick={() => { aboard.along = false; set({ aboard: null, follow: false }) }}><Icon n="back" s={17} /> Get off</button></div> }
   if (r) return <div className={'doorbar' + side} role="status">
     <span className="what"><Icon n={r.kind === 'home' ? 'home' : 'shop'} s={18} /><b>{r.name}</b>{!open && <small>Opening the door…</small>}</span>
     {open && !sel && <button className="soft" onClick={() => { indoors.shot = { id: r.id, eye: !eye } }}>{eye ? 'See from above' : 'Stand inside'}</button>}
     <button className="main" onClick={() => set({ room: null, follow: false })}><Icon n="back" s={17} /> Go outside</button></div>
-  if (ride) return <div className={'doorbar' + side}><button className="main" onClick={() => getIn(ride.seat, ride.who)}><Icon n="train" s={18} /> {ride.who ? `Ride along with ${ride.name}` : `Get in: ${ride.name}`}</button></div>
+  if (ride) return <div className={'doorbar' + side}><button className="main" onClick={() => getIn(ride.seat, ride.who)}><Icon n={ride.seat.kind} s={18} /> {ride.who ? `Ride along with ${ride.name}` : `Get in: ${ride.name}`}</button></div>
   return near && !sel ? <div className="doorbar"><button className="main" onClick={() => enter(near)}><Icon n="door" s={18} /> Look inside: {near.name}</button></div> : null
 }
 /** The local trains that one can get into now, wherever they are. */
@@ -48,10 +49,16 @@ function Trains() {
   return <ul className="list doors">{list.map(({ line, k }) => { const n = news(l, line, k, t), g = leg(l, line, k, t), with_ = [...world.agents.values()].filter(a => a.act.ride?.line === line.id && a.act.ride.k === k).map(a => a.name), S = line.stops
     return <li key={line.id + k}><button onClick={() => getIn(seatIn(line.id, k, 4))}><Icon n="train" /><span><b>{line.name}</b><small>{n.stands ? 'at' : 'near'} {n.name} · {S.length} stops · {fullness(.12 + .88 * inTrain(l, line, g.i, g.h, festival(t) ? 0 : g.day))}{with_.length > 0 && ` · ${with_.slice(0, 2).join(', ')}${with_.length > 2 ? ` and ${with_.length - 2} more` : ''} on it`}</small></span></button></li> })}</ul>
 }
+/** The buses that drive near the viewer now. */
+function Buses() {
+  const l = get().layout!, t = now(), list = busesNear(aim.x, aim.z), h = (l.startHour + t / l.minute / 60) % 24, much = fullness(inBus(h, weekday(l, t)))
+  if (!list.length) return <p className="hint">No bus drives here just now. Fly to a main road, and look again.</p>
+  return <ul className="list doors">{list.map(o => <li key={o.id}><button onClick={() => getIn({ kind: 'bus', id: o.id, part: 0 })}><Icon n="bus" /><span><b>{o.ref}{o.to && ` to ${o.to}`}</b><small>{o.next ? `${o.rest > 0 ? 'at' : 'next stop'} ${o.next} · ` : ''}{much}</small></span></button></li>)}</ul>
+}
 /** Every place that one can go into, and who is there now. */
 export function Places() {
   useStore(s => s.people); const [, tick] = useState(0); useEffect(() => { const i = setInterval(() => tick(n => n + 1), 3000); return () => clearInterval(i) }, [])
   const l = get().layout!, area = (id: string) => l.areas.find(a => a.id === id)?.name ?? ''
-  return <Sheet title="Places you can step into"><h3>Local trains</h3><Trains /><h3>Homes and a mall</h3><ul className="list doors">{[...rooms()].sort((a, b) => Number(b.kind === 'mall') - Number(a.kind === 'mall')).map(r => { const g = guests(r); return <li key={r.id}><button onClick={() => enter(r)}><Icon n={r.kind === 'home' ? 'home' : 'shop'} /><span><b>{r.name}</b><small>{area(r.area)} · {g.length ? `${g.slice(0, 2).map(a => a.name).join(', ')}${g.length > 2 ? ` and ${g.length - 2} more` : ''} inside now` : 'nobody of our people inside now'}</small></span></button></li> })}</ul>
+  return <Sheet title="Places you can step into"><h3>Local trains</h3><Trains /><h3>Buses near you</h3><Buses /><h3>Homes and a mall</h3><ul className="list doors">{[...rooms()].sort((a, b) => Number(b.kind === 'mall') - Number(a.kind === 'mall')).map(r => { const g = guests(r); return <li key={r.id}><button onClick={() => enter(r)}><Icon n={r.kind === 'home' ? 'home' : 'shop'} /><span><b>{r.name}</b><small>{area(r.area)} · {g.length ? `${g.slice(0, 2).map(a => a.name).join(', ')}${g.length > 2 ? ` and ${g.length - 2} more` : ''} inside now` : 'nobody of our people inside now'}</small></span></button></li> })}</ul>
     <div className="row"><button className="soft" onClick={() => { const p = l.places.phoenix; set({ dialog: null }); if (p?.doors) flyPlace(p.doors[0][2], p.doors[0][3], true) }}><Icon n="target" s={17} /> See the mall from the street</button></div><p className="hint">More doors open with every update. The insides are our own design; the buildings, tracks and stations lie where they lie in Mumbai.</p></Sheet>
 }
