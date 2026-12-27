@@ -209,9 +209,10 @@ def _add_inside(k, p):
         PLACES[i] = dict(base, name=q["name"], x=q["x"], z=q["z"], w=q["w"], d=q["d"], face=q["face"], style="shop")
         VISIT[i], WORK[i] = q["visit"], q["work"]
         SHOPS[i] = (q["item"], q["price"], 40, 90)
-        ALSO.setdefault(q["job"], []).append((i, q["words"], i))
+        if not q.get("more"):  # the other shops have their own staff: else half the trades of the city would work in one mall
+            ALSO.setdefault(q["job"], []).append((i, q["words"], i))
     STROLL.append(k)
-    SEATS.extend([k, *(i for i, q in p["shops"].items() if any(s["pose"] == "sit" for s in q["visit"]))])
+    SEATS.extend([k, *(i for i, q in p["shops"].items() if not q.get("more") and any(s["pose"] == "sit" for s in q["visit"]))])
     REST.append(k)
 
 
@@ -399,12 +400,20 @@ def inside_of(at):
     return None
 
 
+SHOPS_SEEN = 24  # so many shops of a mall somebody in it has in mind
+
+
 def around(at, most=44):
     """The places that somebody at a point would think of: their own part of the city, its neighbours, and every station. Of a mall its shops only for those who are in it."""
     far = lambda p: math.dist(at, (p["x"], p["z"]))
     here = inside_of(at)
     near = {a["id"] for a in sorted(AREAS, key=lambda a: far(a["platform"]))[:3]}
-    return sorted((k for k, p in PLACES.items() if (p["area"] in near or p["style"] == "station") and (p.get("inside", k) in (k, here))), key=lambda k: far(PLACES[k]))[:most]
+    list_ = sorted((k for k, p in PLACES.items() if (p["area"] in near or p["style"] == "station") and (p.get("inside", k) in (k, here))), key=lambda k: far(PLACES[k]))
+    if not here:
+        return list_[:most]
+    shops = [k for k in list_ if PLACES[k].get("inside", k) != k]  # the nearest shops, but not only shops: there is a city outside
+    rest = set(shops[SHOPS_SEEN:])
+    return [k for k in list_ if k not in rest][:most]
 
 
 def act_at(act):

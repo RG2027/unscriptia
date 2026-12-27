@@ -161,13 +161,17 @@ class Social:
         for p, q in ((a, o), (o, a)):
             self.emit("memory", p["id"], dict(text=f"I promised to meet {q['name']} at {where} {plan['words']}.", weight=2, quiet=True))
 
+    def way_to(self, a, d):
+        """The seconds that somebody needs to the place of a promise, with the train and the stations."""
+        p = layout.PLACES[d["place"]]
+        return max(self.travel_time(a, p["x"], p["z"]) * 1.15, self.trip(a, dict(place=d["place"], x=p["x"], z=p["z"])))
+
     def due(self, a, ahead=0):
         """The promise that this person should leave for now, or in some seconds from now."""
         d = self.date_of(a["id"])
         if not d:
             return None
-        p = layout.PLACES[d["place"]]
-        travel = self.travel_time(a, p["x"], p["z"]) * 1.15 + 45  # people are never ready the moment they should be
+        travel = self.way_to(a, d) + 45  # people are never ready the moment they should be
         return d if self.t >= d["at"] - travel - ahead else None
 
     def keep(self, a, d):
@@ -209,7 +213,7 @@ class Social:
                 self.emit("memory", p["id"], dict(text=f"{r['name']} kept a promise and met me at {where}.", weight=4))
             return self.approach(a, o, dict(do="talk", to=o["id"], words=self.r.choice(routines.MET).format(other=first(o), place=where)))
         coming = repr(d["id"]) in repr(o["queue"])  # on the way, and has said so
-        if self.t > d["at"] + LATE * self.minute * (3 if coming or d.get("called") else 1):  # whoever comes from across the city and has called may be late
+        if self.t > d["at"] + LATE * self.minute * (1 if not coming and not d.get("called") else 5 if coming and self.way_to(o, d) < 30 * self.minute else 3):  # whoever comes from across the city and has called may be late, and nobody leaves when the other is nearly there
             self.emit("date_over", None, dict(id=d["id"], how="missed"))
             self.feel(a, o, -2, f"did not come to {where}")
             self.emit("memory", a["id"], dict(text=f"I waited for {o['name']} at {where}. Nobody came.", weight=5))

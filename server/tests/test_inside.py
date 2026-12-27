@@ -75,7 +75,7 @@ def test_a_plan_fits_its_house_and_every_spot_is_reached_on_foot(k):
 @pytest.mark.parametrize("k", list(PLACES))
 def test_nobody_walks_through_a_table(k):
     """On the real way of everybody who goes in there, to every spot. Only a bed or a bench may be crossed, by whoever goes to rest on it."""
-    big = {"sofa", "cupboard", "kitchen", "fridge", "desk", "bench", "tv", "counter", "till", "shelf", "gondola", "rack", "kiosk", "planter", "palm", "stairs"}
+    big = {"sofa", "cupboard", "kitchen", "fridge", "desk", "bench", "tv", "counter", "till", "shelf", "gondola", "rack", "kiosk", "planter", "palm", "stairs", "station", "ballpit", "slide", "jars", "sacks", "pots", "potstand", "tvwall", "appliance", "tanks", "tankstand", "cycle", "rolls", "drapes", "easels", "frames"}
     q, front, things = plan(k), layout.before(k), []
     for kind, x, z, turn, w, d, _ in q["items"]:
         if kind in big:
@@ -125,7 +125,7 @@ def test_the_mall_keeps_its_hours(make):
 
 def test_shops_have_their_own_goods_and_names():
     names = [s["name"] for k in MALLS for s in PLACES[k]["shops"].values()]
-    assert 25 <= len(names) <= 30 and len(set(names)) == len(names)
+    assert len(names) == 93 and len(set(names)) == len(names)
     for k in MALLS:
         for i, s in PLACES[k]["shops"].items():
             assert layout.SHOPS[i][0] == s["item"] and layout.PLACES[i]["inside"] == k and layout.WORK[i] and layout.VISIT[i]

@@ -3,8 +3,8 @@ import { F, geometry, piece, Put, type Piece, type Tone } from './build'
 import { BAND, DRAW, shopTone, WALLS } from './stuff'
 
 /** What tools/city/inside.py writes: metres from the point x, z of the city. */
-export type Plan = { name: string; kind: 'home' | 'mall'; x: number; z: number; h: number; outline: number[]; floors: number[][]; holes?: number[][]; /** x0, z0, x1, z1, from, to, sort */ walls: number[][]; /** What, x, z, turn, width, depth, tone. */ items: [string, number, number, number, number, number, number][]
-  /** Name, sort, x, z, face, width, depth, number, place. Without a name it is not open yet. */ shops: [string, string, number, number, number, number, number, number, string][]; ways: number[][]; halls: [number, number, number][]; floors_up?: number; folk?: [number, number, number, number][]; roof?: number[][][] }
+export type Plan = { name: string; kind: 'home' | 'mall'; x: number; z: number; h: number; outline: number[]; floors: number[][]; holes?: number[][]; /** x0, z0, x1, z1, from, to, sort, and for the wall of a shop which one */ walls: number[][]; /** What, x, z, turn, width, depth, tone. */ items: [string, number, number, number, number, number, number][]
+  /** Name, sort, x, z, face, width, depth, number, place. Without a name it is not open yet. */ shops: [string, string, number, number, number, number, number, number, string][]; ways: number[][]; halls: [number, number, number][]; floors_up?: number; /** x, z, direction, and 0 who stands, 1 who sits, 2 who works there. */ folk?: [number, number, number, number][]; roof?: number[][][] }
 /** These hang on a wall or from the ceiling, so they go with the upper part of the walls. All other things stay whole. */
 const HANGS = new Set(['tube', 'window', 'board', 'niche', 'mirror', 'curtain', 'gate', 'desk2'])
 const SIDE = 40, ring = (o: number[]) => Array.from({ length: o.length / 2 }, (_, i) => new THREE.Vector2(o[i * 2], o[i * 2 + 1]))
@@ -14,6 +14,8 @@ function sheet(q: Put, y: number, outer: number[], holes: number[][], up: boolea
   for (const t of THREE.ShapeUtils.triangulateShape(a, h)) { const [A, B, C] = t.map(i => all[i]), turn = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) < 0; q.tri(up === turn ? [A, B, C] : [A, C, B], y, up, col, f) }
 }
 const inside = (o: number[], x: number, z: number) => { let on = false; for (let i = 0, j = o.length - 2; i < o.length; j = i, i += 2) if (o[i + 1] > z !== o[j + 1] > z && x < (o[j] - o[i]) * (z - o[i + 1]) / (o[j + 1] - o[i + 1]) + o[i]) on = !on; return on }
+/** The walls of the shops: at the sides, and at the back. */
+const PAINT = [['#eee4d2', '#c98f6a'], ['#e6ebe6', '#7fa79a'], ['#f0e2dc', '#b9736a'], ['#e6e8ef', '#7d8fb3'], ['#f2ead0', '#cfa850'], ['#ece4ec', '#9a7fa3'], ['#e9ece0', '#8fa56f'], ['#efe6da', '#a98a6a'], ['#e3ecee', '#6fa0ae']]
 export function mergeRoom(plan: Plan) {
   const mall = plan.kind === 'mall', cells = new Map<string, Piece>(), at = (what: string, x: number, z: number) => { const k = `${what}${Math.floor(x / SIDE)}_${Math.floor(z / SIDE)}`; let q = cells.get(k); if (!q) cells.set(k, q = piece()); return new Put(q) }
   const base = piece(), ground = new Put(base), glass = piece(), pane = new Put(glass), caps = piece(), cap = new Put(caps), tone = plan.items.find(i => i[0] === 'doorway')?.[6] ?? 0, H = plan.h
@@ -29,12 +31,12 @@ export function mergeRoom(plan: Plan) {
     const w = Math.hypot(x1 - x0, z1 - z0), t = Math.atan2(-(z1 - z0), x1 - x0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, q = at('w', mx, mz).at(mx, mz, t); paint(q, w, y0, y1, thick, out * thick / 2)
     if (y0 < 1 && y1 > 1.3) cap.at(mx, mz, t).flat(0, 0, out * thick / 2, w + (out ? thick * 2 : 0), thick, mall ? '#4a4744' : '#4c4038', F.plain)
   }
-  for (const [ax, az, bx, bz, lo, hi, sort] of plan.walls) {
+  for (const [ax, az, bx, bz, lo, hi, sort, shop = 0] of plan.walls) {
     if (sort === 5) continue; const L = Math.hypot(bx - ax, bz - az), nx = (bz - az) / -L, nz = (bx - ax) / L, mx = (ax + bx) / 2, mz = (az + bz) / 2, out = inside(plan.outline, mx + nx * .1, mz + nz * .1) ? -1 : 1
     // The side of a wall that `out` points to is outdoors.
     if (sort === 0) wall(ax, az, bx, bz, lo, hi, .2, out, (q, w, a, b, t, m) => { for (const [y0, y1, c, f] of [[0, 1, BAND[tone % 6], F.plaster], [1, H, WALLS[tone % 6], F.plaster]] as const) { const y = Math.max(a, y0), e = Math.min(b, y1); if (e > y) q.box(0, y, m, w + t * 2 * (lo ? 0 : 1), e - y, t, c, f) } if (!a) q.box(0, 0, m - out * (t / 2 + .012), w, .1, .02, '#7a5a44', F.wood) })
     else if (sort === 1) wall(ax, az, bx, bz, lo, hi, .1, 0, (q, w, a, b, t) => { if (a < 1) q.box(0, a, 0, w, 1 - a, t, BAND[tone % 6], F.plaster); q.box(0, Math.max(1, a), 0, w, b - Math.max(1, a), t, WALLS[tone % 6], F.plaster) })
-    else if (sort === 2) wall(ax, az, bx, bz, lo, hi, .16, 0, (q, w, a, b, t) => q.box(0, a, 0, w, b - a, t, '#eee4d2', F.plaster))
+    else if (sort === 2) wall(ax, az, bx, bz, lo, hi, .16, 0, (q, w, a, b, t) => q.box(0, a, 0, w, b - a, t, PAINT[(shop >> 1) % 9][shop & 1], F.plaster))
     else if (sort === 3) wall(ax, az, bx, bz, lo, hi, .26, 0, (q, w, a, b, t) => { q.box(0, a, 0, w, .9, t, '#c7a988', F.marble); q.box(0, .9, 0, w, b - .9, t, '#f0e6d4', F.plaster); const n = Math.floor(w / 4.6); for (let i = 0; i < n; i++) for (const s of [1, -1]) { const x = ((i + .5) / n - .5) * w; q.box(x, 1.25, s * (t / 2 + .03), 2.7, 2.3, .06, '#3a3532', F.metal); q.quad(s > 0 ? [[x - 1.25, 1.35, .2], [x + 1.25, 1.35, .2], [x + 1.25, 3.45, .2], [x - 1.25, 3.45, .2]] : [[x + 1.25, 1.35, -.2], [x - 1.25, 1.35, -.2], [x - 1.25, 3.45, -.2], [x + 1.25, 3.45, -.2]], [0, 0, s], shopTone(i * 3 + Math.round(L)), F.poster, 2.5, 2.1, i * 3.2 + .35, .2) } })
     else if (sort === 6) wall(ax, az, bx, bz, lo, hi, .1, 0, (q, w, a, b, t) => q.box(0, a, 0, w, b - a, t, ['#8f979c', '#a59a86', '#7f8f94'][Math.round(L * 10) % 3], F.shutter))
     else if (sort === 7) wall(ax, az, bx, bz, lo, hi, .1, 0, (q, w, a, b, t) => { q.box(0, a, 0, w, .4, t + .04, '#5b514a', F.marble); q.box(0, .4, 0, w, b - .4, t, shopTone(Math.round(L * 10)), F.poster) })

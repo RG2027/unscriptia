@@ -452,3 +452,19 @@ The harbour is water now, all the way to the island: before, the map ended there
 The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
+
+## Level 29: every shop of Phoenix's ground floor (27 Dec)
+New: the 65 shops of the ground floor of Phoenix Marketcity that had their shutters down are open; now all 93 are. Besides more food, clothes and jewellery there are salons with mirrors and chairs, pharmacies, opticians, furniture, rugs and curtains, steel pots, spices, electronics, bicycles, an aquarium shop, art, a photo studio, a play zone with a slide, a bank, a travel desk and a parcel counter. Each shop has its own colours. Agents can buy and sit in all of them; they work in the first 28, the others have staff of their own, so that half the trades of the city do not end up in one mall. Whoever stands in the mall sees more people around: those behind ten walls are no longer drawn instead.
+
+| Typical time for one picture, in software on a test computer, two at a time | High, before and now | Low, before and now |
+|---|---|---|
+| In the hall | 218 and 222 ms | 57 and 66 ms |
+| Along a corridor | 171 and 213 ms | 56 and 56 ms |
+| The whole mall from above | 214 and 313 ms | 100 and 98 ms |
+| A street beside a station, for comparison | 389 ms | 115 ms |
+
+Found on the way: half of all promises to meet were missed, before this change too, because people slept, sat in a train or went to an event at that hour. Now they get up in time, leave by the real length of the way, begin nothing far away shortly before, and wait for somebody who is nearly there: 45 of 49 promises were kept in eight towns over a week, before 27 of 54.
+
+The plan of the mall weighs 31 kB, before 18 kB; it is fetched when somebody looks in. The server only knows more places.
+
+Weak: names, goods and the arrangement of the shops are our own invention, not the real shops of that mall. The parking and the floors above are still closed.

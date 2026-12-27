@@ -546,6 +546,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, tasks.Tasks):
         left = state.needs_at(a, self.t)["food"] / (state.DRAIN["food"] * .35) + (rules.STARVE / 2 - self.starving(a)) * self.minute
         if call := self.called_for(a):  # somebody holds an event, or was sent to one
             left = min(left, call[0] - self.t)
+        if d := self.date_of(a["id"]):  # nobody sleeps through a promise: up in time for tea and the way
+            left = min(left, d["at"] - self.way_to(a, d) - 120 - self.t)
         return max(120, min(nap, left))
 
     def start_work(self, a, target, d):

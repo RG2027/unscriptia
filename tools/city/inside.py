@@ -55,7 +55,43 @@ SHOPS = [
     ("Khilona Khana", "toys", "toy", 5, "bookseller", "winding up toys at {}"), ("Gizmo Galli", "phones", "headphones", 12, "programmer", "repairing phones at {}"),
     ("Sur Taal Music", "music", "flute", 9, "singer", "tuning instruments at {}"), ("Phool Patti", "flowers", "marigolds", 2, "gardener", "tying bouquets at {}"),
     ("Arcade Adda", "games", "arcade game", 4, "projectionist", "looking after the games at {}"), ("Rozana Hypermarket", "grocery", "fruit", 2, "clerk", "at the till of {}"),
+    # The second half of the ground floor.
+    ("Chai Verandah", "cafe", "masala chai", 2, "chaiwala", "pouring masala chai at {}"), ("Coorg Cup", "cafe", "cold coffee", 4, "cook", "shaking cold coffee at {}"),
+    ("Momo Mandi", "food", "momos", 4, "street cook", "steaming momos at {}"), ("Thali Theatre", "food", "thali", 8, "cook", "filling thalis at {}"),
+    ("Tandoor Tola", "food", "naan", 5, "cook", "baking naan at {}"), ("Noodle Nukkad", "food", "noodles", 5, "street cook", "tossing noodles at {}"),
+    ("Chaat Chaupal", "food", "sev puri", 3, "bhel seller", "mixing sev puri at {}"), ("Konkan Kitchen", "food", "fish curry", 8, "cook", "frying fish at {}"),
+    ("Paratha Parlour", "food", "paratha", 4, "cook", "rolling parathas at {}"), ("Lassi Lane", "juice", "lassi", 3, "fruit seller", "churning lassi at {}"),
+    ("Falooda Fort", "ice", "falooda", 4, "cook", "filling glasses of falooda at {}"), ("Nankhatai House", "bakery", "nankhatai", 3, "cook", "baking nankhatai at {}"),
+    ("Khadi Kiran", "cloth", "khadi shirt", 9, "tailor", "ironing khadi at {}"), ("Lehenga Lounge", "cloth", "lehenga", 16, "tailor", "sewing sequins at {}"),
+    ("Dupatta Dreams", "cloth", "dupatta", 6, "tailor", "dyeing dupattas at {}"), ("Monsoon Wear", "cloth", "raincoat", 8, "tailor", "sealing seams at {}"),
+    ("Sherwani Studio", "cloth", "sherwani", 18, "tailor", "fitting a sherwani at {}"), ("Woolly Himal", "cloth", "shawl", 11, "tailor", "folding shawls at {}"),
+    ("Nightingale Sleepwear", "cloth", "pyjamas", 7, "tailor", "hemming pyjamas at {}"), ("Teen Taal Tees", "cloth", "T-shirt", 5, "tailor", "printing T-shirts at {}"),
+    ("Mojari Mahal", "shoes", "mojaris", 9, "hotel keeper", "stitching mojaris at {}"), ("Sprint Shoes", "shoes", "running shoes", 13, "hotel keeper", "lacing running shoes at {}"),
+    ("Baby Steps", "shoes", "baby shoes", 5, "hotel keeper", "measuring small feet at {}"), ("Safar Luggage", "bags", "suitcase", 14, "tailor", "testing zips at {}"),
+    ("Patta Leatherworks", "bags", "belt", 6, "tailor", "punching belts at {}"), ("Silver Champa", "gems", "silver ring", 9, "carpenter", "polishing silver at {}"),
+    ("Navratna Jewels", "gems", "earrings", 16, "carpenter", "setting stones at {}"), ("Bindi Bazaar", "gems", "bindis", 2, "hotel keeper", "laying out bindis at {}"),
+    ("Sandal and Rose", "beauty", "soap", 3, "hotel keeper", "wrapping soap at {}"), ("Mehndi Mohalla", "salon", "mehndi", 5, "hotel keeper", "drawing mehndi at {}"),
+    ("Kesh Kala Salon", "salon", "haircut", 6, "hotel keeper", "cutting hair at {}"), ("Ustra Barbers", "salon", "shave", 4, "hotel keeper", "sharpening a razor at {}"),
+    ("Champi Corner", "salon", "head massage", 5, "hotel keeper", "warming coconut oil at {}"), ("Sehat Pharmacy", "pharmacy", "medicine", 4, "nurse", "reading a prescription at {}"),
+    ("Tulsi Ayurveda", "pharmacy", "herbal tea", 4, "nurse", "grinding herbs at {}"), ("Drishti Opticals", "pharmacy", "reading glasses", 8, "clerk", "grinding lenses at {}"),
+    ("Gadda Ghar", "living", "cushion", 5, "carpenter", "stuffing mattresses at {}"), ("Sheesham Stories", "living", "wooden stool", 12, "carpenter", "waxing a table at {}"),
+    ("Aangan Living", "living", "table lamp", 9, "carpenter", "arranging sofas at {}"), ("Kaleen Gallery", "carpets", "rug", 15, "tailor", "unrolling rugs at {}"),
+    ("Parda Palace", "carpets", "curtain", 9, "tailor", "measuring curtains at {}"), ("Bartan Bhandar", "kitchenware", "steel tiffin", 6, "clerk", "stacking tiffins at {}"),
+    ("Masala Dabba", "spices", "spices", 3, "fruit seller", "weighing spices at {}"), ("Dry Fruit Darbar", "spices", "almonds", 6, "fruit seller", "roasting almonds at {}"),
+    ("Achaar Aangan", "spices", "pickle", 3, "fruit seller", "filling jars of pickle at {}"), ("Chai Patti Company", "spices", "tea leaves", 4, "fruit seller", "blending tea at {}"),
+    ("Bijli Electronics", "electro", "radio", 14, "programmer", "tuning a radio at {}"), ("Thandak Appliances", "electro", "table fan", 12, "programmer", "testing fans at {}"),
+    ("Camera Kona", "phones", "camera film", 7, "film extra", "cleaning lenses at {}"), ("Pixel Pakoda Games", "games", "video game", 9, "projectionist", "setting up a game at {}"),
+    ("Udaan Kites", "toys", "kite", 2, "bookseller", "gluing kites at {}"), ("Dhamaal Play Zone", "play", "play zone ticket", 4, "student", "helping children down the slide at {}"),
+    ("Syahi Stationers", "books", "fountain pen", 5, "bookseller", "filling ink pots at {}"), ("Rangrez Art Supplies", "art", "paint box", 6, "street painter", "mixing colours at {}"),
+    ("Chitra Gallery", "art", "print", 10, "street painter", "hanging pictures at {}"), ("Machli Ghar", "pets", "goldfish", 4, "fisher", "feeding the fish at {}"),
+    ("Pedal Pushers", "cycles", "bicycle bell", 5, "carpenter", "truing a wheel at {}"), ("Safarnama Travels", "desk", "train guide", 3, "clerk", "planning a journey at {}"),
+    ("Paisa Vasool Bank", "desk", "coin box", 2, "clerk", "counting notes at {}"), ("Dak Corner", "desk", "stamps", 1, "clerk", "sorting parcels at {}"),
+    ("Photo Khazana", "studio", "portrait", 6, "film extra", "setting the lights at {}"), ("Gul Mohar Gifts", "toys", "gift box", 5, "bookseller", "tying ribbons at {}"),
+    ("Mausam Garden Shop", "flowers", "tulsi plant", 3, "gardener", "watering seedlings at {}"), ("Dhol Tasha House", "music", "drum", 15, "singer", "tightening a drum at {}"),
+    ("Yoga Chatai", "sports", "yoga mat", 6, "gardener", "rolling up mats at {}"), ("Carrom Club", "sports", "carrom board", 9, "gardener", "powdering a carrom board at {}"),
+    ("Topi Tamasha", "bags", "hat", 4, "tailor", "steaming hats at {}"), ("Chhata Company", "bags", "umbrella", 5, "tailor", "mending umbrellas at {}"),
 ]
+SMALL = ("gems", "beauty", "phones", "spices", "pharmacy", "shoes", "books", "art")  # what fits into a shop of six metres
 FEEDS = ("cafe", "bakery", "ice", "juice", "food", "sweets")
 # A mall: name, a point in it, the station it belongs to, the corridors (corners in metres east and north, width), the round halls (middle, radius), the doors (outside, inside corner), shops that need more room.
 MALLS = {
@@ -298,6 +334,89 @@ def split(ways):
     return [q for q in out if len(q) > 1]
 
 
+SPECIAL = ("salon", "living", "play", "desk", "studio")  # rooms where people sit or lie down, not shelves
+
+
+def special(F, sort, w, d, tone):
+    """A salon, a room full of furniture, a play zone, a counter hall and a photo studio."""
+    A, buy, work = w / 2, [], []
+    put, spot = F.put, F.spot
+    last = d - 1.1
+    mid = [(0, 0), (0, 1.0), (0, last - .9)]
+    links = [mid]
+    if sort == "salon":
+        n = max(1, int((d - 3.4) / 1.9))
+        for s in (-1, 1):
+            for i in range(n):
+                b = 2.4 + i * 1.9
+                put("station", s * (A - .3), b, -s * PI / 2, 1.5, .5, tone + i)
+                buy.append(spot(s * (A - 1.35), b, s * PI / 2, "sit"))
+                links.append([(0, b), (s * (A - 2.0), b)])
+                if i % 2 == 0:
+                    work.append(spot(s * (A - 2.0), b + .1, s * PI / 2))
+        put("sofa", 0, d - .55, 0, min(w - 3, 2.4), .85, tone)
+        buy += [spot(-.5, d - .62, 0, "sit"), spot(.5, d - .62, 0, "sit")]
+        links.append([(-.5, last - .9), (0, last - .9), (.5, last - .9)])
+        return buy, work, links
+    if sort == "living":
+        n = max(1, int((d - 3.2) / 3.4))
+        for s in (-1, 1):
+            for i in range(n):
+                b = 2.7 + i * 3.4
+                if (i + (s > 0)) % 2:
+                    put("bed", s * (A - 1.35), b, -s * PI / 2, 1.7, 2.1, tone + i)
+                    put("lampstand", s * (A - .4), b + 1.25, 0, 0, 0, tone + i)
+                else:
+                    put("sofa", s * (A - .7), b, -s * PI / 2, 2.0, .9, tone + i)
+                    put("table", s * (A - 1.75), b, -s * PI / 2, 1.0, .55, 1)
+                    buy += [spot(s * (A - .75), b - .45, -s * PI / 2, "sit"), spot(s * (A - .75), b + .45, -s * PI / 2, "sit")]
+                    links.append([(0, b + 1.0), (s * (A - 1.3), b + 1.0), (s * (A - 1.3), b + .45)])
+                    links.append([(0, b - 1.0), (s * (A - 1.3), b - 1.0), (s * (A - 1.3), b - .45)])
+                buy.append(spot(s * .5, b, s * PI / 2))
+        put("cupboard", -1.2, d - .35, 0, 1.6, .55, tone)
+        put("cupboard", 1.2, d - .35, 0, 1.6, .55, tone + 2)
+        work += [spot(0, last - .2), spot(.5, 1.6, -PI / 2)]
+        return buy, work, [[(0, 0), (0, 1.0), (0, last - .2)], *links[1:]]
+    if sort == "play":
+        put("slide", -A + 2.0, d - 3.2, 0, 2.4, 4.4, tone)
+        put("ballpit", A - 2.0, d - 2.2, 0, 3.2, 3.2, tone)
+        for i in range(3):
+            put("blocks", (-1) ** i * (A - 1.2), 2.0 + i * 1.3, 0, 1.2, 1.0, tone + i)
+        put("matting", 0, d / 2 + .4, 0, w - .8, d - 1.6, tone)
+        buy += [spot(.0, 2.6), spot(-.6, 4.2, PI / 2), spot(.7, 5.6, -PI / 2), spot(-.3, last - 1.0, PI)]
+        work += [spot(.4, 1.6, -PI / 2), spot(0, last - .9)]
+        return buy, work, links
+    if sort == "desk":
+        c = d - 2.2
+        put("counter", 0, c, 0, w - 2.4, .8, 7)
+        put("board", 0, d - .1, 0, min(w - 1.4, 7), 1.1, tone)
+        for a in (-A + 2.4, 0.8, A - 1.9):
+            work.append(spot(a, c + .95))
+            buy.append(spot(a, c - 1.0, PI))
+        links = [[(0, 0), (0, 1.0), (0, c - 1.0)], [(-A + 1.0, c - 1.0), (0, c - 1.0), (A - .6, c - 1.0), (A - .6, c + .95), (-A + 1.6, c + .95)]]
+        for i in range(max(1, int((c - 3.0) / 1.8))):
+            for s in (-1, 1):
+                b = 2.4 + i * 1.8
+                if b > c - 2:
+                    continue
+                put("seat", s * (A / 2 + .3), b, 0, min(A - 1.6, 2.4), .7, tone)
+                buy += [spot(s * (A / 2 + .3) + q, b - .1, PI, "sit") for q in (-.4, .4)]
+                links.append([(0, b - .9), (s * (A / 2 + .3), b - .9)])
+        return buy, work, links
+    put("backdrop", 0, d - .5, 0, min(w - 2, 4), 2.6, tone)  # the studio
+    put("stool", 0, d - 1.7, 0)
+    buy.append(spot(0, d - 1.7, 0, "sit"))
+    for s in (-1, 1):
+        put("softbox", s * min(A - .8, 2.2), d - 2.9, PI + s * .5, 0, 0, tone)
+    put("tripod", 1.0, d - 4.6, PI, 0, 0, tone)
+    work += [spot(.35, d - 5.4, PI), spot(-A + 1.6, 1.9, PI / 2)]
+    for s in (-1, 1):
+        put("frames", s * (A - .1), 1.4 + (d - 6) / 2, -s * PI / 2, d - 6, .2, tone + s)
+        buy.append(spot(s * (A - 1.3), 2.6, s * PI / 2))
+        links.append([(0, 2.6), (s * (A - 1.3), 2.6)])
+    return buy, work, [[(0, 0), (0, 1.0), (0, d - 2.6)], *links[1:], [(0, 1.9), (-A + 1.6, 1.9)]]
+
+
 def furnish(F, sort, w, d, tone):
     """What stands in one shop: sets the furniture and returns the spots of those who buy, those who sit and those who sell."""
     A, buy, work = w / 2, [], []
@@ -322,10 +441,12 @@ def furnish(F, sort, w, d, tone):
                 put("tableset", a, b, 0, .75, .75, tone)
                 buy += [spot(a - .72, b, PI / 2, "sit"), spot(a + .72, b, -PI / 2, "sit")]
         return buy, work, links
+    if sort in SPECIAL:
+        return special(F, sort, w, d, tone)
     put("till", -A + 1.6 if w < 14 else 0, d - 1.5, 0, 1.8, .6, tone)
     work += [spot(-A + 1.6 if w < 14 else 0, d - .75), spot(A - 1.6, d * .45, -PI / 2)]
     wall, stand_ = dict(cloth=("rack", "rail"), shoes=("shoes", "low"), sports=("sports", "low"), bags=("bags", "low"), gems=("shelf", "case"), beauty=("shelf", "case"), books=("books", "bookrow"), toys=("toys", "low"),
-                        phones=("shelf", "case"), music=("music", "low"), flowers=("flowerwall", "buckets"), games=("", "game"), grocery=("shelf", "gondola"))[sort]
+                        phones=("shelf", "case"), pharmacy=("shelf", "case"), carpets=("drapes", "rolls"), kitchenware=("pots", "potstand"), spices=("jars", "sacks"), electro=("tvwall", "appliance"), art=("frames", "easels"), pets=("tanks", "tankstand"), cycles=("cyclewall", "cycle"), music=("music", "low"), flowers=("flowerwall", "buckets"), games=("", "game"), grocery=("shelf", "gondola"))[sort]
     if wall:
         long = d - 3.4
         for s in (-1, 1):
@@ -426,8 +547,26 @@ def mall(key, houses):
     feeds, others = [s for s in names if s[1] in FEEDS], [s for s in names if s[1] not in FEEDS]
     mix = []
     while feeds or others:
-        mix += [q.pop(0) for q in (others, others, feeds) if q]
-    given = {id(u): s for u, s in zip(order, mix)} | {id(u): next(s for s in SHOPS if s[0] == u[5]) for u in units if u[5]}
+        mix += [q.pop(0) for q in (others, others, others, feeds) if q]
+    # The first 27 names keep the shops they had, so nobody of the city has to look for another one.
+    first = [s for s in SHOPS[:28] if s[0] not in m["big"]]
+    feeds, others, old = [s for s in first if s[1] in FEEDS], [s for s in first if s[1] not in FEEDS], []
+    while feeds or others:
+        old += [q.pop(0) for q in (others, others, feeds) if q]
+    mix = old + [s for s in mix if s not in old]
+    given = {id(u): s for u, s in zip(order, old)}
+    later = [s for s in mix if s not in old]
+
+    def suits(s, u):
+        if u[3] < 7.5 or u[4] < 7.5:
+            return s[1] in SMALL
+        return u[3] >= 8.4 and u[4] >= (9 if s[1] == "desk" else 12) if s[1] in (*SPECIAL, *FEEDS, "cycles") else True
+    for u in sorted((u for u in units if not u[5] and id(u) not in given), key=lambda u: (u[3] >= 7.5 and u[4] >= 7.5, u[4] >= 12, math.dist(u[:2], start))):
+        s = next((s for s in later if suits(s, u)), None)
+        if s:
+            given[id(u)] = s
+            later.remove(s)
+    given |= {id(u): next(s for s in SHOPS if s[0] == u[5]) for u in units if u[5]}
     world_shops, doors_in, shop_ways = {}, [], []
     for i, u in enumerate(sorted(units, key=lambda u: math.dist(u[:2], start))):
         x, z = ew(u[0], u[1])
@@ -437,6 +576,7 @@ def mall(key, houses):
         F.floor(2 if s and s[1] in (*FEEDS, "grocery") else 3, (-w / 2, 0), (w / 2, 0), (w / 2, d), (-w / 2, d))
         for a0, b0, a1, b1 in ((w / 2, 0, w / 2, d), (w / 2, d, -w / 2, d), (-w / 2, d, -w / 2, 0)):
             F.wall(a0, b0, a1, b1, 4.6, 2)
+            p.walls[-1].append(i * 2 + (b0 == b1))  # each shop has a colour, its back wall a stronger one
         F.wall(-w / 2, 0, w / 2, 0, 4.6, 5, 3.0)
         p.shops.append([s[0] if s else "", s[1] if s else "", *p.at(x, z), round(F.f % math.tau, 3), round(w, 2), round(d, 2), i, f"{key}_{SHOPS.index(s) + 1}" if s else ""])
         if not s:
@@ -447,7 +587,7 @@ def mall(key, houses):
         F.wall(gap, 0, w / 2, 0, 3.0, 4)
         buy, work, more = furnish(F, s[1], w, d, i)
         shop_ways += [[tuple(round(v, 2) for v in F.out(*c)) for c in q] for q in more]
-        world_shops[f"{key}_{SHOPS.index(s) + 1}"] = dict(name=s[0], sort=s[1], x=round(x, 2), z=round(z, 2), w=round(w, 1), d=round(d, 1), face=round((F.f + PI) % math.tau - PI, 3), item=s[2], price=s[3], job=s[4], words=s[5].format(s[0]), visit=buy, work=work)
+        world_shops[f"{key}_{SHOPS.index(s) + 1}"] = dict(name=s[0], sort=s[1], x=round(x, 2), z=round(z, 2), w=round(w, 1), d=round(d, 1), face=round((F.f + PI) % math.tau - PI, 3), item=s[2], price=s[3], job=s[4], words=s[5].format(s[0]), visit=buy, work=work, **({} if SHOPS.index(s) < 28 else {"more": 1}))
         doors_in.append(((u[0], u[1]), (u[0] + u[2][0], u[1] + u[2][1])))
     # The walls of the halls and corridors where no shop is, the outer wall, and the floor.
     fronts = unary_union([LineString([(u[0] - u[2][1] * u[3] / 2, u[1] + u[2][0] * u[3] / 2), (u[0] + u[2][1] * u[3] / 2, u[1] - u[2][0] * u[3] / 2)]).buffer(.5, cap_style=2) for u in units])
@@ -540,7 +680,7 @@ def mall(key, houses):
     links = [dict(hw=round(w * 5 - 11), p=[tuple(round(v, 2) for v in ew(*c)) for _, c in sorted(set(q))]) for _, w, q in nodes.values()] + [dict(hw=9, p=[tuple(round(v, 2) for v in ew(*c)) for c in t]) for t in turns + looks] + [dict(hw=2, p=q) for q in split(shop_ways)]
     out = ew(*m["doors"][0][0])
     ex, ez = ew(*m["doors"][0][1])
-    crowd = [[*p.at(s["x"], s["z"]), s["face"], int(s["pose"] == "sit")] for s in [*benches, *look, *(s for q in world_shops.values() for s in q["visit"])]]
+    crowd = [[*p.at(s["x"], s["z"]), s["face"], int(s["pose"] == "sit")] for s in [*benches, *look, *(s for q in world_shops.values() for s in q["visit"])]] + [[*p.at(s["x"], s["z"]), s["face"], 2] for q in world_shops.values() if "more" in q for s in q["work"][:2]]  # 1 sits, 2 works there
     open_ = unary_union([Point(e, n).buffer(r - .5, quad_segs=6) for e, n, r in m["halls"]])
     roof = walk.difference(open_)
     roof = [[ring(g), *(ring(Polygon(i)) for i in g.interiors)] for g in getattr(roof, "geoms", [roof]) if g.area > 2]

@@ -42,7 +42,7 @@ export class Inside {
   update(dt: number, cam: THREE.Camera, agents: Iterable<Agent>, seen: Map<string, { x: number; z: number }>) {
     const top = this.plan.h + .02, up = uCut.value < top; for (const s of this.tags) { s.visible = up; if (up) { const d = V.copy(s.position).add(this.base).distanceTo(cam.position), k = Math.max(3.2, d * .1); s.scale.set(k, k * 96 / 512, 1); (s.material as THREE.SpriteMaterial).opacity = Math.min(1, Math.max(0, (170 - d) / 40)) } } if (this.high) this.high.visible = !up; if (this.caps) { this.caps.visible = up; this.caps.position.y = uCut.value - .003 }
     for (const f of this.fans) { f.rotation.y += dt * 9; f.visible = !up } if (!this.people) return
-    const l = get().layout!, t = now(), hour = (l.startHour + t / l.minute / 60) % 24, open = hour >= 11 && hour < 22, much = open ? Math.min(1, .3 + .75 * draws('mall', hour, weekday(l, t))) : hour > 10 && hour < 22.5 ? .06 : 0, P = this.people, beat = performance.now() / 1000; P.begin(cam); let left = this.most
+    const l = get().layout!, t = now(), hour = (l.startHour + t / l.minute / 60) % 24, open = hour >= 11 && hour < 22, much = open ? Math.min(1, .3 + .75 * draws('mall', hour, weekday(l, t))) : hour > 10 && hour < 22.5 ? .06 : 0, P = this.people, beat = performance.now() / 1000; P.begin(cam); let left = this.most; const eye = cam.position.y < this.plan.h - .1 // whoever stands in the mall sees the people around, and not those behind ten walls
     const here: { x: number; z: number }[] = []; for (const a of agents) { const q = seen.get(a.id); if (q && Math.abs(q.x - this.base.x) < 260 && Math.abs(q.z - this.base.z) < 260) here.push(q) }
     for (const w of this.walkers) {
       if (w.at > much || left < 1) continue; const walk = this.step(w, dt), q = this.ways[w.way]; let i = 1; while (i < q.s.length - 1 && q.s[i] < w.s) i++; const L = q.s[i] - q.s[i - 1] || 1, k = (w.s - q.s[i - 1]) / L, dx = (q.p[i * 2] - q.p[i * 2 - 2]) / L * w.dir, dz = (q.p[i * 2 + 1] - q.p[i * 2 - 1]) / L * w.dir
@@ -50,7 +50,7 @@ export class Inside {
       let X = w.x + this.base.x, Z = w.z + this.base.z; for (const a of here) { const ax = X - a.x, az = Z - a.z, d = Math.hypot(ax, az); if (d < .8) { X += ax * (.8 - d) / Math.max(d, .01); Z += az * (.8 - d) / Math.max(d, .01) } }
       P.put(X, .03, Z, w.turn, w.id, w.steps * 5.1, walk ? 1 : 0); left--
     }
-    const F = this.plan.folk ?? []; for (let i = 0; i < F.length && left > 0; i++) { const f = F[i], luck = (i * .61803 + Math.floor(t / 240 + i * .37) * .381) % 1; if (luck > much * .62) continue; const X = f[0] + this.base.x, Z = f[1] + this.base.z; if (here.some(a => Math.hypot(a.x - X, a.z - Z) < .7)) continue; P.put(X, f[3] ? .02 : .03, Z, f[2] + Math.sin(beat * .3 + i) * .12, i * 13 + 5, beat * .6 + i, 0, f[3] ? 1 : 0); left-- }
+    const F = this.plan.folk ?? []; for (let i = 0; i < F.length && left > 0; i++) { const f = F[(i * 37) % F.length], luck = (i * .61803 + Math.floor(t / 240 + i * .37) * .381) % 1; if (f[3] === 2 ? !open : luck > much * (eye ? .85 : .62)) continue; const X = f[0] + this.base.x, Z = f[1] + this.base.z; if (eye && Math.hypot(X - cam.position.x, Z - cam.position.z) > 58) continue; if (here.some(a => Math.hypot(a.x - X, a.z - Z) < .7)) continue; P.put(X, f[3] === 1 ? .02 : .03, Z, f[2] + Math.sin(beat * .3 + i) * .12, (i * 13 + 5) % 1997, beat * .6 + i, 0, f[3] === 1 ? 1 : 0); left-- }
     P.end(); this.heads = (this.most - left) * .5
   }
   dispose() { this.dead.forEach(f => f()); this.people?.dispose() }

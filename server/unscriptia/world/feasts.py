@@ -213,6 +213,8 @@ class Feasts:
     def outing(self, a):
         """People without an AI go to an event by themselves when it is near, they are free and they can pay. True if they go."""
         needs = None
+        if (d := self.date_of(a["id"])) and d["at"] - self.t < 200 * self.minute:
+            return False  # somebody is waiting for them before it would be over
         for m in self.s["meetings"].values():
             if m["at"] - self.t > 700 or (m["id"], a["id"]) in self.asked or a["id"] in (m.get("couple") or [m["by"]]):
                 continue  # cheap to know, before the way is worked out
@@ -264,10 +266,13 @@ class Feasts:
 
     def no_time_for(self, a, x, z, queue):
         """The event that somebody would miss by a trip to another part of the city now. Whoever is very hungry or tired goes all the same."""
+        d, needs = self.date_of(a["id"]), self.needs(a)
+        if d and not state.step_of(a)[1] and not any(q["do"] == "meet" for q in queue) and d["at"] - self.way_to(a, d) - self.t < 2 * self.travel_time(a, x, z) + 60 * self.minute and needs["food"] > 25 and needs["rest"] > 20:
+            o = self.s["agents"].get(d["b"] if d["a"] == a["id"] else d["a"])
+            return o and dict(id=d["id"], name=f"the meeting with {social.first(o)}")
         call = self.called_for(a)
         if not call or call[1]["id"] in goals(queue) or call[0] - self.t > 2 * self.travel_time(a, x, z) + 60 * self.minute:
             return None
-        needs = self.needs(a)
         return call[1] if needs["food"] > 25 and needs["rest"] > 20 else None
 
     def keep_word(self, a):
