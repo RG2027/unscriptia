@@ -27,7 +27,14 @@ cat >/etc/nginx/sites-available/other.conf <<END
 server { listen 80; listen 443 ssl; server_name other.test; ssl_certificate $work/other/fullchain.pem; ssl_certificate_key $work/other/privkey.pem; location / { return 200 "the other site"; } }
 END
 rm -f /etc/nginx/sites-enabled/default; ln -s /etc/nginx/sites-available/other.conf /etc/nginx/sites-enabled/other.conf
-systemctl restart nginx
+# On a fresh machine port 80 can still be held for a moment by the nginx that the installation started.
+for try in 1 2 3 4 5; do
+  systemctl reset-failed nginx || true
+  systemctl restart nginx && break
+  journalctl -u nginx -n 15 --no-pager || true; ss -ltnp 'sport = :80 or sport = :443' || true
+  [ "$try" -lt 5 ] || { echo "::error::nginx of the practice machine does not start"; exit 1; }
+  sleep 3
+done
 python3 -m http.server 8870 --bind 127.0.0.1 --directory "$work/ours" >/dev/null 2>&1 &
 sleep 1
 others() { find /etc/nginx /etc/systemd/system /etc/dynavids-deploy.conf /home/rahul/apps/env3.12 /home/rahul/apps/dynavids -type f ! -name '*unscriptia*' ! -name '*.pyc' -print0 | sort -z | xargs -0 sha256sum | sha256sum; }
