@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { aim, flight } from '../camera/Rig'
 import { get, set, toast, useStore, world } from '../net'
 import { heard } from './heard'
-import { visits } from './doors'
+import { behind, visits } from './doors'
 import { stage } from './light'
 import { look } from './real/far'
 import { seen } from './People'
@@ -22,14 +22,14 @@ export function Rooms() {
     const room = roomOf(id), v = l?.city?.inside; if (!room || !v) { if (id) set({ room: null }); return } let gone = false, o: Inside | null = null
     code(room, v).then(async q => {
       if (gone) return; if (q.plan.hall) room.look = [q.plan.hall.heart[0] + q.plan.x, q.plan.hall.heart[1] + q.plan.z]; if (q.plan.hall?.door) { const d = q.plan.hall.door; room.at = [d[0] + q.plan.x, d[1] + q.plan.z, d[2]] } const e = q.plan.hall?.eye; room.eye = e ? [e[0] + q.plan.x, e[1] + q.plan.z, e[2]] : undefined; const view_ = o = new q.Inside(room, q.plan, level, q.merge); const was = gl.getRenderTarget(); gl.setRenderTarget((stage.composer as { inputBuffer?: WebGLRenderTarget } | null)?.inputBuffer ?? null); const ready = gl.compileAsync(o.group, camera, scene); gl.setRenderTarget(was); await Promise.race([ready, new Promise(f => setTimeout(f, 2500))]); if (gone) return
-      if (indoors.on !== room.id) { if (left.current && left.current.base === room.base && !get().follow) indoors.eye = left.current.eye; else if (indoors.shot?.id !== room.id) indoors.shot = { id: room.id, eye: room.kind === 'hall' && !/school|college|home/.test(room.hall!.what) /* where there are many small rooms one sees more from above */ }; heard.movers.clear() } const p = q.plan; indoors.walls = p.walls.filter(w => w[4] < 1 && w[6] !== 5).map(w => [w[0] + p.x, w[1] + p.z, w[2] + p.x, w[3] + p.z]); indoors.cells = p.hall?.cells?.map(c => [c[0], c[1], c[2] + p.x, c[3] + p.z, ...c.slice(4)]) ?? null; setView({ o, cut: q.uCut, plan: p }); indoors.on = room.id; left.current = null; indoors.host = room.hall ? (who, place) => visits(room, place) ? view_.host(who) : null : null
+      if (indoors.on !== room.id) { if (left.current && left.current.base === room.base && !get().follow) indoors.eye = left.current.eye; else if (indoors.shot?.id !== room.id) indoors.shot = { id: room.id, eye: room.kind === 'hall' && !/school|college|home/.test(room.hall!.what) /* where there are many small rooms one sees more from above */ }; heard.movers.clear() } const p = q.plan; indoors.walls = p.walls.filter(w => w[4] < 1 && w[6] !== 5).map(w => [w[0] + p.x, w[1] + p.z, w[2] + p.x, w[3] + p.z]); indoors.cells = p.hall?.cells?.map(c => [c[0], c[1], c[2] + p.x, c[3] + p.z, ...c.slice(4)]) ?? null; setView({ o, cut: q.uCut, plan: p }); indoors.on = room.id; left.current = null; indoors.host = room.hall ? (who, place, how) => visits(room, place) ? view_.host(who, how) : null : null
     }, () => { if (!gone) { set({ room: null }); toast('This place cannot be opened just now.') } })
     return () => { gone = true; if (indoors.on === room.id && get().room !== room.id) { left.current = roomOf(get().room)?.base === room.base ? { base: room.base, eye: indoors.eye } : null; indoors.on = indoors.walls = indoors.host = null; indoors.eye = false; if (!get().follow && !get().room && !get().director && flight.to === null) indoors.shot = { id: room.id, eye: false, out: true } } setView(null); o?.dispose() }
   }, [id, level, l])
   useFrame((_, raw) => {
     const s = get(), dt = Math.min(raw, .1)
     // Whoever is followed through a door takes the viewer along, in and out again.
-    if ((beat.current += dt) > .25) { beat.current = 0; if (s.director) { if (s.room) set({ room: null }) } else if (s.follow && s.sel) { const p = seen.get(s.sel), r = p ? roomAt(p.x, p.z, world.agents.get(s.sel)?.act.floor)?.id ?? null : s.room; if (r !== s.room) set({ room: r }) } }
+    if ((beat.current += dt) > .25) { beat.current = 0; if (s.director) { if (s.room) set({ room: null }) } else if (s.follow && s.sel) { const p = seen.get(s.sel), r = p ? roomAt(p.x, p.z, world.agents.get(s.sel)?.act.floor)?.id ?? behind(world.agents.get(s.sel)?.act) : s.room; if (r !== s.room) set({ room: r }) } }
     if (!view || indoors.on !== view.o.room.id) return; const { o, cut, plan } = view, C = camera.position, r = o.room, who = s.follow && s.sel ? seen.get(s.sel) : null, eye = C.y < plan.h - .12 && within(r.outline, C.x, C.z); let to = eye ? plan.h + .05 : CUT[r.kind]
     if (who && within(r.outline, who.x, who.z)) { // a wall between the camera and the one who is followed goes down as far as it has to
       const ax = who.x - plan.x, az = who.z - plan.z, bx = C.x - plan.x, bz = C.z - plan.z, y0 = who.y + 1.1; for (const [px, pz, qx, qz, lo, , sort] of plan.walls) { if (lo > 1 || sort === 4 || sort === 8) continue; const ux = qx - px, uz = qz - pz, dx = bx - ax, dz = bz - az, den = dx * uz - dz * ux; if (Math.abs(den) < 1e-6) continue; const k = ((px - ax) * uz - (pz - az) * ux) / den, m = ((px - ax) * dz - (pz - az) * dx) / den; if (k > .02 && k < 1 && m > 0 && m < 1) to = Math.min(to, Math.max(.2, Math.min(CUT[r.kind], y0 + (C.y - y0) * k - .55))) }

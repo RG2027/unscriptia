@@ -62,6 +62,8 @@ def area_in(w):
 
 NAMES_OF = {}
 for _k, _p in layout.PLACES.items():
+    if "trade" in _p and " " not in _p["name"]:  # "Garden" or "Azad" on a board in a side street is not what these words mean
+        continue
     NAMES_OF.setdefault(_p["name"].lower(), []).append(_k)
 _LONGEST = sorted(NAMES_OF, key=lambda n: -len(n))
 STYLES = {"beach": ["beach", "juhu", "dadar_beach"], "sea": ["promenade", "beach", "juhu"], "marine drive": ["promenade"], "sea wall": ["promenade"], "cinema": ["cinema"], "market": ["market", "bazaar"], "bookshop": ["books"], "gateway": ["gateway"], "film city": ["studio"], "national park": ["forest"],
@@ -196,8 +198,16 @@ def one(s, a, raw, at):
         return [q("attend", kind, **plays(kind))]
     if o and has(r"talk|meet|find|speak|say|greet|call|visit|tell|ask|chat|see|look for|go to|mil\w*|baat"):
         return [q("meet", o["id"])]
-    if has(r"eat|have (?:your )?(?:lunch|dinner|breakfast|food|a meal)|get (?:some )?food|grab (?:a bite|food|lunch|dinner)|khana"):
-        return [q("eat", place_in(w, at) or "")]
+    if has(r"eat|dine|have (?:a |an |your |some )?(?:nice |good |big |cosy |romantic |quiet |late |early )?(?:lunch|dinner|breakfast|food|meal|coffee|snack|chai|tea)|(?:go )?out (?:for|to) (?:a |some )?(?:lunch|dinner|breakfast|coffee|food|meal|eat)|(?:go )?for (?:lunch|dinner|breakfast|a coffee|coffee|a meal)|take .{2,30} (?:out |to )(?:for )?(?:lunch|dinner|coffee|breakfast)|get (?:some )?food|grab (?:a bite|food|lunch|dinner)|khana"):
+        inn = has(r"restaurant|dine|eat out|dinner out|lunch out|go out|going out|treat|hotel|caf[eé]|coffee shop")
+        where = place_in(w, at) if not inn or area_in(w) or next((n for n in _LONGEST if len(n) > 3 and has(re.escape(n))), None) else None
+        return [q("eat", where or ("table" if inn or o else ""), **({"mate": o["id"]} if o else {}))]
+    if has(r"(?:go |do (?:some |the )?|went )?(?:window )?shopping|shop (?:for|around)") and not has(r"open|build|run"):
+        near = [k for k in layout.AT.get(layout.area_at(*at)["id"], ()) if s["shops"].get(k, {}).get("item") in layout.FUN and "ticket" not in s["shops"][k]["item"] and "ride" not in s["shops"][k]["item"] and s["shops"][k]["stock"] > 0]
+        sold = {s["shops"][k]["item"] for k in s["shops"] if s["shops"][k]["item"] in layout.FUN}
+        item = next((i for i in sorted(sold, key=len, reverse=True) if re.search(rf"\b{re.escape(i)}(?:e?s)?\b", w)), None) or next((s["shops"][k]["item"] for k in sorted(near, key=lambda k: s["shops"][k]["price"])), None)
+        if item:
+            return [q("buy", item, 1)]
     if has(r"buy|purchase|get (?:me|yourself|some|an?)|kharid\w*"):
         item = next((i for i in sorted({x["item"] for x in (*s["shops"].values(), *s["things"].values()) if x["item"]}, key=len, reverse=True) if re.search(rf"\b{re.escape(i)}(?:e?s)?\b", w)), None)
         sold = {x["item"] for x in (*s["shops"].values(), *s["things"].values())}
@@ -274,7 +284,7 @@ def say(s, k):
     place = lambda p: "home" if p == "home" else s["things"].get(p, {}).get("name") or layout.PLACES.get(p, {}).get("name", "there")
     area = lambda i: f" in {layout.AREA[i]['name']}" if i in layout.AREA else ""
     return {"go": lambda: "go home" if t == "home" else f"go to {place(t)}", "meet": lambda: f"meet {name(t)}" if t else "talk to somebody", "friend": lambda: f"become friends with {name(t)}" if t else f"make {n or 1} friend{'s' if n > 1 else ''}",
-            "eat": lambda: f"eat at {place(t)}" if t else "eat something", "sleep": lambda: "sleep", "rest": lambda: f"rest at {place(t)}" if t else "rest", "buy": lambda: "watch a film" if t == "film ticket" else f"buy {f'{n} ' if n > 1 else ''}{t}", "give": lambda: f"give {name(t)} {n} coins",
+            "eat": lambda: (f"eat at {place(t)}" if t and t != "table" else "go out to eat" if t else "eat something") + (f" with {name(k['mate'])}" if k.get("mate") else ""), "sleep": lambda: "sleep", "rest": lambda: f"rest at {place(t)}" if t else "rest", "buy": lambda: "watch a film" if t == "film ticket" else f"buy {f'{n} ' if n > 1 else ''}{t}", "give": lambda: f"give {name(t)} {n} coins",
             "earn": lambda: f"earn {n} coins", "save": lambda: f"save up {n} coins", "work": lambda: f"work {n} shifts" if n > 1 else "work a shift", "debt": lambda: "pay back my debts", "job": lambda: f"work as a {t}",
             "learn": lambda: f"finish the course {life.COURSES[t][0]}", "build": lambda: f"{'open' if k.get('item') else 'build'} {k.get('name') or kit.a(t)}", "home": lambda: f"buy a flat{area(t)}", "land": lambda: f"buy land{area(t)}", "expand": lambda: "make my business bigger",
             "marry": lambda: f"marry {name(t)}" if t else "get married", "child": lambda: "have a child", "host": lambda: f"hold {k.get('name') or 'an event'}", "attend": lambda: (f"go to {k['name'] or 'the event'}" if "name" in k else f"go to {EVENT_SAY.get(t, 'a ' + t)}" if t else "go to an event") + (" and play" if k.get("play") else ""), "try": lambda: (k.get("text") or "try it")[:80]}[k["kind"]]()
@@ -512,7 +522,11 @@ class Tasks:
     def task_eat(self, a, k, x):
         if not self.food_places(a) and not any(i in layout.FOOD for i in a["items"]) and not x["target"]:
             return False
-        self.start_eat(a, x["target"], {})
+        target = x["target"]
+        if target == "table":  # any house near by where one sits down
+            here = [i for i in self.food_places(a) if i in layout.TABLES]
+            target = min(here, key=lambda i: layout.apart(self.pos(a)[:2], (layout.PLACES[i]["x"], layout.PLACES[i]["z"])), default="")
+        self.start_eat(a, target, dict(mate=x.get("mate")))
 
     def task_sleep(self, a, k, x):
         self.start_sleep(a, "", {})

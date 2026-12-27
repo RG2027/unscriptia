@@ -7,6 +7,7 @@ import itertools
 import logging
 import math
 import random
+import re
 import time
 
 from ..api.guards import bad
@@ -15,6 +16,7 @@ from ..mind.schemas import Decision, Line, Plan
 from . import characters, feasts, films, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
 
 log = logging.getLogger("unscriptia")
+DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
 OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
@@ -475,7 +477,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
     def near_place(self, a, target):
         """The place with that id or name, and of several with one name the closest."""
         t, at = target.lower().strip(), self.pos(a)[:2]
-        found = [k for k, p in layout.PLACES.items() if t and (k == t or t in p["name"].lower() or k in t.split())]
+        found = [k for k, p in layout.PLACES.items() if t and (k == t or (t in p["name"].lower() if "trade" not in p else t == p["name"].lower() or " " in t and t in p["name"].lower()) or k in t.split())]
         return t if t in layout.PLACES else min(found, key=lambda k: layout.apart((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), at), default=None)
 
     def thing(self, target):
@@ -582,6 +584,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
         if a["money"] < 20 and far(places[0]):  # two tickets would eat the wage: stay in this suburb
             places = [w for w in places if not far(w)]
         places = [w for w in places if self.can_work(w[0])] or [w for w in places if "inside" not in layout.PLACES[w[0]]] or places
+        places.sort(key=lambda w: w[0] != a["act"].get("place") or a["act"]["kind"] == "walk" or self.s["shops"][w[2]]["till"] < 3)  # who stands at work takes the next shift there, and does not cross the city for it
         if not places or a["money"] < 4 and a["unpaid"] >= 2:  # broke, and the own trade does not pay: a day's help wherever there is money in the till
             paying = [(w, j) for j in layout.JOBS for w in layout.workplaces(j, here) if not far(w) and self.can_work(w[0]) and self.s["shops"][w[2]]["till"] >= 3 and self.free_spot(layout.WORK[w[0]], a)]
             if not paying and not places and state.needs_at(a, self.t)["food"] < 30 and self.kitchen(a):
@@ -596,7 +599,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
 
     def can_work(self, place):
         """A shop in a mall has work only while the mall is open; everywhere else there is always something to do."""
-        return "inside" not in layout.PLACES[place] or self.open_now(place)
+        return not {"inside", "hours"} & layout.PLACES[place].keys() or self.open_now(place)
 
     def do_wage(self, a, q, rest):
         shop, s = q["shop"], self.s["shops"][q["shop"]]
@@ -621,7 +624,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
     def food_places(self, a, anywhere=False):
         """Where they can eat now: in this part of the city, because a ticket costs more than a meal."""
         here, mall = self.area(a)["id"], layout.building(layout.inside_of(self.pos(a)[:2]) or "")
-        out = [k for k, x in self.s["shops"].items() if ("floor" not in (p := layout.PLACES[k]) or anywhere or layout.building(p["inside"]) == mall) and x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or layout.PLACES[k]["area"] == here) and self.open_now(k)]
+        shops, own = self.s["shops"], layout.WHOLE.get(mall, ())
+        out = [k for k in (shops if anywhere else (*layout.AT.get(here, ()), *own)) if (x := shops.get(k)) and x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and self.open_now(k)]
         return out + [k for k, x in self.s["things"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or x["area"] == here) and x["owner"] != a["id"]]
 
     def start_eat(self, a, target, d):
@@ -629,7 +633,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
         if carried:
             self.emit("item", a["id"], {"from": a["id"], "item": carried, "qty": 1})
             self.emit("ate", a["id"], dict(item=carried, value=layout.FOOD[carried]))
-            return self.act(a, "sit" if a["act"].get("pose") == "sit" else "look", f"eating {carried}", 25, anim="eat")
+            return self.act(a, "sit" if a["act"].get("pose") == "sit" else "look", f"{'drinking' if DRINK.search(carried) else 'eating'} {carried}", 25, anim="eat")
         x = self.thing(target)
         target = x["id"] if x else self.near_place(a, target)
         options = self.food_places(a)
@@ -643,7 +647,18 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
                     return
                 return self.fail(a, "You have no money for food, and the community kitchen serves one plate a day." if broke else "Every food shop is closed at this hour.")
             target = self.nearby(a, options, 40)
+        mate = self.s["agents"].get(d.get("mate") or "")
+        if mate and target in layout.TABLES and self.comes_along(a, mate, target):
+            for who, other in ((a, mate), (mate, a)):
+                self.mem(who["id"])["table"] = (other["id"], target, self.t)
+            self.start(mate, dict(action="eat", target=target))
         self.buy_at(a, target, True)
+
+    def comes_along(self, a, o, place):
+        """Would they come to the same table? They have to be about, near enough, not full, and able to pay; whoever has an AI or a task decides alone."""
+        p = layout.PLACES[place]
+        return (o["id"] != a["id"] and not o["ai"] and self.approachable(o) and not state.step_of(o)[0] and o["money"] >= self.s["shops"][place]["price"] + 6 and self.needs(o)["food"] < 88
+                and self.area(o)["id"] == p["area"] and self.travel_time(o, p["x"], p["z"]) < 260 and a["opinions"].get(o["id"], {}).get("score", 0) > -3)
 
     def start_buy(self, a, target, d):
         x = self.thing(target)
@@ -651,7 +666,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
         if target not in self.s["things"] and not self.s["shops"].get(target, {}).get("item"):
             return self.fail(a, "Nothing is sold there.")
         if target not in self.s["things"] and not self.open_now(target):
-            return self.fail(a, "The shop is closed. " + ("The mall is open from eleven in the morning to ten at night." if "inside" in layout.PLACES[target] else "Shops open at six in the morning."))
+            return self.fail(a, "The shop is closed. " + ("The mall is open from eleven in the morning to ten at night." if "inside" in layout.PLACES[target] else "It opens at {}:{:02.0f}.".format(int(h := layout.PLACES[target]["hours"][0]), h % 1 * 60) if "hours" in layout.PLACES[target] else "Shops open at six in the morning."))
         self.buy_at(a, target, False)
 
     def buy_at(self, a, seller, eat):
@@ -676,8 +691,13 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
         where = x["name"] if x else layout.PLACES[q["seller"]]["name"]
         if q["eat"] and item in layout.FOOD:
             self.emit("ate", a["id"], dict(item=item, value=layout.FOOD[item]))
-            sit = bool(q.get("spot") and q["spot"]["pose"] == "sit")
-            return self.act(a, "sit" if sit else "look", f"eating {item} at {where}", self.r.uniform(40, 80), spot=q.get("spot"), anim="eat")
+            sit, table = bool(q.get("spot") and q["spot"]["pose"] == "sit"), q["seller"] in layout.TABLES  # inside at a table one takes one's time
+            other, there, since = self.mem(a["id"]).get("table") or ("", "", 0)
+            o = self.s["agents"].get(other)
+            if table and there == q["seller"] and o and self.t - since < 40 * 60:  # a meal with company
+                self.emit("boost", a["id"], dict(need="company", value=18))
+                where = f"{where} with {o['name'].split()[0]}"
+            return self.act(a, "sit" if sit else "look", f"{'drinking' if DRINK.search(item) else 'eating'} {item} at {where}", self.r.uniform(70, 130) if table else self.r.uniform(40, 80), spot=q.get("spot"), anim="eat")
         if item in layout.FUN:
             self.emit("boost", a["id"], dict(need="purpose", value=layout.FUN[item]))
         self.act(a, "look", f"buying {item} at {where}", 12, [dict(do="cinema", at=q["seller"])] if item == "film ticket" and not x else (), spot=q.get("spot"))
@@ -702,6 +722,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
 
     # --- meeting people ---
     def approachable(self, o):
+        if o["act"].get("anim") == "eat" and o["act"].get("place") in layout.TABLES:  # at a table inside, not in the street
+            return False
         return (o["id"] not in self.talks and not o.get("hidden") and (o["act"]["kind"] in OPEN_TO_TALK and not matches.gate_of(*self.pos(o)[:2]) or (
             o["act"]["kind"] == "walk" and not o["act"].get("by") and not any(q["do"] in ("talk", "build", "sleep", "caught", "freed") for q in o["queue"]))) and not o["stopped"])
 

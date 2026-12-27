@@ -17,6 +17,7 @@ import regions  # noqa: E402
 OUT = keep.ROOT / "web" / "src" / "scene" / "tradedata.ts"
 # What a name says by itself.
 STRONG = [
+    ("r", r"restaurant(?!.*(\bbar\b|bak|sweet|juice))"), ("d", r"nursing home|maternity|polyclinic"),  # before all else: "Gold Coins Restaurant" sells no gold
     ("i", r"\batm\b"), ("n", r"\bbank\b|co-?op(erative)? (credit|bank)|patsanstha|patpedhi|\bfinance\b|gold loan|\bfinserv|money (transfer|exchange)|forex"), ("m", r"pharmac|chemists?\b|medicals?\b(?! cent)|medicos?\b|drug ?store|aushadh"),
     ("o", r"\boptic|eye ?wear|spectacle|chashm"), ("d", r"dental|dentist|dento|\bclinic|diagnos|patholog|polyclinic|physio|\bdr\.? |scan cent|sonograph|homoe?opath|ayurved|skin care|eye care|x-?ray"),
     ("s", r"\bsalon|saloon|\bspa\b|beauty|parlou?r|hair|barber|unisex|nail (art|bar|studio)"), ("j", r"jewel|jewl|ornament|\bgold\b|diamond|\bgems?\b|silver"), ("h", r"\bshoes?\b|foot ?wear|\bchappal"),
@@ -25,7 +26,7 @@ STRONG = [
     ("l", r"laundry|dry ?clean|\bwash(ing)?\b|dhobi"), ("x", r"\bgym\b|fitness|\byoga"), ("v", r"garage|\btyres?\b|car care|auto ?(mobile|parts|spares|works|service|electric)|batter(y|ies)|spare parts|service cent(re|er)|motor (works|garage)|\bpuncture"),
     ("f", r"fashion|garment|textile|\bsar(ee|i)s?\b|cloth|dresses|boutique|tailor|\bwears?\b|menswear|selection|matching cent|lingerie|hosiery|uniform|ethnic|silks?\b|creations?\b|kurti|lehenga"),
     ("e", r"\bmobiles?\b|electronic|computer|telecom|laptop|cell ?(point|phone)|smart ?phone|gadget"), ("w", r"hardware|\bpaints?\b|electricals?|sanitary|plywood|furniture|\btiles\b|interior|furnish|utensil|steel (cent|house)|glass (house|cent)|plastics?\b|curtain|mattress|kitchen (gallery|world|appl)|home decor"),
-    ("g", r"grocer|kirana|super ?market|super ?shopp|provision|general stores?|\bmart\b|departmental|dry ?fruit|masala|spices|ration|\bgrains?\b|traders\b|egg cent|chicken|mutton|\bfish\b|vegetable|fruits?\b|minimart|convenience"),
+    ("g", r"reliance (fresh|smart)|nature.?s basket|d-?mart|grocer|kirana|super ?market|super ?shopp|provision|general stores?|\bmart\b|departmental|dry ?fruit|masala|spices|ration|\bgrains?\b|traders\b|egg cent|chicken|mutton|\bfish\b|vegetable|fruits?\b|minimart|convenience"),
     ("t", r"\bplay (cent|zone|area|house)|kids? (zone|play|world)|game ?zone|gaming|fun ?(zone|city)|trampoline|bowling"), ("u", r"\bbooks?\b|station(e|a)r|\bgifts?\b|\btoys?\b|xerox|photo|digital (studio|print)|printers?\b|novelt|music|sports?\b|florist|flower|pet (shop|store|world)|aquarium|\bcycles?\b|watch"),
 ]
 HOUSE = re.compile(r"residenc(e|es)\b|apartment|tower|\bc\.? ?h\.? ?s\b|society|plaza|\bpark\b|building|complex|arcade|chambers?\b|house$|mansion|heights|estate|convention|\bmall\b|\bcity\b|monument|\bfort\b|beach|memorial|statue|garden|ground|stadium|\blake\b|station$|museum|banquet|\bhall\b|cemet|depot|bungalow|villa|nagar$|centre$|center$", re.I)

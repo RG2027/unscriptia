@@ -453,6 +453,21 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 38: people eat out, shop and work in the restaurants and shops of the streets (28 Dec)
+New: 331 restaurants, cafes, snack bars, bakeries and shops near 79 stations are places of the city. They stand on the map where they stand here, and have the room behind their board that came with level 37.
+
+- **Lunch and dinner out:** who has some coins goes to a restaurant near by, orders what the house is known for, pays and takes some time at a table. People also buy a saree, sandals or a present there.
+- **Together:** whoever goes out asks a friend who is about, not full and able to pay. Both come to the same table, and it does them good. Nobody with an AI of its own or a task is asked: they decide alone.
+- **Work:** each place has one job, as a cook, tailor or clerk, in its opening hours. Who stands at work takes the next shift there and no longer crosses the city for it.
+- **To see it:** the one you follow takes you in through the door, to the table or behind the counter, and out again. "Go in to ..." stands below when the chosen one is inside; the list of shops says who is in there now.
+- **In plain words:** "have dinner with Kabir", "eat at Cafe Bharat", "go out for lunch", "go shopping for a saree".
+
+`tools/city/eating.py` chooses the places: near the station, on a lane that people walk, with room for at least four before the door, no two with one name, and none of the big chains. `server/tests/test_eating_out.py` holds each door against the room that the browser finds there, and sends two friends to dinner.
+
+The server does less than before: it looks for food only among the shops of the part of the city where somebody is. A simulated day of 48 people took 3.0 to 3.8 seconds of its processor, before 4.4. The list of places that a page loads once grew by 12 kB.
+
+Weak: four small stations have no such place, because the map knows none there with a room. What a house serves is told from its name, or is a usual dish. Offices, hospitals and banks still have no people of the city in them.
+
 ## Level 37: the shops, restaurants, banks and clinics of the streets, from inside (28 Dec)
 New: behind some 40,000 name boards of the city lies a room that one can step into, and one looks into it from the street.
 
@@ -468,7 +483,7 @@ Everything is worked out in the browser when somebody comes near; the server is 
 
 `server/tests/shops.mjs` makes the rooms of a part of the map: they lie in their houses and not in each other, hold what fits the trade, everybody in them stands where one can walk to, and each is ready at once.
 
-Weak: the insides are our own design. What a shop sells is told from its category and name in the free map, which can be wrong or old; its hours are our guess. About one board in eight hangs on a wall too short or a house too flat for a room. The front on the street is a picture of a typical room of that trade, not of the very room behind it, and shows no people. Agents do not go into these shops yet.
+Weak: the insides are our own design. What a shop sells is told from its category and name in the free map, which can be wrong or old; its hours are our guess. About one board in eight hangs on a wall too short or a house too flat for a room. The front on the street is a picture of a typical room of that trade, not of the very room behind it, and shows no people.
 
 ## Level 36: the people of the city go to a match and to the cinema (28 Dec)
 New: the matches in the stadiums are on the list of events, and people go there by themselves or because somebody sends them.

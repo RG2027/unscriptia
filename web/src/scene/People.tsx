@@ -34,6 +34,8 @@ function bubbleTexture(name: string, text: string) {
   return { t, w: cv.width / S, h: cv.height / S }
 }
 const ringGeo = new THREE.RingGeometry(.42, .5, 40).rotateX(-Math.PI / 2)
+/** What somebody does in a shop or a restaurant: which seat or place they take there. */
+const doing = (act: { kind: string; anim?: string | null }) => act.kind === 'work' ? 'work' : act.anim === 'eat' ? 'eat' : ''
 const hitGeo = new THREE.CapsuleGeometry(.42, 1.2, 3, 8).translate(0, .95, 0), hitMat = new THREE.MeshBasicMaterial({ visible: false })
 const head = new THREE.Vector3(), ORIGIN = new THREE.Vector3()
 const zero: Spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
@@ -48,14 +50,14 @@ function Person({ id }: { id: string }) {
   const a = world.agents.get(id)!, group = useRef<THREE.Group>(null!), ring = useRef<THREE.Mesh>(null!)
   const fig = useMemo(() => new Figure(a.look, a.gait, true), [id]), spot = useMemo(() => ({ ...zero }), []), size = useThree(s => s.size), camera = useThree(s => s.camera)
   const sprite = useMemo(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: true, color: new THREE.Color(1.16, 1.16, 1.16) })); s.center.set(.5, 0); s.renderOrder = 20; s.visible = false; return s }, [])
-  const shown = useRef({ bench: '', row: 0, seat: 0, off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, ask: 0, room: null as string | null, near: null as string | null, rest: Math.floor(Math.random() * 8) })
+  const shown = useRef({ bench: '', row: 0, seat: 0, off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, ask: 0, room: null as string | null, within: false, sits: false, near: null as string | null, rest: Math.floor(Math.random() * 8) })
   useEffect(() => () => { fig.dispose(); sprite.material.map?.dispose(); sprite.material.dispose(); seen.delete(id); flatSeen.delete(id) }, [])
   useFrame((_, raw) => {
     const A = world.agents.get(id); if (!A) return; if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
     const dt = Math.min(raw, .1), act = A.act, bus = act.by === 'bus' ? road.bus(MARK + id) : null, car = act.by === 'auto' || act.by === 'bike' ? road.car(MARK + id) : null, t = aboard.on && (act.ride || bus || car) ? aboard.t : now(), S = shown.current; whereIs(A, t, spot)
     // Who is in a room is seen by those who look into it, also in bed, and by nobody in the street.
-    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place)) S.room = indoors.on; fig.dress(S.room && S.room === indoors.on ? roomOf(S.room)?.hall?.what ?? null : null) } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || act.kind === 'film' && !S.room || S.room !== indoors.on; group.current.visible = !asleep
-    if (S.room && S.room === indoors.on && indoors.host) { const h = indoors.host(id, act.place); if (h) { spot.x = h[0]; spot.z = h[1]; spot.face = h[2] } }
+    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; S.within = act.kind !== 'walk' && !!act.place && !!get().layout?.places[act.place]?.trade; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place, doing(act))) S.room = indoors.on; fig.dress(S.room && S.room === indoors.on ? roomOf(S.room)?.hall?.what ?? null : null) } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || (act.kind === 'film' || S.within) && !S.room || S.room !== indoors.on; group.current.visible = !asleep
+    S.sits = false; if (S.room && S.room === indoors.on && indoors.host) { const h = indoors.host(id, act.place, doing(act)); if (h) { spot.x = h[0]; spot.z = h[1]; spot.face = h[2]; S.sits = h[3] === 1 } }
     const f = flatSeen.get(id) ?? flatSeen.set(id, { x: 0, z: 0 }).get(id)!; f.x = asleep ? 1e6 : spot.x; f.z = spot.z; f.turn = spot.face
     if (act.pose === 'sit' ? S.seat !== act.until : S.row) { S.seat = act.until; S.row = act.pose === 'sit' ? rowAt(act.x, act.z) ?? 0 : 0 } // in the stand of a stadium
     // Whoever gets up from a bench stands before it, not in it.
@@ -72,7 +74,7 @@ function Person({ id }: { id: string }) {
     S.turn += diff * (car ? 1 : Math.min(1, dt * 7)); if (lies) S.turn = spot.face; group.current.rotation.set(lies ? -Math.PI / 2 : 0, S.turn, 0, 'YXZ')
     let v = seen.get(id); if (!v) seen.set(id, v = new THREE.Vector3()); v.copy(G)
     const { sel, replay } = get(), dist = camera.position.distanceTo(G), age = A.say ? t - A.say.at : 99, hold = A.say ? 1.8 + Math.min(6.5, A.say.text.length * .055) : 0, speaking = age < hold - .5 && age >= -1 && !asleep
-    const here = !asleep && dist < 700; S.away = dist > 900; group.current.visible = here; if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = (!bus || bus.rest > 1.8 || aboard.on?.seat.id === bus.id) && act.by !== 'ambulance' && !(car?.kind === 'taxi' && aboard.on?.seat.id !== car.id) && !(act.by && below(f.x, f.z)); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: act.by && !(bus && bus.rest > 1.8) ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase })
+    const here = !asleep && dist < 700; S.away = dist > 900; group.current.visible = here; if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = (!bus || bus.rest > 1.8 || aboard.on?.seat.id === bus.id) && act.by !== 'ambulance' && !(car?.kind === 'taxi' && aboard.on?.seat.id !== car.id) && !(act.by && below(f.x, f.z)); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: S.sits || act.by && !(bus && bus.rest > 1.8) ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase })
     // One label at a time: speech, else the name when chosen, else a small sign of thinking.
     const talk = age < hold && age >= -1 && !asleep, key = asleep ? '' : talk ? 's' + A.say!.at : sel === id && !(act.kind === 'talk' && mateSpeaks(act.with, t)) ? 'n' : act.kind === 'think' && A.ai ? '…' : ''
     if (key !== S.key) {

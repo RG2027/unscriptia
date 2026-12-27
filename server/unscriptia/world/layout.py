@@ -269,6 +269,20 @@ def _add_inside(k, p):
     REST.append(k)
 
 
+def _add_door(k, q):
+    """A restaurant, a cafe or a shop in a street: one stands at its door on the lane and is inside from there on (tools/city/eating.py)."""
+    PLACES[k] = q["place"]
+    VISIT[k], WORK[k] = q["visit"], q["work"]
+    item, price = q["shop"]
+    SHOPS[k] = (item, price, 40, 90)
+    ALSO.setdefault(q["job"], []).append((k, q["words"], k))
+    if q["place"]["trade"] in "rcqk":
+        FOOD.setdefault(item, min(70, 18 + 7 * price))
+        TABLES.append(k)
+    else:
+        FUN.setdefault(item, min(20, 9 + price))
+
+
 def _graph(a):
     g = _join(a["graph"], _EXTRA["lanes"][a["id"]]) if a["id"] in _EXTRA["lanes"] else a["graph"]
     ways = _ways(a["id"])
@@ -281,7 +295,18 @@ for _k, _q in _EXTRA["places"].items():
     _add_famous(_k, _q)
 for _k, _q in _INSIDE["places"].items():
     _add_inside(_k, _q)
+TABLES = []  # where one sits down to a meal in the streets
+for _k, _q in _load("doors.json")["places"].items():
+    _add_door(_k, _q)
 MAX_HOMES = len(HOMES)
+AT = {}  # the shops of each part of the city, without those upstairs
+for _k in SHOPS:
+    if "floor" not in PLACES.get(_k, {}):
+        AT.setdefault(PLACES.get(_k, {}).get("area"), []).append(_k)
+WHOLE = {}  # all shops of a building with floors
+for _k, _p in PLACES.items():
+    if _k in SHOPS and "floor" in _p:
+        WHOLE.setdefault(_INSIDE["places"][_p["inside"]].get("base", _p["inside"]), []).append(_k)
 SITS = {*SEATS, *(k for k, v in VISIT.items() if "floor" in PLACES[k] and any(s["pose"] == "sit" for s in v))}  # wherever there is a seat; SEATS are those that come to mind in the street
 SITES = {"plot": PLOTS, "nook": NOOKS}
 AREA = {a["id"]: a for a in AREAS}
@@ -394,6 +419,16 @@ def meet(a, b, p, q):
     """The corner where people go over from one part of the city to another on foot: between two stations that belong together, or when the way is short. Else None: take the train."""
     near = _next_door(a["id"], b["id"], tuple(p), tuple(q)) if math.dist(p, q) < 400 else None
     return near or (MEET.get((a["id"], b["id"])) or MEET.get((b["id"], a["id"])) or (None,))[0]
+
+
+def is_open(k, hour):
+    """Shops sleep from eleven to six. The tea on the platforms does not. A mall opens at eleven and closes at ten, and a restaurant or a shop in a street keeps the hours of its trade."""
+    p = PLACES.get(k, {})
+    if "hours" in p:
+        return p["hours"][0] <= hour < p["hours"][1]
+    if p.get("inside") and p["style"] != "home":
+        return 11 <= hour < 22
+    return 6 <= hour < 23 or p.get("style") == "station"
 
 
 def workplaces(job, at):

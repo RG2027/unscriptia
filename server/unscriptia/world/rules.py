@@ -209,10 +209,7 @@ class Law:
 
     # --- streets ---
     def open_now(self, key):
-        """Shops sleep from eleven to six. The tea on the platforms does not. A mall opens at eleven and closes at ten."""
-        if layout.PLACES.get(key, {}).get("inside") and layout.PLACES[key]["style"] != "home":
-            return 11 <= self.hour < 22
-        return 6 <= self.hour < 23 or layout.PLACES.get(key, {}).get("style") == "station"
+        return layout.is_open(key, self.hour)
 
     def quiet_hours(self):
         return self.hour >= 22 or self.hour < 6

@@ -45,7 +45,7 @@ export type Line = { id: string; name: string; corr?: string; way: 1 | -1; track
   row?: number; a?: number; b?: number; runs?: number[] }
 export type Area = { id: string; name: string; x: number; corr?: string; ang?: number; platform: { x: number; z: number; name: string } }
 export type Layout = {
-  places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string; board?: [number, number, number]; cart?: [number, number, number]; /** What can be entered: how far it reaches, its walls and its doors. A shop in it names it in `inside`. */ r?: number; outline?: number[]; doors?: [number, number, number, number][]; inside?: string; /** Which floor of a mall this is or lies on, and where its moving stairs begin: x, z, direction. */ floor?: number; lifts?: [number, number, number][] }>
+  places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string; /** A restaurant, cafe or shop in a street: its letter in scene/units.ts. Who is there is inside. */ trade?: string; board?: [number, number, number]; cart?: [number, number, number]; /** What can be entered: how far it reaches, its walls and its doors. A shop in it names it in `inside`. */ r?: number; outline?: number[]; doors?: [number, number, number, number][]; inside?: string; /** Which floor of a mall this is or lies on, and where its moving stairs begin: x, z, direction. */ floor?: number; lifts?: [number, number, number][] }>
   homes: Site[]; plots: Site[]; nooks: Site[]
   areas: Area[]; seats: [number, number, number][]; rules: [string, string][]
   trains: { period: number; lines: Line[]; rows?: Row[]; changes?: [string, string, number][] }
