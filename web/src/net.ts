@@ -1,4 +1,5 @@
 import type { Shot } from './camera/director'
+import type { Seat } from './scene/aboard'
 import { create } from 'zustand'
 import { taken } from './ahead'
 import { unpack, type Row } from './scene/timetable'
@@ -75,6 +76,7 @@ type Store = {
   /** Ids of the areas that are loaded, separated by spaces. */
   near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside'; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
   /** The home or the mall that the camera looks into, else null: then the city is drawn. */ room: string | null
+  /** The vehicle that the viewer rides in, seen from inside. */ aboard: Seat | null
   /** A moment of the past that is being watched instead of the live city. */
   replay: Tape | null; still: boolean
   /** The camera that finds by itself what is worth watching. */
@@ -95,7 +97,7 @@ export function begins(name: string, small: boolean, cores = 8, memory = 8): 'lo
 }
 const start = () => begins(chip, phone, navigator.hardwareConcurrency, (navigator as { deviceMemory?: number }).deviceMemory)
 export const useStore = create<Store>(() => ({
-  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null,
+  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null, aboard: null,
   quality: saved, level: saved === 'auto' ? start() : saved, toast: '', sound: false, recording: false, slow: false,
 }))
 export const set = useStore.setState

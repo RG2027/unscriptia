@@ -1,3 +1,4 @@
+import { aboard } from '../aboard'
 import { indoors } from '../rooms'
 import { rolls } from '../heard'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -141,7 +142,7 @@ class City {
   private town(x: number, z: number, dt: number) { let n = 0; for (const t of tiles.values()) if (Math.abs(t.x - x) < 500 && Math.abs(t.z - z) < 500) n = Math.max(n, t.houses.length); const to = Math.min(1, Math.max(0, (n - 25) / 70)); uTown.value += (to - uTown.value) * (get().ready ? Math.min(1, dt * .6) : 1) }
   update(dt: number, cam: THREE.Camera) {
     this.root.visible = !indoors.on; if (indoors.on) { if (gate.shut) gate.built = true; return }
-    const x = aim.x, z = aim.z, t = now(), n = night(), l = this.l, R = REACH[this.level]; uWet.value = wet.value; uPlain.value = PLAIN[this.level]; look(cam, aim, this.level); this.anchor(x, z); this.ground.position.x = x; this.ground.position.z = z; stream(l, x, z, R * (.55 + .45 * Math.min(1, lens.far / 90))); if (!lines) return
+    const x = aim.x, z = aim.z, t = aboard.on ? aboard.t : now(), n = night(), l = this.l, R = REACH[this.level]; uWet.value = wet.value; uPlain.value = PLAIN[this.level]; look(cam, aim, this.level); this.anchor(x, z); this.ground.position.x = x; this.ground.position.z = z; stream(l, x, z, R * (.55 + .45 * Math.min(1, lens.far / 90))); if (!lines) return
     this.room = get().ready && !gate.shut ? Math.max(3, Math.min(14, dt * 120)) : 14; const free = show(gate.shut ? 1e3 : this.room / 3) && !state.busy, t0 = performance.now(); if (free) this.things(x, z); if (free && performance.now() - t0 < 4) this.marks.update(x, z, R); if (free && performance.now() - t0 < 4) this.boards.update(x, z); const clean = (a: number, b: number) => stationsNear(a, b, 12).every(f => { const [p, q] = f.in(a, b), s = f.s; return !s.booths.some(o => Math.hypot(o[0] - p, o[1] - q) < 3.4) && !s.bridge.z.some(o => Math.abs(q - o) < 2.6 && p < s.bridge.x + 2.5 && p > s.bridge.x - 17) }); this.props.update(x, z, state.version, clean); if (free) this.street.update(x, z, this.room / 3); this.parked.update(this.street, x, z); this.town(x, z, dt); for (const s of this.stations.values()) if (s.f.far(x, z) < 200) s.update()
     if (get().paused) dt = 0
     this.trains.update(l, t, x, z, R, cam); this.metro.update(l, this.metros, t, x, z, R); const people: { x: number; z: number }[] = []; for (const p of flatSeen.values()) if (Math.abs(p.x - x) < 260 && Math.abs(p.z - z) < 260) people.push(p)

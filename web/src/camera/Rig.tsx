@@ -6,13 +6,15 @@ import { useCallback, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { scenes, skip, stop } from './director'
 import { get, now, set, type Agent, townMinutes, useStore, world } from '../net'
-import { loose, travel } from '../find/nav'
+import { loose, travel, trip } from '../find/nav'
 import { useFind } from '../find/state'
 import { origin } from '../scene/bend'
 import { seen, whereIs } from '../scene/People'
 import { inside, lines, onTrain, PLAT, stationsNear } from '../scene/rails'
 import { roofAt, sight, stands } from '../scene/real/tiles'
 import { indoors, roomOf, type Room } from '../scene/rooms'
+import { aboard, out } from '../scene/aboard'
+import { choices } from '../scene/ride'
 
 /** Is the camera above the roof or the footbridge that somebody stands under? Then the height of that station above the ground (a viaduct), else -1. */
 function roofed(from: THREE.Vector3, to: THREE.Vector3) {
@@ -89,16 +91,18 @@ function roomView(r: Room, eye: boolean, tall: number): [number, number, number,
   if (r.kind === 'home') { if (eye) { const [x, z] = at(-2.5), [cx, cz] = at(-1.15); return [x, 1.52, z, cx, 1.62, cz] } const d = (r.r * 1.3 + 3.6) * tall; return [r.cx + sx * .3, .5, r.cz + sz * .3, r.cx + sx * d * .62, d * .86, r.cz + sz * d * .62] }
   const [x, z] = at(eye ? -10.4 : -30), [cx, cz] = at(eye ? -9 : 16); return eye ? [x, 1.72, z, cx, 1.68, cz] : [x, 0, z, cx, 50 * Math.min(1.5, tall), cz]
 }
+/** How far a view turns for each point that a finger or the mouse goes. */
+const TURN = .0042, qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler()
 const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.Vector3(), side = new THREE.Vector3()
 
 export function Rig() {
   const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), stood = useRef({ on: false, p: new THREE.Vector3(), t: new THREE.Vector3() }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel)
   // A small handle for tests and screenshots: town.look(camera x, y, z, target x, y, z)
-  useEffect(() => { Object.assign(window, { town: { fly: flyTo, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
+  useEffect(() => { Object.assign(window, { town: { aboard, rides: () => choices(get().layout!, now()), fly: flyTo, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
   useEffect(() => {
     camera.position.set(...HOME[0]); controls.current?.target.set(...HOME[1])
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')
-    const down = (e: KeyboardEvent) => { if (typing() || e.ctrlKey || e.metaKey) return; keys.add(e.key.toLowerCase()); if (/^(w|a|s|d|q|e|arrow)/.test(e.key.toLowerCase())) { touched.current = true; flight.to = null; stop(); loose(); if (!/^(q|e)$/.test(e.key)) set({ follow: false }) } if (e.key === 'Escape') set(s => ({ sel: null, dialog: null, follow: false, room: s.sel || s.dialog ? s.room : null })) }
+    const down = (e: KeyboardEvent) => { if (typing() || e.ctrlKey || e.metaKey) return; keys.add(e.key.toLowerCase()); if (/^(w|a|s|d|q|e|arrow)/.test(e.key.toLowerCase())) { touched.current = true; flight.to = null; stop(); loose(); if (!/^(q|e)$/.test(e.key) && !aboard.on) set({ follow: false }) } if (e.key === 'Escape') set(s => ({ sel: null, dialog: null, follow: false, room: s.sel || s.dialog ? s.room : null, aboard: s.sel || s.dialog ? s.aboard : null })) }
     const up = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase()), blur = () => keys.clear()
     addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', blur)
     return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', blur) }
@@ -108,23 +112,42 @@ export function Rig() {
   const steer = useCallback(() => { touched.current = true; flight.to = null; wanted.current = 0; stop(); loose() }, [])
   // What the controls do not do themselves: let go of somebody when the view is dragged away, and never keep a button held that was released elsewhere.
   useEffect(() => {
-    const el: HTMLElement = events.connected ?? gl.domElement, down = new Map<number, { x: number; y: number; move: boolean }>()
+    const el: HTMLElement = events.connected ?? gl.domElement, down = new Map<number, { x: number; y: number; move: boolean; far?: boolean }>()
     const press = (e: PointerEvent) => { down.set(e.pointerId, { x: e.clientX, y: e.clientY, move: e.pointerType === 'touch' ? down.size === 0 : e.button === 0 && !(e.ctrlKey || e.metaKey || e.shiftKey) }); if (down.size > 1) down.forEach(p => (p.move = false)) }
     const drop = () => { const ids = [...down.keys()]; down.clear(); held.current = false; ids.forEach(pointerId => el.dispatchEvent(new PointerEvent('pointercancel', { pointerId }))) }
     const drag = (e: PointerEvent) => {
       const p = down.get(e.pointerId); if (!p) return
       if (e.pointerType === 'mouse' && !e.buttons) return drop()
-      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return
+      if (!p.far && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return; p.far = true
+      if (aboard.on) { const m = aboard.me; if (aboard.place === 'with') aboard.place = 'look'; m.yaw += (e.clientX - p.x) * TURN; m.tilt = THREE.MathUtils.clamp(m.tilt + (e.clientY - p.y) * TURN * .8, -1, .9); if (aboard.to) { aboard.to.yaw = m.yaw; aboard.to.tilt = m.tilt } p.x = e.clientX; p.y = e.clientY; return }
       held.current = true; if (p.move && get().follow) set({ follow: false })
     }
     const release = (e: PointerEvent) => { down.delete(e.pointerId); if (!down.size) held.current = false }
     el.addEventListener('pointerdown', press); addEventListener('pointermove', drag); addEventListener('pointerup', release); addEventListener('pointercancel', release); addEventListener('blur', drop)
     return () => { el.removeEventListener('pointerdown', press); removeEventListener('pointermove', drag); removeEventListener('pointerup', release); removeEventListener('pointercancel', release); removeEventListener('blur', drop) }
   }, [events.connected, gl]) // the same element that the controls listen to
+  /** The eyes of whoever rides along: they go with the vehicle, and on foot inside it. */
+  const ridden = (dt: number, T: THREE.Vector3) => {
+    const R = aboard.on!, at = aboard.at!, m = aboard.me, typed = (a: string, b: string) => keys.has(a) || keys.has(b) ? 1 : 0, f = typed('w', 'arrowup') - typed('s', 'arrowdown'), l = typed('a', 'arrowleft') - typed('d', 'arrowright')
+    if (f || l) { aboard.to = null; const n = 1.7 * dt / Math.hypot(f, l), s = Math.sin(m.yaw), k = Math.cos(m.yaw); [m.x, m.z] = R.step(m.x, m.z, (s * f + k * l) * n, (k * f - s * l) * n); m.high += (1.6 - m.high) * Math.min(1, dt * 4); aboard.place = 'walk' }
+    const to = aboard.to; if (to) { const k = 1 - Math.exp(-dt * 5); let d = to.yaw - m.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); m.x += (to.x - m.x) * k; m.z += (to.z - m.z) * k; m.high += (to.high - m.high) * k; m.yaw += d * k; m.tilt += (to.tilt - m.tilt) * k; if (Math.hypot(to.x - m.x, to.z - m.z) + Math.abs(d) < .01) aboard.to = null }
+    qa.setFromEuler(eu.set(at.pitch, at.turn, at.roll, 'YXZ')); camera.position.set(m.x, R.floor + m.high, m.z).applyQuaternion(qa); camera.position.x += at.x; camera.position.y += at.y; camera.position.z += at.z
+    camera.quaternion.copy(qa).multiply(qb.setFromEuler(eu.set(m.tilt, m.yaw + Math.PI, 0, 'YXZ'))); camera.getWorldDirection(v); T.copy(camera.position).addScaledVector(v, 9); aim.copy(T); lens.far = 9
+    const eyes = camera as THREE.PerspectiveCamera, angle = size.height > size.width ? 74 : 60; if (eyes.fov !== angle || eyes.near !== .1) { eyes.fov = angle; eyes.near = .1; eyes.far = 2200; eyes.updateProjectionMatrix() }
+  }
+  /** Keeps the chosen person in the free part of the screen, beside or above the panel. */
+  const frame = (dt: number) => {
+    const wide = size.width > 760, open = !!get().sel && !get().replay && !get().director, find = open || get().replay || get().director ? '' : useFind.getState().open, left = /place|way|search/.test(find), tx = !wide ? 0 : open ? 190 : left ? -190 : 0, ty = wide ? 0 : open ? size.height * .2 : /place|way/.test(find) ? size.height * .17 : 0, s = shift.current, k = Math.min(1, dt * 5); s[0] += (tx - s[0]) * k; s[1] += (ty - s[1]) * k
+    const cam = camera as THREE.PerspectiveCamera; if (Math.abs(s[0]) + Math.abs(s[1]) > .5) cam.setViewOffset(size.width, size.height, s[0], s[1], size.width, size.height); else if (cam.view?.enabled) cam.clearViewOffset()
+  }
   useFrame((_, raw) => {
     const c = controls.current; if (!c) return
     const dt = Math.min(raw, .1), T = c.target as THREE.Vector3, { sel, follow } = get() // the store itself: what the page has drawn can be a frame old
     if (get().director) touched.current = true // the opening shot is over
+    if (aboard.on && aboard.at) { if (flight.to !== null || trip.on || get().director || get().room || get().replay) set({ aboard: null }); else { c.enabled = false; touched.current = true; wanted.current = 0; ridden(dt, T); frame(dt); return } }
+    if (!c.enabled) c.enabled = true
+    if (aboard.out && aboard.at) { // off again: a little way from the track, looking after it
+      const q = aboard.at; aboard.out = false; aboard.at = null; cut(); const view = [0, 2.4, 0, 0, 7, 0], [x, z] = out(q, 17, -7); view[3] = x - q.x; view[5] = z - q.z; T.set(q.x, q.y + 2.4, q.z); camera.position.set(x, q.y + 7, z); Object.assign(flight, { spot: true, over: false, to: q.x, z: q.z, view, k: -1, best: null, late: 0 }) }
     const R = roomOf(indoors.on), shotIn = indoors.shot, wish = shotIn && roomOf(shotIn.id); if (R && !follow && flight.to !== null) set({ room: null }) // whoever flies away leaves the room
     if (shotIn && wish && (shotIn.out ? !R : R?.id === wish.id)) { indoors.shot = null; indoors.eye = !!R && shotIn.eye; stood.current.on = false; touched.current = true; flight.to = null; cut(); const p = follow && sel && !shotIn.out ? seen.get(sel) : null
       if (p) { const f = wish.face; T.set(p.x, 1.1, p.z); camera.position.set(p.x + Math.sin(f) * 5, 7.4, p.z + Math.cos(f) * 5); wanted.current = 0 }
@@ -211,9 +234,7 @@ export function Rig() {
     } if (E) { L.p.copy(P); L.t.copy(T) }
     aim.copy(T); lens.far = camera.position.distanceTo(T)
     const eyes = camera as THREE.PerspectiveCamera, close = THREE.MathUtils.clamp(lens.far * .02, R ? .12 : .3, 4), angle = E ? R!.kind === 'home' ? 62 : 50 : 38; if (Math.abs(eyes.fov - angle) > .05) { eyes.fov += (angle - eyes.fov) * Math.min(1, dt * 8); eyes.updateProjectionMatrix() } if (Math.abs(eyes.near - close) > .04 * close || eyes.far !== 2200) { eyes.near = close; eyes.far = 2200; eyes.updateProjectionMatrix() }
-    // Keep the chosen person in the free part of the screen, beside or above the panel.
-    const wide = size.width > 760, open = !!get().sel && !get().replay && !get().director, find = open || get().replay || get().director ? '' : useFind.getState().open, left = /place|way|search/.test(find), tx = !wide ? 0 : open ? 190 : left ? -190 : 0, ty = wide ? 0 : open ? size.height * .2 : /place|way/.test(find) ? size.height * .17 : 0, s = shift.current, k = Math.min(1, dt * 5); s[0] += (tx - s[0]) * k; s[1] += (ty - s[1]) * k
-    const cam = camera as THREE.PerspectiveCamera; if (Math.abs(s[0]) + Math.abs(s[1]) > .5) cam.setViewOffset(size.width, size.height, s[0], s[1], size.width, size.height); else if (cam.view?.enabled) cam.clearViewOffset()
+    frame(dt)
   })
   return <MapControls ref={controls} makeDefault enableDamping dampingFactor={.09} minDistance={2.2} maxDistance={460} maxPolarAngle={1.53} zoomSpeed={.9} rotateSpeed={.6} onStart={steer} />
 }

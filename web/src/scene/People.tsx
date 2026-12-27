@@ -8,6 +8,7 @@ import { below, stationFloor } from './rails'
 import { deckAt } from './real/tiles'
 import { Figure, spare } from './character'
 import './forge'
+import { aboard } from './aboard'
 import { indoors, roomAt } from './rooms'
 import { whereIs, type Spot } from '../where'
 export { whereIs }
@@ -48,7 +49,7 @@ function Person({ id }: { id: string }) {
   useEffect(() => () => { fig.dispose(); sprite.material.map?.dispose(); sprite.material.dispose(); seen.delete(id); flatSeen.delete(id) }, [])
   useFrame((_, raw) => {
     const A = world.agents.get(id); if (!A) return; if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
-    const dt = Math.min(raw, .1), t = now(), act = A.act, S = shown.current; whereIs(A, t, spot)
+    const dt = Math.min(raw, .1), act = A.act, t = aboard.on && act.ride ? aboard.t : now(), S = shown.current; whereIs(A, t, spot)
     // Who is in a room is seen by those who look into it, also in bed, and by nobody in the street.
     if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z)?.id ?? null } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || S.room !== indoors.on; group.current.visible = !asleep
     const f = flatSeen.get(id) ?? flatSeen.set(id, { x: 0, z: 0 }).get(id)!; f.x = asleep ? 1e6 : spot.x; f.z = spot.z; f.turn = spot.face

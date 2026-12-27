@@ -1,5 +1,6 @@
 import { heard, rolls, sparkAt } from '../heard'
 import { wet } from '../weather'
+import { aboard } from '../aboard'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { onlyTaxis, type Layout, type Line } from '../../net'
@@ -37,8 +38,8 @@ export class Fleet {
 /** Lit panes in the coarse shapes are part of the paint: the mark travels in the colour and is read back in lacquerMat. Lamps are plain paint there. */
 const lamp = (g: THREE.BufferGeometry) => { const o = g.clone(), a = o.attributes.color.array as Float32Array; for (let i = 0; i < a.length; i++) a[i] = a[i] > 3 ? a[i] - 4 : a[i] + 10; return o }
 /** One coach of a twelve-coach local: white and purple, three wide doors on each side that never close. The sizes fit the platforms and the people who ride. */
-function emu(end: 0 | 1 | -1, pan = false, name = '') {
-  const k = new Parts(pan ? 64 : 60 + end), o = { L: 20.4, X: 1.61, floor: .92, foot: .84, roof: 3.56, doors: [-6.9, 0, 6.9], dw: 1.5, dh: 3.08, wins: [-9.1, -4.6, -3.4, -2.2, 2.2, 3.4, 4.6, 9.1], ww: .98, wy: [2.2, 3.02] as [number, number], skin: '#ece9e1', band: '#5f3f86', by: [1.12, 1.88] as [number, number], trim: '#e08a2c', ty: [1.91, 2.02] as [number, number], bay: [-3.45, 3.45], full: 0 }
+export function emu(end: 0 | 1 | -1, pan = false, name = '', bare = false) {
+  const k = new Parts(pan ? 64 : 60 + end), o = { L: 20.4, X: 1.61, floor: .92, foot: .84, roof: 3.56, doors: [-6.9, 0, 6.9], dw: 1.5, dh: 3.08, wins: [-9.1, -4.6, -3.4, -2.2, 2.2, 3.4, 4.6, 9.1], ww: .98, wy: [1.84, 2.84] as [number, number], skin: '#ece9e1', band: '#5f3f86', by: [1.04, 1.6] as [number, number], trim: '#e08a2c', ty: [1.63, 1.73] as [number, number], bay: [-3.45, 3.45], full: 0, bare }
   carriage(k, o, end); if (end) cabFront(k, o, end, name); for (const z of [-7.4, -2.4, 2.4, 7.4]) k.box(1.5, .2, 1.4, '#8f908c', [0, 4.02, z], undefined, .05)
   if (pan) { for (const s of [-1, 1]) { k.slab(.05, .05, 1.3, '#5a5c60', [s * .45, 4.45, .2], [.62, 0, 0]); k.slab(.05, .05, 1.2, '#5a5c60', [s * .45, 5.08, .2], [-.6, 0, 0]); for (const z of [-.6, 1]) k.cyl(.05, .07, .2, '#8a4a34', [s * .45, 4.18, z], undefined, 7) } k.slab(1.8, .05, .3, '#5a5c60', [0, 5.42, -.2]) } return k
 }
@@ -46,7 +47,7 @@ function emu(end: 0 | 1 | -1, pan = false, name = '') {
 const SEATS: [number, number, number, number, number][] = [-6.9, 0, 6.9].flatMap(z => [-1, 1].flatMap(s => [[s * 1.36, z + s * .46, s * 1.45, 3, .85], [s * 1.28, z - s * .42, s * 1.9, 0, .6], [s * .5, z + .95, s * 1.2, 2, .75], [s * .46, z - 1.1, -s * 1.9, 2, .7], [s * .72, z + s * .1, s * 2.4, 0, .5], [s * .2, z + s * 1.7, s * .5, 2, .5]] as [number, number, number, number, number][]))
 for (const m of [-3.45, 3.45]) for (const s of [-1, 1]) for (const e of [-1, 1]) for (const f of [-1, 1]) for (const w of [.76, 1.26]) SEATS.push([s * w, m + e * 1.2 + f * .18, f > 0 ? 0 : Math.PI, 1, .6])
 /** Lacquer outside; inside a coach the light comes back from pale walls by day, and from the tubes at the ceiling after dark. */
-const emuMat = lacquerMat.clone(); emuMat.onBeforeCompile = (s, r) => {
+export const emuMat = lacquerMat.clone(); emuMat.onBeforeCompile = (s, r) => {
   lacquerMat.onBeforeCompile(s, r); s.vertexShader = 'varying vec3 vIn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIn = position;')
   s.fragmentShader = 'varying vec3 vIn;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `if (abs(vIn.x) < 1.565 && vIn.y > .915 && vIn.y < 3.55 && abs(vIn.z) < 10.14) { float tube = .6 + .4 * cos(vIn.z * 1.85 + .1); totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(.13, .135, .14), vec3(.7, .67, .59) * (.5 + .3 * tube + .12 * vIn.y), uNight); }`)
 }
@@ -58,7 +59,9 @@ export class Trains {
   constructor(private base: THREE.Vector3) { this.fleets = [new Fleet(emu(-1, false, 'LOCAL 12'), 16, base, emuMat, 10.4, COARSE), new Fleet(emu(0), 100, base, emuMat, 10.4, COARSE), new Fleet(emu(0, true), 60, base, emuMat, 10.4, COARSE)]; this.head = new Fleet(emu(1), 24, base, emuMat, 10.4, COARSE); this.fleets.push(this.head); this.people = new People(260, base); this.group.add(...this.fleets.flatMap(f => f.m), this.people.group, this.names.mesh) }
   update(l: Layout, t: number, x: number, z: number, reach: number, cam: THREE.Camera) {
     this.people.begin(cam); this.eye.copy(cam.position); this.fleets.forEach(f => f.begin()); this.names.begin()
+    const own = aboard.on?.seat.kind === 'train' ? aboard.on.seat : null // the coach that the viewer rides in is drawn from inside (inside/coach.ts)
     for (const tr of trainsNear(l, t, x, z, reach)) for (let c = 0; c < LONG; c++) {
+      if (own && c === own.part && own.id === tr.line.id + ' ' + tr.k) { if (!c) { const q = coachAt(tr, (LONG - 1) / 2 * COACH); this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base) } continue }
       const q = coachAt(tr, ((LONG - 1) / 2 - c) * COACH); if (Math.hypot(q.x - x, q.z - z) > reach + 30) continue
       const f = c === 0 ? this.head : this.fleets[c === LONG - 1 ? 0 : c % 3 === 1 ? 2 : 1]; if (f === this.fleets[2] && tr.moving > 3 && Math.hypot(q.x - x, q.z - z) < 130 && Math.random() < .0011 * (1 + wet.value * 2)) sparkAt(q.x, 5.5 + q.y, q.z)
       f.put(q.x, .1 + q.y + (tr.moving > .5 ? Math.sin(t * 6 + c) * .01 : 0), q.z, q.turn, q.pitch, q.long); if (!c && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 130) this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base); if (Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 64 * view.fine && sees(q.x, 2 + q.y, q.z, 11)) this.ride(q.x, q.y, q.z, q.turn, this.load(l, tr.line, tr.k, t), (tr.on!.id.charCodeAt(0) % 7) * 31 + tr.line.track * 7919 + (tr.k + 40) * 613 + c * 71, c === 0 ? 1 : c === LONG - 1 ? -1 : 0)
@@ -66,7 +69,7 @@ export class Trains {
     this.fleets.forEach(f => f.end()); this.names.end(); this.people.end()
   }
   /** How full a train is, worked out once between two stops. */
-  private load(l: Layout, line: Line, k: number, t: number) { const now = Math.floor(t * 2); let q = this.loads.get(line.id + k); if (!q || q.now !== now) { const g = leg(l, line, k, t); if (!q || q.i !== g.i) { if (this.loads.size > 60) this.loads.clear(); this.loads.set(line.id + k, q = { i: g.i, now, much: .12 + .88 * inTrain(l, line, g.i, g.h, holiday(t) ? 0 : g.day) }) } q.now = now } return q.much }
+  load(l: Layout, line: Line, k: number, t: number) { const now = Math.floor(t * 2); let q = this.loads.get(line.id + k); if (!q || q.now !== now) { const g = leg(l, line, k, t); if (!q || q.i !== g.i) { if (this.loads.size > 60) this.loads.clear(); this.loads.set(line.id + k, q = { i: g.i, now, much: .12 + .88 * inTrain(l, line, g.i, g.h, holiday(t) ? 0 : g.day) }) } q.now = now } return q.much }
   /** Who rides in this coach: people in the open doors, under the straps and on the benches. `much` 1: as many as there is room for. */
   private ride(x: number, y: number, z: number, turn: number, much: number, seed: number, end: number) {
     const c = Math.cos(turn), s = Math.sin(turn); SEATS.forEach(([a, b, face, look, chance], i) => { const h = Math.abs(Math.sin(seed * 1.37 + i * 7.77) * 4375.85) % 1, g = (h * 977) % 1; if (h > chance * much || (end && b * end > 7.9)) return; const p = a + (look === 1 ? 0 : (g - .5) * .16), q = b + (look === 1 ? 0 : ((g * 13) % 1 - .5) * .3); this.people.put(x + p * c + q * s, 1.02 + y, z - p * s + q * c, turn + face + (look === 1 ? 0 : (g - .5) * .9), 1000 + (seed + i * 37) % 1994, g * 6, 0, look === 3 && g < .4 ? 0 : look) })

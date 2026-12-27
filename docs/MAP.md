@@ -251,5 +251,16 @@ Tests: `test_city.py` (with `rides.mjs` for the browser's part), `test_busy.py` 
 
 **In the browser** nothing of it is loaded until somebody looks in: then the code (20 kB) and the plan (under 1 kB for a home, 18 kB for the mall). While a room is open, the city outside is neither drawn nor moved, so a room is lighter than a street. From above the walls are cut like those of a doll's house; standing inside, one looks around by dragging and walks through doors, not walls. The shoppers of the mall are scenery like the crowd in the street, as many as fit the hour (`scene/real/busy.ts`).
 
+## Riding along
+Whoever watches can get into a vehicle and ride in it: `scene/aboard.ts` says what every vehicle must tell (where it is at a second of the city's clock, what is in the way inside, where one can sit or stand, what comes next), `scene/RideView.tsx` loads its inside when somebody gets in, and the camera goes with it. The first one is the local train.
+
+**The local train.** Every train of the timetable can be entered while it stands at a platform, from the list "Places you can step into", or together with an agent who rides in it. There are places at both doors, at a window, in the passage and in first class; one can also walk about.
+
+**What is real.** The tracks, stations and times are those of the map and the timetable, and trains run at real speed. The order of the coaches is that of the Western line (C B A, C B A, C B A, A B C; [irfca.org](https://irfca.org/faq/faq-mu.html)): B carries the motors, half of A is first class, C has the cab. **What is ours:** the look of the inside, after the coaches that run in Mumbai: benches, racks, handles, fans, lamp boards, notices. No photo or drawing was copied, and the shops in the advertisements do not exist. The coach is 3.2 m wide instead of 3.7, so that it fits our platforms: two sit beside each other instead of three. Ladies' compartments, those for the disabled and the luggage section are not marked yet.
+
+**The crowd.** `ride.ts` has about 130 places in a coach, taken in the order in which people take them: windows, benches, doors, straps, wherever there is room. How many are taken follows the line, the way and the hour (`busy.ts`). When the train stops, some walk out to the side of the platform and others come in; most stay. Everybody who looks sees the same people. A weak machine draws fewer.
+
+**In the browser** the inside is 6 kB, loaded when somebody gets in. The city goes by at 17 m/s and is built as it comes. Nothing of it asks the server.
+
 ## Look at it
 `node server/tests/panels.mjs http://localhost:8000/ <picture folder> [file with the admin key]` walks through the page on a computer and two phones.

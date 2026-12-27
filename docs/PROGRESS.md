@@ -352,3 +352,21 @@ The times differ by 5 to 10 % from one round to the next. Weak: 98,800 outlines 
 | 50 viewers, 63 people (`load.py`) | 0.7 % of one core, 352 MB | 0.7 % of one core, 354 MB |
 
 Weak: 65 shops of the mall are still closed and have empty rooms; only its ground floor can be entered. Kalyan, Thane, Dombivli and Vashi are probably fuller than the model says. Nobody walks on the footbridges yet. The flat map does not show rooms. The new buttons were tried in a page without a real browser window.
+
+## Level 23: riding in a local train (27 Dec)
+**Get in.** Every train of the timetable can be entered: with the button beside a train that stands at a platform, from "Places you can step into", or together with one of our people who rides in it. One stands at the open door, at the other door or in the passage, sits by a window or in first class, looks around by dragging, walks about, and gets off when one likes. The city goes by at real speed and the next station is shown and called.
+
+**The coach.** Benches, racks with bags, handles that swing, fans, lamps, notices, the line with its stations over the doors. People fill it as the line, the way and the hour say; at a station some walk out and others come in, on the side of the platform.
+
+**For every vehicle.** `scene/aboard.ts` and `RideView.tsx` know nothing of trains. A bus, a rickshaw or a plane needs its own inside and its own seats, and gets the rest.
+
+| Measured (software renderer, 960x540, Andheri at 9 o'clock) | Before | Level 23 |
+|---|---|---|
+| Beside a train at the station, High / Low | 239 / 76 ms | 228 to 249 / 75 to 77 ms |
+| At the door of a full train, High / Low | | 173 / 55 ms |
+| In the passage of a full train, High / Low | | 170 / 47 ms |
+| People drawn in the coach, High / Medium / Low, at most | | 130 / 84 / 42 |
+| What a browser loads to get in | | 6 kB |
+| Work of the server | | unchanged, no file of it changed |
+
+Weak: the inside is our own design after the coaches of Mumbai, not a copy of one; the coach is half a metre narrower than a real one. Ladies' coaches, those for the disabled and for luggage are not marked. All lines have the same inside. Nobody hangs outside the doors or sits on the roof, on purpose. The platform side is known at 76 of the 78 stops that were tried; at the two others the crowd uses the left door. It was tried in a page without a real browser window and not on a real phone.

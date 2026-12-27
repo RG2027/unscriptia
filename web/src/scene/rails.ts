@@ -1,4 +1,5 @@
 import { now, type Act, type Layout, type Line } from '../net'
+import { aboard } from './aboard'
 import { runFrom, startOf, unpack } from './timetable'
 import { halts, tidy, type Halt } from './metros'
 import { COACH, corridors, DECK, inside, LONG, PLAT, platform, setLines, STAIR, stationsNear, type Corridor, type Frame, type Lines, type Ref } from './tracks'
@@ -52,15 +53,22 @@ export function lastLeft(l: Layout, f: Frame, t = now()) {
   const out = new Map<string, number>(); for (const line of l.trains.lines) { const s = line.stops.find(q => q[0] === f.area), key = platform(f.area, line.corr ?? 'W', line.track); if (s) { const q = t - s[3] - startOf(l, line, runFrom(l, line, t - s[3] + 1e-6) - 1); out.set(key, Math.min(out.get(key) ?? 1e9, q)) } } return out
 }
 const DOOR = 6.9, soft = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k) }
+/** The coach, 0 at the front, that is d metres ahead of the middle of a train. */
+const coachIn = (d: number) => Math.round((LONG - 1) / 2 - d / COACH), own = (id: string, part: number) => { const s = aboard.on?.seat; return s?.kind === 'train' && s.id === id && s.part === part }
+/** The door that somebody uses, in metres ahead of the middle of his train. */
+const doorOf = (a: number) => Math.max(-18, Math.min(17, Math.round(a / DOOR - .5))) * DOOR + DOOR / 2
+/** The coach in which somebody rides, or null. */
+export function coachOf(l: Layout, act: Act, t: number) { const r = act.ride, line = r && l.trains.lines.find(q => q.id === r.line), c = line && corridors.get(line.corr ?? 'W'); if (!r || !line || !c || !trainAt(l, line, r.k, t)) return null; const from = (trainAt(l, line, r.k, act.t0) ?? trainAt(l, line, r.k, t))?.v; return from === undefined ? null : coachIn(doorOf(c.between(from, from + r.off)) * line.way) }
 /** Somebody in the doorway of a coach, looking out. dx, dz: the way the train goes. */
 export function onTrain(l: Layout, act: Act, t: number) {
   const r = act.ride!, line = l.trains.lines.find(q => q.id === r.line), T = Math.min(t, act.until), q = line && trainAt(l, line, r.k, T); if (!line || !q) return null
   const c = corridors.get(line.corr ?? 'W'), f = act.face
   if (!c) return null
   // The door closest to the mark on the platform: one steps over to it, and at the end back to the mark there.
-  const from = trainAt(l, line, r.k, act.t0)?.v ?? q.v, a = c.between(from, from + r.off), d = Math.max(-18, Math.min(17, Math.round(a / DOOR - .5))) * DOOR + DOOR / 2, left = act.until - T, b = left < 1.3 ? c.between(q.v, c.near(act.x, act.z).v) : d
-  const m = d + (a - d) * (1 - soft((T - act.t0) / 1.4)) + (Math.abs(b - d) < 9 ? (b - d) * (1 - soft(left / 1.3)) : 0), at = c.at(c.go(q.v, m), line.track), st = c.at(from, line.track), side = Math.sin(f) * st.dz - Math.cos(f) * st.dx > 0 ? -1 : 1, ox = at.dz * side, oz = -at.dx * side
-  return { x: at.x + ox * 1.72, z: at.z + oz * 1.72, y: at.y, face: Math.atan2(ox, oz), dx: at.dx * line.way, dz: at.dz * line.way, moving: q.moving }
+  const from = trainAt(l, line, r.k, act.t0)?.v ?? q.v, a = c.between(from, from + r.off), d = doorOf(a), left = act.until - T, b = left < 1.3 ? c.between(q.v, c.near(act.x, act.z).v) : d
+  const inn = own(r.line + ' ' + r.k, coachIn(d * line.way)) ? soft((T - act.t0 - 1) / 1.2) * soft((left - .6) / 1.2) : 0 // for whoever rides along he stands inside, a step behind the edge
+  const m = d + inn * .3 + (a - d) * (1 - soft((T - act.t0) / 1.4)) + (Math.abs(b - d) < 9 ? (b - d) * (1 - soft(left / 1.3)) : 0), at = c.at(c.go(q.v, m), line.track), st = c.at(from, line.track), side = Math.sin(f) * st.dz - Math.cos(f) * st.dx > 0 ? -1 : 1, ox = at.dz * side, oz = -at.dx * side
+  const w = 1.72 - .62 * inn; return { x: at.x + ox * w, z: at.z + oz * w, y: at.y, face: Math.atan2(ox, oz) + inn * 1.1, dx: at.dx * line.way, dz: at.dz * line.way, moving: q.moving }
 }
 /** The floor under somebody at a real station: the platform, the footbridge or one of its stairs. */
 export function stationFloor(x: number, z: number) {

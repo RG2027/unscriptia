@@ -1,3 +1,4 @@
+import { aboard } from './scene/aboard'
 import * as THREE from 'three'
 import { aim, lens } from './camera/Rig'
 import { get, now, world } from './net'
@@ -101,15 +102,26 @@ function railway(t: number) {
   }
 }
 
-let voices: SpeechSynthesisVoice[] = []
+let voices: SpeechSynthesisVoice[] = [], told = ''
+/** The voice of an Indian woman, if the visitor's computer has one of its own. */
+function speak(text: string, volume: number, after: number) {
+  if (!('speechSynthesis' in window)) return; if (!voices.length) voices = speechSynthesis.getVoices(); const mine = voices.filter(v => v.localService && /^en/i.test(v.lang)), v = mine.find(q => /en.IN/i.test(q.lang) && /female|heera|neerja|veena/i.test(q.name)) ?? mine.find(q => /en.IN/i.test(q.lang)) ?? mine[0]; if (!v) return
+  setTimeout(() => { if (!get().sound || document.hidden) return; const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = .88; u.pitch = 1.08; u.volume = volume; speechSynthesis.speak(u) }, after)
+}
+/** On board: two notes and the next station, soon after the vehicle has left the last one and again before it arrives. */
+function aloud(t: number) {
+  const R = aboard.on!, n = R.news(aboard.t), next = n.next; if (!next || document.hidden) return; const near = n.left < 26 && n.left > 14, key = R.seat.id + next + near; if (told === key || !(near || aboard.at && aboard.at.moving > 5 && n.left > 40)) return; const first = told === ''; told = key; if (first && !near) return
+  const p = here(aboard.at!.x, aboard.at!.y + 3.2, aboard.at!.z, 6, 3, .3); [[0, 784], [.38, 587]].forEach(([q, f]) => { tone(p, 'sine', [[0, f], [1, f]], .9, .2, t + q, .01, .08); tone(p, 'sine', [[0, f * 2.01], [1, f * 2]], .6, .05, t + q, .01, .05) }); count('chime')
+  const text = near ? `${next}.` : `Next station, ${next}.`; meter.said = text; speak(text, .7, 1300)
+}
 /** The next train is announced on the platform: three notes, then a voice of the visitor's own computer. Nothing is sent anywhere. */
 function announce(t: number) {
+  if (aboard.on) return aloud(t)
   const l = get().layout!, f = stationsNear(aim.x, aim.z, 65)[0]; if (!f) return; const d = Math.hypot(f.far(aim.x, aim.z), lens.far * .6); if (d > 65 || t < (next.speak ?? 0) || document.hidden) return
   for (const k of f.tracks) { const n = nextTrains(l, f.area, k, 1)[0]; if (!n) continue; const wait = n.at - now(); if (wait < 14 || wait > 24) continue; const key = n.line.id + Math.round(n.at); if (next.last === key as any) continue; (next as any).last = key; next.speak = t + 34
     const x = f.in(aim.x, aim.z)[0], [px, pz] = f.out(f.cx + (x - f.cx) * .6, f.trackZ(x, f.tracks[0])), p = here(px, 5, pz, 13, 3, .9); [[0, 659], [.42, 523], [.84, 587]].forEach(([q, f]) => { tone(p, 'sine', [[0, f], [1, f]], 1.1, .24, t + q, .01, .08); tone(p, 'sine', [[0, f * 2.01], [1, f * 2]], .7, .07, t + q, .01, .05) }); count('chime')
     const plat = platforms.get(k.key), ends = n.line.stops[n.line.stops.length - 1][0] === f.area, kind = /slow|fast/i.exec(n.line.name)?.[0].toLowerCase(), to = n.line.name.replace(/ (Slow|Fast|Local)$/, '').replace('CSMT', 'C S M T'), text = `Attention please. The train arriving${plat ? ` on platform number ${plat}` : ''} ${ends ? 'ends here. Please do not board this train' : `is the ${kind ? kind + ' ' : ''}local to ${to}`}. Please stand behind the yellow line.`; meter.said = text
-    if (!('speechSynthesis' in window)) return; if (!voices.length) voices = speechSynthesis.getVoices(); const mine = voices.filter(v => v.localService && /^en/i.test(v.lang)), v = mine.find(q => /en.IN/i.test(q.lang) && /female|heera|neerja|veena/i.test(q.name)) ?? mine.find(q => /en.IN/i.test(q.lang)) ?? mine[0]; if (!v) return
-    setTimeout(() => { if (!get().sound || document.hidden) return; const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = .88; u.pitch = 1.08; u.volume = Math.max(.12, .75 - d / 110); speechSynthesis.speak(u) }, 1900); return }
+    speak(text, Math.max(.12, .75 - d / 110), 1900); return }
 }
 
 function bark(p: AudioNode, t: number, low: number) { for (let i = 0; i < 1 + Math.floor(Math.random() * 4); i++) { const at = t + i * (.3 + Math.random() * .12); tone(p, 'sawtooth', [[0, low], [.25, low * 1.7], [1, low * .7]], .13, .14, at, .012, .3); puff(p, 'bandpass', 900, 500, 1.4, .13, .3, at, .008) } }

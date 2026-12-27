@@ -13,6 +13,7 @@ import { REACH } from './real/Real'
 import { heard } from './heard'
 import { murk, night, wet as wetGround } from './weather'
 import { aim, lens } from '../camera/Rig'
+import { aboard } from './aboard'
 import { indoors, roomOf } from './rooms'
 
 // hour, top, horizon, sun colour, sun strength, sky fill, ground fill, fill strength
@@ -22,6 +23,8 @@ const KEYS: [number, string, string, string, number, string, string, number][] =
   [18.3, '#5f7db4', '#f8b183', '#ffb070', 2.9, '#aab0d0', '#8c7264', 1.5], [19.6, '#33436c', '#a8787a', '#b4a4c0', .95, '#828cae', '#62555c', 1.6], [21, '#151f38', '#454e66', '#9db0d8', .95, '#6c80a8', '#514c4e', 1.6], [24, '#121a30', '#39435a', '#9db0d8', .95, '#6a7ea6', '#4f4b4c', 1.6]]
 const A = new THREE.Color(), C = new THREE.Color(), GREY = new THREE.Color('#8d97a0'), OPEN = new THREE.Color('#e9ebe8'), SIDE = new THREE.Vector3(), OVER = new THREE.Vector3(), WALL = new THREE.Color('#aebbc0')
 
+/** The vehicle that the viewer rides in: no rain falls there. x, z, the way it points, and half its length, or -1. */
+const uDry = { value: new THREE.Vector4(0, 0, 0, -1) }
 export function Sky() {
   const { scene, gl, camera } = useThree(), domeRef = useRef<THREE.Mesh>(null!), weather = useStore(s => s.weather), much = useStore(s => s.air?.much ?? 1), level = useStore(s => s.level), sun = useRef<THREE.DirectionalLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!), rain = useRef<THREE.LineSegments>(null!), wet = useRef(0), grey = useRef(0)
   const dome = useMemo(() => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: new THREE.Color() }, stars: { value: 0 }, grey: { value: 0 }, cloud: { value: new THREE.Color() }, uTime },
@@ -38,7 +41,7 @@ export function Sky() {
       }`.replace('#include', '\n#include') }), [level === 'low'])
   const rainGeo = useMemo(() => { const g = new THREE.BufferGeometry(), n = { high: 5200, medium: 3600, low: 1500 }[level], p = new Float32Array(n * 6), o = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = (Math.random() - .5) * 52, y = Math.random() * 22, z = (Math.random() - .5) * 52; p.set([x, y, z, x + .05, y + .5 + Math.random() * .4, z], i * 6); o[i * 2] = o[i * 2 + 1] = y } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('o', new THREE.BufferAttribute(o, 1)); return g }, [level])
   useEffect(() => () => rainGeo.dispose(), [rainGeo])
-  const rainMat = useMemo(() => { const m = new THREE.LineBasicMaterial({ color: '#dbe8ee', transparent: true, opacity: 0, depthWrite: false }); m.onBeforeCompile = s => { share(s); s.uniforms.uTime = uTime; s.vertexShader = 'uniform float uTime; attribute float o;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y += mod(o - uTime * 17., 22.) - o;') }; return m }, [])
+  const rainMat = useMemo(() => { const m = new THREE.LineBasicMaterial({ color: '#dbe8ee', transparent: true, opacity: 0, depthWrite: false }); m.onBeforeCompile = s => { share(s); s.uniforms.uTime = uTime; s.vertexShader = 'uniform float uTime; uniform vec4 uDry; varying float vDry; attribute float o;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y += mod(o - uTime * 17., 22.) - o; { vec2 d = (modelMatrix * vec4(transformed, 1.)).xz - uDry.xy; float c = cos(uDry.z), w = sin(uDry.z); vDry = abs(d.x * c - d.y * w) < 1.75 && abs(d.x * w + d.y * c) < uDry.w ? 1. : 0.; }'); s.uniforms.uDry = uDry; s.fragmentShader = 'varying float vDry;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (vDry > .5) discard;') }; return m }, [])
   const fog = useMemo(() => (scene.fog = new THREE.Fog('#fff', 90, 430)), [scene]), dir = useMemo(() => new THREE.Vector3(), []), goal = useMemo(() => new THREE.Object3D(), [])
   const mirror = useRef<{ tex: THREE.WebGLRenderTarget | null; at: number; age: number }>({ tex: null, at: 0, age: 0 }), pmrem = useMemo(() => new THREE.PMREMGenerator(gl), [gl]), ballGeo = useMemo(() => new THREE.SphereGeometry(600, 32, 20), []), floorGeo = useMemo(() => new THREE.CircleGeometry(640, 24).rotateX(-Math.PI / 2), []), floorMat = useMemo(() => new THREE.MeshBasicMaterial(), [])
   const skies = useMemo(() => new Skies(dome), [dome]); useEffect(() => () => skies.dispose(), [skies]); useEffect(() => finer(gl), [gl, level])
@@ -68,7 +71,7 @@ export function Sky() {
     mirror.current.age += dt; const M = mirror.current, now = h * 3 + g * 6 + murk.value * 2; if (level === 'low') { if (scene.environment) scene.environment = null } else { const real = skies.want(skyOf(h, g)); if (((!M.tex || Math.abs(now - M.at) > .5) && (!M.tex || M.age > 3)) || (skies.moving && M.age > 1)) { skies.step(); M.at = now; M.age = 0; const world = new THREE.Scene(), ball = new THREE.Mesh(ballGeo, real ? skies.mat : dome), floor = new THREE.Mesh(floorGeo, floorMat); floorMat.color.copy(hemi.current.groundColor).multiplyScalar(.55 * (.25 + .75 * light)); floor.position.y = -6; world.add(ball, floor); const next = pmrem.fromScene(world, .02, .1, 700); M.tex?.dispose(); M.tex = next } scene.environment = M.tex!.texture; scene.environmentIntensity = room ? .22 : 1; if (!room) hemi.current.intensity *= .72 }
     // What the effects read, and the low haze of the plainer levels: there it is a part of the ordinary fog.
     stage.dir.copy(dir); stage.glow.copy(S.color).multiplyScalar(S.intensity); stage.sky.copy(dome.uniforms.low.value); stage.grey = g; uLight.uHaze.value.set(level === 'high' || room ? 0 : Math.max(0, hazeOf(h, wet.current, g) - .05) * .0032 / (1 + Math.max(0, camera.position.y) / DEEP), 1 / DEEP, 0, 0)
-    rain.current.visible = wet.current > .02 && !room; rainMat.opacity = wet.current * .42; { const k = Math.min(1, 20 / Math.max(1, camera.position.distanceTo(aim))), c = camera.position; rain.current.position.set(c.x + (aim.x - c.x) * k, Math.max(0, c.y + (aim.y - c.y) * k - 11), c.z + (aim.z - c.z) * k) } // the rain falls right before the viewer, also high up
+    rain.current.visible = wet.current > .02 && !room; { const a = aboard.on && aboard.at; uDry.value.set(a ? a.x - origin.x : 0, a ? a.z - origin.z : 0, a ? a.turn : 0, a ? 10.3 : -1) } rainMat.opacity = wet.current * .42; { const k = Math.min(1, 20 / Math.max(1, camera.position.distanceTo(aim))), c = camera.position; rain.current.position.set(c.x + (aim.x - c.x) * k, Math.max(0, c.y + (aim.y - c.y) * k - 11), c.z + (aim.z - c.z) * k) } // the rain falls right before the viewer, also high up
     gl.toneMappingExposure = 1.06
   })
   return (
