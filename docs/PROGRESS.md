@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 42: people of the city in offices and hospitals (28 Dec)
+New: 67 hospitals and 53 office houses, near as many stations, are places of the city.
+
+- **Work:** a programmer or a clerk sits at a desk in an office of their part of the city; a nurse or a doctor is on duty in a hospital. Offices are open from eight to nine in the evening. The pay comes from where it came before.
+- **Falling ill:** who faints from hunger is brought to the hospital of the area and lies in a bed there, on a drip, until they are better. Where an area has no hospital with beds near the station, the clinic takes them, as before.
+- **A visit:** a friend who is near and free hurries over and sits beside the bed. Both remember it, and their friendship grows. Somebody with an AI or a task of their own decides alone.
+- **To watch:** follow one of them and the picture goes in through the door. The wall between you and the bed goes down, and the name stands above whoever lies there.
+- **No meal is lost any more:** somebody on the way to a table with a friend is not stopped for a chat.
+- **Side doors:** plain doors in the walls of houses were painted over a window in places. Each now has a place in the wall, a frame and a step of its own, everywhere in the city. A hospital's name board hangs clear of its green cross.
+
+The rules cost the server nothing between two events: one list of friends is read when somebody arrives in hospital. `tools/city/eating.py` chooses the houses. `server/tests/test_eating_out.py` lets somebody faint and a friend come; `server/tests/care.mjs` finds every one of these houses again and asks for a bed with a nurse, or for desks.
+
+Weak: a patient lies there and a friend sits there, but nobody operates or examines yet. Work at a desk looks the same for every trade.
+
 ## Level 41: hospitals and offices, from inside (28 Dec)
 New: 2,688 hospitals, nursing homes and maternity homes and about 12,400 office buildings of the map can be entered, up to eight floors each. Outside, a hospital has a glass door under a white band with a green cross, lit at night, below its own name board; an office has a glass door with its reception behind it.
 

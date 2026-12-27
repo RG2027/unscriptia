@@ -5,7 +5,7 @@ The code decides, never a model. Every fine, bill and coin is an event.
 import math
 import re
 
-from . import layout, life, state
+from . import layout, life, social, state
 
 RULES = [
     ("Money", "Everybody earns their own coins. There is rent to pay every night, and nobody gets free money."),
@@ -172,6 +172,27 @@ class Law:
         spot = self.free_spot(layout.VISIT[q["to"]], a) or layout.VISIT[q["to"]][0]
         stay = dict(do="act", kind="hospital", label="in hospital, on a drip", seconds=300 * self.minute * .6, spot=spot, place=q["to"])
         self.walk(a, spot["x"], spot["z"], "in an ambulance", [stay, dict(do="discharge")], q["to"], by="ambulance")
+        self.call_a_friend(a, q["to"])
+
+    def call_a_friend(self, a, place):
+        """A friend who is near and free comes to the hospital. Whoever has an AI or a task decides alone."""
+        p, name = layout.PLACES[place], a["name"].split()[0]
+        near = [(self.travel_time(o, p["x"], p["z"]), o["id"]) for b in social.bonds_of(self.s, a["id"]) if b["kind"] != "rivals" and (o := self.s["agents"][b["id"]]) and not o["ai"] and self.approachable(o)
+                and not state.step_of(o)[0] and self.area(o)["id"] == p["area"] and self.needs(o)["food"] > 30]
+        if near and (o := self.s["agents"][min(near)[1]]) and min(near)[0] < 240:
+            self.go(o, place, f"hurrying to {name} in hospital", lambda spot: [dict(do="act", kind="look", label=f"sitting at {name}'s bedside", seconds=70 * self.minute, spot=spot, place=place), dict(do="bedside", who=a["id"])])
+
+    def do_bedside(self, a, q, rest):
+        o = self.s["agents"].get(q["who"])
+        if o:
+            name, other = a["name"].split()[0], o["name"].split()[0]
+            self.feel(o, a, 1, "sat at my bedside in hospital")
+            self.feel(a, o, .5, "I was there when they were ill")
+            self.emit("boost", o["id"], dict(need="company", value=25))
+            self.emit("memory", o["id"], dict(text=f"{a['name']} came to the hospital and sat with me.", weight=6))
+            self.emit("memory", a["id"], dict(text=f"I sat with {o['name']} in hospital.", weight=5))
+            self.emit("news", a["id"], dict(text=f"{name} sat at {other}'s bedside in hospital."))
+        self.decide(a)
 
     def do_discharge(self, a, q, rest):
         self.emit("ate", a["id"], dict(item="hospital food", value=52))

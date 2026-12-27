@@ -74,11 +74,12 @@ export class Inside {
   private odd = 5; private guests: ([number, number, number] | null)[] = []; private named = new Map<string, number>()
   /** A place for somebody of the city who came to this house: among the first rows, and in a shop or a restaurant at a table, behind the counter or before it. Answers where, which way, and how one sits. */
   host(id: string, how = ''): [number, number, number, number] | null {
-    const S = this.plan.hall?.seats; if (!S?.length) return null; const shop = this.plan.hall!.what === 'shop', key = shop ? id + how : id; let k = this.named.get(key)
+    const S = this.plan.hall?.seats, what = this.plan.hall?.what; if (!S?.length) return null; const shop = what === 'shop', house = what === 'hospital' || what === 'office', key = shop || house ? id + how : id; let k = this.named.get(key)
     if (k === undefined) {
       for (const [q, n] of this.named) if (q.startsWith(id) && q !== key) { this.named.delete(q); this.guests[n] = null } // who has eaten gets up
-      const fits = (s: (typeof S)[number]) => !shop ? s[3] % 100 === 10 : how === 'work' ? s[5] < .13 : s[5] >= .13 && s[3] === (how === 'eat' ? 1 : 0), free = S.findIndex((s, i) => fits(s) && !this.guests[i]); k = free >= 0 ? free : S.findIndex((_, i) => !this.guests[i]); if (k < 0) return null; this.named.set(key, k); this.guests[k] = [S[k][0], S[k][1], S[k][2]]
-    } const s = S[k]; return [s[0] + this.base.x, s[1] + this.base.z, s[2], shop ? s[3] : 0]
+      const ill = [...this.named].find(([q]) => q.endsWith('lie'))?.[1], bed = ill === undefined ? null : S[ill]
+      const fits = (s: (typeof S)[number]) => house ? how === 'lie' ? s[3] === 13 : how === 'work' ? what === 'office' ? s[6] === 2 && s[3] === 1 : (s[6] === 5 || s[6] === 6) && s[3] === 0 : how === 'bedside' && bed ? s[6] === 3 && Math.hypot(s[0] - bed[0], s[1] - bed[1]) < 1.6 : s[6] === 3 && s[3] === 1 : !shop ? s[3] % 100 === 10 : how === 'work' ? s[5] < .13 : s[5] >= .13 && s[3] === (how === 'eat' ? 1 : 0), free = S.findIndex((s, i) => fits(s) && !this.guests[i]); k = free >= 0 ? free : S.findIndex((_, i) => !this.guests[i]); if (k < 0) return null; if (how === 'bedside' && bed && !fits(S[k])) { const f = bed[2], side = f + Math.PI / 2; return [bed[0] + Math.sin(side) * .95 + this.base.x, bed[1] + Math.cos(side) * .95 + this.base.z, side + Math.PI, 0] } /* no chair at the bed: standing beside it */ this.named.set(key, k); this.guests[k] = [S[k][0], S[k][1], S[k][2]]
+    } const s = S[k]; return [s[0] + this.base.x, s[1] + this.base.z, s[2], shop || house ? s[3] : 0]
   }
   dispose() { this.dead.forEach(f => f()); this.people?.dispose() }
 }

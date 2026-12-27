@@ -139,6 +139,7 @@ _TRADES = [("chai", "chaiwala", "pouring chai at {}", "chai"), ("food", "street 
            ("mall", "fisher", "selling the night's catch near {}", "food"), ("street", "boatman", "mending a boat engine beside {}", "office"), ("station", "dabbawala", "sorting two hundred lunch boxes at {}", "station"), ("park", "film extra", "waiting for the film crew in {}", "office"),
            ("office", "projectionist", "setting up the screen at {}", "office"), ("office", "hotel keeper", "looking after guests near {}", "office"), ("street", "carpenter", "sawing planks beside {}", "office")]
 CLINIC, POLICE = {}, {}
+GRAVE = ("_police", "_clinic", "_ward", "_desk")  # nobody meets a friend there for fun
 
 
 def cab(x, z):
@@ -270,9 +271,15 @@ def _add_inside(k, p):
 
 
 def _add_door(k, q):
-    """A restaurant, a cafe or a shop in a street: one stands at its door on the lane and is inside from there on (tools/city/eating.py)."""
+    """A restaurant, a cafe, a shop, a hospital (H) or an office (O) in a street: one stands at its door on the lane and is inside from there on (tools/city/eating.py)."""
     PLACES[k] = q["place"]
     VISIT[k], WORK[k] = q["visit"], q["work"]
+    if q["place"]["trade"] in "HO":
+        for job, words in q["jobs"]:
+            ALSO.setdefault(job, []).append((k, words, till if (till := f"{q['place']['area']}_office") in SHOPS else "hall"))  # paid like the schools
+        if q["place"]["trade"] == "H":
+            CLINIC[q["place"]["area"]] = k
+        return
     item, price = q["shop"]
     SHOPS[k] = (item, price, 40, 90)
     ALSO.setdefault(q["job"], []).append((k, q["words"], k))

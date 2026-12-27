@@ -150,7 +150,7 @@ class Social:
         ahead = [(((h - self.hour) % 24) * 60, words) for h, words in SLOTS]
         minutes, words = self.r.choice(sorted(x for x in ahead if x[0] > 90)[:3])
         area = self.area(a)["id"]
-        place = self.nearby(a, [k for k in layout.VISIT if layout.PLACES[k]["area"] == area and not k.endswith(("_police", "_clinic")) and layout.meeting_place(k)], 700)
+        place = self.nearby(a, [k for k in layout.VISIT if layout.PLACES[k]["area"] == area and not k.endswith(layout.GRAVE) and layout.meeting_place(k)], 700)
         return dict(place=place, at=self.t + minutes * self.minute, words=words)
 
     def promise(self, a, o, plan):

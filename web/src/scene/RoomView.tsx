@@ -6,7 +6,7 @@ import { heard } from './heard'
 import { behind, visits } from './doors'
 import { stage } from './light'
 import { look } from './real/far'
-import { seen } from './People'
+import { lain, seen } from './People'
 import { indoors, roomAt, roomOf, within, type Room } from './rooms'
 import type { WebGLRenderTarget } from 'three'
 import type { Inside } from './inside/room'
@@ -32,7 +32,7 @@ export function Rooms() {
     if ((beat.current += dt) > .25) { beat.current = 0; if (s.director) { if (s.room) set({ room: null }) } else if (s.follow && s.sel) { const p = seen.get(s.sel), r = p ? roomAt(p.x, p.z, world.agents.get(s.sel)?.act.floor)?.id ?? behind(world.agents.get(s.sel)?.act) : s.room; if (r !== s.room) set({ room: r }) } }
     if (!view || indoors.on !== view.o.room.id) return; const { o, cut, plan } = view, C = camera.position, r = o.room, who = s.follow && s.sel ? seen.get(s.sel) : null, eye = C.y < plan.h - .12 && within(r.outline, C.x, C.z); let to = eye ? plan.h + .05 : CUT[r.kind]
     if (who && within(r.outline, who.x, who.z)) { // a wall between the camera and the one who is followed goes down as far as it has to
-      const ax = who.x - plan.x, az = who.z - plan.z, bx = C.x - plan.x, bz = C.z - plan.z, y0 = who.y + 1.1; for (const [px, pz, qx, qz, lo, , sort] of plan.walls) { if (lo > 1 || sort === 4 || sort === 8) continue; const ux = qx - px, uz = qz - pz, dx = bx - ax, dz = bz - az, den = dx * uz - dz * ux; if (Math.abs(den) < 1e-6) continue; const k = ((px - ax) * uz - (pz - az) * ux) / den, m = ((px - ax) * dz - (pz - az) * dx) / den; if (k > .02 && k < 1 && m > 0 && m < 1) to = Math.min(to, Math.max(.2, Math.min(CUT[r.kind], y0 + (C.y - y0) * k - .55))) }
+      const head = lain.get(s.sel!), ax = (head?.[0] ?? who.x) - plan.x, az = (head?.[1] ?? who.z) - plan.z, bx = C.x - plan.x, bz = C.z - plan.z, y0 = who.y + (head ? .15 : 1.1); for (const [px, pz, qx, qz, lo, , sort] of plan.walls) { if (lo > 1 || sort === 4 || sort === 8) continue; const ux = qx - px, uz = qz - pz, dx = bx - ax, dz = bz - az, den = dx * uz - dz * ux; if (Math.abs(den) < 1e-6) continue; const k = ((px - ax) * uz - (pz - az) * ux) / den, m = ((px - ax) * dz - (pz - az) * dx) / den; if (k > .02 && k < 1 && m > 0 && m < 1) to = Math.min(to, Math.max(.2, Math.min(CUT[r.kind], y0 + (C.y - y0) * k - .55))) }
     }
     if (cut.value > plan.h + .05) cut.value = plan.h + .05; cut.value += (to - cut.value) * Math.min(1, dt * 7); if (eye && to > plan.h && cut.value > plan.h - .06) cut.value = 99
     indoors.cut = cut.value; look(camera, aim, s.level); o.update(s.paused ? 0 : dt, camera, world.agents.values(), seen); heard.crowd = o.heads

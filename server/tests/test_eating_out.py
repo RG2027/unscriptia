@@ -11,7 +11,7 @@ import pytest
 from conftest import live
 
 from unscriptia.mind import routines
-from unscriptia.world import layout, state, tasks
+from unscriptia.world import layout, social, state, tasks
 
 ROOT = Path(__file__).resolve().parents[2]
 DOORS = {k: p for k, p in layout.PLACES.items() if "trade" in p}
@@ -20,6 +20,11 @@ DOORS = {k: p for k, p in layout.PLACES.items() if "trade" in p}
 def test_each_place_has_its_door_its_goods_and_its_people():
     assert len(DOORS) > 300 and len({p["area"] for p in DOORS.values()}) > 70
     for k, p in DOORS.items():
+        if p["trade"] in "HO":
+            jobs = {j for j, q in layout.ALSO.items() for w in q if w[0] == k}
+            assert k not in layout.SHOPS and jobs == ({"nurse", "doctor"} if p["trade"] == "H" else {"programmer", "clerk"}) and all(w[2] in layout.SHOPS for q in layout.ALSO.values() for w in q if w[0] == k), k
+            assert len(layout.VISIT[k]) >= 3 and len(layout.WORK[k]) == 2 and all(math.dist((s["x"], s["z"]), (p["x"], p["z"])) < 37 for s in (*layout.VISIT[k], *layout.WORK[k])), k
+            continue
         item, price, stock, till = layout.SHOPS[k]
         assert (k in layout.TABLES) == (p["trade"] in "rcqk") and item in (layout.FOOD if k in layout.TABLES else layout.FUN) and 1 < price < 16 and stock and till, k
         assert len(layout.VISIT[k]) >= 4 and len(layout.WORK[k]) == 1 and all(math.dist((s["x"], s["z"]), (p["x"], p["z"])) < 37 for s in (*layout.VISIT[k], *layout.WORK[k])), k
@@ -40,6 +45,37 @@ def test_behind_each_door_lies_its_room(tmp_path):
     rooms = {(round(x, 1), round(z, 1), name): k for name, k, x, z, *_ in json.loads((tmp_path / "rooms.json").read_text())}
     lost = [k for k, p in DOORS.items() if not any(rooms.get((round(p["x"] + a, 1), round(p["z"] + b, 1), p["name"])) == p["trade"] for a in (0, .1, -.1) for b in (0, .1, -.1))]
     assert not lost, lost[:9]
+
+
+def test_hospitals_and_offices_are_all_over_the_city():
+    beds, desks = [[k for k, p in DOORS.items() if p["trade"] == x] for x in "HO"]
+    assert len(beds) > 60 and len(desks) > 40
+    assert all(layout.CLINIC[DOORS[k]["area"]] == k for k in beds) and all(v in layout.PLACES for v in layout.CLINIC.values())
+    assert layout.is_open(desks[0], 10) and not layout.is_open(desks[0], 22)
+
+
+def test_a_friend_comes_to_the_hospital(make):
+    e = make(7)
+    a, b, c = list(e.s["agents"].values())[:3]
+    k = layout.CLINIC["dadarc"]
+    assert k == "dadarc_ward"
+    for i, x in enumerate((a, b, c)):
+        spot = layout.VISIT["dadarc_dine"][i]
+        x["act"] = dict(x["act"], kind="look", x=spot["x"], z=spot["z"], path=None, place=None, until=e.t + 1e6)
+        x["needs"], x["needs_t"], x["money"], x["queue"] = dict(food=80.0, rest=90.0, company=60.0, purpose=80.0), e.t, 30, []
+    for x, y in ((a, b), (b, a)):
+        e.feel(x, y, 9)
+    assert social.bond(e.s, a["id"], b["id"])
+    a["needs"]["food"], a["empty_since"], a["act"]["until"] = 0.0, e.t - 3000 * e.minute, e.t
+    met = False
+    for _ in range(1500):
+        asyncio.run(live(e, 1))
+        met = met or a["act"]["kind"] == "hospital" and "bedside" in b["act"]["label"] and a["act"]["place"] == b["act"]["place"] == k
+        if met and "bedside" not in b["act"]["label"]:
+            break
+    assert met, (a["act"], b["act"])
+    assert any("sat with me" in m["text"] for m in a["memories"]) and any("in hospital" in m["text"] for m in b["memories"])
+    assert state.needs_at(a, e.t)["company"] > 60
 
 
 def test_a_restaurant_keeps_its_hours():
@@ -130,3 +166,10 @@ def test_who_stands_at_work_stays_for_the_next_shift(make):
     a["act"] = dict(a["act"], kind="look", x=spot["x"], z=spot["z"], path=None, place=k)
     e.start_work(a, "", {})
     assert layout.act_at(a["act"]) == (spot["x"], spot["z"])
+
+
+@pytest.mark.skipif(not shutil.which("node") or not (ROOT / "web/node_modules/rolldown").exists(), reason="node or the packages of the page are not installed")
+def test_a_hospital_has_a_bed_and_an_office_its_desks():
+    """The rooms that the browser makes there have what the people of the city need."""
+    r = subprocess.run(["node", str(Path(__file__).with_name("care.mjs")), "doors"], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and "BAD" not in r.stdout, r.stdout + r.stderr[-800:]

@@ -1,5 +1,5 @@
-"""Where people eat and shop in the streets: gives every station area two restaurants, a cafe or snack bar, a bakery or sweet shop and a shop for clothes, shoes or presents that really
-stand there and have a room behind their board.
+"""Where people eat, shop and work in the streets: gives every station area two restaurants, a cafe or snack bar, a bakery or sweet shop, a shop for clothes, shoes or presents, a hospital
+and an office building that really stand there and have rooms behind their door.
 
   node tools/city/rooms.mjs points.json rooms.json          the points: python tools/city/eating.py --points points.json
   python tools/city/eating.py rooms.json                    writes server/unscriptia/world/doors.json; run it after build.py, study.py and trades.py
@@ -39,7 +39,12 @@ USUAL = dict(r=[("thali", 7), ("pav bhaji", 6), ("biryani", 7), ("paratha", 6), 
 WEAR = [(r"saree|sari\b|silk", ("saree", 14)), (r"men'?s|shirt|tailor", ("shirt", 9)), (r"kid|child|baby", ("children's clothes", 7)), (r"kurt|ethnic|boutique", ("kurta", 10)), (r"book", ("book", 6)), (r"toy", ("toy", 5)), (r"stationer", ("notebook", 3))]
 JOB = dict(r=("cook", "serving at {}"), c=("cook", "making coffee at {}"), q=("street cook", "cooking at {}"), k=("cook", "behind the counter of {}"), f=("tailor", "sewing at {}"), h=("clerk", "at the counter of {}"), u=("clerk", "at the counter of {}"), j=("clerk", "at the counter of {}"))
 HOURS = dict(r=(8, 23.6), q=(8, 23.2), c=(8, 23), k=(8, 22.5), f=(10.5, 21.5), h=(10.5, 21.5), u=(10, 21.5), j=(11, 20.5))  # as in web/src/scene/units.ts
-WANT = [("dine", "r"), ("dine2", "r"), ("cafe", "cq"), ("sweets", "k"), ("wear", "fhju")]
+BEDS = ("H", "O")  # hospitals and offices: nothing is sold there, and the city pays who works in them, as it does in schools
+WORKS = dict(H=[("nurse", "looking after the sick at {}"), ("doctor", "seeing patients at {}")], O=[("programmer", "fixing a program at {}"), ("clerk", "working through the files at {}")])
+HOUSE = re.compile(r"\b(plaza|chambers?|arcade|cent(er|re)|square|house|park|building|towers?|bhavan|bhawan|complex|corporate|business|hub|\w*tech|premises|estate|heights)\b", re.I)  # names of an office building
+BARE = {"Rohit Nursing Home - Dahisar", "Sai Krupa Hospital", "Doctor Shirish Sheth Nursing Home", "Pikale Hospital", "K P Morwani Nursing Home", "Punamiya Hospital", "Aryan Group Hospital Diagnostics", "Shushrusha Hospital and ICU", "Lakshmi Hospital", "Mamta Nursing Home", "Aayushman Hospital", "Shreeyash Hospital"}  # no bed with a nurse on the ground floor of our drawing (server/tests/care.mjs says so)
+NONE = re.compile(r"\b(research|yoga|rice|tattoo|dental|clinic|health\w*|special\w*|polytechnic|lodg\w*|boarding|tv|cosmetic|hotel|spa|ward|institute|cultural|community|sports?|training|coaching|marriage|party|electronics?|furniture|refilling|living|car|auto|service|temple|school|audio|toy|book)\b", re.I)
+WANT = [("dine", "r"), ("dine2", "r"), ("cafe", "cq"), ("sweets", "k"), ("wear", "fhju"), ("ward", "H"), ("desk", "O")]
 r2 = lambda v: round(float(v), 2)
 
 
@@ -54,8 +59,10 @@ def main():
     server = json.loads(keep.SERVER.read_text(encoding="utf8"))
     if sys.argv[1] == "--points":
         return open(sys.argv[2], "w").write(json.dumps([[a["x"], a["z"], REACH] for a in server["areas"]]))
-    rooms = [q for q in json.loads(open(sys.argv[1], encoding="utf8").read()) if q[1] in HOURS and 4 <= len(q[0]) <= 34 and not CHAIN.search(q[0]) and not ODD.search(q[0]) and re.search(r"[A-Za-z]{3}", q[0]) and q[5] >= 3 and q[6] >= 4.5]
+    every = json.loads(open(sys.argv[1], encoding="utf8").read())
+    rooms = [q for q in every if q[1] in HOURS and 4 <= len(q[0]) <= 34 and not CHAIN.search(q[0]) and not ODD.search(q[0]) and re.search(r"[A-Za-z]{3}", q[0]) and q[5] >= 3 and q[6] >= 4.5]
     rooms = [q for q in rooms if (q[1] != "u" or PRESENTS.search(q[0])) and (q[1] not in "fhju" or not re.search(r"cafe|restaurant|hotel", q[0], re.I))]
+    rooms += [q for q in every if q[1] in BEDS and q[0] not in BARE and 5 <= len(q[0]) <= 40 and re.search(r"[A-Za-z]{4}", q[0]) and q[5] * q[6] > 260 and not re.search(r"\b(pvt|ltd|flat|wing|hall \d|tower \d|camp|sra|chs|society|residenc|palace|psychiatr\w*|mental|piles|ivf|fertility|scan|cancer|aids|blood)\b", q[0], re.I) and (q[1] == "H" or HOUSE.search(q[0]) and not NONE.search(q[0]))]
     rt = STRtree([Point(q[2], q[3]) for q in rooms])
     old = json.loads(OUT.read_text(encoding="utf8"))["places"] if OUT.exists() else {}
     tiles = keep.read(keep.CITY / server["city"]["v"])
@@ -108,7 +115,7 @@ def main():
             k = lt.query_nearest(Point(q[2], q[3]), max_distance=LANE, return_distance=True)
             if not len(k[0]) or (d := min(far[p] for p in lanes[int(k[0][0])][:2])) > 1300:
                 continue
-            near.append((d + 4 * float(k[1][0]) - 12 * min(8, q[5]) - 8 * min(12, q[6]) + (0 if re.search(TELLS[q[1]], q[0], re.I) else 500), int(j)))  # near the station, close to the lane, and rather a room with some space
+            near.append((d + 4 * float(k[1][0]) - 12 * min(8, q[5]) - 8 * min(12, q[6]) + (0 if q[1] in BEDS or re.search(TELLS[q[1]], q[0], re.I) else 500), int(j)))  # near the station, close to the lane, and rather a room with some space
         near.sort()
         for kind, letters in WANT:
             key = f"{sid}_{kind}"
@@ -120,6 +127,11 @@ def main():
                 q, v = rooms[j], spots(rooms[j])
                 if len(v) < 5:
                     continue
+                if q[1] in BEDS:
+                    out[key] = dict(place=dict(area=sid, name=q[0], x=q[2], z=q[3], w=6, d=8, face=q[4], style="shop", trade=q[1], **(dict(hours=(8, 21)) if q[1] == "O" else {})), visit=v[2:], work=[dict(s, face=round(math.remainder(s["face"] + math.pi, math.tau), 3)) for s in v[:2]], jobs=[[job, words.format(q[0])] for job, words in WORKS[q[1]]])
+                    used.add(j)
+                    full.extend((s["x"], s["z"]) for s in v)
+                    break
                 item, price = goods(q[0], q[1], sum(map(ord, q[0])))
                 job, words = JOB[q[1]]
                 out[key] = dict(place=dict(area=sid, name=q[0], x=q[2], z=q[3], w=q[5], d=q[6], face=q[4], style="shop", trade=q[1], hours=HOURS[q[1]]), visit=v[1:], work=[dict(v[0], face=round(math.remainder(v[0]["face"] + math.pi, math.tau), 3))], shop=[item, price], job=job, words=words.format(q[0]))

@@ -37,10 +37,10 @@ const edge = (r: ArrayLike<number>, x: number, z: number) => { let d = 1e9; for 
 byDoor.list = (x, z) => halls(x, z, 1600).map(r => ({ r, d: Math.hypot(r.cx - x, r.cz - z) })).sort((a, b) => a.d - b.d)
 /** Is somebody of the city in this house now? Pupils and teachers are in their school; who prays stands at the door for all who see them from the street, and inside for those who look in. */
 export function visits(r: Room, place: string | undefined) {
-  const p = place ? get().layout?.places[place] : undefined; if (!p || !r.hall) return false; if (p.trade) return r.hall.what === 'shop' && Math.hypot(p.x - r.x, p.z - r.z) < 1.5
+  const p = place ? get().layout?.places[place] : undefined; if (!p || !r.hall) return false; if (p.trade) return r.hall.what === (p.trade === 'H' ? 'hospital' : p.trade === 'O' ? 'office' : 'shop') && Math.hypot(p.x - r.x, p.z - r.z) < 1.5
   return (r.hall.what === 'school' || r.hall.what === 'college' ? /school|college/ : r.hall.what === 'hospital' ? /_clinic$/ : r.hall.what === 'office' ? /_office$/ : r.hall.what === 'shop' ? /^$/ : /_(temple|steps|church|mosque|mandir)$|temple|dargah/).test(place!) && Math.hypot(p.x - r.x, p.z - r.z) < 34
 }
 /** The restaurant or shop in a street that somebody is in, opened for the viewer who follows them. */
 export function behind(act: { kind: string; place?: string } | undefined): string | null {
-  const p = act && act.kind !== 'walk' && act.place ? get().layout?.places[act.place] : undefined; if (!p?.trade) return null; const r = halls(p.x, p.z, 6).find(q => visits(q, act!.place)); if (!r) return null; open(r); return r.id
+  const p = act && act.kind !== 'walk' && act.place ? get().layout?.places[act.place] : undefined; if (!p?.trade) return null; const r = p.trade === 'O' ? byDoor.home?.(p.x, p.z, 2) : halls(p.x, p.z, 6).find(q => visits(q, act!.place)); if (!r || !visits(r, act!.place)) return null; open(r); return r.id
 }

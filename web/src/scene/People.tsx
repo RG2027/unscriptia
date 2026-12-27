@@ -36,7 +36,7 @@ function bubbleTexture(name: string, text: string) {
 }
 const ringGeo = new THREE.RingGeometry(.42, .5, 40).rotateX(-Math.PI / 2)
 /** What somebody does in a shop or a restaurant: which seat or place they take there. */
-const doing = (act: { kind: string; anim?: string | null }) => act.kind === 'work' ? 'work' : act.anim === 'eat' ? 'eat' : ''
+const doing = (act: { kind: string; anim?: string | null; label?: string }) => act.kind === 'work' ? 'work' : act.kind === 'hospital' ? 'lie' : /bedside/.test(act.label ?? '') ? 'bedside' : act.anim === 'eat' ? 'eat' : ''
 const hitGeo = new THREE.CapsuleGeometry(.42, 1.2, 3, 8).translate(0, .95, 0), hitMat = new THREE.MeshBasicMaterial({ visible: false })
 const head = new THREE.Vector3(), ORIGIN = new THREE.Vector3()
 const zero: Spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
@@ -44,27 +44,29 @@ const zero: Spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
 const mateSpeaks = (id: string | null | undefined, t: number) => { const say = id ? world.agents.get(id)?.say : undefined; return !!say && t - say.at < 1.8 + Math.min(6.5, say.text.length * .055) }
 /** Last drawn position of everyone, for the camera and for sounds. */
 export const seen = new Map<string, THREE.Vector3>()
-/** The same on the ground, for traffic. */
+/** Where the head of somebody who lies down is. */
+export const lain = new Map<string, [number, number]>()
+/** The same as `seen` on the ground, for traffic. */
 export const flatSeen = new Map<string, { x: number; z: number; turn?: number }>()
 
 function Person({ id }: { id: string }) {
   const a = world.agents.get(id)!, group = useRef<THREE.Group>(null!), ring = useRef<THREE.Mesh>(null!)
   const fig = useMemo(() => new Figure(a.look, a.gait, true), [id]), spot = useMemo(() => ({ ...zero }), []), size = useThree(s => s.size), camera = useThree(s => s.camera)
   const sprite = useMemo(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: true, color: new THREE.Color(1.16, 1.16, 1.16) })); s.center.set(.5, 0); s.renderOrder = 20; s.visible = false; return s }, [])
-  const shown = useRef({ bench: '', row: 0, seat: 0, off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, ask: 0, room: null as string | null, within: false, sits: false, near: null as string | null, rest: Math.floor(Math.random() * 8) })
-  useEffect(() => () => { fig.dispose(); sprite.material.map?.dispose(); sprite.material.dispose(); seen.delete(id); flatSeen.delete(id) }, [])
+  const shown = useRef({ bench: '', row: 0, seat: 0, off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, lies: false, ask: 0, room: null as string | null, within: false, sits: false, near: null as string | null, rest: Math.floor(Math.random() * 8) })
+  useEffect(() => () => { fig.dispose(); sprite.material.map?.dispose(); sprite.material.dispose(); seen.delete(id); flatSeen.delete(id); lain.delete(id) }, [])
   useFrame((_, raw) => {
     const A = world.agents.get(id); if (!A) return; if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
     const dt = Math.min(raw, .1), act = A.act, bus = act.by === 'bus' ? road.bus(MARK + id) : null, car = act.by === 'auto' || act.by === 'bike' ? road.car(MARK + id) : null, t = aboard.on && (act.ride || bus || car) ? aboard.t : now(), S = shown.current; whereIs(A, t, spot)
     // Who is in a room is seen by those who look into it, also in bed, and by nobody in the street.
-    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; S.within = act.kind !== 'walk' && !!act.place && !!get().layout?.places[act.place]?.trade; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place, doing(act))) S.room = indoors.on; fig.dress(S.room && S.room === indoors.on ? roomOf(S.room)?.hall?.what ?? null : null) } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || (act.kind === 'film' || S.within) && !S.room || S.room !== indoors.on; group.current.visible = !asleep
-    S.sits = false; if (S.room && S.room === indoors.on && indoors.host) { const h = indoors.host(id, act.place, doing(act)); if (h) { spot.x = h[0]; spot.z = h[1]; spot.face = h[2]; S.sits = h[3] === 1 } }
+    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; S.within = act.kind !== 'walk' && !!act.place && !!get().layout?.places[act.place]?.trade; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place, doing(act))) S.room = indoors.on; fig.dress(S.room && S.room === indoors.on ? roomOf(S.room)?.hall?.what ?? null : null) } const lies = (act.pose === 'lie' || S.lies) && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || (act.kind === 'film' || S.within) && !S.room || S.room !== indoors.on; group.current.visible = !asleep
+    S.sits = false; if (S.room !== indoors.on) S.lies = false; if (S.room && S.room === indoors.on && indoors.host) { const h = indoors.host(id, act.place, doing(act)); if (h) { spot.x = h[0]; spot.z = h[1]; spot.face = h[2]; S.sits = h[3] === 1; S.lies = h[3] === 13 } }
     const f = flatSeen.get(id) ?? flatSeen.set(id, { x: 0, z: 0 }).get(id)!; f.x = asleep ? 1e6 : spot.x; f.z = spot.z; f.turn = spot.face
     if (act.pose === 'sit' ? S.seat !== act.until : S.row) { S.seat = act.until; S.row = act.pose === 'sit' ? rowAt(act.x, act.z) ?? 0 : 0 } // in the stand of a stadium
     // Whoever gets up from a bench stands before it, not in it.
     if (act.pose !== 'sit' && act.kind !== 'walk' && !act.ride && !act.by) { const key = Math.round(spot.x * 5) + ' ' + Math.round(spot.z * 5); if (S.bench !== key) { S.bench = key; const b = get().layout?.seats.find(q => Math.abs(q[0] - spot.x) < .95 && Math.abs(q[1] - spot.z) < .95); S.off = b ? [Math.sin(b[2]) * .62, Math.cos(b[2]) * .62] : null } if (S.off) { spot.x += S.off[0]; spot.z += S.off[1] } }
     const y = lies ? .56 : S.room && S.room === indoors.on ? .02 : act.ride ? 1.02 + (spot.y ?? 0) : bus ? bus.rest > 1.8 ? .12 : bus.y + BUS_IN.floor + .06 : car ? car.y + .07 + SEATS[car.kind].mate[2] : act.by ? .42 : (stationFloor(spot.x, spot.z) || deckAt(spot.x, spot.z, S.first ? 0 : group.current.position.y) || S.row) + (act.pose === 'sit' && act.place === 'promenade' ? .66 : .05) // the sea wall is higher than a bench
-    if (lies) { spot.x += Math.sin(spot.face) * .86; spot.z += Math.cos(spot.face) * .86 } const G = group.current.position, far = Math.hypot(G.x - spot.x, G.z - spot.z), ox = G.x, oz = G.z
+    if (lies) { spot.x += Math.sin(spot.face) * .86; spot.z += Math.cos(spot.face) * .86; lain.set(id, [spot.x - Math.sin(spot.face) * 1.6, spot.z - Math.cos(spot.face) * 1.6]) } else lain.delete(id); const G = group.current.position, far = Math.hypot(G.x - spot.x, G.z - spot.z), ox = G.x, oz = G.z
     if (bus) { const [a, b] = seatOf(id), w = bus.rest > 1.8, [p, q] = out(bus, w ? 2.4 : a, w ? BUS_IN.doors[1] : b); if (w) { spot.x = act.path![0][0]; spot.z = act.path![0][1]; const k = Math.max(0, Math.min(1, (WAIT - bus.rest - 3.6) / 1.6)); spot.x += (p - spot.x) * k; spot.z += (q - spot.z) * k; if (k) spot.face = bus.turn - Math.PI / 2 } else { spot.x = p; spot.z = q; spot.face = bus.turn } }
     else if (car) { const [a, b] = SEATS[car.kind].mate; [spot.x, spot.z] = out(car, a, b); spot.face = car.turn }
     else if (act.by) { spot.x -= Math.sin(spot.face) * .7; spot.z -= Math.cos(spot.face) * .7 }
@@ -94,7 +96,7 @@ function Person({ id }: { id: string }) {
         const hx = (head.x + 1) / 2 * W, hy = (1 - head.y) / 2 * size.height, right = W - (wide && sel && !replay ? 392 : 8), on = hx > 0 && hx < right && head.z < 1
         sprite.center.set(on ? THREE.MathUtils.clamp(.5, Math.max(.06, 1 - (right - hx) / bw), Math.max(.06, Math.min(.94, (hx - 8) / bw))) : .5, on ? THREE.MathUtils.clamp((bh - hy + (wide ? 76 : 50)) / bh, 0, .4) : 0)
       } else sprite.center.set(.5, 0)
-      sprite.scale.set(S.w * scale, S.h * scale, 1); sprite.position.set(0, bus && bus.rest <= 1.8 && aboard.on?.seat.id !== bus.id ? 2.5 : (act.pose === 'sit' || bus && bus.rest <= 1.8 ? 1.72 : 1.98) * A.look.height, 0); sprite.material.opacity = Math.min(1, talk ? Math.min((hold - age) * 4, (age + .1) * 6) : 1, (reach - dist) / 6)
+      sprite.scale.set(S.w * scale, S.h * scale, 1); if (lies) sprite.position.set(0, 1.5 * A.look.height, .5); else sprite.position.set(0, bus && bus.rest <= 1.8 && aboard.on?.seat.id !== bus.id ? 2.5 : (act.pose === 'sit' || bus && bus.rest <= 1.8 ? 1.72 : 1.98) * A.look.height, 0); sprite.material.opacity = Math.min(1, talk ? Math.min((hold - age) * 4, (age + .1) * 6) : 1, (reach - dist) / 6)
     }
     ring.current.visible = sel === id && !(aboard.on && (act.ride || act.by)) && !(bus && bus.rest <= 1.8); fig.mesh.material = sel && (sel === id || (act.kind === 'talk' && act.with === sel)) ? chosenMat : personMat
   })

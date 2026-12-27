@@ -123,7 +123,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
                 do, then = q["do"], q.get("then") if isinstance(q.get("then"), dict) else None
                 text = {"walk": lambda: q["label"], "act": lambda: q["label"], "sleep": lambda: "sleep at home", "wage": lambda: "collect the wages", "restock": lambda: "fill the shelves",
                         "buy": lambda: f"{'eat' if q.get('eat') else 'buy something'} at {place(q['seller'])}", "talk": lambda: f"talk with {name(q['to'])}", "give": lambda: f"give {name(q['to'])} some coins",
-                        "seek": lambda: f"find {name(q['step']['to'])}", "meet": lambda: "meet a friend, as promised", "build": lambda: f"finish: {q['name'].lower()}", "discharge": lambda: "leave the hospital",
+                        "seek": lambda: f"find {name(q['step']['to'])}", "meet": lambda: "meet a friend, as promised", "build": lambda: f"finish: {q['name'].lower()}", "discharge": lambda: "leave the hospital", "bedside": lambda: "sit with a friend",
                         "khichdi": lambda: "eat a free plate", "ambulance": lambda: "go to hospital", "freed": lambda: "walk free again", "ticket": lambda: f"buy a ticket to {layout.AREA[q['to']]['platform']['name']}",
                         "platform": lambda: "go to the platform", "board": lambda: f"take the train to {layout.AREA[q['to']]['platform']['name']}", "ride": lambda: f"get on the train to {layout.AREA[q['to']]['platform']['name']}",
                         "arrive": lambda: f"get off at {layout.AREA[q['to']]['platform']['name']}", "enrol": lambda: f"take a lesson: {life.COURSES[q['course']][0].lower()}", "plot": lambda: "buy a piece of land", "bigger": lambda: "open the bigger place", "hired": lambda: "collect the wages",
@@ -725,7 +725,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
         if o["act"].get("anim") == "eat" and o["act"].get("place") in layout.TABLES:  # at a table inside, not in the street
             return False
         return (o["id"] not in self.talks and not o.get("hidden") and (o["act"]["kind"] in OPEN_TO_TALK and not matches.gate_of(*self.pos(o)[:2]) or (
-            o["act"]["kind"] == "walk" and not o["act"].get("by") and not any(q["do"] in ("talk", "build", "sleep", "caught", "freed") for q in o["queue"]))) and not o["stopped"])
+            o["act"]["kind"] == "walk" and not o["act"].get("by") and not any(q["do"] in ("talk", "build", "sleep", "caught", "freed", "bedside") or q.get("seller") in layout.TABLES for q in o["queue"]))) and not o["stopped"])
 
     def start_talk(self, a, target, d):
         o = referee.find_agent(self.s, target, a["id"])
