@@ -7,7 +7,7 @@ import { MIRRORED } from '../light'
 export function thin(g: THREE.BufferGeometry, cell: number, fine = 2) {
   const at = (g.attributes.rest ?? g.attributes.position) as THREE.BufferAttribute, idx = g.index, n = idx ? idx.count : at.count, cells = new Map<number, number>(), id = new Int32Array(at.count), sum: number[] = [], body = g.attributes.body as THREE.BufferAttribute | undefined, R = body ? 8192 : 131072
   for (let i = 0; i < at.count; i++) {
-    let k = ((Math.round(at.getX(i) / cell) + R / 2) * R + Math.round(at.getY(i) / cell) + R / 2) * R + Math.round(at.getZ(i) / cell) + R / 2; if (body) k = k * 1024 + ((body.getX(i) * 5 + body.getY(i) + 2) * 13 + body.getZ(i)) // limbs and clothes that only some wear keep to themselves
+    let k = ((Math.round(at.getX(i) / cell) + R / 2) * R + Math.round(at.getY(i) / cell) + R / 2) * R + Math.round(at.getZ(i) / cell) + R / 2; if (body) k = k * 1024 + ((body.getX(i) * 5 + body.getY(i) + 2) * 24 + body.getZ(i)) // limbs and clothes that only some wear keep to themselves
     let c = cells.get(k); if (c === undefined) { cells.set(k, c = cells.size); sum.push(0, 0, 0, 0) } id[i] = c; sum[c * 4] += at.getX(i); sum[c * 4 + 1] += at.getY(i); sum[c * 4 + 2] += at.getZ(i); sum[c * 4 + 3]++
   }
   const names = Object.keys(g.attributes).filter(k => k !== 'aPose'), src = names.map(k => g.attributes[k] as THREE.BufferAttribute), out: number[][] = names.map(() => []), made = new Map<number, number[]>(), index: number[] = [], nor = g.attributes.normal, col = g.attributes.color, seen = new Set<number>(), side = cells.size; let count = 0

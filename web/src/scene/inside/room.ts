@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { get, now, type Agent } from '../../net'
 import { mergeRoom, type Plan } from './shell'
-import { People } from '../real/moving'
+import { DESK, People, PUPIL } from '../real/moving'
 import { draws, weekday } from '../real/busy'
 import type { Room } from '../rooms'
 import { boards, COLS, glassPaint, paint, uCut } from './paint'
@@ -9,6 +9,12 @@ import { boards, COLS, glassPaint, paint, uCut } from './paint'
 export { uCut }
 // One place seen from inside: its walls and furniture in a few meshes, its fans, the names of its shops, and the people who are there. Only one is there at a time.
 type Walker = { way: number; s: number; dir: 1 | -1; side: number; v: number; id: number; x: number; z: number; turn: number; steps: number; rest: number; at: number }
+/** How full the classes are: two shifts in a school, six days a week. */
+const lessons = (what: string, h: number, day: number) => day === 0 ? 0 : what === 'school' ? h > 7.3 && h < 12.3 || h > 12.9 && h < 17.4 ? .95 : h > 6.9 && h < 18 ? .3 : 0 : h > 8 && h < 17 ? .75 : h > 7 && h < 19.5 ? .3 : 0
+/** What people wear in a house of worship (see People.put): bare feet, and cloth on the head where that is the way. */
+const WRAP: Record<string, number> = { temple: 100, jain: 100, vihar: 100, mosque: 300, gurudwara: 500, synagogue: 600 }
+/** Teachers: shirts and trousers, sarees and salwar suits. */
+const STAFF = DESK.filter(i => { const k = (i * .6180340) % 1; return i % 5 < 2 ? k < .7 : k > .37 && k < .55 })
 const V = new THREE.Vector3()
 let shared: { solid: THREE.Material; glass: THREE.Material } | null = null
 export class Inside {
@@ -26,7 +32,7 @@ export class Inside {
     }
     this.most = room.kind === 'home' ? 0 : plan.hall ? Math.min(plan.hall.seats.length + 12, { high: 260, medium: 170, low: 70 }[level]) : { high: 230, medium: 150, low: 64 }[level]
     if (this.most) {
-      this.people = new People(this.most, this.base); this.group.add(this.people.group); this.people.group.position.set(0, 0, 0)
+      this.people = new People(this.most, this.base, WRAP[plan.hall?.what ?? ''] > 199); this.group.add(this.people.group); this.people.group.position.set(0, 0, 0)
       for (const q of plan.ways) { const p = new Float32Array(q.slice(1)), s = new Float32Array(p.length / 2); for (let i = 1; i < s.length; i++) s[i] = s[i - 1] + Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); this.ways.push({ w: q[0], p, s, L: s[s.length - 1] }) }
       const all = this.ways.reduce((a, q) => a + q.L, 0); if (plan.hall) { this.odd = Math.abs(Math.round(plan.x + plan.z * 5)) % 997; for (let i = 0; i < 10; i++) { const way = i % this.ways.length; this.walkers.push({ way, s: (i * .61803 % 1) * this.ways[way].L, dir: i % 2 ? 1 : -1, side: (i * .37 % 1 - .5) * Math.max(0, this.ways[way].w - .7), v: .5 + (i * .73 % 1) * .3, id: (Math.abs(Math.round(plan.x * 3 + plan.z)) + i * 7) % 1900 + 5, x: 1e9, z: 0, turn: 0, steps: i, rest: 0, at: (i + .5) / 10 }) } return } for (let i = 0; i < Math.round(this.most * .6); i++) { let k = ((i * .61803) % 1) * all, way = 0; while (k > this.ways[way].L) k -= this.ways[way++].L; this.walkers.push({ way, s: k, dir: i % 2 ? 1 : -1, side: 1.6 + (i * .37 % 1) * (this.ways[way].w / 2 - 2.5), v: .75 + (i * .73 % 1) * .5, id: i * 7 + 11, x: 1e9, z: 0, turn: 0, steps: i, rest: 0, at: (i * .7548) % 1 }) }
     }
@@ -55,11 +61,11 @@ export class Inside {
   }
   /** A house of worship: people fill it from the front as its hour comes. */
   private pray(dt: number, cam: THREE.Camera) {
-    const H = this.plan.hall!, l = get().layout!, t = now(), hour = (l.startHour + t / l.minute / 60) % 24, much = draws(H.what, hour, weekday(l, t), this.room.day), P = this.people!, beat = performance.now() / 1000, veil = H.what === 'mosque' || H.what === 'gurudwara' ? 100 : 0, men = H.what === 'mosque', who = (n: number) => men ? n - n % 5 + 2 + n % 3 : n, B = this.base, eye = cam.position.y < this.plan.h, close = (x: number, z: number, d = 1.15) => eye && Math.hypot(x + B.x - cam.position.x, z + B.z - cam.position.z) < d /* nobody stands in the viewer's face */; P.begin(cam); let left = this.most
+    const H = this.plan.hall!, l = get().layout!, t = now(), hour = (l.startHour + t / l.minute / 60) % 24, much = H.what === 'school' || H.what === 'college' ? lessons(H.what, hour, weekday(l, t)) : H.what === 'home' ? 1 : draws(H.what, hour, weekday(l, t), this.room.day), P = this.people!, beat = performance.now() / 1000, veil = WRAP[H.what] ?? 0, men = H.what === 'mosque', who = (n: number) => men ? n - n % 5 + 2 + n % 3 : n, B = this.base, eye = cam.position.y < this.plan.h, close = (x: number, z: number, d = 1.15) => eye && Math.hypot(x + B.x - cam.position.x, z + B.z - cam.position.z) < d /* nobody stands in the viewer's face */; P.begin(cam); let left = this.most
     for (const w of this.walkers) { if (w.at > much * 1.4 || left < 1 || H.together && much > .2) continue; const q = this.ways[w.way]; if (!q || q.L < 1.5) continue; const n = q.p.length, ring = Math.hypot(q.p[0] - q.p[n - 2], q.p[1] - q.p[n - 1]) < .3; if (w.rest > 0) w.rest -= dt; else { w.s += w.v * (ring ? 1 : w.dir) * dt; if (ring) w.s %= q.L; else if (w.s < 0 || w.s > q.L) { w.s = Math.max(0, Math.min(q.L, w.s)); w.dir = -w.dir as 1; w.rest = 2 + w.at * 9 } }
-      let i = 1; while (i < q.s.length - 1 && q.s[i] < w.s) i++; const L = q.s[i] - q.s[i - 1] || 1, k = (w.s - q.s[i - 1]) / L, e = ring ? 1 : w.dir, dx = (q.p[i * 2] - q.p[i * 2 - 2]) / L * e, dz = (q.p[i * 2 + 1] - q.p[i * 2 - 1]) / L * e, x = q.p[i * 2 - 2] + (q.p[i * 2] - q.p[i * 2 - 2]) * k + dz * w.side, z = q.p[i * 2 - 1] + (q.p[i * 2 + 1] - q.p[i * 2 - 1]) * k - dx * w.side, go = w.x > 1e8 ? 1 : 1 - Math.exp(-dt * 3), mx = (x - w.x) * go, mz = (z - w.z) * go; w.x += mx; w.z += mz; w.steps += Math.hypot(mx, mz); const to = Math.atan2(dx, dz); w.turn += Math.atan2(Math.sin(to - w.turn), Math.cos(to - w.turn)) * Math.min(1, dt * 5); if (!close(w.x, w.z, 2.2)) P.put(w.x + B.x, .01, w.z + B.z, w.turn, who(w.id), w.steps * 5.1, w.rest > 0 ? 0 : 1, veil); left-- }
+      let i = 1; while (i < q.s.length - 1 && q.s[i] < w.s) i++; const L = q.s[i] - q.s[i - 1] || 1, k = (w.s - q.s[i - 1]) / L, e = ring ? 1 : w.dir, dx = (q.p[i * 2] - q.p[i * 2 - 2]) / L * e, dz = (q.p[i * 2 + 1] - q.p[i * 2 - 1]) / L * e, x = q.p[i * 2 - 2] + (q.p[i * 2] - q.p[i * 2 - 2]) * k + dz * w.side, z = q.p[i * 2 - 1] + (q.p[i * 2 + 1] - q.p[i * 2 - 1]) * k - dx * w.side, go = w.x > 1e8 ? 1 : 1 - Math.exp(-dt * 3), mx = (x - w.x) * go, mz = (z - w.z) * go; w.x += mx; w.z += mz; w.steps += Math.hypot(mx, mz); const to = Math.atan2(dx, dz); w.turn += Math.atan2(Math.sin(to - w.turn), Math.cos(to - w.turn)) * Math.min(1, dt * 5); if (!close(w.x, w.z, 2.2)) P.put(w.x + B.x, .01, w.z + B.z, w.turn, H.what === 'school' ? PUPIL[w.id % PUPIL.length] : who(w.id), w.steps * 5.1, w.rest > 0 ? 0 : 1, veil); left-- }
     const c = beat % 54, all = H.together && much > .2 ? c < 24 ? 12 : 9 : -1 // they stand, and then all go down on their knees
-    let i = 0; for (const [x, z, f, pose, y, at] of H.seats) { i++; if (left < 1) break; if (at > much * 1.05 || at > 0 && much < .06) continue; if (this.guests.some(q => q && Math.hypot(q[0] - x, q[1] - z) < .6)) continue; if (close(x, z)) continue; const p = all >= 0 ? all : pose % 100; P.put(x + B.x, y, z + B.z, f, who((i * 13 + this.odd) % 1997), beat * .6 + i, 0, p + (pose >= 100 ? 100 : veil)); left-- }
+    let i = 0; for (const [x, z, f, pose, y, at, sort = 0] of H.seats) { i++; if (left < 1) break; if (at > much * 1.05 || at > 0 && much < .06) continue; if (this.guests.some(q => q && Math.hypot(q[0] - x, q[1] - z) < .6)) continue; if (close(x, z)) continue; const p = all >= 0 ? all : pose % 100; P.put(x + B.x, y, z + B.z, f, sort === 1 ? PUPIL[(i * 7 + this.odd) % PUPIL.length] : sort === 2 ? STAFF[(i * 11 + this.odd) % STAFF.length] : who((i * 13 + this.odd) % 1997), beat * .6 + i, 0, p + veil); left-- }
     P.end(); this.heads = (this.most - left) * .18
   }
   private odd = 5; private guests: ([number, number, number] | null)[] = []; private named = new Map<string, number>()

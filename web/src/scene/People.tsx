@@ -11,7 +11,7 @@ import './forge'
 import { aboard, out } from './aboard'
 import { WAIT } from './lift'
 import { BUS_IN, MARK, road, SEATS, seatOf } from './road'
-import { indoors, roomAt } from './rooms'
+import { indoors, roomAt, roomOf } from './rooms'
 import { whereIs, type Spot } from '../where'
 export { whereIs }
 
@@ -53,7 +53,7 @@ function Person({ id }: { id: string }) {
     const A = world.agents.get(id); if (!A) return; if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
     const dt = Math.min(raw, .1), act = A.act, bus = act.by === 'bus' ? road.bus(MARK + id) : null, car = act.by === 'auto' || act.by === 'bike' ? road.car(MARK + id) : null, t = aboard.on && (act.ride || bus || car) ? aboard.t : now(), S = shown.current; whereIs(A, t, spot)
     // Who is in a room is seen by those who look into it, also in bed, and by nobody in the street.
-    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place)) S.room = indoors.on } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || S.room !== indoors.on; group.current.visible = !asleep
+    if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place)) S.room = indoors.on; fig.dress(S.room && S.room === indoors.on ? roomOf(S.room)?.hall?.what ?? null : null) } const lies = act.pose === 'lie' && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || S.room !== indoors.on; group.current.visible = !asleep
     if (S.room && S.room === indoors.on && indoors.host) { const h = indoors.host(id, act.place); if (h) { spot.x = h[0]; spot.z = h[1]; spot.face = h[2] } }
     const f = flatSeen.get(id) ?? flatSeen.set(id, { x: 0, z: 0 }).get(id)!; f.x = asleep ? 1e6 : spot.x; f.z = spot.z; f.turn = spot.face
     // Whoever gets up from a bench stands before it, not in it.

@@ -237,10 +237,10 @@ export function buildBody(L: Look, q = 1) {
     if (gown || shorts) pants(bare, .06, saree ? .17 : .66, saree ? 4 : 13, 14, skin, () => .05)
     if (!gown) { b.weave = /^#(2f4a74|3f5f8a|2f6f9f|3f5a4e)$/i.test(L.bottomColor) ? 3 : 0; pants(cut, shorts ? .5 : .062, 1.0, shorts ? 9 : 15, 14, L.bottomColor, () => .08); b.weave = 0 }
     // Shoes: men wear closed ones, women flat ones that show the foot.
-    const shin = s > 0 ? 'shinL' : 'shinR', open = fem, P = line([[0, .003, .045], [.02, .02, .05], [.07, .03, open ? .062 : .078], [.25, .034, open ? .075 : .1], [.42, .036, open ? .066 : .086], [.62, .042, .056], [.8, .043, .04], [.92, .034, .032], [.98, .019, .026], [1, .001, .021]]), C = new THREE.Color(L.shoes), S = new THREE.Color(L.shoes).multiplyScalar(.35).lerp(new THREE.Color(open ? '#6b4a33' : '#d8d0c2'), L.shoes === '#2f3a40' || open ? .6 : .06), Sk = new THREE.Color(skin); b.mat = 4
+    const shin = s > 0 ? 'shinL' : 'shinR', unshod = L.shoes === 'bare', open = fem || unshod, P = line([[0, .003, .045], [.02, .02, .05], [.07, .03, open ? .062 : .078], [.25, .034, open ? .075 : .1], [.42, .036, open ? .066 : .086], [.62, .042, .056], [.8, .043, .04], [.92, .034, .032], [.98, .019, .026], [1, .001, .021]]), C = new THREE.Color(unshod ? skin : L.shoes), S = unshod ? C.clone().multiplyScalar(.82) : new THREE.Color(L.shoes).multiplyScalar(.35).lerp(new THREE.Color(open ? '#6b4a33' : '#d8d0c2'), L.shoes === '#2f3a40' || open ? .6 : .06), Sk = new THREE.Color(skin); b.mat = unshod ? 1 : 4
     b.sheet(near ? 12 : 8, near ? 9 : 6, (u, v_) => {
-      const v = mix(v_, .5 - .5 * Math.cos(v_ * Math.PI), .65), [hw, h] = P(v), z = mix(-.07, open ? .172 : .19, v), A = u * Math.PI * 2, c = Math.cos(A), si = Math.sin(A), heel = open ? .008 : .014, X = si * (hw + (c < 0 ? .002 : 0)), y = c < 0 ? Math.max(0, .02 + c * .06) + heel * 0 : .02 + (h - .02) * c ** .7, foot = open && c > .1 && v > .2 && v < .72 && (c > .45 || v < .5 && c > .3)
-      return { p: [s * (.088 + X + z * .09 + .004 * Math.sin(v * 3)), y + .001 + .006 * smooth(.85, 1, v), z], c: c < .12 ? S : foot ? Sk : C } }, L.shoes, shin, { wrap: true, fix: true, mid: [s * .095, .035, .06] }); b.mat = 0
+      const v = mix(v_, .5 - .5 * Math.cos(v_ * Math.PI), .65), [hw, h] = P(v), z = mix(-.07, unshod ? .152 : open ? .172 : .19, v), A = u * Math.PI * 2, c = Math.cos(A), si = Math.sin(A), heel = open ? .008 : .014, X = si * (hw + (c < 0 ? .002 : 0)), y = c < 0 ? Math.max(0, .02 + c * .06) + heel * 0 : .02 + (h - .02) * c ** .7, foot = open && c > .1 && v > .2 && v < .72 && (c > .45 || v < .5 && c > .3)
+      return { p: [s * (.088 + X + z * .09 + .004 * Math.sin(v * 3)), y + .001 + .006 * smooth(.85, 1, v), z], c: c < .12 ? S : foot ? Sk : C } }, unshod ? skin : L.shoes, shin, { wrap: true, fix: true, mid: [s * .095, .035, .06] }); if (unshod) [[-.027, .148, .0115], [-.009, .153, .0088], [.006, .148, .0082], [.02, .138, .0078], [.032, .124, .0072]].forEach(([X, z, r]) => b.ball(r, skin, shin, [s * (.088 + X + z * .09), r * .82 + .002, z], [1, .85, 1.7], undefined, 9)); b.mat = 0
   }
   if (gown) {
     if (saree) b.weave = 2; b.tube(flare, bell, () => long, () => saree ? 1.035 : 1.045, lowC, { nu: saree ? 64 : 48, nv: saree ? 9 : 8, w: skirtW, bare: true, band: [saree ? .055 : .028, acc] }); b.weave = 0
@@ -403,6 +403,10 @@ export function buildBody(L: Look, q = 1) {
   if (L.hat === 'beret') { b.sheet(36, 12, (u, v) => { const a = u * Math.PI * 2, k = v, r = k < .5 ? mix(.082, .128, Math.sin(k * Math.PI)) : .128 * Math.sqrt(Math.max(0, 1 - ((k - .5) * 2) ** 2.6)), y = .185 + .012 * Math.sin(Math.min(1, k * 2) * 1.57) + .034 * smooth(.45, 1, k); return { p: up(Math.sin(a) * r * .92 + .022 * k, y + Math.sin(a) * -.018 - Math.cos(a) * -.006 + .002 * Math.sin(a * 7) * k, Math.cos(a) * r * 1.03 - .012 - .01 * k) } }, hatC, 'head', { wrap: true, mid: up(0, .15, -.01) }); b.ball(.012, hatC, 'head', [.055, 1.67, -.05]) }
   if (L.hat === 'flatcap') { cap(a => .182 - .03 * smooth(.6, 2.6, Math.abs(a)), (a, y) => .013 + .012 * hill(y, .2, .02) + .012 * Math.max(0, Math.cos(a)) * smooth(.17, .2, y), hatC); b.sheet(16, 5, (u, v) => { const a = (u * 2 - 1) * 1.05, q = skull(.186, a), k = Math.cos(a * 1.35), e = v < .5 ? v * 2 : (1 - v) * 2, l = Math.hypot(q[0], q[2]); return { p: up((q[0] + q[0] / l * (.01 + .046 * e * k)) * W, .185 - .017 * e * k + (v > .5 ? -.004 * (1 - e) - .002 : .002), q[2] + q[2] / l * (.012 + .05 * e * k)) } }, tint(hatC, -.05), 'head', { mid: up(0, .19, .06) }) }
   if (L.hat === 'topi') b.sheet(36, 9, (u, v) => { const a = u * Math.PI * 2, k = clamp((v - .1) / .6), t = clamp((v - .72) / .28), sx = Math.sin(a), cz = Math.cos(a), rx = v < .1 ? .08 : mix(.0845, .05, k ** 1.4) * (1 - t), rz = v < .1 ? .1 : mix(.1035, .1, k) * (1 - t * .15); return { p: up(sx * rx * W, .168 + .083 * k + .008 * cz * cz * k - .01 * t * (1 - cz * cz * .6), cz * rz - .011) } }, '#f1ebdd', 'head', { wrap: true, mid: up(0, .18, -.01) })
+  // For a house of worship: a knitted cap, a kerchief tied at the back, a kippah.
+  if (L.hat === 'skullcap') cap(a => .178 - .012 * smooth(1.2, 3, Math.abs(a)), () => .015, hatC, 36, 12, (_, k) => new THREE.Color(hatC).multiplyScalar(k > .12 && k < .2 ? .82 : 1))
+  if (L.hat === 'kerchief') { cap(a => line([[0, .188], [.35, .178], [.8, .16], [1.3, .142], [1.8, .12], [2.5, .092], [3.2, .084]])(Math.abs(a))[0], (a, y) => .0145 + .0025 * Math.sin(a * 5 + y * 60), hatC); b.ball(.017, hatC, 'head', up(0, .1, -.118)); for (const s of [-1, 1]) b.sheet(3, 6, (u, v) => ({ p: up(s * (.006 + .02 * u + .012 * v), .098 - v * .1, -.12 - .008 * v) }), hatC, 'head', { mid: up(0, .05, 0) }) }
+  if (L.hat === 'kippah') cap(a => .222 - .03 * smooth(.9, 3, Math.abs(a)), () => .012, hatC, 24, 6)
   if (L.hat === 'chef') { H([[.228, -.02], [.24, -.02], [.243, .13], [.23, .135]], '#fbf5e8', 1.6, [big, 1, big]); b.sheet(44, 12, (u, v) => { const a = u * Math.PI * 2, r = mix(.082, .117, Math.sin(Math.min(1, v * 1.7) * 1.57)) * (v < .59 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - .59) / .41) ** 2.4))) * (1 + .05 * Math.sin(a * 11) * Math.sin(v * 3.1)), y = .24 + .07 * v; return { p: up(Math.sin(a) * r * .95, y, Math.cos(a) * r * 1.05 - .012) } }, '#fbf5e8', 'head', { wrap: true, mid: up(0, .26, -.01) }) }
   if (L.hat === 'headscarf') { // cloth around the head and the neck, open at the face
     const C = new THREE.Color(hatC), open = line([[-.07, .02], [-.012, .02], [.004, .5], [.03, .8], [.08, .98], [.14, .98], [.17, .82], [.186, .5], [.197, 0], [.24, 0]]), thick_ = .0125
@@ -467,11 +471,19 @@ const NOBODY = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3]
 export function spare() { const b = new THREE.Bone(), m = new THREE.SkinnedMesh(NOBODY, personMat); m.add(b); m.bind(new THREE.Skeleton([b])); m.visible = false; m.receiveShadow = m.castShadow = true; return m }
 /** Who puts the bodies together: forge.ts hands it to a worker. */
 export const maker = { body: async (look: Look, q: number): Promise<THREE.BufferGeometry | null> => buildBody(look, q) }
+const suits = new WeakMap<Look, Record<string, Look>>(), CLOTH = ['#e07a1f', '#1d2f5e', '#ece8dc', '#7a1f2c', '#1f6f78', '#d9a92e']
+/** What somebody wears in a house of worship. */
+export function attire(L: Look, what: string): Look {
+  const all = suits.get(L) ?? suits.set(L, {}).get(L)!; if (all[what]) return all[what]
+  const her = womanly(L), n = Math.floor(Math.abs(Math.sin(L.nose * 917 + L.face * 377)) * 997), shoes = /temple|jain|vihar|mosque|gurudwara/.test(what) ? 'bare' : L.shoes, own = ['turban', 'headscarf', 'topi'].includes(L.hat), hat = what === 'mosque' ? her ? 'headscarf' : L.hat === 'turban' ? 'turban' : 'skullcap' : what === 'gurudwara' ? her ? 'headscarf' : L.hat === 'turban' ? 'turban' : 'kerchief' : what === 'synagogue' && !her ? 'kippah' : own ? L.hat : 'none'
+  return all[what] = shoes === L.shoes && hat === L.hat ? L : { ...L, shoes, hat, hatColor: hat === L.hat ? L.hatColor : hat === 'skullcap' ? '#ebe7da' : hat === 'kippah' ? '#1a2038' : what === 'mosque' ? ['#22304a', '#e6dfd2', '#5a3f46', '#17181b'][n % 4] : CLOTH[n % CLOTH.length] }
+}
 export class Figure {
   mesh: THREE.SkinnedMesh; root = new THREE.Group(); bone = {} as Record<BoneName, THREE.Bone>
   private now: Record<string, number> = {}; private held = ''; private props: THREE.Mesh[] = []; private blink = 2; private base = .9; private J: Record<BoneName, V3>; private fine: THREE.BufferGeometry | null = null; private rough: THREE.BufferGeometry | null = null
+  private old: THREE.BufferGeometry[] = []; private turn = 0; private own: Look
   constructor(public look: Look, public gait: Record<string, number>, far = false) {
-    const names = Object.keys(B) as BoneName[], J = this.J = joints((womanly(look) ? .15 : .172) * mix(1, look.build, .5))
+    this.own = look; const names = Object.keys(B) as BoneName[], J = this.J = joints((womanly(look) ? .15 : .172) * mix(1, look.build, .5))
     for (const n of names) { const b = new THREE.Bone(), p = PARENT[n], o = p ? J[p] : [0, 0, 0]; b.position.set(J[n][0] - o[0], J[n][1] - o[1], J[n][2] - o[2]); this.bone[n] = b; if (p) this.bone[p].add(b) }
     this.bone.armL.rotation.z = WIDE; this.bone.armR.rotation.z = -WIDE; this.mesh = new THREE.SkinnedMesh(NOBODY, personMat); this.mesh.visible = false; this.mesh.add(this.bone.hips); this.mesh.bind(new THREE.Skeleton(names.map(n => this.bone[n])))
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh)
@@ -480,10 +492,14 @@ export class Figure {
   /** Tell the figure how far the camera is: beyond some metres a cheap shape is enough. Each shape is made when it is first needed. */
   near(dist: number) {
     this.last = dist; const was = this.mesh.geometry, close = dist < (was === this.fine ? 15 : 12); this.want(close ? 'fine' : 'rough'); if (close && !this.fine && !this.rough && !this.bare) this.want('rough')
-    const g = (close ? this.fine ?? this.rough : this.rough ?? this.fine) ?? was; if (g !== was) { this.mesh.geometry = g; this.mesh.visible = true }
+    const g = (close ? this.fine ?? this.rough : this.rough ?? this.fine) ?? was; if (g !== was) { this.mesh.geometry = g; this.mesh.visible = true; for (const o of this.old) if (o !== g) o.dispose(); this.old = [] }
+  }
+  /** The way somebody goes into a house of worship: bare feet, and cloth on the head where that is the custom. null: his own clothes. The body he has stays until the other one is made. */
+  dress(what: string | null) {
+    const look = what ? attire(this.own, what) : this.own; if (look === this.look) return; this.look = look; this.turn++; for (const g of [this.fine, this.rough]) if (g) this.old.push(g); this.fine = this.rough = null; this.asked = { fine: false, rough: false }
   }
   private last = 0; private asked = { fine: false, rough: false }; private gone = false
-  private want(k: 'fine' | 'rough') { if (this.asked[k]) return; this.asked[k] = true; void maker.body(this.look, k === 'fine' ? 1 : .5).then(g => { if (this.gone) g?.dispose(); else if (g) { this[k] = g; this.near(this.last) } }) }
+  private want(k: 'fine' | 'rough') { if (this.asked[k]) return; this.asked[k] = true; const n = this.turn; void maker.body(this.look, k === 'fine' ? 1 : .5).then(g => { if (this.gone || n !== this.turn) g?.dispose(); else if (g) { this[k] = g; this.near(this.last) } }) }
   /** Has nothing on yet. */
   get bare() { return this.mesh.geometry === NOBODY }
   /** Move a joint angle softly towards its target. */
@@ -539,5 +555,5 @@ export class Figure {
     B_.eyes.scale.y = this.blink < 0 ? .08 : low ? .8 : 1; const m = o.speaking ? .1 + 1.15 * Math.abs(sin(t * 11) * sin(t * 6.3)) : .04
     B_.mouth.scale.set(this.go('mw', GLAD.has(o.mood) ? 1.12 : low ? .94 : 1, dt), this.go('mo', m, dt, 24), 1); B_.brows.position.y = this.J.brows[1] - this.J.head[1] + this.go('brow', o.mood === 'angry' ? -.01 : o.mood === 'curious' || o.speaking ? .007 : 0, dt)
   }
-  dispose() { this.gone = true; this.hold(''); this.fine?.dispose(); this.rough?.dispose(); this.mesh.skeleton.dispose() }
+  dispose() { this.gone = true; this.hold(''); this.old.forEach(g => g.dispose()); this.fine?.dispose(); this.rough?.dispose(); this.mesh.skeleton.dispose() }
 }

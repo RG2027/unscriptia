@@ -317,12 +317,13 @@ export class Traffic {
 /** The bodies of all strangers here, on foot and on trains: full figures near the camera, light ones further away. A number decides who somebody is, so he stays the same wherever he is drawn. */
 export class People {
   group = new THREE.Group(); private s: Swarm[]
-  constructor(public cap: number, public base: THREE.Vector3) {
-    const mat = crowdMaterial(), dark = crowdShadow(), { near, far, tiny, dim } = bodies(), pose = (g: THREE.BufferGeometry) => { const o = g.clone(); o.setAttribute('aPose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)); return o }
+  /** `wraps`: with cloth for the head, for a house of worship. */
+  constructor(public cap: number, public base: THREE.Vector3, wraps = false) {
+    const mat = crowdMaterial(), dark = crowdShadow(), { near, far, tiny, dim } = bodies(wraps), pose = (g: THREE.BufferGeometry) => { const o = g.clone(); o.setAttribute('aPose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)); return o }
     this.s = [0, 1].map(i => { const s = new Swarm([[0, near], [14, far], [36, tiny]].map(([from, g]) => ({ from: from as number, parts: [[pose((g as THREE.BufferGeometry[])[i]), mat]] })), cap, [pose(dim[i]), mat]); s.shade!.customDepthMaterial = dark; this.group.add(...s.m); return s })
   }
   begin(_: THREE.Camera) { for (const s of this.s) s.begin() }
-  /** `look`: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in a doorway, 4 dancing, 5 with a bat, 6 clapping, 7 both arms up, 8 on the floor with crossed legs, 9 on his knees, 10 with folded hands, 11 the same on the floor, 12 standing with the hands on the belt; 100 more: with covered head. */
+  /** `look`: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in a doorway, 4 dancing, 5 with a bat, 6 clapping, 7 both arms up, 8 on the floor with crossed legs, 9 on his knees, 10 with folded hands, 11 the same on the floor, 12 standing with the hands on the belt; 100 more: with bare feet; 200, 400 and 600 more: with covered head as in a mosque, a gurudwara and a synagogue. */
   put(x: number, y: number, z: number, turn: number, id: number, phase = 0, walk = 0, look = 0, size = 1) {
     const s = this.s[id % 5 < 2 ? 1 : 0], i = s.put(M.compose(P.set(x - this.base.x, y, z - this.base.z), Q.setFromEuler(E.set(0, turn, 0)), S.setScalar(size)), x, y + .9, z, 1.1), pose = (o: THREE.InstancedMesh, n: number) => (o.geometry.attributes.aPose as THREE.InstancedBufferAttribute).setXYZW(n, phase, walk, look, id)
     if (i >= 0) pose(s.level(i)[0], i & 65535); if (s.dark >= 0) pose(s.shade!, s.dark)
@@ -330,15 +331,16 @@ export class People {
   end() { for (const s of this.s) { const n = s.shaded(); s.end(); s.m.forEach(o => { const c = o === s.shade ? n : o.count, a = o.geometry.attributes.aPose as THREE.InstancedBufferAttribute; if (c) { a.clearUpdateRanges(); a.addUpdateRange(0, c * 4); a.needsUpdate = true } }) } }
   dispose() { this.s.forEach(s => s.dispose()) }
 }
-let made: Record<'near' | 'far' | 'tiny' | 'dim', THREE.BufferGeometry[]> | null = null
+const made: (Record<'near' | 'far' | 'tiny' | 'dim', THREE.BufferGeometry[]> | undefined)[] = []
 /** The shapes of a man and a woman, fine to coarse. Made once: the crowd, the trains and the scenes all use them. */
-const bodies = () => made ??= (() => { const two = (f: (she: boolean) => THREE.BufferGeometry) => [f(false), f(true)], far = two(she => crowdGeometry(she, true)); return { near: two(she => weld(crowdGeometry(she, false))), far: far.map(weld), tiny: far.map(g => thin(g, .085)), dim: far.map(g => thin(g, .1)) } })()
+const bodies = (wraps = false) => made[+wraps] ??= (() => { const two = (f: (she: boolean) => THREE.BufferGeometry) => [f(false), f(true)], far = two(she => crowdGeometry(she, true, wraps)); return { near: two(she => weld(crowdGeometry(she, false, wraps))), far: far.map(weld), tiny: far.map(g => thin(g, .085)), dim: far.map(g => thin(g, .1)) } })()
 /** Numbers that wear a school uniform (vehicles.ts): boys and girls. */
-const PUPIL = Array.from({ length: 990 }, (_, i) => i + 3).filter(i => { const k = (i * .6180340) % 1; return i % 5 < 2 ? k > .925 : k > .915 }).slice(0, 60)
+export const PUPIL = Array.from({ length: 990 }, (_, i) => i + 3).filter(i => { const k = (i * .6180340) % 1; return i % 5 < 2 ? k > .925 : k > .915 }).slice(0, 60)
 /** on: he is about at this hour. rest: seconds until he looks for a place again. who: his number (see People). */
 type Walker = { e: Edge | null; way: 1 | -1; s: number; side: 1 | -1; v: number; x: number; z: number; y: number; turn: number; steps: number; at: number; cross: number; wish: number; on: boolean; rest: number; who: number; stand: { x: number; z: number; face: number; track: Ref; at: Frame } | null }
 /** Numbers of people in office clothes, men and women (vehicles.ts), and of those in sarees, salwar suits and kurtas. Each list keeps two women to three men or more. */
-const luck = (i: number) => (i * .6180340) % 1, DESK = Array.from({ length: 990 }, (_, i) => i + 3).filter(i => i % 5 < 2 ? luck(i) > .55 && luck(i) < .9 : luck(i) > .3 && luck(i) < .6), FAMILY = Array.from({ length: 990 }, (_, i) => i + 3).filter(i => i % 5 < 2 ? luck(i) < .72 : luck(i) > .56 && luck(i) < .9 && i % 5 === 2)
+const luck = (i: number) => (i * .6180340) % 1
+export const DESK = Array.from({ length: 990 }, (_, i) => i + 3).filter(i => i % 5 < 2 ? luck(i) > .55 && luck(i) < .9 : luck(i) > .3 && luck(i) < .6), FAMILY = Array.from({ length: 990 }, (_, i) => i + 3).filter(i => i % 5 < 2 ? luck(i) < .72 : luck(i) > .56 && luck(i) < .9 && i % 5 === 2)
 /** Metres of footpath, weighed by the kind of road, that carry as many people as we draw. Where there is less of it, fewer walk. */
 const PATHS = 2600
 /** What the tiles know of the places around, read once for each tile. */

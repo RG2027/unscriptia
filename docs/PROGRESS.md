@@ -453,6 +453,26 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 33: schools and colleges from inside, and the right clothes for prayer (27 Dec)
+New: every school and college whose name stands on a building of the map can be entered, 5,647 of them with 20,879 floors. "Look inside" appears at the door, "Places" names the nearest ones with their number of floors, and inside one goes up and down floor by floor. On the ground floor lie the entrance with the cups, the office, the principal's room, the library and a staff room; above them classes along a corridor, laboratories, a computer room, stairs, water and toilets. Classes are full in the two shifts of the day and empty on Sundays. Colleges have lecture halls and older students.
+
+The same engine makes them as makes the houses of worship: from the outline, the height and the name of a building, when somebody opens the door. Nothing is stored and the server is not asked. A floor takes 7 ms, the slowest 144 ms.
+
+Better in houses of worship:
+- Turbans, kerchiefs tied at the back, knitted caps, kippahs, headscarves and shawls are now cloth of their own, with folds. Before, the hair was only painted in another colour and looked like dyed hair.
+- Everybody is barefoot in temples, Jain temples, vihars, mosques and gurudwaras: visitors and also the people of the city, who put their shoes on again outside. In churches and synagogues shoes stay on.
+- Nobody in the street carries these shapes along, so streets cost what they cost before.
+- About a hundred buildings are no temples any more: "mandir" is also the name of a workshop for clay figures, a school, a stage, a block of flats or a station. Ten gurudwaras with another spelling are gurudwaras now, and fire temples written "agiyari" stay closed like the others. 5,881 houses of worship are left.
+- The canopy in a low gurudwara no longer reaches through the ceiling.
+
+| Typical time for one picture, in software on a test computer, High | |
+|---|---|
+| A school with classes full, by eye and from above | 127 and 117 ms |
+| A large gurudwara in the evening, by eye and from above | 51 and 48 ms |
+| The street before it, for comparison | 179 ms |
+
+Weak: the plan of each school is ours; only place, name, outline and height are real. Of very large grounds only the wing behind the board has rooms. Children do not talk or move at their desks.
+
 ## Level 32: houses of worship from inside (27 Dec)
 New: 5,986 temples, mosques, churches, gurudwaras, Jain temples, vihars and synagogues can be entered: every one whose name the map knows and that stands in the city as a building. Where the map only has a point, it is a small shrine on the nearest free ground, as before. Beside a door the button "Look inside" appears; the list of places names the nearest of each faith and says how full they are now. Each faith has the rooms that visitors know from its houses:
 

@@ -1,0 +1,6 @@
+import { makeHall, type Order } from './hall'
+import { makeSchool } from './school'
+import type { Plan } from './shell'
+
+/** The rooms behind a door, made on the spot: `floor` counts from the ground up. */
+export const make = (q: Order, floor: number): Plan => q.what === 'school' || q.what === 'college' ? makeSchool(q, floor) : makeHall(q)
