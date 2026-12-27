@@ -436,3 +436,19 @@ Outside: 95 houses no longer stand in the stations of the metro (most were the s
 The server does nothing for it.
 
 Weak: nobody of the city takes the metro yet, they go by local train. Line 3 below the ground cannot be ridden. The cars, the posters and the platforms are our own design, the same for every line, without the glass doors that real platforms have. The heights over the flyovers are worked out, not measured. Not tried on a real phone.
+
+## Level 28: the ferries and Elephanta island (27 Dec)
+New: four ferries sail where they really sail: Gateway of India to Elephanta, Versova to Madh, Marve to Manori, and Borivali to Gorai. One can board each of them: the two-decked boat to Elephanta has benches on both decks, a place beside the captain, the bow and the stern; the small launches take a scooter along. The boats lie at a landing stage, sail along the route of the map, turn, and leave foam behind them. Passengers get in and out at both ends and are visible from outside too. No boats go to Elephanta on Mondays, when the island is closed, and none at night.
+
+The harbour is water now, all the way to the island: before, the map ended there in a meadow (762 tiles of water, 36 kB). Elephanta stands with its two hills, forest, the long pier with the little train, the steps under blue sheets between the stalls, the fronts of two caves, three villages, and visitors by day. It shows through the haze from three kilometres. The search finds it. The old sea battery off the Gateway is a walled island and no longer a block of flats. On hills the camera follows the ground.
+
+| Typical time for one picture, in software on a test computer, two at a time | High | Low |
+|---|---|---|
+| At a station, before and now | 400 and 443 ms | 130 and 130 ms |
+| At the Gateway, before and now | 298 and 322 ms | 68 and 80 ms |
+| On the ferry, 68 and 43 people in view | 111 ms | 27 ms |
+| On the steps of the island | 92 ms | 21 ms |
+
+The server does nothing for it.
+
+Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.

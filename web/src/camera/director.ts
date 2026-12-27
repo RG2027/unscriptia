@@ -8,7 +8,7 @@ export type Shot = { n: number; who: string | null; area: string; view: number; 
 const VIEWS = [[30, 2, 0, 120, 26, 52], [-20, 3, 0, 60, 12, -46], [40, 6, 60, -60, 60, 150], [-60, 4, 0, 90, 88, -130], [70, 3, 4, 128, 9, 14], [60, 4, -60, -70, 46, -150]]
 /** The famous sights near a station come first: where they stand on the map, target, then camera. */
 export const SIGHTS: Record<string, [name: string, x: number, z: number, view: number[]][]> = {
-  churchgate: [['Marine Drive', -7100, 230, [-160, 6, 10, 150, 26, 80]], ['Gateway of India', -5644, -872, [0, 12, 0, 66, 9, -40]], ['Oval Maidan', -6488, -278, [0, 8, -60, 60, 16, 20]]],
+  churchgate: [['Marine Drive', -7100, 230, [-160, 6, 10, 150, 26, 80]], ['Gateway of India', -5644, -872, [0, 12, 0, 66, 9, -40]], ['Elephanta Caves', -10238, -11080, [2, 72, 0, -42, 82, 20]], ['Elephanta Pier', -10760, -11047, [0, 3, 0, -70, 16, 26]], ['Oval Maidan', -6488, -278, [0, 8, -60, 60, 16, 20]]],
   charniroad: [['Girgaon Chowpatty', -9300, 1500, [0, 3, 0, 22, 7, 26]]], matungaroad: [['Shivaji Park', -17290, -1254, [0, 2, 0, 28, 12, -24]]],
   bandra2: [['Bandstand', -19650, 590, [0, 2, 30, 58, 12, 46]], ['Mount Mary Church', -19437, 378, [0, 11, 0, -40, 18, 44]]], vileparle: [['Juhu Beach', -25010, 20, [-4, 3, 0, 26, 7, 4]]], khar: [['Carter Road', -21780, 360, [0, 2, 36, 56, 12, 52]]], borivali2: [['National Park Gate', -39908, -3985, [0, 5, 0, 30, 14, 44]]],
 }

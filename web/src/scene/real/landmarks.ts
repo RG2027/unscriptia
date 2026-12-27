@@ -7,7 +7,7 @@ import type { SignAt } from './shapes'
 
 // Famous places of the real city, each at its true position (OpenStreetMap or Overture outline, checked against public coordinates). The builders are in marks.ts; a worker puts them together (forge.ts).
 /** lat, lon: the middle. turn: where the front looks, 0 west, PI / 2 south, PI east. radius: how far it reaches. cut: circles [x, z, r] from the middle where the plain houses of the map are left out; without it one circle of `radius`. */
-export type Mark = { id: string; name: string; lat: number; lon: number; turn: number; radius: number; cut?: [number, number, number][]; arg?: number; more?: boolean }
+export type Mark = { id: string; name: string; lat: number; lon: number; turn: number; radius: number; cut?: [number, number, number][]; arg?: number; more?: boolean; /** Metres from which it is seen through the haze, over open water. */ seen?: number }
 const m = (id: string, name: string, lat: number, lon: number, turn: number, radius: number, cut?: [number, number, number][], arg?: number): Mark => ({ id, name, lat, lon, turn, radius, cut, arg })
 /** The runways of the airport and of Juhu as the map draws them, in world metres: x, z, x, z. */
 export const RUNWAYS: number[][] = [[-24688, -1014, -25350, -740], [-25250, -1289, -25050, -180], [-23188, -5309, -25187, -3252], [-24121, -5717, -24070, -2253]]
@@ -38,6 +38,7 @@ export const MARKS: Mark[] = [
   n('crawford', 'Crawford Market', 18.9474, 72.8345, 0, 90, [[4, 30, 9], [8, 4, 5]]), n('dhobighat', 'Dhobi Ghat', 18.98287, 72.82525, 0, 40, [[2, 0, 31]]), n('sassoon', 'Sassoon Dock', 18.9112, 72.82673, 0, 40, []), n('kumbharwada', 'Kumbharwada', 19.04425, 72.8540, 0, 14, []),
   n('shoe', 'Kamala Nehru Park', 18.95502, 72.80488, 0, 12, [[0, 0, 11]]), n('hanging', 'Hanging Gardens', 18.95661, 72.80482, 0, 20, [[0, 0, 19]]), n('chaitya', 'Chaitya Bhoomi', 19.0250, 72.8339, 0, 40, [[0, 0, 24]]), n('museum', 'Chhatrapati Shivaji Maharaj Vastu Sangrahalaya', 18.92688, 72.83266, 0, 50, [[0, 0, 22]]), n('townhall', 'Asiatic Society Town Hall', 18.93183, 72.83614, 0, 50, [[0, 0, 14]]), n('flora', 'Flora Fountain', 18.93249, 72.8315, 0, 12, [[0, 0, 12]]), n('bse', 'Stock Exchange', 18.92986, 72.8333, 0, 26, [[0, 0, 14]]), n('nmacc', 'Arts Centre', 19.0640, 72.8670, 0, 200, [[-146, 0, 22]]),
   n('beach0', 'Juhu Beach', 19.0978, 72.8262, 0, 60, [], 14), n('beach1', 'Girgaon Chowpatty', 18.9546, 72.81285, 0, 60, [], 12), n('beach2', 'Aksa Beach', 19.1757, 72.7955, 0, 50, [], 6), n('beach3', 'Versova Beach', 19.1318, 72.8128, 0, 40, [], 5), n('racetrack', 'Mahalaxmi Racecourse', 18.9835, 72.8175, 0, 700, COURSE),
+  { ...n('elephanta', 'Elephanta Island', 18.96221, 72.93312, 0, 1000, []), seen: 3400 }, { ...n('battery', 'Middle Ground Coastal Battery', 18.91876, 72.84785, 0, 70, [[0, 0, 100]]), seen: 1800 },
   // Marine Drive, piece by piece along the sea wall.
   ...[[18.93315, 72.82323, -.3], [18.93645, 72.8239, -.09], [18.93981, 72.82385, .13], [18.94307, 72.82298, .34], [18.94612, 72.8215, .55], [18.94888, 72.81943, .64], [18.9515, 72.81715, .71]].map(([a, b, t], i) => m('marinedrive' + i, 'Marine Drive', a, b, t, 200, [], i)),
 ]
@@ -63,12 +64,28 @@ export function cuts(tx: number, tz: number) {
 export const taken = (x: number, z: number) => placed.some(q => Math.abs(q.x - x) < 640 && (q.cut ?? [[0, 0, q.radius]]).some(([a, b, r]) => Math.hypot(q.x + a - x, q.z + b - z) < r + 2))
 /** Hills under landmarks, the only ground that is not flat: x, z, height, and how far they reach to each eighth of the compass (from south, by west). */
 export const HILLS: { x: number; z: number; h: number; top: number; r: number[] }[] = [{ id: 'jivdani', h: 212, top: 46, r: [335, 300, 390, 440, 460, 450, 440, 400] }, { id: 'gandhi', h: 24, top: 15, r: [70, 72, 66, 70, 78, 84, 80, 74] }].map(q => { const p = placed.find(o => o.id === q.id)!; return { x: p.x, z: p.z, h: q.h, top: q.top, r: q.r } })
+/** The coast of Elephanta island, from OpenStreetMap: x, z, x, z in world metres. */
+export const ISLE = [-10643, -10946, -10616, -10839, -10638, -10757, -10283, -10460, -10141, -10375, -9875, -10354, -9524, -10801, -9413, -10870, -9303, -11013, -9356, -11050, -9328, -11147, -9205, -11262, -9056, -11304, -9029, -11390, -9069, -11473, -9122, -11442, -9163, -11489, -9269, -11506, -9476, -11609, -9647, -11604, -9927, -11693, -10233, -11927, -10401, -12103, -10492, -12152, -10585, -12141, -10593, -12208, -10649, -12202, -10671, -12080, -10924, -12102, -10980, -12064, -11159, -11775, -11134, -11755, -11146, -11681, -10885, -11403, -10774, -11242, -10740, -11186, -10746, -11116, -10618, -10953]
+/** Its two hills: Gharapuri, 173 m on the map, and Cannon hill, whose height the map does not give (our estimate). x, z, height, width. */
+const PEAKS = [[-10558, -11633, 158, 400], [-9970, -10770, 95, 330], [-10190, -11330, 34, 300], [-10158, -11100, 19, 62]]
+/** How far inside the coast of the island a point lies, negative in the sea. */
+export function inland(x: number, z: number) {
+  let on = false, d = 1e9; for (let i = 0, j = ISLE.length - 2; i < ISLE.length; j = i, i += 2) { const ax = ISLE[j], az = ISLE[j + 1], dx = ISLE[i] - ax, dz = ISLE[i + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t)); if (ISLE[i + 1] > z !== az > z && x < -dx * (z - ISLE[i + 1]) / -dz + ISLE[i]) on = !on } return on ? d : -d
+}
+function isle(x: number, z: number) {
+  const d = inland(x, z); if (d <= 0) return 0; const e = Math.min(1, d / 170), s = e * e * (3 - 2 * e); let y = 14; for (const [a, b, h, w] of PEAKS) y += h * Math.exp(-((x - a) ** 2 + (z - b) ** 2) / w ** 2); return y * s + Math.min(1.6, d * .12) + (Math.sin(x * .021 + 1) * Math.cos(z * .026) * 4 + Math.sin(x * .05 - z * .043) * 1.6) * s
+}
 export function rise(x: number, z: number) {
-  let y = 0; for (const q of HILLS) { const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d > 480) continue; const a = ((Math.atan2(dz, dx) / Math.PI * 4) + 8) % 8, i = Math.floor(a), f = a - i, s = f * f * (3 - 2 * f), R = q.r[i % 8] * (1 - s) + q.r[(i + 1) % 8] * s; if (d >= R) continue
+  if (x < -9020 && x > -11170 && z < -10340 && z > -12220) return isle(x, z); let y = 0; for (const q of HILLS) { const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d > 480) continue; const a = ((Math.atan2(dz, dx) / Math.PI * 4) + 8) % 8, i = Math.floor(a), f = a - i, s = f * f * (3 - 2 * f), R = q.r[i % 8] * (1 - s) + q.r[(i + 1) % 8] * s; if (d >= R) continue
     const t = Math.max(0, (d - q.top) / (R - q.top)), k = 1 - t, w = a * Math.PI / 4, rough = (Math.sin(w * 7 + d * .02) * .05 + Math.sin(w * 3 + 1 - d * .009) * .04) * Math.sin(Math.min(1, t) * Math.PI); y = Math.max(y, q.h * Math.max(0, k * k * (1.9 - .9 * k) + rough)) } return y
 }
 /** The trees on a hill, left here by its builder: x, y, z and size. */
 export const woods: [number, number, number, number][] = []
+const thin = new WeakMap<THREE.Material, THREE.Material>()
+/** The same material, seen from four times as far, and never quite as white as the haze: an island stands above the water. */
+function clear<T extends THREE.Material>(m: T): T {
+  let o = thin.get(m) as T | undefined; if (o) return o; o = m.clone() as T; const old = m.onBeforeCompile, key = m.customProgramCacheKey(); o.onBeforeCompile = (s, r) => { old.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(.8, smoothstep(fogNear, fogFar, vFogDepth * .25)));\n#endif') }; o.customProgramCacheKey = () => key + ' clear'; thin.set(m, o); return o
+}
 type Up = { g: THREE.Group; dead: (() => void)[] }
 type Made = { signs: SignAt[]; woods: typeof woods; parts: Partial<Record<'solid' | 'glow' | 'leaf', THREE.BufferGeometry>> }
 /** Who puts a landmark together: forge.ts hands it to a worker. */
@@ -79,7 +96,7 @@ export class Landmarks {
   constructor(l: Layout) { const have = new Set(l.city.has.split(' ')); this.list = placed.filter(q => [0, 1, -1].some(a => [0, 1, -1].some(b => have.has(Math.floor((q.x + a * q.radius * .7) / 500) + '_' + Math.floor((q.z + b * q.radius * .7) / 500))))) }
   update(x: number, z: number, reach: number) {
     const t = performance.now(); if (this.come) { this.come(); this.come = null; return } if (t - this.last < 120) return; this.last = t
-    const far = (q: typeof placed[number]) => Math.hypot(q.x - x, q.z - z) - q.radius; for (const [id, u] of this.up) if (far(this.list.find(q => q.id === id)!) > reach + 180) { this.group.remove(u.g); toss(...u.dead); this.up.delete(id) }
+    const far = (q: typeof placed[number]) => Math.hypot(q.x - x, q.z - z) - Math.max(q.radius, (q.seen ?? 0) - reach); for (const [id, u] of this.up) if (far(this.list.find(q => q.id === id)!) > reach + 180) { this.group.remove(u.g); toss(...u.dead); this.up.delete(id) }
     let best: typeof placed[number] | null = null, d = reach + 60; for (const q of this.list) if (!this.up.has(q.id) && far(q) < d) { best = q; d = far(q) } if (!best) return
     if (this.asked.size) return; const q = best; this.asked.add(q.id) // one after the other, put together by a worker
     void mason.make({ mark: q.id.replace(/\d+$/, ''), seed: [...q.id].reduce((s, c) => s * 31 + c.charCodeAt(0) >>> 0, 7), more: !!q.more, arg: q.arg }).then(m => { if (this.gone) return; if (m) this.asked.delete(q.id); else setTimeout(() => this.asked.delete(q.id), 4000); if (m) this.come = () => this.raise(q, m) })
@@ -88,8 +105,8 @@ export class Landmarks {
   private come: (() => void) | null = null
   private raise(q: typeof placed[number], m: Made) {
     const { signs, woods } = m, g = new THREE.Group(), dead: (() => void)[] = []
-    if (woods.length) { const geo = farTree('#8fa663'), o = new THREE.InstancedMesh(geo, foliage(), woods.length), M = new THREE.Matrix4(), e = new THREE.Euler(), r = new THREE.Quaternion(), c = new THREE.Vector3(), s = new THREE.Vector3(); woods.forEach(([x, y, z, h], i) => o.setMatrixAt(i, M.compose(c.set(x, y - .35 * h, z), r.setFromEuler(e.set(0, x * 7 + z, 0)), s.set(h, h * .85, h)))); o.receiveShadow = true; o.computeBoundingSphere(); g.add(o); dead.push(() => { geo.dispose(); o.dispose() }) }
-    for (const [part, mat] of [['solid', solidMat], ['glow', glowMat], ['leaf', leafMat]] as const) { const geo = m.parts[part]; if (geo) { const o = new THREE.Mesh(geo, mat); o.castShadow = part !== 'glow'; o.receiveShadow = true; g.add(o); dead.push(() => geo.dispose()) } }
+    if (woods.length) { const geo = farTree('#8fa663'), o = new THREE.InstancedMesh(geo, q.seen ? clear(foliage()) : foliage(), woods.length), M = new THREE.Matrix4(), e = new THREE.Euler(), r = new THREE.Quaternion(), c = new THREE.Vector3(), s = new THREE.Vector3(); woods.forEach(([x, y, z, h], i) => o.setMatrixAt(i, M.compose(c.set(x, y - .35 * h, z), r.setFromEuler(e.set(0, x * 7 + z, 0)), s.set(h, h * .85, h)))); o.receiveShadow = true; o.computeBoundingSphere(); g.add(o); dead.push(() => { geo.dispose(); o.dispose() }) }
+    for (const [part, mat] of [['solid', solidMat], ['glow', glowMat], ['leaf', leafMat]] as const) { const geo = m.parts[part]; if (geo) { const o = new THREE.Mesh(geo, q.seen && part === 'solid' ? clear(mat) : mat); o.castShadow = part !== 'glow'; o.receiveShadow = true; g.add(o); dead.push(() => geo.dispose()) } }
     for (const s of signs) { const map = signTexture(s.text, s.bg, s.ink, 512, Math.max(32, Math.round(512 * s.h / s.w))), mt = new THREE.MeshStandardMaterial({ map, roughness: .85, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .28 }), geo = new THREE.PlaneGeometry(s.w, s.h), o = new THREE.Mesh(geo, mt); o.position.set(...s.p); o.rotation.y = s.face; g.add(o); dead.push(() => { map.dispose(); mt.dispose(); geo.dispose() }) }
     g.position.set(q.x, 0, q.z); g.rotation.y = q.turn; g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.group.add(g); g.updateMatrixWorld(true); arrive(g); this.up.set(q.id, { g, dead })
   }

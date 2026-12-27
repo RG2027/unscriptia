@@ -1,4 +1,4 @@
-"""Vehicles from inside: seats, doors, stops, the bus that somebody of the city takes, a flight, and the metro. The code of the page, run by node (road.mjs, flight.mjs, metro.mjs)."""
+"""Vehicles from inside: seats, doors, stops, the bus that somebody of the city takes, a flight, the metro and the ferries. The code of the page, run by node (road.mjs, flight.mjs, metro.mjs, ferry.mjs)."""
 import shutil
 import subprocess
 from pathlib import Path
@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.parametrize("what", ["road.mjs", "flight.mjs", "metro.mjs"])
+@pytest.mark.parametrize("what", ["road.mjs", "flight.mjs", "metro.mjs", "ferry.mjs"])
 def test_it_can_be_ridden_and_everybody_has_a_place(what):
     node = shutil.which("node")
     if not node or not (ROOT / "web" / "node_modules" / "rolldown").exists():

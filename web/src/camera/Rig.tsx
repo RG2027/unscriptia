@@ -11,10 +11,12 @@ import { useFind } from '../find/state'
 import { origin } from '../scene/bend'
 import { seen, whereIs } from '../scene/People'
 import { inside, lines, onTrain, PLAT, stationsNear } from '../scene/rails'
+import { rise } from '../scene/real/landmarks'
 import { roofAt, sight, stands } from '../scene/real/tiles'
 import { indoors, roomOf, type Room } from '../scene/rooms'
 import { aboard, out } from '../scene/aboard'
 import { air } from '../scene/air'
+import { boatOf, leaves, ROUTES } from '../scene/ferry'
 import { tube, tubeNews } from '../scene/tube'
 import { road } from '../scene/road'
 import { choices } from '../scene/ride'
@@ -101,7 +103,7 @@ const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.V
 export function Rig() {
   const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), stood = useRef({ on: false, p: new THREE.Vector3(), t: new THREE.Vector3() }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel)
   // A small handle for tests and screenshots: town.look(camera x, y, z, target x, y, z)
-  useEffect(() => { Object.assign(window, { town: { aboard, air, tube: { get plans() { return tube.plans }, news: tubeNews }, road, rides: () => choices(get().layout!, now()), fly: flyTo, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
+  useEffect(() => { Object.assign(window, { town: { aboard, air, tube: { get plans() { return tube.plans }, news: tubeNews }, ferry: { boat: (id: string, t: number) => boatOf(get().layout!, id, t), leaves: (id: string) => leaves(get().layout!, ROUTES.find(q => q.id === id)!) }, road, rides: () => choices(get().layout!, now()), fly: flyTo, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
   useEffect(() => {
     camera.position.set(...HOME[0]); controls.current?.target.set(...HOME[1])
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')
@@ -229,7 +231,7 @@ export function Rig() {
         if (wanted.current) { side.copy(camera.position).sub(T); const d = side.length(), n = THREE.MathUtils.lerp(d, wanted.current, 1 - Math.exp(-dt * 3)); side.multiplyScalar(n / d); if (side.y > n * .5 && !R) side.y = THREE.MathUtils.lerp(side.y, n * .3, dt * 2); camera.position.copy(T).add(side); if (Math.abs(d - wanted.current) < .15) wanted.current = 0 }
       }
     }
-    const C = get().layout?.city, x = C ? THREE.MathUtils.clamp(T.x, C.x1 + 60, C.x0 - 60) : T.x, z = C ? THREE.MathUtils.clamp(T.z, C.z0 + 60, C.z1 - 60) : T.z; camera.position.x += x - T.x; camera.position.z += z - T.z; T.x = x; T.z = z; if (R && !(follow && sel)) { const o = R.outline, x0 = Math.min(...o.filter((_, i) => !(i % 2))), x1 = Math.max(...o.filter((_, i) => !(i % 2))), z0 = Math.min(...o.filter((_, i) => i % 2)), z1 = Math.max(...o.filter((_, i) => i % 2)), a = THREE.MathUtils.clamp(T.x, x0, x1), b = THREE.MathUtils.clamp(T.z, z0, z1); camera.position.x += a - T.x; camera.position.z += b - T.z; T.x = a; T.z = b } T.y = THREE.MathUtils.clamp(T.y, -1, 30)
+    const C = get().layout?.city, x = C ? THREE.MathUtils.clamp(T.x, C.x1 + 60, C.x0 - 60) : T.x, z = C ? THREE.MathUtils.clamp(T.z, C.z0 + 60, C.z1 - 60) : T.z; camera.position.x += x - T.x; camera.position.z += z - T.z; T.x = x; T.z = z; if (R && !(follow && sel)) { const o = R.outline, x0 = Math.min(...o.filter((_, i) => !(i % 2))), x1 = Math.max(...o.filter((_, i) => !(i % 2))), z0 = Math.min(...o.filter((_, i) => i % 2)), z1 = Math.max(...o.filter((_, i) => i % 2)), a = THREE.MathUtils.clamp(T.x, x0, x1), b = THREE.MathUtils.clamp(T.z, z0, z1); camera.position.x += a - T.x; camera.position.z += b - T.z; T.x = a; T.z = b } { const hill = rise(T.x, T.z), y = THREE.MathUtils.clamp(T.y, hill - 1, hill + 30); if (hill > 0) camera.position.y += y - T.y; T.y = y } // on a hill the view goes up and down with the ground
     // Under the roof of a platform the camera stays below it, and it never ends up inside a house.
     const P = camera.position; const roof = follow && sel && !R ? roofed(P, T) : -1; if (roof >= 0) P.y += (roof + PLAT + 3.9 - P.y) * Math.min(1, dt * 5); const top = !R && (!follow || !sel) && P.y < 190 ? roofAt(P.x, P.z) : 0; if (top > P.y - 1.5) P.y += (top + 2 - P.y) * Math.min(1, dt * 6); if (camera.position.y < .5) camera.position.y = .5
     c.update()

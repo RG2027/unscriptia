@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { lacquerMat, Parts, seeded } from '../geo'
+import { glowMat, lacquerMat, Parts, seeded } from '../geo'
 import { STANDS } from './airfield'
 import { RUNWAYS, spotOf } from './landmarks'
 import { Fleet, People } from './moving'
@@ -8,12 +8,14 @@ import { aboard } from '../aboard'
 import { plane } from './jet'
 import { modelled, Skyway } from './skyway'
 import { sees, view } from './far'
-import { world } from '../../net'
+import { get, world } from '../../net'
+import { boats, float, floorOf, inFerry, loop, ROUTES, spots } from '../ferry'
+import { ferryBoat, foam, landing, launchBoat } from './boats'
+import { weekday } from './busy'
+import { LONG, visit } from './isle'
 
 // Life at the well-known places: aircraft that stand, land and take off, ferries and fishing boats, and people who queue, sit on the sea wall, wash, film, play or carry lunch boxes. Browser only; loaded when the city stands.
-const PI = Math.PI, WHITE = '#eef0f0', rnd = seeded
-/** A wooden ferry of the harbour: two decks, awning, tyres along the side. */
-function ferry() { const k = new Parts(32), s = new THREE.Shape([[-2.4, -8], [2.4, -8], [2.7, -2], [2.5, 4], [1.4, 8], [0, 9.6], [-1.4, 8], [-2.5, 4], [-2.7, -2]].map(q => new THREE.Vector2(q[0], -q[1]))), g = new THREE.ExtrudeGeometry(s, { depth: 1.9, bevelEnabled: false }); k.add(g, '#2f6fae', { p: [0, -.5, 0], r: [-PI / 2, 0, 0] }); k.slab(5.2, .16, 15, '#e8e4da', [0, 1.45, -.6]); for (const e of [-1, 1]) { for (let i = 0; i < 6; i++) k.cyl(.06, .06, 4.6, WHITE, [e * 2.2, 3.7, -6.6 + i * 2.4], undefined, 5); for (const y of [2.2, 4.6]) k.slab(.06, .5, 12.6, y > 3 ? '#c8432f' : WHITE, [e * 2.3, y, -.6]); for (let i = 0; i < 6; i++) k.add(new THREE.TorusGeometry(.4, .14, 5, 10), '#1d1d20', { p: [e * 2.72, .9, -6 + i * 2.2], r: [0, PI / 2, 0] }) } k.slab(4.9, .14, 12.8, '#b99a6b', [0, 3.75, -.6]); k.slab(5.2, .1, 13.4, '#e8ae3c', [0, 6.05, -.6]); k.slab(2, 1.9, 1.8, WHITE, [0, 2.5, 4.6]); k.slab(1.7, .7, .08, '#51626c', [0, 2.8, 5.52]); for (let i = 0; i < 5; i++) for (const y of [1.8, 4.1]) k.slab(3.6, .1, .5, '#a5703f', [0, y, -5.6 + i * 2]); k.ball(.16, '#fff0c8', [0, 6.4, 5], undefined, 'glow', 6); k.cyl(.04, .05, 2.4, '#5b4634', [0, 7, -6.4], undefined, 5); return k }
+const PI = Math.PI, rnd = seeded
 /** A trawler as they lie at Sassoon Dock and Versova: high bow, small cabin, poles with nets and flags. */
 function trawler() { const k = new Parts(33); for (let i = 0; i < 7; i++) { const t = i / 6, w = 1.9 * Math.sin(Math.PI * (.24 + t * .66)); k.slab(w * 2, 1.5 + t * t * 1.4, 2.1, i % 2 ? '#c8542f' : '#d0602f', [0, .5 + t * t * .7, -6 + i * 2]) } for (const e of [-1, 1]) k.slab(.1, .3, 12, '#2f7fae', [e * 1.9, 1.5, -.8]); k.slab(2.4, 2, 2.6, '#e8e4da', [0, 2.2, -4]); k.slab(2.8, .14, 3.1, '#2f7fae', [0, 3.25, -4]); k.slab(1.8, .6, .06, '#33424c', [0, 2.6, -2.68]); k.cyl(.06, .09, 6, '#8a6242', [0, 4, 0], undefined, 6); k.slab(.06, .06, 6, '#8a6242', [0, 5.4, 1.4], [.5, 0, 0]); k.ball(1, '#3f8f7a', [0, 1.5, 1.4], [1.2, .5, 1.5], 'solid', 8); for (let i = 0; i < 5; i++) k.ball(.2, '#e8872c', [k.rand(-1, 1), 1.9, 3 + k.rand(-.5, .8)], undefined, 'solid', 6); k.slab(.9, .5, .03, '#e8742c', [.45, 6.8, 0]); k.ball(.13, '#fff0c8', [0, 7.1, 0], undefined, 'glow', 5); return k }
 /** The bicycle of a dabbawala, hung with lunch boxes, and the long wooden tray they carry on the head. */
@@ -32,15 +34,15 @@ folk(19.0250, 72.8339, 0, 22, scatter(26, 26, .1, 4), 6, 21); folk(18.95502, 72.
 for (const [a, b] of [[19.02728, 72.83819], [18.92958, 72.82896], [18.94065, 72.83125]]) folk(a, b, 0, 44, (i, r) => i < 26 ? [(i % 2 ? 40 : -40) + Math.cos(i) * (6 + r() * 26), Math.sin(i * 2.4) * (4 + r() * 26), r() * 6, 0, i % 3 ? 0 : 9] : [(r() - .5) * 150, (r() - .5) * 90, r() * 6, r() < .4 ? 1 : 0, 6], 6, 19)
 /** Boats at their moorings: lat, lon, how many, along x, along z, kind. */
 const MOOR: [number, number, number, number, number, 'ferry' | 'trawler'][] = [[18.92125, 72.83500, 5, 16, -5, 'ferry'], [18.9205, 72.8362, 6, 24, -14, 'ferry'], [18.9113, 72.82745, 9, 13, -7, 'trawler'], [18.9122, 72.82795, 8, 14, -8, 'trawler'], [19.0235, 72.8150, 7, 15, 9, 'trawler'], [19.1420, 72.8055, 8, 13, 6, 'trawler'], [19.0510, 72.8205, 5, 16, 11, 'trawler'], [18.9860, 72.8118, 6, 14, 8, 'trawler']]
-const DOTS = MOOR.flatMap(([la, lo, n, dx, dz, kind], j) => { const [x, z] = spotOf(la, lo), r = rnd(j + 5); return Array.from({ length: n }, (_, i) => ({ x: x + (i - n / 2) * dx + r() * 4, z: z + (i - n / 2) * dz + r() * 6, t: kind === 'ferry' ? 2.2 + r() * .3 : r() * .5 + (dz > 0 ? 0 : -1.8), kind, p: r() * 6 })) })
+const DOTS = MOOR.flatMap(([la, lo, n, dx, dz, kind], j) => { const [x, z] = spotOf(la, lo), r = rnd(j + 5); return Array.from({ length: n }, (_, i) => ({ x: x + (i - n / 2) * dx + r() * 4, z: z + (i - n / 2) * dz + r() * 6, t: kind === 'ferry' ? 2.2 + r() * .3 : r() * .5 + (dz > 0 ? 0 : -1.8), kind, p: r() * 6 })) }).filter(q => ROUTES.every(r => { const o = loop(r), far = r.big ? 13 : 9; return !o.pts.some(p => Math.hypot(p[0] - q.x, p[1] - q.z) < far) && !o.stages.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 20) }))
 const TAIL = ['#c8432f', '#2f5f9e', '#e8872c', '#ffffff', '#5b2f83', '#2f7f94'].map(c => new THREE.Color(c)), C = new THREE.Color()
 /** An aircraft shines through the haze: one sees it from much further off than a house. */
 const jetMat = lacquerMat.clone(); jetMat.onBeforeCompile = (s, r) => { lacquerMat.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', 'vec3 bare = gl_FragColor.rgb;\n#include <fog_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, bare, .55);') }
 /** So far one sees an aircraft before the haze has it. The colour of the tail for the first letters of the call sign; everybody else is white. */
 const SEEN = 3200, TAILS: Record<string, number> = { AIC: 0, IGO: 1, AXB: 2, SEJ: 0, AKJ: 2 }
 export class Scenes {
-  group = new THREE.Group(); private people: People; private jets: Fleet; private boats: Fleet; private ships: Fleet; private boxes: Fleet; private some: number; private sky = new Skyway(RUNWAYS.slice(2), spotOf)
-  constructor(base: THREE.Vector3, level: string) { this.open(); const n = { high: 1, medium: .8, low: .45 }[level] ?? 1; this.some = n; this.people = new People(Math.round(150 * n), base); this.jets = new Fleet(plane(), 46, base, jetMat, 36, [[110, .3], [420, .8]]); this.boats = new Fleet(trawler(), 60, base, undefined, 9); this.ships = new Fleet(ferry(), 24, base, undefined, 16); this.boxes = new Fleet(dabba(), 14, base, lacquerMat, 1.6); this.group.add(this.people.group, ...this.jets.m, ...this.boats.m, ...this.ships.m, ...this.boxes.m) }
+  group = new THREE.Group(); private people: People; private jets: Fleet; private boats: Fleet; private ships: Fleet; private boxes: Fleet; private launches: Fleet; private wakes: Wakes; private crew: People; private piers = new Map<string, THREE.Group>(); private some: number; private sky = new Skyway(RUNWAYS.slice(2), spotOf)
+  constructor(private base: THREE.Vector3, level: string) { this.open(); const n = { high: 1, medium: .8, low: .45 }[level] ?? 1; this.some = n; this.people = new People(Math.round(150 * n), base); this.jets = new Fleet(plane(), 46, base, jetMat, 36, [[110, .3], [420, .8]]); this.boats = new Fleet(trawler(), 60, base, undefined, 9); this.ships = new Fleet(ferryBoat(), 24, base, undefined, 16); this.launches = new Fleet(launchBoat(), 12, base, undefined, 10); this.wakes = new Wakes(base); this.crew = new People(Math.round(260 * n), base); this.boxes = new Fleet(dabba(), 14, base, lacquerMat, 1.6); this.group.add(this.people.group, ...this.jets.m, ...this.boats.m, ...this.ships.m, ...this.launches.m, ...this.boxes.m, this.wakes.m, this.crew.group) }
   /** The aircraft that one can ride in: those that land or have just taken off. */
   private open() {
     const real = (t: number): PlaneNow[] => this.sky.at(t).flatMap(p => { if (!p.go || p.y > 900) return []; const q = this.sky.at(t + .25).find(o => o.id === p.id) ?? p; return [{ id: p.id, name: p.name || 'Plane', go: p.go, x: p.x, y: p.y, z: p.z, turn: p.turn, pitch: p.pitch, v: Math.hypot(q.x - p.x, q.z - p.z) * 4, left: p.left ?? 0 }] })
@@ -50,10 +52,21 @@ export class Scenes {
   update(t: number, x: number, z: number, hour: number, cam: THREE.Camera) {
     this.people.begin(cam); let left = Math.round(150 * this.some); for (const f of FOLK) if (hour >= f.from && hour < f.to && Math.hypot(f.x - x, f.z - z) < f.far + 40) f.who.forEach((p, i) => { if (left < 1 || i / f.who.length > this.some + .1 || Math.hypot(p.x - x, p.z - z) > f.far) return; left--; if (p.stroll) { const T = (t * .9 / p.stroll + i * .37) % 2, k = T < 1 ? T : 2 - T, a = p.turn + (T < 1 ? 0 : PI), s = Math.sin(p.turn), c = Math.cos(p.turn), d = (k - .5) * p.stroll; this.people.put(p.x + s * d, .05, p.z + c * d, a, i * 7 + 3, t * 4.8 + i, 1) } else this.people.put(p.x, p.look > 4 ? 4.4 - (p.look - 5) * 1.32 : p.look > 3 ? .62 : p.look ? -.36 : .06, p.z, p.turn + Math.sin(t * .3 + i) * .12, i * 7 + 3, 0, 0, p.look ? 1 : 0) }); this.people.end()
     this.boats.begin(); this.ships.begin(); for (const b of DOTS) if (Math.hypot(b.x - x, b.z - z) < 950) (b.kind === 'ferry' ? this.ships : this.boats).put(b.x, Math.sin(t * .8 + b.p) * .12 - .1, b.z, b.t + Math.sin(t * .2 + b.p) * .05, Math.sin(t * .7 + b.p) * .02)
-    // Ferries between the Gateway and Elephanta, and the boat from Versova to Madh.
-    if (hour > 6 && hour < 20) for (const [a, b, n, v] of LINES) for (let i = 0; i < n; i++) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), T = (t * v / L + i * 2 / n) % 2, k = T < 1 ? T : 2 - T, X = a[0] + (b[0] - a[0]) * k, Z = a[1] + (b[1] - a[1]) * k; if (Math.hypot(X - x, Z - z) < 1200) this.ships.put(X, Math.sin(t + i) * .1 - .1, Z, Math.atan2(b[0] - a[0], b[1] - a[1]) + (T < 1 ? 0 : PI), Math.sin(t * .9 + i) * .015) } this.boats.end(); this.ships.end()
+    this.sail(t, x, z, hour, cam); this.boats.end(); this.ships.end()
     this.boxes.begin(); if (hour > 10.8 && hour < 14.6) for (const [la, lo] of [[18.9355, 72.8276], [19.1192, 72.8478]]) { const [X, Z] = spotOf(la, lo); if (Math.hypot(X - x, Z - z) < 260) for (let i = 0; i < 6; i++) this.boxes.put(X - 5 + (i % 3) * 3.4, .06, Z - 3 + Math.floor(i / 3) * 3.2, .2 + i * .1) } this.boxes.end()
     this.fly(t, x, z)
+  }
+  /** The ferries on their way, with foam behind them and people on board, and the stages where they land. The one that the viewer sits in is drawn from inside (inside/ferry.ts). */
+  private sail(t: number, x: number, z: number, hour: number, cam: THREE.Camera) {
+    const l = get().layout, own = aboard.on?.seat.kind === 'ferry' ? aboard.on.seat.id : ''; this.launches.begin(); this.wakes.begin(); this.crew.begin(cam); if (l) for (const r of ROUTES) {
+      const o = loop(r); o.stages.forEach((q, i) => { const key = r.id + i, near = Math.hypot(q.x - x, q.z - z) < 900; let g = this.piers.get(key); if (g) g.visible = near; else if (near) { this.piers.set(key, g = pier(r.big, q, r.shore[i])); this.group.add(g) } if (g) g.position.set(q.x - this.base.x, 0, q.z - this.base.z) })
+      if (!o.pts.some((p, i) => i % 6 === 0 && Math.hypot(p[0] - x, p[1] - z) < 1300)) continue; const much = inFerry(r, hour, weekday(l, t)); for (const b of boats(l, t, r)) { const d = Math.hypot(b.x - x, b.z - z); if (d > 1250 || b.id === own) continue; const f = float(b, t); (r.big ? this.ships : this.launches).put(b.x, f.y, b.z, b.turn, f.pitch)
+        const k = Math.min(1, b.v / r.v); if (k > .12 && d < 700) this.wakes.put(b, (r.big ? 13 : 7) * (.5 + .5 * k), (r.big ? 34 : 16) * (.25 + .75 * k), r.big ? 8.2 : 5.3)
+        if (d < 190) for (const part of r.big ? [0, 1] : [0]) { const F = floorOf(r, part), c = Math.cos(b.turn), s = Math.sin(b.turn); spots(r, part).forEach((q, i) => { if (q.much > much || i % 5 / 5 > this.some + .15) return; this.crew.put(b.x + q.x * c + q.z * s, f.y + F - q.z * Math.sin(f.pitch), b.z - q.x * s + q.z * c, b.turn + q.face, 1000 + (i * 7919 + part * 331 + b.id.length * 57 + b.leg * 613 + (+b.id.split(' ')[1]) * 97) % 1990, i + t * .4, 0, q.look) }) } }
+    }
+    // Visitors on the pier of the island and on the steps to the caves, up on the left and down on the right.
+    if (l && hour > 9.4 && hour < 17.6 && weekday(l, t) !== 1 && Math.hypot(x + 10760, z + 11000) < 900) for (let i = 0; i < 110 * this.some; i++) { const v = .7 + i % 7 * .07, s = (t * v + i * 137.5) % (2 * LONG), back = s > LONG, q = visit(back ? 2 * LONG - s : s, back ? -.9 - i % 3 * .45 : .6 + i % 4 * .45); if (Math.hypot(q.x - x, q.z - z) < 170) this.crew.put(q.x, q.y, q.z, q.turn + (back ? PI : 0), 1000 + i * 31 % 1990, t * v * 5.3 + i, 1) }
+    this.launches.end(); this.wakes.end(); this.crew.end()
   }
   private fly(t: number, x: number, z: number) {
     const J = this.jets; J.begin(); const [ax, az, bx, bz] = MAIN, L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, near = Math.hypot(ax + dx * L / 2 - x, az + dz * L / 2 - z) < 4600
@@ -63,8 +76,22 @@ export class Scenes {
     else if (near || own) for (const p of modelled(MAIN, t)) if (p.id !== own && Math.hypot(p.x - view.x, p.y - view.y, p.z - view.z) < SEEN) paint(J.put(p.x, p.y, p.z, p.turn, p.pitch), p.n)
     J.end()
   }
-  dispose() { air.list = () => []; air.plane = () => null; this.people.dispose(); for (const f of [this.jets, this.boats, this.ships, this.boxes]) f.dispose() }
+  dispose() { air.list = () => []; air.plane = () => null; this.people.dispose(); this.crew.dispose(); this.wakes.dispose(); for (const g of this.piers.values()) g.children.forEach(o => (o as THREE.Mesh).geometry.dispose()); for (const f of [this.jets, this.boats, this.ships, this.launches, this.boxes]) f.dispose() }
 }
 /** The long runway, from its eastern end: aircraft come in over the houses of Kurla and leave over Juhu. */
 const MAIN = (() => { const r = RUNWAYS.reduce((a, b) => Math.hypot(b[0] - b[2], b[1] - b[3]) > Math.hypot(a[0] - a[2], a[1] - a[3]) ? b : a); return r[1] < r[3] ? r : [r[2], r[3], r[0], r[1]] })()
-const LINES: [[number, number], [number, number], number, number][] = [[spotOf(18.9213, 72.8351), spotOf(18.9330, 72.8640), 4, 4.2], [spotOf(18.9207, 72.8353), spotOf(18.9120, 72.8480), 2, 3.6], [spotOf(19.1437, 72.8036), spotOf(19.1445, 72.8022), 1, 2.4]]
+/** A landing stage with the bridge to the shore. */
+function pier(big: boolean, q: { x: number; z: number; turn: number }, shore: [number, number]) {
+  const d = big ? 2 : 1.6, c = Math.cos(q.turn), s = Math.sin(q.turn), dx = shore[0] - (q.x - s * d), dz = shore[1] - (q.z - c * d), k = landing(big, Math.hypot(dx, dz) + 1, Math.atan2(-(dx * c - dz * s), -(dx * s + dz * c))), g = new THREE.Group(); g.name = 'landing'; g.rotation.y = q.turn
+  for (const [part, mat] of [['solid', lacquerMat], ['glow', glowMat]] as const) { const geo = k.merged(part); if (!geo) continue; const o = new THREE.Mesh(geo, mat); o.castShadow = part === 'solid'; o.receiveShadow = true; g.add(o) } return g
+}
+/** The foam behind the boats that sail near by. */
+class Wakes {
+  m: THREE.InstancedMesh; private f = foam(); private n = 0
+  constructor(private base: THREE.Vector3) { this.m = new THREE.InstancedMesh(this.f.geo, this.f.mat, 24); this.m.frustumCulled = false; this.m.renderOrder = 1; this.m.count = 0 }
+  begin() { this.n = 0 }
+  put(b: { x: number; z: number; turn: number }, w: number, d: number, back: number) { if (this.n < 24) this.m.setMatrixAt(this.n++, W.compose(V.set(b.x - Math.sin(b.turn) * back - this.base.x, .045, b.z - Math.cos(b.turn) * back - this.base.z), QN.setFromAxisAngle(UP, b.turn), VS.set(w, 1, d))) }
+  end() { this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) this.m.instanceMatrix.needsUpdate = true }
+  dispose() { this.m.dispose(); this.f.geo.dispose(); this.f.mat.dispose(); this.f.map.dispose() }
+}
+const W = new THREE.Matrix4(), V = new THREE.Vector3(), VS = new THREE.Vector3(), QN = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)

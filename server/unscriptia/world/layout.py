@@ -83,7 +83,7 @@ _load = lambda name: json.loads((Path(__file__).parent / name).read_text(encodin
 _REAL, _EXTRA = _load("suburbs.json"), _load("extra.json")
 _INSIDE = _load("insides.json")  # the homes and the mall that one can go into (tools/city/inside.py)
 MALLS = [k for k, p in _INSIDE["places"].items() if p["kind"] == "mall"]
-CITY = dict(_REAL["city"], inside=_INSIDE["v"])
+CITY = dict({k: v for k, v in _REAL["city"].items() if k != "sea"}, inside=_INSIDE["v"])
 STREETS = {}
 # What people do there for a living: kind of place, trade, words, and who pays (the office pays for schools and clinics).
 _TRADES = [("chai", "chaiwala", "pouring chai at {}", "chai"), ("food", "street cook", "cooking at {}", "food"), ("food", "cook", "serving at {}", "food"), ("office", "programmer", "fixing a program at {}", "office"),

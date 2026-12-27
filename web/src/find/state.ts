@@ -29,7 +29,9 @@ export const COLORS = { walk: '#2f7fd6', ride: '#1a5fc4' }
 let finder: Finder | null = null, asked: Promise<Finder> | null = null, net: Net | null = null
 export const theFinder = () => finder
 /** Our own shops and stalls: they are not on the map of OpenStreetMap. */
-const own = (l: Layout): Place[] => Object.entries(l.places).filter(([id, p]) => (p.style === 'stall' || p.board) && !id.endsWith('_police')).map(([, p]) => ({ name: p.name, kind: p.board ? 'other' : 'food', x: p.x, z: p.z, area: l.areas.find(a => a.id === p.area)?.name ?? '', side: 0, locality: '', road: '', pin: '', no: '' }))
+const own = (l: Layout): Place[] => Object.entries(l.places).filter(([id, p]) => (p.style === 'stall' || p.board) && !id.endsWith('_police')).map(([, p]) => ({ name: p.name, kind: p.board ? 'other' : 'food', x: p.x, z: p.z, area: l.areas.find(a => a.id === p.area)?.name ?? '', side: 0, locality: '', road: '', pin: '', no: '' })).concat(ISLAND.map(([name, kind, x, z]) => ({ name, kind, x, z, area: 'Elephanta Island', side: 0, locality: '', road: '', pin: '', no: '' })))
+/** The places of the island, which the address book of the mainland does not have. */
+const ISLAND: [string, Place['kind'], number, number][] = [['Elephanta Island', 'sight', -10236, -11080], ['Elephanta Caves', 'sight', -10244, -11080], ['Elephanta Caves Jetty', 'other', -11215, -11002], ['Raj Bandar', 'area', -9510, -11280], ['Mora Bandar', 'area', -10840, -12005], ['Shet Bandar', 'area', -10560, -10800]]
 /** The search index, fetched when somebody first looks for something. */
 export function loadFinder() {
   return asked ??= (async () => {
