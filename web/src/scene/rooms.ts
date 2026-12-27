@@ -1,5 +1,5 @@
 import { get, type Layout } from '../net'
-import { nth } from './tall'
+import { deskFloor, nth } from './tall'
 import type { Order } from './inside/hall'
 
 // The places that one can go into. Small, and without three.js: the flat map, the search and the camera ask it too. What stands inside is in scene/inside/, which is loaded when somebody looks in.
@@ -9,7 +9,7 @@ type More = { id: string; floors: { id: string; floor: number; name: string }[] 
 /** Places whose rooms are made on the spot. `near` is set by doors.ts as soon as the 3D city is there; those that were opened stay known. */
 export const byDoor = { /** The nearest house with homes. */ home: null as ((x: number, z: number, far: number) => Room | null) | null, near: null as ((x: number, z: number, far: number) => { r: Room; d: number } | null) | null, /** The front of a shop or the door of a house right before somebody on foot. */ front: null as ((x: number, z: number, far: number) => Room | null) | null, /** Those around a point, the nearest first. */ list: null as ((x: number, z: number) => { r: Room; d: number }[]) | null, open: new Map<string, Room>() }
 /** Makes a place whose rooms are made on the spot known, with all its floors. */
-export function open(r: Room) { if (byDoor.open.has(r.id)) return; byDoor.open.clear(); for (let k = 0; k < (r.tall ?? 1); k++) { const id = k ? `${r.id}/${k}` : r.id; byDoor.open.set(id, { ...r, id, floor: k, base: r.id, level: r.hall?.what === 'home' ? nth(r.hall.h, k) : undefined, name: r.hall?.what === 'home' && (r.tall ?? 1) > 1 ? `Homes, ${ordinal(nth(r.hall.h, k))} floor` : r.name }) } }
+export function open(r: Room) { if (byDoor.open.has(r.id)) return; byDoor.open.clear(); for (let k = 0; k < (r.tall ?? 1); k++) { const id = k ? `${r.id}/${k}` : r.id; byDoor.open.set(id, { ...r, id, floor: k, base: r.id, level: r.hall?.what === 'home' ? nth(r.hall.h, k) : r.hall?.what === 'office' ? deskFloor(r.hall.h, k) : undefined, name: r.hall?.what === 'home' && (r.tall ?? 1) > 1 ? `Homes, ${ordinal(nth(r.hall.h, k))} floor` : r.name }) } }
 export const ordinal = (n: number) => n === 0 ? 'ground' : n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 let of: Layout | null = null, list: Room[] = [], more: More[] = [], asked = ''
 const make = (id: string, name: string, kind: Room['kind'], area: string, p: { x: number; z: number; face: number; r?: number; outline?: number[]; doors?: Room['doors'] }, floor = 0, base = id): Room => { const o = p.outline!, xs = o.filter((_, i) => !(i % 2)), zs = o.filter((_, i) => i % 2); return { id, floor, base, name, kind, area, x: p.x, z: p.z, face: p.face, r: p.r!, outline: o, cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2, doors: p.doors! } }

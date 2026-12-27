@@ -453,6 +453,21 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 41: hospitals and offices, from inside (28 Dec)
+New: 2,688 hospitals, nursing homes and maternity homes and about 12,400 office buildings of the map can be entered, up to eight floors each. Outside, a hospital has a glass door under a white band with a green cross, lit at night, below its own name board; an office has a glass door with its reception behind it.
+
+- **Hospitals:** on the ground floor the reception, emergency, a pharmacy and doctors with a waiting room each. Above them wards with curtains between the beds, single rooms, an operation theatre, intensive care with monitors, X-ray, a laboratory, maternity with the newborn, physiotherapy, the nurses. Doctors in white, nurses in blue, the sick in bed, visitors beside them.
+- **Offices:** desk rows, meeting rooms with a long table, the manager, accounts, a pantry, a server room, a training room, lifts. Older low houses are old offices: wooden desks one behind the other, ceiling fans, shelves full of files.
+- **Houses with corners:** a wing that stands apart is used too, through a passage of its own.
+- **Nobody is shut in:** each floor is walked through when it is made. Where furniture would close a way, the piece that stands in it is left out.
+- **The list** "Places you can step into" shows the hospitals near by, and in a high building one chooses the floor.
+
+The rooms are made from the outline when somebody opens the door, 17 ms in the middle, the slowest under a sixth of a second. Nothing is stored and the server has no part in it. `inside/care.ts` and `inside/firm.ts` say which rooms there are, `inside/ward.ts` draws the things in them, `inside/school.ts` lays the floor out as it does for schools. The front doors are painted by the walls, so a street has no more shapes than before.
+
+`server/tests/care.mjs` walks through them. Once over the whole map: 7,100 floors of hospitals and 14,200 of offices (every second house), each with a way from the door to the people in it.
+
+Weak: which rooms a hospital has, where they lie and who sits in an office is our own design; the map knows the house, its name, its outline and its height. Hotels, courts and police stations stay closed. Of very large houses only the wing behind the door is open.
+
 ## Level 40: the ticket halls of the stations (28 Dec)
 New: 35 ticket halls at 32 stations, in the houses that the map calls a station or a ticket office. From the street one sees a yellow name board, a canopy and wide openings; one walks in through any of them and out again at the place where one stands.
 

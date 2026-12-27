@@ -305,6 +305,15 @@ def test_the_rooms_behind_the_name_boards_of_the_shops():
     assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
 
 
+def test_the_floors_of_hospitals_and_offices():
+    """Wards, theatres, desks and meeting rooms: who comes in at the door reaches everybody, nobody stands in the furniture, the sick lie in beds, and a floor is ready at once."""
+    node = shutil.which("node")
+    if not node or not (ROOT / "web" / "node_modules" / "rolldown").exists():
+        pytest.skip("node or the packages of the page are not installed")
+    r = subprocess.run([node, str(Path(__file__).with_name("care.mjs")), "20"], capture_output=True, text=True, timeout=200)
+    assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
 def test_every_trade_has_its_front_on_the_street():
     """The letters of the shops, their names and hours, and the pictures of their fronts belong together."""
     scene = ROOT / "web" / "src" / "scene"

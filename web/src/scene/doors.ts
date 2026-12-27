@@ -1,7 +1,7 @@
 import { get } from '../net'
 import { tiles, type Tile } from './real/tiles'
 import { byDoor, open, within, type Room } from './rooms'
-import { famous, hallRoom, homeOf, worship, type Lived } from './worship'
+import { famous, hallRoom, homeOf, officeOf, worship, type Lived } from './worship'
 import { read } from './real/busy'
 import { hosts, units } from './units'
 import { booked, booking } from './booking'
@@ -30,15 +30,15 @@ const span = (x: number, z: number, ax: number, az: number, bx: number, bz: numb
 const other = /^(office|works|mall|market|cinema|school|college|hospital|temple|mosque|church|gurudwara|jain|vihar|agiary|synagogue)$/
 const doorOf = new WeakMap<object, Room | null>()
 byDoor.home = (x, z, far) => {
-  let best: Lived | null = null, at: Tile | null = null, d = far; for (const t of tiles.values()) { if (Math.abs(t.x - x) > 290 + far || Math.abs(t.z - z) > 290 + far) continue; const X = x - t.x, Z = z - t.z; for (const h of t.houses) { if (h.sort > 2 || X < h.x0 - d || X > h.x1 + d || Z < h.z0 - d || Z > h.z1 + d || (h.x1 - h.x0) * (h.z1 - h.z0) < 7) continue; const e = within(h.r as unknown as number[], X, Z) ? 0 : edge(h.r, X, Z); if (e < d) { d = e; best = h; at = t } } }
-  if (!best || !at || booked(best.x0 / 2 + best.x1 / 2 + at.x, best.z0 / 2 + best.z1 / 2 + at.z, 3)) return null; let r = doorOf.get(best); if (r === undefined) { const t = at, h = best; r = homeOf(h, t.x, t.z); if (r && t.boards.some(b => edge(h.r, b.x - t.x, b.z - t.z) < .9 && (h.h < 5 ? b.kind < 10 && b.kind !== 1 && !!read(b.x, b.z, b.kind, b.name) : other.test(read(b.x, b.z, b.kind, b.name)?.what ?? '')))) r = null; doorOf.set(h, r) } return r
+  let best: Lived | null = null, at: Tile | null = null, d = far; for (const t of tiles.values()) { if (Math.abs(t.x - x) > 290 + far || Math.abs(t.z - z) > 290 + far) continue; const X = x - t.x, Z = z - t.z; for (const h of t.houses) { if (h.sort > 3 || X < h.x0 - d || X > h.x1 + d || Z < h.z0 - d || Z > h.z1 + d || (h.x1 - h.x0) * (h.z1 - h.z0) < 7) continue; const e = within(h.r as unknown as number[], X, Z) ? 0 : edge(h.r, X, Z); if (e < d) { d = e; best = h; at = t } } }
+  if (!best || !at || booked(best.x0 / 2 + best.x1 / 2 + at.x, best.z0 / 2 + best.z1 / 2 + at.z, 3)) return null; let r = doorOf.get(best); if (r === undefined) { const t = at, h = best; r = h.sort === 3 ? officeOf(h, t.boards.filter(b => edge(h.r, b.x - t.x, b.z - t.z) < .9), t.x, t.z) : homeOf(h, t.x, t.z); if (r && h.sort < 3 && t.boards.some(b => edge(h.r, b.x - t.x, b.z - t.z) < .9 && (h.h < 5 ? b.kind < 10 && b.kind !== 1 && !!read(b.x, b.z, b.kind, b.name) : other.test(read(b.x, b.z, b.kind, b.name)?.what ?? '')))) r = null; doorOf.set(h, r) } return r
 }
 const edge = (r: ArrayLike<number>, x: number, z: number) => { let d = 1e9; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const bx = r[i] - r[j], bz = r[i + 1] - r[j + 1], t = Math.max(0, Math.min(1, ((x - r[j]) * bx + (z - r[j + 1]) * bz) / (bx * bx + bz * bz || 1))); d = Math.min(d, Math.hypot(x - r[j] - bx * t, z - r[j + 1] - bz * t)) } return d }
 byDoor.list = (x, z) => halls(x, z, 1600).map(r => ({ r, d: Math.hypot(r.cx - x, r.cz - z) })).sort((a, b) => a.d - b.d)
 /** Is somebody of the city in this house now? Pupils and teachers are in their school; who prays stands at the door for all who see them from the street, and inside for those who look in. */
 export function visits(r: Room, place: string | undefined) {
   const p = place ? get().layout?.places[place] : undefined; if (!p || !r.hall) return false; if (p.trade) return r.hall.what === 'shop' && Math.hypot(p.x - r.x, p.z - r.z) < 1.5
-  return (r.hall.what === 'school' || r.hall.what === 'college' ? /school|college/ : r.hall.what === 'shop' ? /^$/ : /_(temple|steps|church|mosque|mandir)$|temple|dargah/).test(place!) && Math.hypot(p.x - r.x, p.z - r.z) < 34
+  return (r.hall.what === 'school' || r.hall.what === 'college' ? /school|college/ : r.hall.what === 'hospital' ? /_clinic$/ : r.hall.what === 'office' ? /_office$/ : r.hall.what === 'shop' ? /^$/ : /_(temple|steps|church|mosque|mandir)$|temple|dargah/).test(place!) && Math.hypot(p.x - r.x, p.z - r.z) < 34
 }
 /** The restaurant or shop in a street that somebody is in, opened for the viewer who follows them. */
 export function behind(act: { kind: string; place?: string } | undefined): string | null {
