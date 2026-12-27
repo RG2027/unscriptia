@@ -173,10 +173,11 @@ def van_der_corput(k, n):
 
 
 class Railway:
-    def __init__(self, stations, more=(), changes=(), four=None, start=None):
+    def __init__(self, stations, more=(), changes=(), four=None, start=None, metro=None, foot=None):
         """stations: (area id, x of the middle of the stop) of the Western line from south to north.
         more: (area id, {corridor: s}) of the others. changes: (area, area, seconds on foot) where two lines meet in two stations.
-        four: the stations of the Central line that have a platform beside the fast tracks. start: the hour at which the clock of the server began."""
+        four: the stations of the Central line that have a platform beside the fast tracks. start: the hour at which the clock of the server began.
+        metro: a line that joins two of the stations (metro.py). foot: the seconds from the trains to its platform."""
         self.order = [a for a, _ in stations]
         change = self.order.index("borivali2")
         start = Config().start_hour if start is None else start
@@ -197,7 +198,8 @@ class Railway:
         for a, b, s in changes:
             self.walks.setdefault(a, []).append((b, s))
             self.walks.setdefault(b, []).append((a, s))
-        self.hubs = HUBS | set(self.walks) | {a for a, at in more if len(at) > 1}
+        self.metro, self.foot = metro, foot or {}
+        self.hubs = HUBS | set(self.walks) | set(self.foot) | {a for a, at in more if len(at) > 1}
         # Neighbours along the lines, for the fare.
         self.next = {a: {} for a in self.order}
         for r in [self.order[:len(stations)], [a for a, _ in c], [a for a, _ in h]]:
@@ -205,10 +207,12 @@ class Railway:
                 self.next[a][b] = self.next[b][a] = 1
         for a, b, _ in changes:
             self.next[a][b] = self.next[b][a] = 0
+        for a in self.foot:
+            self.next[a].update({b: 4 for b in self.foot if b != a})
 
     def catch(self, here, there, t):
         """The first step of the way by train: the train that is there first (line, run, where to get off, and when it opens, leaves and arrives), or
-        dict(walk=another station, arrives=...). `t` is when somebody can be on the platform: a number, or a function of the track."""
+        dict(walk=another station, arrives=...), or the metro (metro, to, opens, leaves, arrives). `t` is when somebody can be on the platform: a number, or a function of the track."""
         ready = t if callable(t) else lambda r: t
         direct = [x | dict(wait=x["leaves"] - t) for r in self.calls[here] for t in (ready(r),) if (x := r.board(here, there, t))]
         if direct:
@@ -226,6 +230,11 @@ class Railway:
             on = []
             if now is not None or at in self.hubs:  # a walk to the other station, from the street as well
                 on += [(b, (now if now is not None else min(ready(r) for r in self.calls[at])) + s, dict(walk=b)) for b, s in self.walks.get(at, ())]
+            for b in self.foot if at in self.foot else ():
+                if b != at:
+                    x = self.metro.board(at, b, (now if now is not None else min(ready(r) for r in self.calls[at])) + self.foot[at])
+                    x["arrives"] += self.foot[b]
+                    on.append((b, x["arrives"], x))
             for r in self.calls[at]:
                 for b in r.at:
                     if (b == there or b in self.hubs) and (x := r.board(at, b, now + SWAP if now is not None else ready(r))):

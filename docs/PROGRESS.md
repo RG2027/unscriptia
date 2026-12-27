@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 44: the people of the city take the metro (28 Dec)
+New: whoever has to go from Andheri to Ghatkopar, or from anywhere on the Western line to the Central line north of Kurla and back, takes metro line 1 where it is the quickest way. That is a quarter of an hour. By way of Dadar it took 37 minutes.
+
+- **All of the way:** a ticket at the station, the walk to the metro, up the stairs to the hall, in the lift to the platform, waiting at a mark there, in through the door, 13 minutes over the streets, out through the same door and down again. The ticket of the train goes on in the metro, as with the card of the real city.
+- **The same trains:** the server and the page work with one timetable, that of the real line: the first train at half past five in the morning, one every 3.5 minutes in the busy hours and every 7 minutes in between.
+- **To watch:** follow somebody and press "Ride along" to stand in the same car.
+- **Lifts:** every metro station over the road has four, from the hall to the two platforms.
+- **Repaired:** a metro train vanished in the moment in which it reached its last station. Now it stands there with open doors like everywhere else.
+
+The way is found where the trains are chosen (`world/railway.py`); `world/metro.py` knows the line. `tools/city/metroride.mjs` takes its stops, stairs and platforms from the map of the page: run it again after a new build of the city. `server/tests/test_metro.py` sends somebody there and back, and the code of the page follows them step by step.
+
+Weak: only line 1, and only between Andheri and Ghatkopar. The lifts are our own drawing, and their doors do not move yet.
+
 ## Level 43: they talk in Hindi and Marathi (28 Dec)
 New: the site stays in English, and the people of the city speak the language of the viewer's choice: English, Hindi or Marathi. The choice is in Settings, "What the people speak". Without a choice it is Hindi where the clock of the device is an Indian one, and English everywhere else.
 

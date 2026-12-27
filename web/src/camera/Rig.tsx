@@ -17,7 +17,7 @@ import { byDoor, indoors, open, roomNear, roomOf, type Room } from '../scene/roo
 import { aboard, out } from '../scene/aboard'
 import { air } from '../scene/air'
 import { boatOf, leaves, ROUTES } from '../scene/ferry'
-import { tube, tubeNews } from '../scene/tube'
+import { onMetro, tube, tubeNews } from '../scene/tube'
 import { road } from '../scene/road'
 import { choices } from '../scene/ride'
 import { foot, land, leave, sill, stride } from '../scene/foot'
@@ -238,7 +238,7 @@ export function Rig() {
         // A building in the way: walk around the person to the nearest open side instead of looking through walls.
         const W = swing.current, clock = performance.now() / 1000
         // On a train: travel beside the open door, a little ahead, and look back at the face. Close to the coach: the posts and the other track are only a metre away. Afterwards, back to the usual distance.
-        const r = a?.act.ride ? onTrain(get().layout!, a.act, now()) : null, R = ride.current
+        const r = a?.act.ride?.line ? onTrain(get().layout!, a.act, now()) : a?.act.ride?.metro ? onMetro(a.act, now()) : null, R = ride.current
         if (r) { W.by = 0; W.at = clock + .3; if (R.t0 !== a!.act.t0) { R.t0 = a!.act.t0; R.end = clock + 2.6; wanted.current = 0 } if (clock < R.end) { const n = size.width < 760 ? 6.4 : 5; v.set(r.dx * n + Math.sin(r.face) * 1.9, .6, r.dz * n + Math.cos(r.face) * 1.9); side.copy(camera.position).sub(T).lerp(v, 1 - Math.exp(-dt * 3.2)); camera.position.copy(T).add(side) } }
         else if (a?.act.by === 'bus') { if (R.t0 !== a.act.t0) { R.t0 = a.act.t0; wanted.current = 15 } } // room for the whole bus
         else if (R.t0) { R.t0 = 0; wanted.current = innerWidth > 760 ? 6.8 : 8.6 }

@@ -1,13 +1,15 @@
 import { get, type Agent } from './net'
 import { onTrain } from './scene/rails'
+import { onMetro } from './scene/tube'
 
 // Where people are. No three.js here: the 3D city and the flat map (light/) both read this file.
-export type Spot = { x: number; z: number; face: number; walked: number; speed: number; /** Height of the bridge below a train. */ y?: number }
+export type Spot = { x: number; z: number; face: number; walked: number; speed: number; /** Height of the bridge below a train. */ y?: number; /** How high the feet are, on the stairs or the platform of a metro, or in it. */ h?: number }
 /** Where someone is right now. The server sends only the path and its start time. */
 export function whereIs(a: Agent, t: number, out: Spot) {
-  const act = a.act
+  const act = a.act; out.h = act.up
+  if (act.ride && (act.ride.metro || act.ride.steps)) { const q = onMetro(act, t); if (q) { out.x = q.x; out.z = q.z; out.h = q.h; out.face = q.face; out.walked = q.walked; out.speed = q.speed; return out } }
   // In the doorway of a coach, looking out over the city.
-  if (act.ride) { const q = onTrain(get().layout!, act, t); if (q) { out.x = q.x; out.z = q.z; out.y = q.y; out.face = q.face; out.speed = 0; return out } }
+  if (act.ride?.line) { const q = onTrain(get().layout!, act, t); if (q) { out.x = q.x; out.z = q.z; out.y = q.y; out.face = q.face; out.speed = 0; return out } }
   if (act.kind !== 'walk' || !act.path) { out.x = act.x; out.z = act.z; out.face = act.face; out.speed = 0; return out }
   const P = act.path, total = P.reduce((s, p, i) => i ? s + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0), gone = Math.max(0, t - act.t0); let d = 0, left = gone
   for (const [at, wait] of act.waits ?? []) { if (left * act.speed! <= at) break; left = Math.max(at / act.speed!, left - wait) }

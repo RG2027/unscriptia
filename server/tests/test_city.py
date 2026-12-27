@@ -204,6 +204,9 @@ def test_trains_and_changes_join_every_pair_of_stations():
                 if "walk" in x:
                     assert any(set(c[:2]) == {here, x["walk"]} for c in layout.RAIL.changes)
                     here = x["walk"]
+                elif "metro" in x:
+                    assert {here, x["to"]} == set(layout.METRO.links) and x["opens"] >= t and x["leaves"] - x["opens"] == pytest.approx(18), (a, b, way)
+                    here = x["to"]
                 else:
                     l = layout.RAIL.by_id[x["line"]]
                     assert here in l.at and l.at[here]["arr"] < l.at[x["to"]]["arr"] and x["leaves"] >= t, (a, b, way)

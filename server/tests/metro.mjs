@@ -18,6 +18,17 @@ try {
   const l = { minute: 10, startHour: 8 }, at = p => { const s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return v => { let i = 1; while (i < s.length - 1 && s[i] < v) i++; const k = Math.max(0, Math.min(1, (v - s[i - 1]) / (s[i] - s[i - 1] || 1))), a = p[i - 1], b = p[i]; return { y: (a[2] ?? T.METRO) + ((b[2] ?? T.METRO) - (a[2] ?? T.METRO)) * k, x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, turn: Math.atan2(b[0] - a[0], b[1] - a[1]) } } }
   T.tube.plans = shuttles.map(s => T.plan(l, s, size(ways[s.way]), at(ways[s.way])))
 
+  // --- somebody of the city takes line 1 (test_metro.py): the server and the page have the same trains, and nobody jumps ---
+  if (process.env.RIDE) {
+    const R = JSON.parse(fs.readFileSync(process.env.RIDE, 'utf8')), p = T.tube.plans.find(q => q.s.line === '1'); ok('the same stops', p.s.at.every((v, i) => Math.abs(v - R.at[i]) < .02)); for (const w of [1, -1]) ok('the same trains', p.starts[w].length === R.starts[w].length && p.starts[w].every((v, i) => Math.abs(v - R.starts[w][i]) < .01), `${p.starts[w].length} a day`)
+    for (const act of R.acts) {
+      let was = null, far = 0, high = 0, fast = 0; for (let t = act.t0; t <= act.until; t += .05) { const q = T.onMetro(act, t); if (!q || ![q.x, q.z, q.h, q.face].every(Number.isFinite)) { bad++; break } if (was) { far = Math.max(far, Math.hypot(q.x - was.x, q.z - was.z)); high = Math.max(high, Math.abs(q.h - was.h)); fast = Math.max(fast, q.moving) } was = q }
+      const a = T.onMetro(act, act.t0), b = T.onMetro(act, act.until), m = act.ride.metro, from = m ? act.ride.a : act.ride.steps[0]; ok(act.label, Math.hypot(a.x - from[0], a.z - from[1]) < .1 && Math.hypot(b.x - act.x, b.z - act.z) < .1 && far < (m ? 1.4 : .12) && high < .5 && (!m || fast > 12), `${f(far)} m in a step, ${f(fast)} m/s`)
+      if (m) { const s = T.tubeWith(act.ride), t = act.t0 + 30, q = T.onMetro(act, t), c = T.tubePose(s.id, s.part, t), x = q.x - c.x, z = q.z - c.z, u = x * Math.cos(c.turn) - z * Math.sin(c.turn), v = x * Math.sin(c.turn) + z * Math.cos(c.turn); ok('they stand in the car that one can ride in', Math.abs(u) < 1.1 && Math.abs(v) < 10 && T.open(s.part, 4, u, v), `${f(u)} ${f(v)}`); const g = T.tubeNews(s.id, act.t0 + .5), e = T.tubeNews(s.id, act.until - .5); ok('the train stands when they get in and out', g.stands && e.stands && g.stop !== e.stop, `${g.stop} to ${e.stop}`) }
+    }
+    console.log(bad ? `${bad} bad` : 'all good'); fs.rmSync(dir, { recursive: true, force: true }); process.exit(bad ? 1 : 0)
+  }
+
   let gap = 0, whose = ''; for (const p of T.tube.plans) p.s.at.forEach((a, i) => { const h = halts.find(q => q.line === p.s.line && Math.abs(q.at - a) < .01), n = T.carsOf(p.s.line); for (let c = 0; c < n; c++) for (const d of T.TUBE.doors) { const q = p.at(Math.max(0, Math.min(p.total, a - (c - (n - 1) / 2) * T.CAR + d))), o = Math.abs((q.x - h.x) * Math.cos(h.turn) - (q.z - h.z) * Math.sin(h.turn)); if (o > gap) { gap = o; whose = h.name } } }); ok('the platforms lie along the line', gap < 1.2, `${f(gap)} m at most, ${whose}`)
 
   // --- it climbs over the flyovers ---

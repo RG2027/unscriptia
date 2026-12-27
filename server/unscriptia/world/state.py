@@ -152,6 +152,8 @@ def _walk(s, a, d, t, ev):
 def _act(s, a, d, t, ev):
     _settle(a, t)
     a["act"] = {k: d.get(k) for k in ("kind", "x", "z", "face", "pose", "anim", "until", "label", "place", "with", "thing")}
+    if d.get("up"):  # the height of a platform above the street
+        a["act"]["up"] = d["up"]
     if d.get("ride"):
         a["act"]["ride"] = d["ride"]
     a["act"]["next"] = d.get("next") or []
@@ -492,7 +494,7 @@ PUBLIC_AGENT = ("id", "name", "sentence", "look", "gait", "house", "home", "job"
                 "mood", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
 PUBLIC_EVENTS = {
     "agent_added": ("agent",), "agent_removed": (), "walk": ("path", "speed", "until", "label", "place", "waits", "by", "lead", "next"),
-    "act": ("kind", "x", "z", "face", "pose", "anim", "until", "label", "place", "with", "thing", "ride", "next"),
+    "act": ("kind", "x", "z", "face", "pose", "anim", "until", "label", "place", "with", "thing", "ride", "up", "next"),
     "ticket": ("to", "from", "name", "fare", "used"), "offence": ("what", "text", "fine", "jail", "by"), "room": ("homeless",), "stopped": ("stopped",),
     "say": ("to", "text", "ai"), "mood": ("mood",), "money": ("from", "to", "amount", "why"), "ate": ("item",),
     "item": ("from", "to", "item", "qty"), "thing_added": ("thing",), "thing_changed": ("id", "set"),

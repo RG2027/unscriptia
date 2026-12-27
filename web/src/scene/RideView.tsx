@@ -11,7 +11,7 @@ import { whereIs } from '../where'
 import { seatIn, trainRide } from './ride'
 import { busRide, MARK, road, seatOf, smallRide } from './road'
 import { planeRide } from './air'
-import { tubeRide } from './tube'
+import { tubeRide, tubeWith } from './tube'
 import { ferryRide } from './ferry'
 import { stadiumRide } from './stadium'
 import { hired } from './lift'
@@ -30,7 +30,7 @@ const KINDS: Record<Kind, { ride: (l: Layout, s: Seat) => Ride | null; cabin: ()
   train: { ride: trainRide, cabin: () => import('./inside/coach').then(m => (l, r, level) => new m.Coach(l, r, level)) },
 }
 /** The seat of an agent who is on the way in something that one can look into. */
-export function seatWith(id: string | null): Seat | null { const a = id ? world.agents.get(id) : null, l = get().layout; if (a?.act.by === 'bus') { const o = road.bus(MARK + a.id); return o && o.rest < 1.8 ? { kind: 'bus', id: o.id, part: 0 } : null } if (a?.act.by === 'auto' || a?.act.by === 'bike') return { kind: hired(a), id: MARK + a.id, part: 0 }; if (!a?.act.ride || !l) return null; const c = coachOf(l, a.act, now()); return c === null ? null : seatIn(a.act.ride.line, a.act.ride.k, c) }
+export function seatWith(id: string | null): Seat | null { const a = id ? world.agents.get(id) : null, l = get().layout; if (a?.act.by === 'bus') { const o = road.bus(MARK + a.id); return o && o.rest < 1.8 ? { kind: 'bus', id: o.id, part: 0 } : null } if (a?.act.by === 'auto' || a?.act.by === 'bike') return { kind: hired(a), id: MARK + a.id, part: 0 }; if (!a?.act.ride || !l) return null; if (a.act.ride.metro) { const T = a.act.until - now(); return now() - a.act.t0 > 3 && T > 6 ? tubeWith(a.act.ride) : null } if (!a.act.ride.line) return null; const c = coachOf(l, a.act, now()); return c === null ? null : seatIn(a.act.ride.line, a.act.ride.k, c) }
 /** Gets in. place: where to; by default at the door. */
 export function board(seat: Seat, place = '', keep = false) { if (!keep) set({ sel: null, follow: false }); aboard.place = place; set({ aboard: seat, room: null, director: null, dialog: null }) }
 export function RideView() {

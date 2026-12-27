@@ -19,6 +19,8 @@ const TIMES: Record<string, { from: [RegExp, number, number][]; busy: number; ca
   '2A': { from: [[/dahisar/i, 360, 1355], [/andheri/i, 355, 1380]], busy: 360, calm: 480, till: 20 }, 7: { from: [[/dahisar/i, 358, 1358], [/gundavali/i, 360, 1380]], busy: 360, calm: 480, till: 20 }, 9: { from: [[/kashigaon/i, 350, 1350], [/./, 393, 1413]], busy: 600, calm: 900, till: 20 },
   '2B': { from: [[/chembur/i, 360, 1350], [/mandale/i, 360, 1335]], busy: 600, calm: 600, till: 20 }, N1: { from: [[/./, 360, 1320]], busy: 900, calm: 900, till: 20 },
 }
+/** The timetable of a line for the server: the first and the last train from each end, in minutes of the day, and the seconds between two. */
+export const hoursOf = (line: string, ends: [string, string]) => { const T = TIMES[line]; return { ends: ends.map(e => T.from.find(q => q[0].test(e))!.slice(1)), busy: T.busy, calm: T.calm, till: T.till } }
 /** When the trains leave an end of a line, in seconds of a town day that begins at `start` o'clock. The town's hours pass six times as fast as ours, but the seconds between two trains are the real ones: so they come as often as in the real city at that hour. */
 export function metroStarts(line: string, end: string, start: number, day = 14400): number[] {
   const T = TIMES[line], [, first, last] = T?.from.find(q => q[0].test(end)) ?? [/./, 360, 1350], out: number[] = [], k = day / 1440

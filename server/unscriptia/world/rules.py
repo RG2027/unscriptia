@@ -278,6 +278,11 @@ class Law:
             other = layout.AREA[train["walk"]]
             spot = self.r.choice(next(iter(other["doors"].values())))
             return self.walk(a, spot["x"], spot["z"], f"changing at {here['platform']['name']} for the train to {there['platform']['name']}", [dict(do="platform", to=there["id"], then=then, dodge=dodge)])
+        if "metro" in train:
+            way, area = train["metro"][0], here["id"]
+            spot = self.r.choice(layout.METRO.stops[layout.METRO.links[area]][str(way)]["marks"])
+            up = layout.METRO.way_up(area, way, spot, (x, z))
+            return self.walk(a, *up[0][:2], f"walking to the metro at {here['platform']['name']}", [dict(do="metro", to=there["id"], via=train["to"], way=way, up=up, spot=spot, then=then, dodge=dodge)])
         line = layout.RAIL.by_id[train["line"]]
         spots, track = layout.doors(here, line), layout.track_of(here, line)
         spot = self.free_spot(spots, a) or self.r.choice(spots)
@@ -286,7 +291,7 @@ class Law:
     def do_board(self, a, q, rest):
         here, there = self.area(a), layout.AREA[q["to"]]
         train = here is not there and layout.RAIL.catch(here["id"], there["id"], self.t)
-        if not train or "walk" in train or layout.track_of(here, layout.RAIL.by_id[train["line"]]) != q.get("track"):  # another platform now
+        if not train or "walk" in train or "metro" in train or layout.track_of(here, layout.RAIL.by_id[train["line"]]) != q.get("track"):  # another platform now
             return self.to_platform(a, here, there, q["then"], q.get("dodge", False))
         line = layout.RAIL.by_id[train["line"]].name
         when = f", which comes at {self.clock_at(train['opens'])}" if train["opens"] - self.t > layout.railway.LONG_WAIT else ""
@@ -305,6 +310,39 @@ class Law:
         self.emit("act", a["id"], dict(kind="ride", x=door["x"], z=door["z"], face=q["spot"]["face"], pose="stand", anim=None,
                                        until=round(start + l.at[end["id"]]["arr"] + 1.5 + self.r.random() * 3, 2), label=f"on the {l.name} to {to}", place="train",
                                        ride=dict(line=l.id, k=q["k"], off=round(off, 1)), queue=[dict(do="arrive", to=end["id"], **(dict(on=there["id"]) if end is not there else {}), dodge=q.get("dodge", False), then=q["then"])], **{"with": None}))
+
+    # --- metro line 1, from Andheri to Ghatkopar ---
+    def do_metro(self, a, q, rest):
+        """At the foot of the stairs: up to the platform."""
+        self.steps(a, q["up"], "up", f"on the stairs up to the metro to {layout.AREA[q['via']]['platform']['name']}", [dict(q, do="metro_wait")])
+
+    def steps(self, a, path, way, label, queue):
+        """A way with a height at every point: the browser moves the person along it."""
+        x, z, y = path[-1]
+        face = math.atan2(x - path[-2][0], z - path[-2][1])
+        self.emit("act", a["id"], dict(kind="look", x=round(x, 2), z=round(z, 2), face=round(face, 3), pose="stand", anim=None, until=round(self.t + layout.METRO.climb(path), 2), label=label, place="metro", ride=dict(steps=path), up=y if way == "up" else None, queue=queue))
+
+    def do_metro_wait(self, a, q, rest):
+        s, via = layout.METRO.stops[layout.METRO.links[self.area(a)["id"]]], layout.AREA[q["via"]]["platform"]["name"]
+        train = layout.METRO.board(self.area(a)["id"], q["via"], self.t)
+        when = f", which comes at {self.clock_at(train['opens'])}" if train["opens"] - self.t > layout.railway.LONG_WAIT else ""
+        self.emit("act", a["id"], dict(kind="wait", x=q["spot"][0], z=q["spot"][1], face=s[str(q["way"])]["face"], pose="stand", anim=None, until=round(max(self.t + .5, train["opens"] + 2.5 + self.r.random() * 4), 2), up=s["top"],
+                                       label=f"waiting for the metro to {via}{when}", place="metro", queue=[dict(q, do="metro_ride", train=train)]))
+
+    def do_metro_ride(self, a, q, rest):
+        train, here = q["train"], self.area(a)["id"]
+        if self.t > train["leaves"] - 5:  # a talk took too long, and the train left
+            return self.do_metro_wait(a, q, rest)
+        end = layout.METRO.stops[layout.METRO.links[q["via"]]]
+        side = end[str(q["way"])]
+        mark = next(m for m in side["marks"] if m[2:] == q["spot"][2:])  # the same door
+        self.emit("act", a["id"], dict(kind="ride", x=mark[0], z=mark[1], face=side["face"], pose="stand", anim=None, until=round(train["arrives"] + 5 + self.r.random() * 3, 2), up=end["top"], label=f"on the metro to {layout.AREA[q['via']]['platform']['name']}",
+                                       place="metro", ride=dict(metro=[*train["metro"], *mark[2:]], a=q["spot"][:2]), queue=[dict(do="metro_down", to=q["to"], via=q["via"], way=q["way"], spot=mark, then=q["then"], dodge=q.get("dodge", False))]))
+
+    def do_metro_down(self, a, q, rest):
+        near = layout.AREA[q["via"]]["platform"] if q["to"] != q["via"] else q["then"]
+        path = layout.METRO.way_up(q["via"], q["way"], q["spot"], (near["x"], near["z"]))[::-1]
+        self.steps(a, path, "down", "on the stairs down from the metro", [dict(do="arrive", to=q["via"], **(dict(on=q["to"]) if q["to"] != q["via"] else {}), dodge=q.get("dodge", False), then=q["then"])])
 
     def snack(self, a):
         """Trains take real hours, stomachs do not: on a long ride the vendors in the train sell something to eat."""

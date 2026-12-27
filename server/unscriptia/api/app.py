@@ -452,7 +452,7 @@ def create_app(config=None):
         """One agent at a glance, for its owner and for the people who run the city."""
         m = store.mind(a["id"]) or dict(connections=[], ai_on=0)
         area = engine.area(a)
-        place = layout.PLACES.get(a["act"].get("place"), {}).get("name") or {"home": "at home", "train": "on the train", "platform": "on the platform"}.get(a["act"].get("place"), "on the street")
+        place = layout.PLACES.get(a["act"].get("place"), {}).get("name") or {"home": "at home", "train": "on the train", "metro": "on the metro", "platform": "on the platform"}.get(a["act"].get("place"), "on the street")
         needs = {k: round(v) for k, v in state.needs_at(a, engine.t).items()}
         why = "stopped by the people who run the city" if a["stopped"] else gateway.stopped(a["owner"], a["id"]) if a["owner"] and m["ai_on"] and m["connections"] else ""
         return dict(id=a["id"], name=a["name"], job=a["job"], mood=a["mood"], look=a["look"], doing=a["act"]["label"], kind=a["act"]["kind"], since=a["act"]["t0"], next=plans(a), thought=a["thought"], goal=a["goal"],

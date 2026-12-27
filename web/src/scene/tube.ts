@@ -1,4 +1,4 @@
-import type { Layout } from '../net'
+import type { Act, Layout } from '../net'
 import { type Pose, type Ride, type Seat } from './aboard'
 import { METRO_REST, metroLineOf, metroRide, metroStarts, type Shuttle } from './metros'
 import { clock } from './road'
@@ -13,7 +13,7 @@ export const carsOf = (line: string) => line === '1' ? 4 : line === 'N1' ? 3 : 6
 export type Plan = { s: Shuttle; total: number; at: (d: number) => { x: number; y: number; z: number; turn: number }; T: number; day: number; starts: Record<1 | -1, number[]>; D: Record<1 | -1, number[]>; names: Record<1 | -1, string[]> }
 export type Way = 1 | -1
 export function plan(l: { minute: number; startHour: number }, s: Shuttle, total: number, at: Plan['at']): Plan {
-  const day = l.minute * 1440; return { s, total, at, day, T: s.at.reduce((q, d, i) => i ? q + metroRide(d - s.at[i - 1]) + METRO_REST : 0, METRO_REST), D: { 1: s.at, [-1]: s.at.map(d => total - d).reverse() } as Plan['D'], names: { 1: s.names, [-1]: [...s.names].reverse() } as Plan['names'], starts: { 1: metroStarts(s.line, s.ends[0], l.startHour, day), [-1]: metroStarts(s.line, s.ends[1], l.startHour, day) } as Plan['starts'] }
+  const day = l.minute * 1440; return { s, total, at, day, T: s.at.reduce((q, d, i) => i ? q + metroRide(d - s.at[i - 1]) + METRO_REST : q, METRO_REST), D: { 1: s.at, [-1]: s.at.map(d => total - d).reverse() } as Plan['D'], names: { 1: s.names, [-1]: [...s.names].reverse() } as Plan['names'], starts: { 1: metroStarts(s.line, s.ends[0], l.startHour, day), [-1]: metroStarts(s.line, s.ends[1], l.startHour, day) } as Plan['starts'] }
 }
 /** Where a train is: metres from the beginning of its way, its speed, the stop where it stands or the one that comes, and the seconds until it leaves or arrives. */
 export type Now = { d: number; v: number; leg: number; stands: boolean; left: number; last: boolean; s: number }
@@ -30,7 +30,7 @@ export function lately(p: Plan, way: Way, stop: number, t: number) { let come = 
 /** Who waits on a platform: place n of 44, metres outward from the middle of the viaduct and along it from the middle of the platform, the way he looks (0: to the train), and how far he has walked to the door of the train, 0 to 1. Null: nobody stands there. */
 export function waiter(n: number, q: { since: number; next: number }, much: number, doors: number[]) {
   const u = (n * .6180340) % 1, v = (n * .7548777 + .13) % 1, w = (n * .5698403 + .4) % 1, came = q.since < METRO_REST ? 1 : (q.since - METRO_REST) / Math.max(1, q.since + q.next - METRO_REST); if (q.next > 1500 && q.since > METRO_REST || u > much * (.25 + .75 * came)) return null
-  const along = (v - .5) * 118, out_ = 4.95 + w * 1.9, door = doors.reduce((a, d) => Math.abs(d - along) < Math.abs(a - along) ? d : a, 1e9), way = Math.hypot(out_ - 3.3, door - along), go = q.since < METRO_REST ? (q.since - 1.6 - w * 3) * 1.25 / way : 0; if (go >= 1) return null; const k = Math.max(0, go); return { out: out_ + (3.3 - out_) * k, along: along + (door - along) * k, walk: k > 0, look: k > 0 ? Math.atan2(door - along, out_ - 3.3) : (u * 7 % 1 - .5) * 1.5, id: 1000 + n * 7919 % 1990 }
+  const along = (v - .5) * 118, out_ = 4.95 + w * 1.9, lift = Math.abs(Math.abs(along) - 10) < 1.3 && out_ > 5.8, door = doors.reduce((a, d) => Math.abs(d - along) < Math.abs(a - along) ? d : a, 1e9), way = Math.hypot(out_ - 3.3, door - along), go = q.since < METRO_REST ? (q.since - 1.6 - w * 3) * 1.25 / way : 0; if (go >= 1 || lift) return null; const k = Math.max(0, go); return { out: out_ + (3.3 - out_) * k, along: along + (door - along) * k, walk: k > 0, look: k > 0 ? Math.atan2(door - along, out_ - 3.3) : (u * 7 % 1 - .5) * 1.5, id: 1000 + n * 7919 % 1990 }
 }
 /** What runs now. The trains of the city fill it (real/moving.ts). */
 export const tube = { plans: [] as Plan[] }
@@ -95,4 +95,22 @@ export function tubeRide(_: Layout, seat: Seat): Ride | null {
     pose: t => tubePose(seat.id, c, t),
     news: t => { const n = tubeNews(seat.id, t); if (!n) return { title, text: '', left: 0, next: '', gone: `${N[N.length - 1]}. This train goes no further.` }; return { title, text: n.stands ? n.last ? `${n.stop}, the last station` : `At ${n.stop}, leaves in ${clock(n.left)}` : `Next: ${n.stop} in ${clock(n.left)}`, left: n.left, next: n.stands ? '' : n.stop, gone: n.last && n.stands && n.left < 1.5 ? `${n.stop}. This train goes no further.` : null } },
   }
+}
+
+// --- people of the city ---
+const soft = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k) }
+export type Up = { x: number; z: number; /** The height of the feet. */ h: number; face: number; dx: number; dz: number; moving: number; walked: number; speed: number }
+/** Which train somebody is in, and the car. */
+export function tubeWith(ride: Act['ride']): Seat | null { const m = ride?.metro, i = m ? tube.plans.findIndex(p => p.s.line === '1') : -1; if (!m || i < 0) return null; const S = tube.plans[i].starts[m[0] as Way]; let n = 0; S.forEach((s, j) => { if (Math.abs(s - m[1]) < Math.abs(S[n] - m[1])) n = j }); return tubeSeat(`${i} ${m[0]} ${n}`, m[2]) }
+/** Somebody on the stairs of a metro station, or in a train of line 1: in through the door, a place beside it, and out again. */
+export function onMetro(act: Act, t: number): Up | null {
+  const r = act.ride!, T = Math.min(t, act.until); if (r.steps) {
+    const P = r.steps, D = P.map((p, i) => i ? Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1], p[2] - P[i - 1][2]) : 0), all = D.reduce((a, b) => a + b, 0), k = Math.max(0, Math.min(1, (T - act.t0) / Math.max(.1, act.until - act.t0))); let d = k * all, i = 1; while (i < P.length - 1 && d > D[i]) d -= D[i++]
+    const a = P[i - 1], b = P[i], f = Math.min(1, d / (D[i] || 1)), dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, lift = L < .05 || L === 1 && !dx && !dz; return { x: a[0] + dx * f, z: a[1] + dz * f, h: a[2] + (b[2] - a[2]) * f, face: lift ? act.face : Math.atan2(dx, dz), dx: dx / L, dz: dz / L, moving: 0, walked: k * all, speed: k < 1 && !lift ? all / (act.until - act.t0) : 0 }
+  }
+  const m = r.metro, a = r.a; if (!m || !a) return null; const p = tube.plans.find(q => q.s.line === '1'), way = m[0] as Way, q = p && progress(p, way, m[1], T), top = act.up ?? 12.64
+  if (!p || !q) { const k = Math.max(0, Math.min(1, (T - act.t0 - 9) / Math.max(1, act.until - act.t0 - 14))); return { x: a[0] + (act.x - a[0]) * k, z: a[1] + (act.z - a[1]) * k, h: top, face: act.face, dx: 0, dz: 1, moving: 0, walked: 0, speed: 0 } } // where no trains are drawn, as on the flat map
+  const c = car(p, way, q.d, m[2], carsOf('1')), s = Math.sin(c.turn), o = Math.cos(c.turn), at = (x: number, z: number) => [c.x + x * o + z * s, c.z - x * s + z * o], inn = soft((T - act.t0 - .2) / 2.4), out = soft((act.until - .2 - T) / 2.4), k = Math.min(inn, out), door = at(1.9, m[3]), place = at(.62, m[3] + .3), from = inn < 1 ? a : [act.x, act.z]
+  const u = Math.min(1, k * 2), v = Math.max(0, k * 2 - 1), x = k < .5 ? from[0] + (door[0] - from[0]) * u : door[0] + (place[0] - door[0]) * v, z = k < .5 ? from[1] + (door[1] - from[1]) * u : door[1] + (place[1] - door[1]) * v, floor = c.y + TUBE.floor
+  return { x, z, h: k < .5 ? top : floor, face: k >= 1 ? c.turn + Math.PI / 2 + .35 : k <= 0 ? act.face : inn < 1 ? c.turn - Math.PI / 2 : c.turn + Math.PI / 2, dx: s, dz: o, moving: q.v, walked: k * 3, speed: k > 0 && k < 1 ? 1.2 : 0 }
 }

@@ -9,7 +9,7 @@ import json
 import math
 from pathlib import Path
 
-from . import railway, streets
+from . import metro, railway, streets
 
 MAP = "mumbai"  # a saved world belongs to one map
 MAIN = "churchgate"  # where a new world begins, and the first choice of whoever arrives
@@ -404,8 +404,17 @@ def _on_foot(a, b):
 
 # Where two lines meet in two stations, people change on foot, through the street between them.
 MEET = {k: v for k in (("dadar2", "dadarc"), ("prabhadevi", "parel"), ("sandhurst", "sandhursth")) if (v := _on_foot(*k))}
+METRO = metro.Metro(railway.Config().start_hour, {a: name for a, name in (("andheri", "Andheri"), ("ghatkopar", "Ghatkopar")) if a in AREA})
+
+
+def _to_metro(a):
+    """Seconds from the trains of a station to the platform of its metro."""
+    p, s = AREA[a]["platform"], METRO.stops[METRO.links[a]]["1"]["stairs"][0][0]
+    return round(streets.timeline(STREETS[a].path((p["x"], p["z"]), s)[0], (), 1.25) + 45)
+
+
 RAIL = railway.Railway([(a["id"], a["platform"]["x"]) for a in sorted(AREAS, key=lambda a: -a["x"]) if a["corr"] == "W"], [(a["id"], a["s"]) for a in AREAS if a["corr"] != "W"],
-                       [(a, b, round(m / 1.25 + 20)) for (a, b), (_, m) in MEET.items()], {a["id"] for a in AREAS if a["doors"].get(2) and a["doors"].get(3)})
+                       [(a, b, round(m / 1.25 + 20)) for (a, b), (_, m) in MEET.items()], {a["id"] for a in AREAS if a["doors"].get(2) and a["doors"].get(3)}, metro=METRO, foot={a: _to_metro(a) for a in METRO.links} if len(METRO.links) > 1 else None)
 
 
 @functools.lru_cache(maxsize=300)
