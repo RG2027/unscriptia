@@ -453,6 +453,21 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 40: the ticket halls of the stations (28 Dec)
+New: 35 ticket halls at 32 stations, in the houses that the map calls a station or a ticket office. From the street one sees a yellow name board, a canopy and wide openings; one walks in through any of them and out again at the place where one stands.
+
+- **Inside:** windows with a number and a light, pipes to queue along, a counter for season tickets, the door of the station master, ticket machines, a lit map of the lines, benches, posts, fans, a clock, a notice board. Fullest from 8 to 11 and from 17 to 21, empty at three in the night.
+- **The board of the next trains** is a real one: the same trains that run outside, with their time and the number of their platform.
+- **Footbridges:** a lighter floor with yellow strips, a rail for the hand and posters along the side.
+- **On foot:** a wide shop is entered anywhere along its front, not only at its middle, and one walks round the people of the city, no longer through them.
+- **Fixed:** at Dadar and Bandra a footbridge of the map crosses the one of the station, and its railing was a wall there. Eleven stations walked from end to end in the finished page: Dadar, Kurla, Thane, Borivali, Andheri, Ghatkopar, Bandra, Kalyan, Churchgate, Mumbai Central and Vikhroli.
+
+`tools/city/tickets.py` reads the station buildings out of Overture Maps, `tickets.mjs` finds the wall at the street and the largest room behind it, and writes `web/src/scene/ticketdata.ts`. The hall is a trade of its own (`p`) beside the shops; `inside/departures.ts` paints the board. A shop whose board hangs where a hall stands has no room there. The server has no part in it.
+
+`server/tests/shops.mjs` builds all 35 halls: each lies in its house and in no other room, everybody inside can be reached from the door, nobody stands in the furniture. `walk.mjs` checks the walk round other people.
+
+Weak: how the halls look inside is our own design; the map knows the house, not its rooms. 51 stations have no free house for a hall in the map and keep their ticket windows outside. Our people do not buy tickets inside yet.
+
 ## Level 39: walk through the city on your own feet (28 Dec)
 New: "Walk here on your own feet" sets the viewer down where he looks, with the eyes at 1.62 m. W A S D walks, Shift runs, dragging looks around, Q and E or the arrows turn. A phone has a stick for the left thumb.
 

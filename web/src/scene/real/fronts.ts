@@ -8,13 +8,13 @@ import { weekday } from './busy'
 import { state, tiles } from './tiles'
 
 // The fronts of the shops with a name: under each board one looks into the room that lies behind it, or at a shutter while it is closed. A front is one flat picture of a room (made from the rooms themselves, inside/shop.ts), moved a little with the eye of the viewer, so that it has depth. All of them are drawn in one go.
-const LETTERS = 'rqcbkzfhjewgumosdlxvynita', COLS = 8, ROWS = 7, FAR = { high: 230, medium: 170, low: 110 }, MOST = { high: 420, medium: 260, low: 130 }, GLASS = 'cbzjonidxyat'
+const LETTERS = 'rqcbkzfhjewgumosdlxvynitap', COLS = 8, ROWS = 7, FAR = { high: 230, medium: 170, low: 110 }, MOST = { high: 420, medium: 260, low: 130 }, GLASS = 'cbzjonidxyat'
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3()
 type Bay = { x: number; z: number; face: number; w: number; h: number; k: string; n: number }
 const bays = new WeakMap<object, Bay[]>()
 /** The bays of one tile: a wide shop has several, side by side. */
 function baysOf(rooms: NonNullable<ReturnType<typeof shopsOf>>): Bay[] {
-  let out = bays.get(rooms); if (out) return out; out = []; for (const r of rooms) { const q = r.hall!; if (q.what !== 'shop') continue; const o = r.outline, w = Math.hypot(o[2] - o[0], o[3] - o[1]), m = Math.max(1, Math.round(w / 3.5)), W = w / m, c = Math.cos(r.face), s = Math.sin(r.face), n = Math.abs(Math.round(r.x * 7 + r.z * 13)); for (let i = 0; i < m; i++) { const a = (i - (m - 1) / 2) * W; out.push({ x: r.x + a * c + s * .045, z: r.z - a * s + c * .045, face: r.face, w: W, h: q.front ?? 2.55, k: q.trade!, n: n + i }) } } bays.set(rooms, out); return out
+  let out = bays.get(rooms); if (out) return out; out = []; for (const r of rooms) { const q = r.hall!; if (q.what !== 'shop') continue; const o = r.outline, w = Math.hypot(o[2] - o[0], o[3] - o[1]), m = Math.max(1, Math.round(w / 3.5)), W = w / m, c = Math.cos(r.face), s = Math.sin(r.face), n = Math.abs(Math.round(r.x * 7 + r.z * 13)); for (let i = 0; i < m; i++) { const a = (i - (m - 1) / 2) * W; const off = q.trade === 'p' ? .19 : .045 /* before the plinth that some big houses have */; out.push({ x: r.x + a * c + s * off, z: r.z - a * s + c * off, face: r.face, w: W, h: q.front ?? 2.55, k: q.trade!, n: n + i }) } } bays.set(rooms, out); return out
 }
 export class Fronts {
   mesh: THREE.InstancedMesh; private a: THREE.InstancedBufferAttribute; private at = new THREE.Vector3(1e9, 0, 0); private seen = -1; private beat = 0; private near: Bay[] = []; private map: THREE.Texture; private gone = false; private wait = true

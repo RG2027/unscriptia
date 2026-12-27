@@ -5,6 +5,7 @@ import { gate } from '../gate'
 import { toss } from './arrive'
 import { uNight } from '../geo'
 import { CASTS, MIRRORED, share } from '../light'
+import { booked } from '../booking'
 import { cuts, rise } from './landmarks'
 import { lines, metroHalts } from '../rails'
 import { metroIn } from './viaduct'
@@ -94,7 +95,7 @@ function add(key: string, b: Built) {
     const e: Edge = { c, one: !!(f & 1), lift: !!up, w, L, za, zb, p, y, s, a: node(X + p[0], Z + p[1]), b: node(X + p[n * 2 - 2], Z + p[n * 2 - 1]), tile: key }; t.edges.push(e); if (up) { const q = { e, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (let k = 0; k < n; k++) { q.x0 = Math.min(q.x0, p[k * 2] - w); q.x1 = Math.max(q.x1, p[k * 2] + w); q.z0 = Math.min(q.z0, p[k * 2 + 1] - w); q.z1 = Math.max(q.z1, p[k * 2 + 1] + w) } t.lifts.push(q) } e.a.e.push(e); if (e.b !== e.a) e.b.e.push(e)
   }
   for (let i = 0, d = b.posts; i < d.length; i += 8) t.posts.push({ x: X + d[i], z: Z + d[i + 1], face: d[i + 2], nx: X + d[i + 3], nz: Z + d[i + 4], cx: X + d[i + 5], cz: Z + d[i + 6], w: d[i + 7] })
-  for (const q of b.boards) t.boards.push({ x: X + q[0], y: q[1], z: Z + q[2], face: q[3], w: q[4], kind: q[5], name: q[6], i: q[7] })
+  for (const q of b.boards) if (q[5] >= 10 || q[1] > 5 || !booked(X + q[0], Z + q[2])) t.boards.push({ x: X + q[0], y: q[1], z: Z + q[2], face: q[3], w: q[4], kind: q[5], name: q[6], i: q[7] })
   for (let i = 0, d = b.solid, j = 0; i < d.length; j += 4) { const n = d[i + 1], h: House = { sort: b.sorts[j], seed: b.sorts[j + 1], wall: b.sorts[j + 2], col: b.sorts[j + 3], h: d[i], x0: d[i + 2], z0: d[i + 3], x1: d[i + 4], z1: d[i + 5], r: d.subarray(i + 6, i + 6 + n * 2) }; i += 6 + n * 2; t.houses.push(h); for (let a = Math.floor(h.x0 / CELL); a <= Math.floor(h.x1 / CELL); a++) for (let c = Math.floor(h.z0 / CELL); c <= Math.floor(h.z1 / CELL); c++) { const k = a * 1000 + c, l = t.grid.get(k); if (l) l.push(h); else t.grid.set(k, [h]) } }
   const live = (f: () => void) => queue.push(() => { if (tiles.get(key) === t) f() })
   live(() => { mesh(t, b.tar, 4, roadMat, -13); mesh(t, b.walk, 4, pathMat, -12); mesh(t, b.water, 2, waterMat, -11); mesh(t, b.land, 2, landMat, -10) }); live(() => { mesh(t, b.deck, 4, deckMat, 0, true); mesh(t, b.extra, 2, stoneMat, 0, true) }); for (const w of b.walls) live(() => mesh(t, w, 2, houseMat, 0, true))

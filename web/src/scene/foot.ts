@@ -3,7 +3,7 @@ import { get } from '../net'
 import { onRails, stationFloors } from './rails'
 import { rise } from './real/landmarks'
 import { leafMat } from './geo'
-import { houseMat, landMat, pathMat, roadMat, waterMat } from './real/materials'
+import { houseMat, landMat, pathMat, roadMat, stoneMat, waterMat } from './real/materials'
 import { deckAt, housesAt, roadAt, wetAt } from './real/tiles'
 import { byDoor, rooms, type Room } from './rooms'
 import { stage } from './light'
@@ -12,7 +12,7 @@ import { around, floorOf, push, sort } from './solid'
 // Walking through the city on one's own feet: round the houses, up the stairs and over the footbridge of a station, along its platforms, and through any door that opens. All of it happens at the viewer; the server knows nothing of it.
 export const foot = {
   on: false, x: 0, /** The height of the floor. */ y: 0, z: 0, /** How high the eyes are above the ground: they follow the floor softly. */ eye: 1.62, yaw: 0, tilt: 0, /** Metres a second now, and all the metres so far. */ speed: 0, gone: 0,
-  /** What the thumb says on a phone: to the left, ahead. */ stick: [0, 0], /** A door that he walks against, for whoever opens it. */ door: null as Room | null, /** What stands in his way, in words. */ why: '', whyAt: 0,
+  /** What the thumb says on a phone: to the left, ahead. */ stick: [0, 0], /** A door that he walks against, for whoever opens it. */ door: null as Room | null, /** The people of the city, where they are now. */ folk: null as Map<string, { x: number; y: number; z: number }> | null, /** What stands in his way, in words. */ why: '', whyAt: 0,
 }
 const TRACK = 'The tracks are not for walking. The footbridge of the station takes you across.'
 const HIGH = 1.62, WIDE = .27, STEP = .44, DROP = 1.3
@@ -20,7 +20,7 @@ let list: ReturnType<typeof around> = [], seenAt = { x: 1e9, z: 0, y: 0, t: 0 },
 const FLAT = new Set<THREE.Material>([houseMat, roadMat, pathMat, landMat, waterMat, leafMat]), at: [number, number] = [0, 0]
 const thin = (o: THREE.Mesh) => { const m = o.material as THREE.Material; return Array.isArray(m) || FLAT.has(m) || !m.depthWrite || !m.colorWrite || o.renderOrder < 0 || o.name === 'soft' }
 const still = () => (stage.city?.children ?? []).filter(o => !MOVES.test(o.name) && (o.type === 'Group' || (o as THREE.Mesh).isMesh)), MOVES = /^(traffic|crowd|trains|metro|boards|moving|above|fronts)$/
-function look(x: number, y: number, z: number, now = false) { const t = performance.now(); if (!now && Math.hypot(x - seenAt.x, z - seenAt.z) < .8 && Math.abs(y - seenAt.y) < 1 && t - seenAt.t < 700) return; seenAt = { x, y, z, t }; list = stage.city ? around(stage.city, still(), x, y, z, thin) : [] }
+function look(x: number, y: number, z: number, now = false) { const t = performance.now(); if (!now && Math.hypot(x - seenAt.x, z - seenAt.z) < .8 && Math.abs(y - seenAt.y) < 1 && t - seenAt.t < 700) return; seenAt = { x, y, z, t }; const high = y > 1.1 && lifted(x, z, y); list = stage.city ? around(stage.city, still(), x, y, z, high ? o => thin(o) || o.material === stoneMat && o.parent?.parent?.name === 'tiles' /* a footbridge of the map that crosses the one of the station is no wall across it */ : thin) : [] }
 /** The floor under a point for somebody who stood at height `was`, or null where there is none for him. */
 function floor(x: number, z: number, was: number): number | null {
   const top = was + STEP; let best = Math.max(rise(x, z), deckAt(x, z, was)); if (best > top) best = -1; for (const h of stationFloors(x, z)) if ((h <= top || was < .1 && h < 1) && h > best) best = h // from the street one climbs onto a platform
@@ -42,6 +42,8 @@ export function land(x: number, z: number, yaw: number, y = 0) {
     Object.assign(foot, { x: X, z: Z, y: h, eye: h + HIGH, yaw, tilt: 0, speed: 0, on: true, door: null, why: '', stick: [0, 0] }); press = 0; shut = null; return true
   } return false
 }
+/** Where he stands on the line of a front, and where that lies on the map: a shop is entered and left wherever he walks through. */
+export function sill(r: Room, x: number, z: number, deep: number): [number, number] { const o = r.outline, dx = o[2] - o[0], dz = o[3] - o[1], L = Math.hypot(dx, dz) || 1, t = L < 1.6 ? .5 : Math.max(.8 / L, Math.min(1 - .8 / L, ((x - o[0]) * dx + (z - o[1]) * dz) / L / L)); return [o[0] + dx * t - Math.sin(r.face) * deep, o[1] + dz * t - Math.cos(r.face) * deep] }
 /** Out of a door, with the street before him. */
 export function leave(x: number, z: number, yaw: number) { if (!land(x, z, yaw)) foot.on = false }
 /** One small step. True if it went anywhere. */
@@ -51,6 +53,7 @@ function pace(dx: number, dz: number) {
     if (!up) housesAt(at[0], at[1], WIDE, (h, tx, tz) => { if (h.h < y + .5) return; const r = h.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const bx = r[i] - r[j], bz = r[i + 1] - r[j + 1], X = at[0] - tx, Z = at[1] - tz, t = Math.max(0, Math.min(1, ((X - r[j]) * bx + (Z - r[j + 1]) * bz) / (bx * bx + bz * bz || 1))), ex = X - r[j] - bx * t, ez = Z - r[j + 1] - bz * t, d = Math.hypot(ex, ez); if (d < WIDE && d > 1e-4) { at[0] += ex / d * (WIDE - d); at[1] += ez / d * (WIDE - d) } } })
     if (!push(list, at, WIDE, y + STEP + .02, y + 1.72)) break
   }
+  for (const p of foot.folk?.values() ?? []) { const ex = at[0] - p.x, ez = at[1] - p.z, d = Math.hypot(ex, ez); if (d < .48 && d > 1e-3 && Math.abs(p.y - y) < 1.3 && d < Math.hypot(foot.x - p.x, foot.z - p.z)) { const w = Math.hypot(dx, dz), s = ex * dz - ez * dx < 0 ? -1 : 1, k = Math.min(w * 1.5, .48 - d); at[0] += ex / d * k - ez / d * s * w * .7; at[1] += ez / d * k + ex / d * s * w * .7 } } // round the people of the city, on the side where he passes already
   const go = (x: number, z: number) => { const h = floor(x, z, y); if (h === null) return 'edge'; const no = h < y - .5 && onRails(x, z, 3.4) >= 0 ? TRACK : closed(x, z, h); if (no) return no; foot.gone += Math.hypot(x - foot.x, z - foot.z); foot.x = x; foot.z = z; foot.y = h; return '' }
   const no = go(at[0], at[1]); if (!no) return true; if (no.length > 9) { foot.why = no; foot.whyAt = performance.now() } if (no !== 'edge' && closed(foot.x, foot.z, y)) { foot.x = at[0]; foot.z = at[1]; return true } // whoever is caught in something gets out of it
   return Math.abs(dx) > Math.abs(dz) ? !go(at[0], foot.z) || !go(foot.x, at[1]) : !go(foot.x, at[1]) || !go(at[0], foot.z)
@@ -67,7 +70,7 @@ export function stride(dt: number, f: number, l: number, fast: boolean) {
 /** Whoever walks against a door for a moment goes in. */
 function door(dt: number, dx: number, dz: number) {
   const t = performance.now(); if (t - doorAt > 140) { doorAt = t; let best: Room | null = null, d = 1.25; const see = (r: Room, x: number, z: number, ix: number, iz: number) => { const e = Math.hypot(x - foot.x, z - foot.z); if (e < d && dx * ix + dz * iz > .55) { d = e; best = r } }
-    if (foot.y < 1.4) { const r = byDoor.near?.(foot.x, foot.z, 2.4, true)?.r; if (r) see(r, r.x, r.z, -Math.sin(r.face), -Math.cos(r.face)); for (const q of rooms(get().layout)) if (!q.floor && Math.abs(q.cx - foot.x) < q.r + 6 && Math.abs(q.cz - foot.z) < q.r + 6) for (const [x, z, ox, oz] of q.doors) { const n = Math.hypot(ox - x, oz - z) || 1; see(q, x, z, (x - ox) / n, (z - oz) / n) } }
+    if (foot.y < 1.4) { const r = byDoor.front?.(foot.x, foot.z, d); if (r && dx * -Math.sin(r.face) + dz * -Math.cos(r.face) > .55) best = r; for (const q of rooms(get().layout)) if (!q.floor && Math.abs(q.cx - foot.x) < q.r + 6 && Math.abs(q.cz - foot.z) < q.r + 6) for (const [x, z, ox, oz] of q.doors) { const n = Math.hypot(ox - x, oz - z) || 1; see(q, x, z, (x - ox) / n, (z - oz) / n) } }
     near = best }
   if (!near) { press = 0; shut = null; return } if (near.id === shut) return; press += dt; if (press > .3) { press = 0; shut = near.id; foot.door = near }
 }

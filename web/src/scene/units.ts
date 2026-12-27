@@ -10,13 +10,14 @@ export const TRADE: Record<string, [name: string, wide: number, deep: number, fr
   f: ['clothes', 7, 11, 10.5, 21.5], h: ['shoes', 5, 8, 10.5, 21.5], j: ['jewellery', 6, 8, 11, 20.5], e: ['phones and electronics', 6, 8, 10.5, 21.5], w: ['hardware and home', 6, 10, 10, 20.5], g: ['groceries', 8, 12, 7, 22.5], u: ['general goods', 6, 9, 10, 21.5],
   m: ['medicines', 5, 6, 8, 23], o: ['spectacles', 5, 7, 10.5, 21], s: ['salon', 6, 9, 9.5, 21.5], d: ['clinic', 7, 11, 9.5, 21], l: ['laundry', 5, 7, 9, 21], x: ['gym', 11, 15, 6, 22.5], v: ['garage', 7, 10, 9, 20.5], y: ['car and bike showroom', 12, 14, 10, 20],
   n: ['bank', 10, 13, 10, 16.5], i: ['cash machine', 2.6, 3.2, 0, 24], a: ['office', 7, 11, 9.5, 19.5], t: ['play zone', 10, 12, 10.5, 21.5],
+  p: ['booking hall', 26, 17, 4, 25.3],
 }
 /** How full a room of this trade is at an hour, 0 to 1. A closed one is empty. */
 export function trade(k: string, h: number, day: number) {
   const t = TRADE[k] ?? TRADE.u, x = h < t[3] && t[4] > 24 ? h + 24 : h; if (x < t[3] || x > t[4] || day === 0 && 'na'.includes(k)) return 0
   const up = (a: number, w: number) => Math.exp(-(((h - a) / w) ** 2)), hour = Math.min(1, (x - t[3]) / .7 + .15, (t[4] - x) / .7 + .1)
   if ('rq'.includes(k)) return hour * Math.min(1, .22 + .75 * up(13.3, 1.1) + .85 * up(20.8, 1.5) + .3 * up(17.5, 1)) * (day === 0 || day === 6 ? 1.1 : 1); if ('ck'.includes(k)) return hour * Math.min(1, .3 + .55 * up(18.2, 1.8) + .3 * up(10.5, 1.5)); if (k === 'b') return hour * Math.min(1, .12 + .9 * up(21.8, 1.8))
-  if (k === 'x') return hour * Math.min(1, .12 + .8 * up(7.6, 1.3) + .85 * up(19.4, 1.7)); if (k === 'n') return hour * (.5 + .4 * up(11.5, 1.2)); if (k === 'd') return hour * (.25 + .5 * up(11, 1.3) + .6 * up(19, 1.4)); if (k === 'a') return hour * (.85 - .4 * up(13.5, .5)); if (k === 'z' || k === 'i') return .2 + .35 * up(11, 2) + .3 * up(19, 2.5)
+  if (k === 'p') return hour * Math.min(1, .16 + .8 * up(9.2, 1.3) + .85 * up(18.8, 1.6) + .3 * up(13.5, 3)) * (day === 0 ? .6 : 1); if (k === 'x') return hour * Math.min(1, .12 + .8 * up(7.6, 1.3) + .85 * up(19.4, 1.7)); if (k === 'n') return hour * (.5 + .4 * up(11.5, 1.2)); if (k === 'd') return hour * (.25 + .5 * up(11, 1.3) + .6 * up(19, 1.4)); if (k === 'a') return hour * (.85 - .4 * up(13.5, .5)); if (k === 'z' || k === 'i') return .2 + .35 * up(11, 2) + .3 * up(19, 2.5)
   return hour * Math.min(1, .28 + .3 * up(12, 1.6) + .6 * up(19, 1.7)) * (day === 0 ? 1.15 : 1)
 }
 /** The letters of a tile, one for each of its boards. */

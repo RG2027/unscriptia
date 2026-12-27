@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { now, type Layout } from '../../net'
 import { glowMat, Parts, seeded, signTexture, solidMat } from '../geo'
+import { TICKETS } from '../ticketdata'
 import { platforms } from '../heard'
 import { METRO, metroLineOf, type Halt } from '../metros'
 import { corridors, DECK as HIGH, frameOf, inside, LINE, lines, nextTrains, PLAT as FLOOR, STAIR, stationsNear, type Corridor, type Frame, type Lines, type Ref, type Station } from '../rails'
@@ -71,8 +72,8 @@ export class StationView {
       }
     }
     yield // --- the footbridge, from the street in the west to the street in the east ---
-    const zs = (lo + hi) / 2, len = hi - lo + 3.2, bx = b.x + .15; k.slab(3, .3, len, '#aaa294', L(bx, DECK - .17, zs)); for (const q of [-1.42, 1.55]) k.slab(.14, .6, len, BLUE, L(bx + q, DECK - .4, zs))
-    const gaps = [...b.z, ...b.feet]; for (let z = lo - 1.6; z < hi + 1.6; z += 2) { const open = gaps.some(f => Math.abs(z + 1 - f) < 2.1); k.slab(.06, 1.15, 2, '#7fa3b8', L(bx + 1.5, DECK + .6, z + 1)); if (!open) k.slab(.06, 1.15, 2, '#7fa3b8', L(bx - 1.42, DECK + .6, z + 1)); if (Math.round((z - lo + 1.6) / 2) % 2 === 0) { for (const q of [-1.42, 1.5]) if (q > 0 || !open) k.slab(.1, 2.6, .1, STEEL, L(bx + q, DECK + 1.3, z)) } if (Math.round((z - lo + 1.6) / 2) % 4 === 1) { k.slab(.14, .06, 1.4, '#fff1d0', L(bx, DECK + 2.5, z), undefined, 'glow'); this.pools.push([bx, DECK + .03, z, 5]) } }
+    const zs = (lo + hi) / 2, len = hi - lo + 3.2, bx = b.x + .15; k.slab(3, .3, len, '#cdc6b8', L(bx, DECK - .17, zs)); for (const q of [-1.02, 1.12]) k.slab(.3, .02, len - .2, YELLOW, L(bx + q, DECK - .012, zs)); k.slab(.05, .05, len, '#e6e0d2', L(bx + 1.44, DECK + .98, zs)); for (const q of [-1.42, 1.55]) k.slab(.14, .6, len, BLUE, L(bx + q, DECK - .4, zs))
+    const gaps = [...b.z, ...b.feet]; for (let z = lo - 1.6; z < hi + 1.6; z += 2) { const open = gaps.some(f => Math.abs(z + 1 - f) < 2.1); k.slab(.06, 1.15, 2, '#a9c0cc', L(bx + 1.5, DECK + .6, z + 1)); if (Math.round((z - lo + 1.6) / 2) % 3 === 1) { const n = Math.round((z - lo) / 2), c = ['#c8432f', '#2d7a5a', '#d8a62c', '#3c6f9c'][Math.abs(n) % 4]; k.slab(.03, .74, 1.5, '#f2ecdc', L(bx + 1.455, DECK + .56, z + 1)); k.slab(.03, .3, 1.38, c, L(bx + 1.45, DECK + .72, z + 1)); k.slab(.03, .07, .9, '#5b5650', L(bx + 1.45, DECK + .42, z + 1.1)); k.slab(.03, .05, .6, '#8a857a', L(bx + 1.45, DECK + .3, z + 1.1)) } if (!open) k.slab(.06, 1.15, 2, '#7fa3b8', L(bx - 1.42, DECK + .6, z + 1)); if (Math.round((z - lo + 1.6) / 2) % 2 === 0) { for (const q of [-1.42, 1.5]) if (q > 0 || !open) k.slab(.1, 2.6, .1, STEEL, L(bx + q, DECK + 1.3, z)) } if (Math.round((z - lo + 1.6) / 2) % 4 === 1) { k.slab(.14, .06, 1.4, '#fff1d0', L(bx, DECK + 2.5, z), undefined, 'glow'); this.pools.push([bx, DECK + .03, z, 5]) } }
     k.slab(2, .07, len + .6, '#8ea3ab', L(bx - .85, DECK + 2.75, zs), [0, 0, .16]); k.slab(2, .07, len + .6, '#8ea3ab', L(bx + 1, DECK + 2.75, zs), [0, 0, -.16])
     for (const f of gaps) {
       yield
@@ -96,6 +97,9 @@ export class StationView {
       }
     }) }
     for (const [x, z, face, kind] of s.booths) { yield; const t = signTexture(kind === 'tickets' ? 'TICKETS' : 'POLICE', kind === 'tickets' ? '#f3c51f' : '#24456e', kind === 'tickets' ? '#1d1b17' : '#ffffff', 512, 96), m = signMat(t, .4), g = new THREE.PlaneGeometry(2.7, .5), o = new THREE.Mesh(g, m), f = kind === 'tickets' ? .72 : .74; o.position.set(...L(x + Math.sin(face) * f, 2.55, z + Math.cos(face) * f)); o.rotation.y = face; G.add(o); this.dead.push(() => { t.dispose(); m.dispose(); g.dispose() }) }
+    // --- the booking hall, where the map has a house for it (ticketdata.ts): a roof over the way in, and its name ---
+    for (const [at, , X, Z, face_, h, o] of TICKETS) { if (at !== f_.key) continue; yield; const [x, z] = f_.in(X, Z), face = face_ - f_.ang, w = Math.hypot(o[2] - o[0], o[3] - o[1]); k.at(L(x, 0, z), face, () => { k.slab(w + .5, .16, 2.3, BLUE, [0, 2.86, 1.13]); k.slab(w + .52, .34, .08, '#f3c51f', [0, 2.86, 2.28]); k.slab(w + .3, .05, 2, '#ded8ca', [0, 2.76, 1.1]); const n = Math.max(2, Math.round(w / 5)); for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * (w - .4); k.slab(.12, 2.76, .12, STEEL, [a, 1.38, 2.1]) } for (let i = 0; i < Math.round(w / 3.5); i++) k.slab(1.2, .04, .16, '#fff1d0', [((i + .5) / Math.round(w / 3.5) - .5) * w, 2.72, 1.2], undefined, 'glow'); k.pool([0, .1, 2.2], Math.min(14, w * .7)) })
+      const b = Math.min(7.2, w * .86), t = signTexture(`${s.name.toUpperCase()} · TICKETS`, '#f3c51f', '#1d1b17', 1024, 128), m = signMat(t, .5), g = new THREE.PlaneGeometry(b, b / 8), q = new THREE.Mesh(g, m), y = h > 4.5 ? 3.62 : 3.44; q.position.set(...L(x + Math.sin(face) * .3, y, z + Math.cos(face) * .3)); q.rotation.y = face; G.add(q); k.at(L(x, 0, z), face, () => k.slab(b + .1, b / 8 + .1, .2, '#1d1b17', [0, y, .17])); this.dead.push(() => { t.dispose(); m.dispose(); g.dispose() }) }
     yield // --- benches where the server says that people sit ---
     for (const [x, z, face] of (l.seats ?? []).filter(q => Math.abs(q[0] - mid_[0]) < 900 && Math.abs(q[1] - mid_[1]) < 900 && stationsNear(q[0], q[1], 900)[0] === f_).map(q => [...f_.in(q[0], q[1]), q[2] - f_.ang])) { const y = s.plats.some(p => inside(p, x, z)) ? PLAT : 0; k.at(L(x, y, z), face, () => { k.slab(1.9, .07, .5, '#8a9aa0', [0, .43, 0]); k.slab(1.9, .5, .06, '#8a9aa0', [0, .75, -.27], [-.14, 0, 0]); for (const q of [-.8, 0, .8]) k.slab(.07, .43, .42, STEEL, [q, .21, 0]) }) }
     yield; const floor = new THREE.Mesh(mergeGeometries(floors)!, floorMat); floor.receiveShadow = true; G.add(floor); this.dead.push(() => floor.geometry.dispose())

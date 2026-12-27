@@ -6,6 +6,7 @@ import { draws, weekday } from '../real/busy'
 import { trade } from '../units'
 import type { Room } from '../rooms'
 import { boards, COLS, glassPaint, paint, uCut } from './paint'
+import { departures, type Departures } from './departures'
 
 export { uCut }
 // One place seen from inside: its walls and furniture in a few meshes, its fans, the names of its shops, and the people who are there. Only one is there at a time.
@@ -20,7 +21,7 @@ const V = new THREE.Vector3()
 let shared: { solid: THREE.Material; glass: THREE.Material } | null = null
 export class Inside {
   group = new THREE.Group(); /** How many people are drawn, for the sound. */ heads = 0; private people: People | null = null; private walkers: Walker[] = []; private fans: THREE.Mesh[] = []; private tags: THREE.Sprite[] = []; private dead: (() => void)[] = []; private ways: { w: number; p: Float32Array; s: Float32Array; L: number }[] = []; private base: THREE.Vector3; private most: number
-  private high: THREE.Mesh | null = null; private caps: THREE.Mesh | null = null
+  private high: THREE.Mesh | null = null; private caps: THREE.Mesh | null = null; private trains: Departures | null = null
   constructor(public room: Room, private plan: Plan, level: 'low' | 'medium' | 'high', merge: (p: Plan) => ReturnType<typeof mergeRoom> = mergeRoom) {
     this.base = new THREE.Vector3(plan.x, 0, plan.z); this.group.position.copy(this.base); this.group.name = 'inside'
     shared ??= { solid: paint(), glass: glassPaint() }; const m = merge(plan), add = (g: THREE.BufferGeometry | null, mat: THREE.Material, order = 0) => { if (!g) return null; const o = new THREE.Mesh(g, mat); o.renderOrder = order; o.receiveShadow = true; this.group.add(o); this.dead.push(() => g.dispose()); return o }
@@ -31,6 +32,7 @@ export class Inside {
       const g = m.boards(COLS, rows), o = add(g, mat); this.high = o
       m.names.forEach((q, i) => { if (!q.at) return; const t = map.clone(); t.needsUpdate = true; t.repeat.set(1 / COLS, 1 / rows); t.offset.set(i % COLS / COLS, 1 - (Math.floor(i / COLS) + 1) / rows); const sm = new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false, toneMapped: false }), s = new THREE.Sprite(sm); s.position.set(q.at[0], 2.6, q.at[1]); s.renderOrder = 40; s.center.set(.5, 0); this.tags.push(s); this.group.add(s); this.dead.push(() => { t.dispose(); sm.dispose() }) })
     }
+    this.trains = departures(plan, room.station, room.name); if (this.trains) { this.group.add(this.trains.group); this.dead.push(() => this.trains!.dispose()) }
     this.most = room.kind === 'home' ? 0 : plan.hall ? Math.min(plan.hall.seats.length + 12, { high: 260, medium: 170, low: 70 }[level]) : { high: 230, medium: 150, low: 64 }[level]
     if (this.most) {
       this.people = new People(this.most, this.base, WRAP[plan.hall?.what ?? ''] > 199); this.group.add(this.people.group); this.people.group.position.set(0, 0, 0)
@@ -48,7 +50,7 @@ export class Inside {
   }
   update(dt: number, cam: THREE.Camera, agents: Iterable<Agent>, seen: Map<string, { x: number; z: number }>) {
     const top = this.plan.h + .02, up = uCut.value < top; for (const s of this.tags) { s.visible = up; if (up) { const d = V.copy(s.position).add(this.base).distanceTo(cam.position), k = Math.max(3.2, d * .1); s.scale.set(k, k * 96 / 512, 1); (s.material as THREE.SpriteMaterial).opacity = Math.min(1, Math.max(0, (170 - d) / 40)) } } if (this.high) this.high.visible = !up; if (this.caps) { this.caps.visible = up; this.caps.position.y = uCut.value - .003 }
-    for (const f of this.fans) { f.rotation.y += dt * 9; f.visible = !up } if (!this.people) return
+    for (const f of this.fans) { f.rotation.y += dt * 9; f.visible = !up } if (this.trains) { this.trains.group.visible = !up; this.trains.update() } if (!this.people) return
     if (this.plan.hall) return this.pray(dt, cam); const l = get().layout!, t = now(), hour = (l.startHour + t / l.minute / 60) % 24, open = hour >= 11 && hour < 22, much = open ? Math.min(1, .3 + .75 * draws('mall', hour, weekday(l, t))) * (this.plan.park ? .3 : 1) : hour > 10 && hour < 22.5 ? .06 : 0, P = this.people, beat = performance.now() / 1000; P.begin(cam); let left = this.most; const eye = cam.position.y < this.plan.h - .1 // whoever stands in the mall sees the people around, and not those behind ten walls
     const here: { x: number; z: number }[] = []; for (const a of agents) { if ((a.act.floor ?? 0) !== this.room.floor) continue; const q = seen.get(a.id); if (q && Math.abs(q.x - this.base.x) < 260 && Math.abs(q.z - this.base.z) < 260) here.push(q) }
     for (const w of this.walkers) {

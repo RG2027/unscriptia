@@ -20,7 +20,7 @@ import { boatOf, leaves, ROUTES } from '../scene/ferry'
 import { tube, tubeNews } from '../scene/tube'
 import { road } from '../scene/road'
 import { choices } from '../scene/ride'
-import { foot, land, leave, stride } from '../scene/foot'
+import { foot, land, leave, sill, stride } from '../scene/foot'
 
 /** Is the camera above the roof or the footbridge that somebody stands under? Then the height of that station above the ground (a viaduct), else -1. */
 function roofed(from: THREE.Vector3, to: THREE.Vector3) {
@@ -146,6 +146,7 @@ export function Rig() {
   }
   /** The eyes of whoever walks through the city. */
   const walked = (dt: number, T: THREE.Vector3) => {
+    foot.folk = seen
     const typed = (a: string, b = a) => keys.has(a) || keys.has(b) ? 1 : 0, f = typed('w', 'arrowup') - typed('s', 'arrowdown') + foot.stick[1], l = typed('a') - typed('d') + foot.stick[0], turn = typed('q', 'arrowleft') - typed('e', 'arrowright'); foot.yaw += turn * dt * 1.9
     stride(dt, f, l, keys.has('shift') || Math.hypot(foot.stick[0], foot.stick[1]) > .95); const bob = calm ? 0 : Math.sin(foot.gone * 4.4) * .022 * Math.min(1, foot.speed / 2)
     camera.position.set(foot.x, foot.eye + bob, foot.z); camera.quaternion.setFromEuler(eu.set(foot.tilt, foot.yaw + Math.PI, 0, 'YXZ')); T.set(foot.x + Math.sin(foot.yaw) * 5, foot.y + 1.2, foot.z + Math.cos(foot.yaw) * 5); aim.copy(T); lens.far = 9; air.high = 0
@@ -179,10 +180,10 @@ export function Rig() {
     if (shotIn && wish && (shotIn.out ? !R : R?.id === wish.id)) { indoors.shot = null; indoors.eye = !!R && shotIn.eye; stood.current.on = false; touched.current = true; flight.to = null; cut(); const p = follow && sel && !shotIn.out ? seen.get(sel) : null
       if (p) { const f = wish.face; T.set(p.x, 1.1, p.z); camera.position.set(p.x + Math.sin(f) * 5, 7.4, p.z + Math.cos(f) * 5); wanted.current = 0 }
       else if (shotIn.out) { const d = wish.doors[0], fx = d[2] - d[0], fz = d[3] - d[1], n = Math.hypot(fx, fz) || 1, home = wish.kind === 'home', k = home ? 9 : 24, view = [0, home ? 1.6 : 4, 0, fx / n * k, home ? 3.4 : 9, fz / n * k]; T.set(d[0], view[1], d[1]); camera.position.set(d[0] + view[3], view[4], d[1] + view[5]); Object.assign(flight, { spot: true, over: false, to: d[0], z: d[1], view, k: -1, best: null, late: 0 }) }
-      else { const w = roomView(wish, shotIn.eye, Math.max(1, 1.35 * size.height / size.width)); T.set(w[0], w[1], w[2]); camera.position.set(w[3], w[4], w[5]) } }
+      else { const w = roomView(wish, shotIn.eye, Math.max(1, 1.35 * size.height / size.width)); if (foot.on && shotIn.eye && wish.hall?.what === 'shop') { const [x, z] = sill(wish, foot.x, foot.z, .9); w[0] = x - Math.sin(wish.face) * 1.4; w[2] = z - Math.cos(wish.face) * 1.4; w[3] = x; w[5] = z } T.set(w[0], w[1], w[2]); camera.position.set(w[3], w[4], w[5]) } }
     if (foot.on && R && indoors.eye) { // out again by the way he came in
-      const d = R.doors.reduce((a, q) => Math.hypot(q[0] - camera.position.x, q[1] - camera.position.z) < Math.hypot(a[0] - camera.position.x, a[1] - camera.position.z) ? q : a, R.doors[0] ?? [1e9, 0, 1e9, 1]), n = Math.hypot(d[2] - d[0], d[3] - d[1]) || 1, ox = (d[2] - d[0]) / n, oz = (d[3] - d[1]) / n, f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + foot.stick[1]
-      camera.getWorldDirection(v); if (Math.hypot(d[0] - camera.position.x, d[1] - camera.position.z) < 1.5 && (v.x * ox + v.z * oz) * f > .5) { leave(d[0] + ox * .6, d[1] + oz * .6, Math.atan2(ox, oz)); set({ room: null }) }
+      const shop = R.hall?.what === 'shop', P = camera.position, D = shop ? [...sill(R, P.x, P.z, 0), ...sill(R, P.x, P.z, -1)] : R.doors.reduce((a, q) => Math.hypot(q[0] - P.x, q[1] - P.z) < Math.hypot(a[0] - P.x, a[1] - P.z) ? q : a, R.doors[0] ?? [1e9, 0, 1e9, 1]), n = Math.hypot(D[2] - D[0], D[3] - D[1]) || 1, ox = (D[2] - D[0]) / n, oz = (D[3] - D[1]) / n, f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + foot.stick[1]
+      camera.getWorldDirection(v); if (Math.hypot(D[0] - P.x, D[1] - P.z) < (shop ? .8 : 1.5) && (v.x * ox + v.z * oz) * f > .4) { leave(D[0] + ox * .6, D[1] + oz * .6, Math.atan2(ox, oz)); set({ room: null }) }
     }
     if (!R || follow) indoors.eye = false; const E = indoors.eye
     c.maxDistance = E ? 1.6 : R ? R.kind === 'home' ? 24 : 170 : 460; c.minDistance = R ? 1.2 : 2.2; c.maxPolarAngle = E ? 2.3 : 1.53; c.rotateSpeed = E ? -.32 : .6; c.panSpeed = E ? 4.5 : 1

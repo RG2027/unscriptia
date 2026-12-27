@@ -22,6 +22,7 @@ All 83 stations are frozen in `kept.json.gz`. Not built: the branch from Kalyan 
  tools/city/study.py             ->  suburbs.json            adds the college, school and house of worship near every station, from the boards of the tiles; run it after build.py
  tools/city/places.py            (part of overture.py convert)  what is a real public place, what the addresses say about names of areas, houses and roads -> .cache/osm/folk.json
  tools/city/harbour.py           water where no tile of the city reaches: the harbour out to Elephanta and the sea beyond the edges; needs water.parquet of Overture, run it after build.py
+ tools/city/tickets.py + .mjs     the houses of the stations and the hall in each -> web/src/scene/ticketdata.ts
  tools/city/looks.py             (part of build.py)          how each house looks, and facts about 100 well-known buildings
  tools/city/inside.py            ->  server/unscriptia/world/insides.json, web/public/inside/<version>/   the homes and the malls that one can go into (with malls.py); run it after build.py and extra.py
  tools/city/above.py             ->  web/public/above/<version>/, web/src/scene/real/abovelist.ts   the city from straight above, for those who fly
