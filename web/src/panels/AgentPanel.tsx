@@ -46,7 +46,7 @@ export function AgentPanel({ id }: { id: string }) {
     <aside className="panel" aria-label={a.name}>
       <header>
         <div className="face" style={{ background: a.look.topColor }}><span style={{ background: a.look.skin }} /><i style={{ background: a.look.hairColor }} /></div>
-        <div className="who"><h2>{a.name}</h2><p>{calling(a)} · feeling {a.mood}</p></div>
+        <div className="who"><h2>{a.name}</h2><p>{calling(a)} · feeling {a.mood}{a.why && <small className="why">, {a.why}</small>}</p></div>
         <button className={'icon' + (follow ? ' on' : '')} title="Follow with the camera" aria-label="Follow with the camera" aria-pressed={follow} onClick={() => set({ follow: !follow })}><Icon n="target" /></button>
         <button className="icon" aria-label="Close" onClick={() => select(null)}><Icon n="close" /></button>
       </header>
@@ -78,11 +78,21 @@ function Life({ a, p, mine }: any) {
         {(v.certs.length > 0 || v.studying) && <><dt>Learned</dt><dd>{v.certs.join(', ')}{v.studying && `${v.certs.length ? '. ' : ''}Now: ${v.studying}`}</dd></>}</>}
       {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.level > 1 && <small> {x.level > 2 ? 'big' : 'grown'} business</small>}{x.item && <small> sells {x.item} for {x.price}, {x.stock} left</small>}</span>)}</dd></>}
       {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
+    {p?.heart && <Heart h={p.heart} name={a.name.split(' ')[0]} />}
     <button className="soft storylink" onClick={() => { location.hash = '/life/' + a.id }}><Icon n="book" s={18} /> Read {a.name.split(' ')[0]}’s life story</button>
     {!!p?.bonds?.length && <><h3>People</h3><ul className="folk">{p.bonds.map((b: any) => <li key={b.id}><button className="name" onClick={() => select(b.id)}>{b.name}</button><em className={b.kind}>{b.kind === 'close' ? 'closest friend' : b.kind === 'friends' ? 'friend' : 'rival'}</em></li>)}</ul></>}
     {!!p?.record?.length && <><h3>Police record</h3><ul className="mem">{[...p.record].reverse().slice(0, 6).map((r: any, i: number) => <li key={i}>{r.text ?? r.what}, {clock(r.t, true)}</li>)}</ul></>}
     {mine && <><h3>History</h3><Past p={p} id={a.id} /></>}
   </>
+}
+const PATIENCE = (n: number) => n > 75 ? 'thinks a lot of them' : n > 45 ? 'is content' : n > 25 ? 'is losing patience' : 'has nearly had enough'
+const hourly = (h: number) => `${Math.floor(h)}:${h % 1 ? '30' : '00'}`
+/** What somebody feels now and why, what they carry with them, and how the boss sees them. */
+function Heart({ h, name }: { h: { feels: { name: string; much: number; why: string }[]; carries: string[]; boss: number | null; chief: string; begins: number }; name: string }) {
+  return <section className="heart" aria-label={`What ${name} feels`}><h3>In the heart</h3>
+    {h.feels.length ? <ul>{h.feels.map(f => <li key={f.name}><b>{f.name}</b><meter min={0} max={100} value={f.much} aria-label={`${f.name}, ${f.much} of 100`} />{f.why && <small>{f.why}</small>}</li>)}</ul> : <p className="hint">Quiet and even, just now.</p>}
+    {h.carries.length > 0 && <p>Still carries: {h.carries.join('; ')}.</p>}
+    {h.boss !== null && <p>{h.chief === 'teacher' ? 'Class' : 'Work'} begins at {hourly(h.begins)}. The {h.chief} {PATIENCE(h.boss)}.</p>}</section>
 }
 function Past({ p, id }: any) {
   if (!p) return <p className="hint">Looking it up…</p>

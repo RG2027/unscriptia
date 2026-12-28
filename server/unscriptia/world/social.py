@@ -219,7 +219,8 @@ class Social:
             self.emit("memory", a["id"], dict(text=f"I waited for {o['name']} at {where}. Nobody came.", weight=5))
             self.emit("memory", o["id"], dict(text=f"I forgot that {a['name']} was waiting for me at {where}.", weight=4))
             self.mem(a["id"])["last"] = f"You waited for {o['name']}, who did not come."
-            self.mood(a, "sad")
+            self.let_down(a, o, f"waited for {first(o)} in vain", f"did not come to {where}")
+            self.show(a, "sad", f"waited for {first(o)} in vain")
             return self.stand(a, 12, "giving up on waiting")
         act = a["act"]
         self.act(a, "sit" if act.get("pose") == "sit" else "wait", f"waiting for {first(o)} at {where}", 14, [q], spot=act)

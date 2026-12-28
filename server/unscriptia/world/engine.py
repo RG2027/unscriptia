@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import characters, feasts, films, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
+from . import characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -121,7 +121,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
         for q in queue:
             while q:
                 do, then = q["do"], q.get("then") if isinstance(q.get("then"), dict) else None
-                text = {"walk": lambda: q["label"], "act": lambda: q["label"], "sleep": lambda: "sleep at home", "wage": lambda: "collect the wages", "restock": lambda: "fill the shelves",
+                text = {"walk": lambda: q["label"], "act": lambda: q["label"], "clock": lambda: q["label"], "set_off_late": lambda: "go to work", "sorry": lambda: f"say sorry to {name(q['to'])}", "sleep": lambda: "sleep at home", "wage": lambda: "collect the wages", "restock": lambda: "fill the shelves",
                         "buy": lambda: f"{'eat' if q.get('eat') else 'buy something'} at {place(q['seller'])}", "talk": lambda: f"talk with {name(q['to'])}", "give": lambda: f"give {name(q['to'])} some coins",
                         "seek": lambda: f"find {name(q['step']['to'])}", "meet": lambda: "meet a friend, as promised", "build": lambda: f"finish: {q['name'].lower()}", "discharge": lambda: "leave the hospital", "bedside": lambda: "sit with a friend",
                         "khichdi": lambda: "eat a free plate", "ambulance": lambda: "go to hospital", "freed": lambda: "walk free again", "ticket": lambda: f"buy a ticket to {layout.AREA[q['to']]['platform']['name']}",
@@ -341,6 +341,8 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
             if math.dist(start, stop[1:]) > 4:  # first to the stop, on foot
                 path, waits = layout.path_between(start, stop[1:], self.t, speed, area=here)
                 return self.set_off(a, path, waits, speed, f"walking to the bus stop {stop[0]}, {label}", rest, None)
+            if self.missed_bus(a):
+                return self.act(a, "wait", "just missed the bus, waiting for the next one", self.r.uniform(9, 20) * self.minute, rest)
             self.emit("money", a["id"], {"from": a["id"], "to": f"{here['id']}_station", "amount": fare, "why": "a bus ticket"})
             # the bus comes to the stop, and people get in
             return self.set_off(a, way, [[0, 7.0], *halts], 5.5, f"in a bus to {end[0]}, {label}", rest, None, "bus", lead)
@@ -451,10 +453,6 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
         if m.pop("eager", False):  # the guide asked for this: think again at once, one time, with the same wish in mind
             m["next"], m["again"] = self.t, m.get("order", "")
         self.stand(a, 6 + self.r.random() * 6, "changing plans")
-
-    def mood(self, a, mood):
-        if mood != a["mood"]:
-            self.emit("mood", a["id"], dict(mood=mood))
 
     def nearby(self, a, options, reach=60):
         """A free choice, but close places come to mind first."""
@@ -595,7 +593,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
                 (place, label, shop), job = min(paying, key=lambda o: layout.apart((layout.WORK[o[0][0]][0]["x"], layout.WORK[o[0][0]][0]["z"]), here) + self.r.random() * 20)
                 places, anim = [(place, label, shop)], layout.JOBS[job][1]
         place, label, shop = next((w for w in places if self.free_spot(layout.WORK[w[0]], a)), places[0])
-        self.go(a, place, "going to work", lambda spot: [dict(do="act", kind="work", label=label, seconds=self.r.uniform(90, 200), spot=spot, anim=anim, place=place),
+        self.go(a, place, "going to work", lambda spot: [dict(do="clock", spot=spot, place=place, label=label), dict(do="act", kind="work", label=label, seconds=self.r.uniform(90, 200), spot=spot, anim=anim, place=place),
                                                         dict(do="wage", shop=shop)], layout.WORK[place])
 
     def can_work(self, place):
@@ -855,7 +853,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
         x = res.data
         if not x or not x.say:
             return self.talk_fallback(talk, a, o)
-        self.mood(a, x.mood)
+        self.mood(a, x.mood, f"talking with {social.first(o)}" if x.mood in ("happy", "amused", "sad", "angry", "wary") else "", 14, o["id"])
         if x.feeling or x.remember:
             self.feel(a, o, x.feeling, x.remember)
         if x.remember:
@@ -1024,7 +1022,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
                     sid = None
             if sid:
                 self.emit("skill_learned", a["id"], dict(id=sid))
-        self.mood(a, "proud")
+        self.mood(a, "proud", "made something", 45)
         self.act(a, "look", "admiring the result", 12, anim="cheer")
 
     # --- deciding ---
@@ -1073,14 +1071,12 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
             return
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
-        if self.keep_word(a) or self.pursue(a) or self.outing(a):
+        if self.keep_word(a) or not ai and self.duty(a) or self.pursue(a) or not ai and self.by_heart(a) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time
         d = routines.choose(self.r, self.s, a, state.needs_at(a, self.t), self.hour, free, self.food_places(a), self.is_new(a), self.plate_due(a), self.t)
-        needs = state.needs_at(a, self.t)
-        low = min(needs, key=needs.get)
-        self.mood(a, {"food": "restless", "rest": "tired", "company": "lonely", "purpose": "restless"}[low] if needs[low] < 25 else ("happy" if needs["company"] > 80 else "content"))
+        self.mood_now(a)
         self.start(a, d)
 
     def answer(self, a, offer, yes):
@@ -1117,7 +1113,7 @@ class Engine(social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, ta
             return
         m["last"] = ""
         self.emit("mind", aid, dict(thought=d.thought, goal=d.goal, next=d.next, guided=bool(command) or (a.get("goal_from_guide") and d.goal == a["goal"])))
-        self.mood(a, d.mood)
+        self.mood(a, d.mood, by=8)
         if d.remember:
             self.emit("memory", aid, dict(text=d.remember, weight=3, guide=bool(command)))
         steps = None

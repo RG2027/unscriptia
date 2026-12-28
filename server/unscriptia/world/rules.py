@@ -81,7 +81,7 @@ class Law:
         if fine > paid:
             self.owe(a, fine - paid, "a fine")
         self.emit("memory", a["id"], dict(text=f"I was caught {WORDS[what]}. It cost me {fine} coins{' and I had to sit in the lock-up' if jail else ''}. Never again.", weight=6 if jail else 4))
-        self.mood(a, "sad" if jail else "worried")
+        self.mood(a, *(("sad", "sat in the lock-up", 45) if jail else ("worried", "had to pay a fine", 25)))
         self.mem(a["id"])["last"] = f"You were caught {WORDS[what]} and fined {fine} coins."
         if jail:
             self.emit("news", a["id"], dict(text=f"The police caught {a['name']} {WORDS[what]}."))
@@ -206,7 +206,7 @@ class Law:
             return
         self.emit("memory", a["id"], dict(text=f"I fainted from hunger and woke up in hospital. The bill was {bill} coins. I must earn and eat in time.", weight=7))
         self.mem(a["id"])["last"] = "You fainted from hunger and were in hospital. The bill was 12 coins."
-        self.mood(a, "worried")
+        self.mood(a, "worried", "was in hospital", 40)
         self.stand(a, 8, "leaving the hospital")
 
     def plate_due(self, a):

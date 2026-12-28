@@ -138,11 +138,11 @@ class Life:
                 self.emit("flat", mate["id"], dict(flat=a["flat"], home=a["home"]))
             self.emit("family", mate["id"], dict(family=dict(mate["family"], partner=None)))
             self.emit("memory", mate["id"], dict(text=f"{name} died. The house is very quiet.", weight=10))
-            self.mood(mate, "sad")
+            self.mood(mate, "sad", f"{name} died", 95, aid)
         for o in list(self.s["agents"].values()):
             if o["id"] not in (aid, mate and mate["id"]) and social.bond(self.s, aid, o["id"]) in ("friends", "close"):
                 self.emit("memory", o["id"], dict(text=f"My friend {name} died. {why}", weight=8))
-                self.mood(o, "sad")
+                self.mood(o, "sad", f"a friend, {name}, died", 70, aid)
         self.emit("died", aid, dict(gone=done))
         self.emit("news", None, dict(text=f"{name} has died. {why}"))
         self.emit("agent_removed", aid)
@@ -194,7 +194,7 @@ class Life:
         self.emit("cert", a["id"], dict(id=q["course"], name=name))
         self.emit("memory", a["id"], dict(text=f"I finished the course {name}. " + (f"Now I can earn more as a {jobs[0]}." if jobs else "Now I can run a bigger business."), weight=6))
         self.emit("news", a["id"], dict(text=f"{a['name']} finished a course: {name}."))
-        self.mood(a, "proud")
+        self.mood(a, "proud", "finished a course", 45)
         self.act(a, "look", "showing everybody the certificate", 10, anim="cheer")
 
     def own_work(self, a):
@@ -232,7 +232,7 @@ class Life:
         self.emit("news", a["id"], dict(text=f"{a['name']} bought a flat in {where}."))
         if a["homeless"]:
             self.emit("room", a["id"], dict(homeless=False))
-        self.mood(a, "proud")
+        self.mood(a, "proud", "owns a flat now", 70)
         self.act(a, "look", "holding the keys of a flat", 10, anim="cheer")
 
     def lose_flat(self, a):
@@ -266,7 +266,7 @@ class Life:
         self.emit("land", a["id"], dict(plot=q["plot"], owner=a["id"], price=q["price"]))
         self.emit("memory", a["id"], dict(text=f"I own a piece of land in {where}. What shall I build on it?", weight=8))
         self.emit("news", a["id"], dict(text=f"{a['name']} bought land in {where}."))
-        self.mood(a, "proud")
+        self.mood(a, "proud", "owns a piece of land", 60)
         self.act(a, "look", "walking the length of the new land", 12, anim="cheer")
 
     # --- business ---
@@ -296,7 +296,7 @@ class Life:
         self.emit("thing_changed", a["id"], dict(id=x["id"], set=dict(level=x.get("level", 1) + 1)))
         self.emit("memory", a["id"], dict(text=f"{x['name']} is bigger now. People ask me for work.", weight=7))
         self.emit("news", a["id"], dict(text=f"{a['name']} made {x['name']} bigger. There is work for others there."))
-        self.mood(a, "proud")
+        self.mood(a, "proud", "the business is growing", 45)
         self.act(a, "look", "admiring the result", 12, anim="cheer")
 
     def customers(self):
@@ -363,7 +363,7 @@ class Life:
             return self.fail(a, "The moment was not right.")
         self.emit("offer", a["id"], dict(id=self.new_id("o"), to=o["id"], text=f"{a['name']} asks: will you marry me?", kind="marry"))
         self.emit("memory", o["id"], dict(text=f"{a['name']} asked me to marry them.", weight=7, quiet=True))
-        self.mood(a, "hopeful")
+        self.mood(a, "hopeful", f"asked {social.first(o)} a big question", 50, o["id"])
         self.stand(a, 12, "holding a small box")
 
     def settle_offer(self, a, o, offer, yes):
@@ -389,7 +389,7 @@ class Life:
         for p, q in ((a, o), (o, a)):
             self.emit("family", p["id"], dict(family=dict(partner=q["id"], since=round(self.t, 1), kids=(p["family"] or {}).get("kids", []))))
             self.emit("memory", p["id"], dict(text=f"{q['name']} and I are married.", weight=10))
-            self.mood(p, "happy")
+            self.mood(p, "happy", f"married {social.first(q)}", 80, q["id"])
         keep, come = (o, a) if o["flat"] and not a["flat"] else (a, o)
         self.emit("home", come["id"], dict(home=keep["home"]))
         self.emit("news", a["id"], dict(text=f"{a['name']} and {o['name']} are getting married."))
@@ -404,7 +404,7 @@ class Life:
         for p, q in ((a, o), (o, a)):
             self.emit("family", p["id"], dict(family=dict(p["family"], kids=[*(p["family"] or {}).get("kids", []), kid])))
             self.emit("memory", p["id"], dict(text=f"{q['name']} and I welcomed a child. The name is {kid['name']}.", weight=10))
-            self.mood(p, "happy")
+            self.mood(p, "happy", f"{kid['name']} was born", 85)
         self.emit("news", a["id"], dict(text=f"{a['name']} and {o['name']} welcomed a child: {kid['name']}."))
 
     def start_child(self, a, target="", d=None):
@@ -433,7 +433,7 @@ class Life:
         for p, q in ((a, o), (o, a)):
             self.emit("family", p["id"], dict(family=dict(p["family"], partner=None)))
             self.emit("memory", p["id"], dict(text=f"{q['name']} and I went separate ways.", weight=9))
-            self.mood(p, "sad")
+            self.mood(p, "sad", f"went separate ways with {social.first(q)}", 75, q["id"])
         self.emit("news", a["id"], dict(text=f"{a['name']} and {o['name']} went separate ways."))
         if a["home"] == o["home"]:
             goes = o if a["flat"] or not o["flat"] else a

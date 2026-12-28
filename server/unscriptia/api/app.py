@@ -25,7 +25,7 @@ from ..flights import Flights
 from ..models import llm, safenet
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
-from ..world import characters, feasts, layout, life, outside, rules, social, state, tasks
+from ..world import characters, feasts, feelings, heart, layout, life, outside, rules, social, state, tasks
 from ..world.engine import Engine
 from .guards import RateLimit, bad, clean
 
@@ -389,6 +389,8 @@ def create_app(config=None):
         out["record"] = a["record"]
         out["life"] = life_of(a)
         out["next"] = plans(a, mine)
+        if mine or not a["owner"]:
+            out["heart"] = dict(feels=[dict(name=f, much=round(x), why=why) for f, x, why in feelings.levels(a, engine.t)[:5]], carries=[k["text"] for k in reversed(a["heart"]["keep"])], boss=a["boss"] if a["shift"] is not None and a["job"] not in heart.OWN else None, chief=heart.chief(a), begins=heart.begins(a))
         out["hidden_by_city"] = bool(a["hidden"] and a["stopped"])
         if mine:
             m = store.mind(aid)

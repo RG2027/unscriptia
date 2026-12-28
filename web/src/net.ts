@@ -24,7 +24,7 @@ export type Act = {
 export type Look = Record<string, any>
 export type Agent = {
   id: string; name: string; sentence: string; look: Look; gait: Record<string, number>; house: Record<string, any>; home: number
-  job: string; dream: string; backstory: string; traits: string[]; mood: string; act: Act; resident: boolean; ai: boolean | 'practice'; skills: string[]; born: number; homeless?: boolean; stopped?: boolean
+  job: string; dream: string; backstory: string; traits: string[]; mood: string; /** What made them feel so. */ why?: string; act: Act; resident: boolean; ai: boolean | 'practice'; skills: string[]; born: number; homeless?: boolean; stopped?: boolean
   certs?: string[]; flat?: object | null; family?: Family
   say?: { text: string; at: number; ai: boolean; to?: string }
 }
@@ -147,7 +147,7 @@ function apply(e: Ev) {
     case 'walk': if (a) { const p = d.path[d.path.length - 1]; a.act = settle({ ...d, kind: 'walk', t0: e.t, x: p[0], z: p[1], face: 0 }) } break
     case 'act': if (a) a.act = settle({ ...d, t0: e.t }); break
     case 'say': if (a) a.say = { text: spoken(d.text), at: e.t, ai: d.ai, to: d.to }; break
-    case 'mood': if (a) a.mood = d.mood; break
+    case 'mood': if (a) { a.mood = d.mood; a.why = d.why ?? '' } break
     case 'job': if (a) a.job = d.job; break
     case 'room': if (a) { a.homeless = d.homeless; set(s => ({ people: s.people + 1 })) } break
     case 'stopped': if (a) { a.stopped = d.stopped; set(s => ({ people: s.people + 1 })) } break

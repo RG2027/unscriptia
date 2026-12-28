@@ -325,7 +325,7 @@ class Tasks:
         what = say(self.s, k["steps"][min(k["at"], len(k["steps"]) - 1)])
         if how == "done":
             self.emit("memory", a["id"], dict(text=f"I did what I was asked: {', then '.join(say(self.s, x) for x in k['steps'][:3])}.", weight=4, guide=True))
-            self.mood(a, "proud")
+            self.mood(a, "proud", "did what they had set out to do", 25)
         elif how == "failed":
             self.emit("memory", a["id"], dict(text=f"I was asked to {what}, but it did not work. {why}", weight=4, guide=True))
         if not quiet:

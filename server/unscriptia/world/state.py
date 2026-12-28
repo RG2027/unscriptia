@@ -4,7 +4,7 @@ The state is plain JSON and is always the sum of the events, so replay and resta
 """
 import copy
 
-from . import layout, move, streets
+from . import feelings, layout, move, streets
 
 NEEDS = ("food", "rest", "company", "purpose")
 DRAIN = dict(food=100 / 11000, rest=100 / 12000, company=100 / 7000, purpose=100 / 12000)
@@ -59,6 +59,10 @@ def _slow(a):
     a.setdefault("flat", None)
     a.setdefault("family", None)
     a.setdefault("tasks", [])
+    a.setdefault("heart", dict(v={}, keep=[]))  # what they feel (heart.py): strength, since when, why; and the hurts they carry
+    a.setdefault("why", "")
+    a.setdefault("boss", 60)
+    a.setdefault("shift", None)
 
 
 def _planned(m):
@@ -162,7 +166,21 @@ def _act(s, a, d, t, ev):
 
 
 def _mood(s, a, d, t, ev):
-    a["mood"] = d["mood"]
+    a["mood"], a["why"] = d["mood"], d.get("why", "")
+
+
+def _heart(s, a, d, t, ev):
+    h = a["heart"]
+    h["v"][d["feel"]] = [round(clamp(feelings.level(h, d["feel"], t) + d["by"]), 1), t, d["why"] or h["v"].get(d["feel"], (0, 0, ""))[2]]
+    if drop := d.get("drop"):
+        h["keep"] = [k for k in h["keep"] if k["kind"] != drop or k["who"] != d["who"]]
+    if d.get("keep"):
+        h["keep"] = [*(k for k in h["keep"] if k["kind"] != d["keep"] or k["who"] != d["who"]), dict(kind=d["keep"], text=d["text"], who=d["who"], t=t)][-feelings.KEEPS:]
+    h["keep"] = [k for k in h["keep"] if t - k["t"] < feelings.DAYS[k["kind"]] * 24 * feelings.HOUR]
+
+
+def _shift(s, a, d, t, ev):
+    a["shift"], a["boss"] = d["day"], d.get("boss", a["boss"])
 
 
 def _say(s, a, d, t, ev):
@@ -491,12 +509,12 @@ _HANDLERS = {n[1:]: f for n, f in list(globals().items())
 
 # What strangers may see. Anything not listed here is private.
 PUBLIC_AGENT = ("id", "name", "sentence", "look", "gait", "house", "home", "job", "dream", "backstory", "traits",
-                "mood", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
+                "mood", "why", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
 PUBLIC_EVENTS = {
     "agent_added": ("agent",), "agent_removed": (), "walk": ("path", "speed", "until", "label", "place", "waits", "by", "lead", "next"),
     "act": ("kind", "x", "z", "face", "pose", "anim", "until", "label", "place", "with", "thing", "ride", "up", "next"),
     "ticket": ("to", "from", "name", "fare", "used"), "offence": ("what", "text", "fine", "jail", "by"), "room": ("homeless",), "stopped": ("stopped",),
-    "say": ("to", "text", "ai"), "mood": ("mood",), "money": ("from", "to", "amount", "why"), "ate": ("item",),
+    "say": ("to", "text", "ai"), "mood": ("mood", "why"), "money": ("from", "to", "amount", "why"), "ate": ("item",),
     "item": ("from", "to", "item", "qty"), "thing_added": ("thing",), "thing_changed": ("id", "set"),
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
     "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until"),

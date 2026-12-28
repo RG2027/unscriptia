@@ -213,7 +213,7 @@ class Feasts:
                     if share:
                         self.emit("money", a["id"], {"from": "hall", "to": a["id"], "amount": share, "why": "prize money"})
                     self.emit("memory", a["id"], dict(text=f"We won {m['name']}. My share was {share} coins.", weight=6))
-                    self.mood(a, "proud")
+                    self.mood(a, "proud", f"won {m['name']}", 40)
                 self.emit("news", None, dict(text=f"{', '.join(social.first(a) for a in side[:3])}{' and others' if len(side) > 3 else ''} won {m['name']}."))
             if m.get("match") and m["price"] > 3:
                 self.emit("news", None, dict(text=f"{m['where']}: {matches.story(x := self.match_of(m), x['until'])}."))
@@ -355,7 +355,7 @@ class Feasts:
         if host not in ("hall", a["id"]) and self.s["agents"][host]["id"] in a["opinions"]:
             self.feel(a, self.s["agents"][host], 1, "puts on a good party" if kind == "party" else "invited everybody")
         self.emit("memory", a["id"], dict(text=f"I was at {m['name'] or m['text']}.", weight=3))
-        self.mood(a, "happy")
+        self.mood(a, "happy", f"was at {m['name'] or 'a gathering'}", 30)
         self.act(a, "look", label, m["until"] - self.t if host == a["id"] else min(m["until"] - self.t, self.r.uniform(*((100, 200) if m.get("match") else (35, 80))) * self.minute), [dict(do="had_fun", event=m["id"], play=play)], spot, anim=anim, place=m["place"])
 
     def do_had_fun(self, a, q, rest):
@@ -364,7 +364,7 @@ class Feasts:
         if m and m.get("match"):
             x_, mine = self.match_of(m), matches.side_of(a["id"])
             if mine in (x_["home"], x_["away"]) and self.t >= x_["until"] and (won := matches.winner(x_)):
-                self.mood(a, "proud" if won == mine else "sad")
+                self.mood(a, *(("proud", "our side won") if won == mine else ("sad", "our side lost")))
         if m and (a["owner"] or m.get("match") or x and x["kind"] == "attend"):
             did = self.mem(a["id"])["did"] = self.what_they_did(a, m, q.get("play"))
             self.emit("memory", a["id"], dict(text=f"{m['name'] or m['text']}: {did}", weight=4))
@@ -468,7 +468,7 @@ class Feasts:
         at = self.t + 150 * self.minute if 8 <= self.hour < 19 else self.ahead(17.5)
         self.announce(ground, kind, name, text, at, 210, max(0, min(20, q["price"])), a["id"])
         self.emit("memory", a["id"], dict(text=f"I am putting on {name} at {called(ground)}, {self.time_of(at)}.", weight=5))
-        self.mood(a, "hopeful")
+        self.mood(a, "hopeful", "looks forward to the event")
         self.act(a, "look", "telling everybody about it", 12, anim="wave")
 
     def start_attend(self, a, target, d=None):

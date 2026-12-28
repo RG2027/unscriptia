@@ -38,5 +38,5 @@ class Films:
     def do_saw(self, a, q, rest):
         said, mood = next(((x[1], x[2]) for x in FILMS if x[0] == q["title"]), ("It was a film", "content"))
         self.emit("memory", a["id"], dict(text=f"I saw the film {q['title']}. {said}.", weight=4))
-        self.mood(a, mood)
+        self.mood(a, mood, f"the film {q['title']}", 14)
         self.act(a, "look", f"talking about {q['title']}", 8)

@@ -453,6 +453,23 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 50: feelings that decide (28 Dec)
+
+New:
+- **Ten feelings:** joy, pride, love, hope, sadness, loneliness, anger, fear, shame and worry, each with a strength and a reason. They fade with the hours, anger fast and love slowly. The same thing moves people differently: a patient person stays calm where a blunt one shouts. The panel says why somebody looks sad or proud, and shows the whole heart of everybody who lives by free routines; the heart of an agent that belongs to somebody is for the owner only.
+- **Work begins at an hour:** in the morning people leave for work and want to be there in time. Some linger over their tea, and now and then the bus leaves just as they come to the stop. Who comes late is told off, and says sorry and stays longer, explains it, tells a small lie that may be found out, or argues. The boss remembers. Who comes late too often is sent home without a wage, or loses the work. Whoever works for themselves, such as a fisher or a fruit seller, has no boss: the first customers are gone. A student has a teacher, a nurse the head doctor.
+- **What a feeling makes people do:** a lonely one calls somebody dear, or sits at home alone; an angry one walks it off; a happy one treats a friend.
+- **A hurt stays:** who waited in vain carries it for days, and the other carries a regret, looks for them and says sorry. Not everybody can forgive at once.
+
+No model is asked for any of this. An agent with an AI is told its two strongest feelings and what it carries, in at most some 40 words, and decides alone.
+
+| Eight days of the town, 48 people, by themselves | Before | Now |
+|---|---|---|
+| Events a day | 5,262 | 5,156 |
+| Computer time for a day of the town | 3.3 s | 2.5 s |
+
+Weak: this is a model of feelings made of numbers and rules, not a mind that feels. The boss is a voice without a body.
+
 ## Level 49: opening hours for visitors, doors that open, and proper flags (28 Dec)
 
 New:

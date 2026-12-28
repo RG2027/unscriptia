@@ -27,7 +27,7 @@ if (isMainThread) {
   const { out, dir, files, first } = workerData, get = n => import(pathToFileURL(`${out}/${n}.mjs`).href); let got = null; globalThis.self = { postMessage: m => { got = m } }; globalThis.fetch = async f => new Response(gunzipSync(fs.readFileSync(f))); await get('worker')
   const { makeHall, Ground } = await get('hall'), { make } = await get('make'), { mergeHall } = await get('shell'), { famous, worship } = await get('worship'), { cuts } = await get('marks'), list = []
   // Four of these run side by side, so a slow one is measured again: what counts is the time that the work itself needs.
-  const calm = (ms, f) => { for (let i = 0; i < 4 && ms > 100; i++) { const t = performance.now(); f(); ms = Math.min(ms, performance.now() - t) } return ms }
+  const calm = (ms, f) => { for (let i = 0; i < 4 && ms > 100; i++) { const own = process.threadCpuUsage ?? process.cpuUsage, t = performance.now(), c = own.call(process); f(); const u = own.call(process, c); ms = Math.min(ms, performance.now() - t, (u.user + u.system) / 1000) /* our own time, not that of the other tests that run beside this one */ } return ms }
   const study = r => { // the floors of a school: ground, first, and the highest
     for (const k of [...new Set([0, 1, r.tall - 1])].filter(k => k < r.tall)) {
       const t0 = performance.now(), p = make(r.hall, k), m = mergeHall(p), ms = calm(performance.now() - t0, () => mergeHall(make(r.hall, k))), all = [...m.solid, ...m.shade, m.caps], g = new Ground(p.outline, .02), G = .25, xs = p.outline.filter((_, i) => !(i % 2)), zs = p.outline.filter((_, i) => i % 2)
