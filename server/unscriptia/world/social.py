@@ -317,6 +317,7 @@ class Social:
             if n > 0:
                 self.emit("money", None, {"from": "hall", "to": k, "amount": n, "why": "the city's orders"})
         self.customers()
+        self.city_hall()
         self.asked = {k for k in self.asked if k[0] in self.s["meetings"]}
         self.calendar()
 

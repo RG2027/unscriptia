@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
+from . import bank, body, characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks, wards
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, body.Body, bank.Bank, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -281,6 +281,7 @@ class Engine(heart.Heart, body.Body, bank.Bank, social.Social, rules.Law, life.L
             self.weather_at = self.t + self.r.uniform(1200, 3000)
         self.new_day()
         self.events_over()
+        self.count_votes()
         for aid in list(self.s["agents"]):
             a = self.s["agents"].get(aid)
             if a and aid not in self.talks and self.t >= a["act"]["until"] and not a["stopped"]:
@@ -1083,7 +1084,8 @@ class Engine(heart.Heart, body.Body, bank.Bank, social.Social, rules.Law, life.L
             return
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
-        if self.keep_word(a) or not ai and (self.ill_day(a) or self.by_habit(a) or self.duty(a)) or not ai and self.wants_loan(a) or self.pursue(a) or not ai and (self.by_heart(a) or self.by_car(a)) or self.outing(a):
+        own = not ai and not state.step_of(a)[0]  # what the owner asked for goes before habits and moods
+        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.by_habit(a) or self.duty(a) or self.wants_loan(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time

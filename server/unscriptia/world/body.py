@@ -4,7 +4,7 @@ Everything here is worked out by rules, no model is asked. An illness always pas
 """
 import math
 
-from . import layout, social, state
+from . import layout, social, state, wards
 from .feelings import HOUR, level
 from .habits import BAD, HABITS, HEAVY, ILLS, SPORT
 
@@ -194,10 +194,12 @@ class Body:
         ill = a["ill"]
         if not ill:
             return self.decide(a)
-        if a["money"] < FEE:
+        fee = 0 if wards.kept(self.s, a, "health") else FEE
+        if a["money"] < fee:
             return self.fail(a, f"The doctor and the medicine cost {FEE} coins, and you have {a['money']}.")
         name, by = ILLS[ill["what"]][0], self.doctor_at(q["place"], a)
-        self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": FEE, "why": f"a doctor and medicine for {name}"})
+        if fee:
+            self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": fee, "why": f"a doctor and medicine for {name}"})
         self.emit("ill", a["id"], dict(ill=dict(ill, seen=True, until=round(self.t + max(0, ill["until"] - self.t) * .5, 1))))
         who = by["name"] if by else "The doctor"
         self.emit("memory", a["id"], dict(text=f"{who} looked at me and gave me medicine for {name}. I should rest.", weight=3))

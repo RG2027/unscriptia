@@ -5,7 +5,7 @@ The code decides, never a model. Every fine, bill and coin is an event.
 import math
 import re
 
-from . import layout, life, social, state
+from . import layout, life, social, state, wards
 
 RULES = [
     ("Money", "Everybody earns their own coins. There is rent to pay every night, and nobody gets free money."),
@@ -133,7 +133,7 @@ class Law:
         self.pay_back(a)
         if not a["homeless"]:
             mate = self.partner(a)
-            due = 1 if a["flat"] or mate and mate["home"] == a["home"] and mate["flat"] else 3 if mate and mate["home"] == a["home"] else RENT  # a couple shares one rent, and a flat of one's own only needs looking after
+            due = 1 if a["flat"] or mate and mate["home"] == a["home"] and mate["flat"] else 3 if mate and mate["home"] == a["home"] else RENT - wards.kept(self.s, a, "rent")  # a couple shares one rent, and a flat of one's own only needs looking after
             paid = min(due, a["money"])
             if paid:
                 self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "rent" if due > 1 else "upkeep of the flat"})
@@ -214,7 +214,7 @@ class Law:
         self.stand(a, 8, "leaving the hospital")
 
     def plate_due(self, a):
-        return a["kitchen_t"] is None or self.t - a["kitchen_t"] >= 1200 * self.minute
+        return a["kitchen_t"] is None or self.t - a["kitchen_t"] >= (600 if wards.kept(self.s, a, "food") else 1200) * self.minute
 
     def kitchen(self, a):
         """The free plate for those who have nothing. Once a day. True if they go."""

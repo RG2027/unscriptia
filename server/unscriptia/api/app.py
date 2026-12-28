@@ -372,6 +372,15 @@ def create_app(config=None):
         return dict(user=dict(name=u["name"], admin=bool(u["admin"]), limits={k: u[k] for k in ("max_calls", "max_tokens", "max_usd")}, used=store.used(today(), "user:" + u["id"]),
                               agents=[a["id"] for a in engine.s["agents"].values() if a["owner"] == u["id"]], room=c.agents_per_user))
 
+    board = dict(t=-99.0, data=None)
+
+    @app.get("/api/board")
+    async def city_board():
+        """Leaders, councillors and elections. Worked out once in twenty seconds, however many ask."""
+        if abs(engine.t - board["t"]) > 20:
+            board.update(t=engine.t, data=engine.board())
+        return board["data"]
+
     @app.get("/api/me")
     async def get_me(u=Depends(maybe_user)):
         return me(u)

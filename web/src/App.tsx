@@ -5,6 +5,7 @@ import { recordClip } from './clip'
 import { begin, get, now, rewind, set, townMinutes, useStore, world } from './net'
 import { Air } from './panels/Air'
 import { AgentPanel } from './panels/AgentPanel'
+import { Board } from './panels/Board'
 import { About, LineMap, Rules, Stops } from './panels/City'
 import { busy, useFind } from './find/state'
 import { Find, Seek } from './panels/Find'
@@ -53,6 +54,7 @@ function City() {
         {me && <button className="icon" aria-label="Let the Director show you the city" title="Let the Director show you the city" onClick={start}><Icon n="film" /></button>}
         <button className="icon" aria-label="Watch the last seconds again" title="Watch the last seconds again" onClick={() => rewind(sel ?? undefined, now() - 14)}><Icon n="again" /></button>
         <button className="icon" aria-label="People in the city" title="People in the city" onClick={() => set({ dialog: 'people' })}><Icon n="people" /></button>
+        <button className="icon roomy" aria-label="Leaders and elections" title="Leaders and elections" onClick={() => set({ dialog: 'board' })}><Icon n="cup" /></button>
         <button className="icon roomy" aria-label="Places you can step into" title="Places you can step into" onClick={() => set({ dialog: 'inside' })}><Icon n="door" /></button>
         <button className="icon roomy" aria-label={afoot ? 'Stop walking' : 'Walk here on your own feet'} title={afoot ? 'Stop walking' : 'Walk here on your own feet'} aria-pressed={afoot} onClick={() => walk(!afoot)}><Icon n="walk" /></button>
         <button className="icon" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} title="Sound" aria-pressed={sound} onClick={() => { setSound(!sound); set({ sound: !sound }) }}><Icon n={sound ? 'sound' : 'mute'} /></button>
@@ -72,7 +74,7 @@ function City() {
     </div>
     <div className={'loading' + (ready || late || status === 'lost' || status === 'full' ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
     {!replay && !director && <Events seat={visit} go={flyPlace} at={eye} />}{sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
-    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}
+    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}
     {story && <Story id={story} />}{Speed && <Suspense><Speed /></Suspense>}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </>

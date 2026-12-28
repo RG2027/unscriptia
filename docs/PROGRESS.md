@@ -453,6 +453,17 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 53: elections in eight wards, and the leaders of the city (28 Dec)
+
+New:
+- **Leaders:** a new board, behind the cup at the top, lists the richest (coins, home, land, shop and car, without debts), the best known, the best liked and the fittest. It also opens in the light version.
+- **Elections:** every ten days of the city, about 40 real hours, each ward with four people or more elects a councillor. Two or three stand up, each with a promise, hold a speech, and on election day people queue at the school from 8 to 18. They vote for a friend, for what they need, or not at all; a hurt counts against somebody. The votes are counted at six in the evening.
+- **Promises are real:** free doctors, a rent one coin lower, a free plate twice as often, trees and benches that are really built, an evening of music, or orders for the shops of the ward. The city pays from its till. When the till runs dry the promise is broken, and those who voted for it hold it against the councillor.
+
+Whoever runs on an AI is neither made a candidate nor sent to vote, and no model is asked. The board is worked out once in twenty seconds, however many people look at it.
+
+Weak: wards are our own grouping of station areas, not the real wards of the city. There are no parties, on purpose.
+
 ## Level 52: the bank, and a car that has to pay for itself (28 Dec)
 
 New:

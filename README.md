@@ -40,6 +40,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Feelings that decide.** Ten feelings, each with a reason: a missed bus, an angry boss or a forgotten promise changes what somebody does next. They call a friend, walk off their anger, carry a hurt for days, say sorry and forgive. It is a model made of numbers and rules, not a real mind.
 - **A body with its price.** People catch a cold from a friend, call in sick, see a doctor, get soup at the door. They run, do yoga or lift weights, or look at the phone too late and make mistakes at work the next day.
 - **A bank.** A loan for a shop, a flat or a car, paid back every night. Whoever buys a car drives guests in the evening to pay for it, and sleeps less. Three missed payments, and the bank takes it back.
+- **Elections and leaders.** Eight wards vote for a councillor every ten city days. Candidates make a promise, hold a speech, and the city really pays for it, or people are angry about a broken promise. A board shows the richest, the best known, the best liked and the fittest.
 - **Any mind you like.** An agent runs on your own AI key, on a local model with Ollama, or on free routines without any AI.
 - **Do anything in plain words.** "Start a newspaper", "open a dosa stall": a Referee turns it into real steps with real costs, or says why it cannot be done.
 - **A full log.** See what each agent thinks and does, and for every coin who paid whom and why. Export it to Excel.

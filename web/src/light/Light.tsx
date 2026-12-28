@@ -4,6 +4,7 @@ import { areaAt, begin, live, select, set, spotOf, townMinutes, useStore, world,
 import { About } from '../panels/About'
 import { Air } from '../panels/Air'
 import { AgentPanel } from '../panels/AgentPanel'
+import { Board } from '../panels/Board'
 import { Events, WhatsOn } from '../panels/Events'
 import { SWITCH_ON } from '../panels/No3d'
 import { Icon, Sheet } from '../panels/ui'
@@ -26,7 +27,7 @@ function News() {
 function People() {
   const l = useStore(s => s.layout), me = useStore(s => s.me), [word, setWord] = useState(''), [, tick] = useState(0); useStore(s => s.people); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 2000); return () => clearInterval(t) }, [])
   const mine = (id: string) => !!me?.agents.includes(id), all = [...world.agents.values()], list = all.filter(a => a.name.toLowerCase().includes(word.trim().toLowerCase())).sort((a, b) => Number(mine(b.id)) - Number(mine(a.id)) || Number(a.act.kind === 'sleep') - Number(b.act.kind === 'sleep') || a.name.localeCompare(b.name))
-  return <Sheet title={`${all.length} people in the city`}><p>They decide for themselves what to do. Tap somebody to go there.</p><input className="pickname" value={word} onChange={e => setWord(e.target.value)} placeholder="Find a name" aria-label="Find a name" />
+  return <Sheet title={`${all.length} people in the city`}><p>They decide for themselves what to do. Tap somebody to go there.</p><input className="pickname" value={word} onChange={e => setWord(e.target.value)} placeholder="Find a name" aria-label="Find a name" /><div className="row"><button className="soft" onClick={() => set({ dialog: 'board' })}><Icon n="cup" s={17} /> Leaders and elections</button></div>
     <ul className="list">{list.map(a => <li key={a.id}><button onClick={() => select(a.id)}><i style={{ background: a.look.topColor }} /><span><b>{a.name}{mine(a.id) && <em>yours</em>}</b><small>{a.act.label}{l && `, ${areaAt(l, ...spotOf(a)).name}`}</small></span></button></li>)}</ul></Sheet>
 }
 /** The stations of every railway line, from the south to the north. */
@@ -73,7 +74,7 @@ export function Light() {
     </div>
     <div className={'loading' + (ready ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
     <Events go={fly} at={eye} />{sel && <AgentPanel id={sel} />}
-    {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog && <Only3d life={life} />}
+    {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog === 'board' ? <Board /> : dialog && <Only3d life={life} />}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </div>
 }

@@ -16,7 +16,7 @@ MEMORIES, LINES, DIARY = 90, 40, 120
 def new_state(older=False):
     """An empty world. Older ones began with the shops of the old town as well."""
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
-                life=None, festival=None, land={}, gone={},
+                life=None, festival=None, land={}, gone={}, wards={}, race={},
                 weather="clear", air=None, paused=False,
                 shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
 
@@ -26,7 +26,7 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
-    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None)):
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {})):
         s.setdefault(k, v)
     for m in s["meetings"].values():
         _planned(m)
@@ -174,6 +174,26 @@ def _act(s, a, d, t, ev):
 
 def _mood(s, a, d, t, ev):
     a["mood"], a["why"] = d["mood"], d.get("why", "")
+
+
+def _race(s, a, d, t, ev):
+    if d["runs"]:
+        s["race"][d["ward"]] = dict(runs=d["runs"], at=d["at"], votes={})
+    else:
+        s["race"].pop(d["ward"], None)
+
+
+def _vote(s, a, d, t, ev):
+    s["race"][d["ward"]]["votes"][a["id"]] = d["for"]
+
+
+def _elected(s, a, d, t, ev):
+    race = s["race"].pop(d["ward"])
+    s["wards"][d["ward"]] = dict(who=d["who"], promise=d["promise"], day=d["day"], tally=d["tally"], of=d["of"], votes=race["votes"], dry=False, broken=False)
+
+
+def _ward(s, a, d, t, ev):
+    s["wards"][d["ward"]].update({k: d[k] for k in ("dry", "broken") if k in d})
 
 
 def _body(s, a, d, t, ev):
@@ -530,7 +550,7 @@ def _paused(s, a, d, t, ev):
     s["paused"] = d["paused"]
 
 
-_WORLD = {"moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
+_WORLD = {"race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
 _HANDLERS = {n[1:]: f for n, f in list(globals().items())
              if n.startswith("_") and callable(f) and n not in ("_settle", "_slow", "_planned")}
 
