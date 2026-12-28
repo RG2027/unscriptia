@@ -37,7 +37,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 
 ### People who live their own lives
 - **Agents with needs, jobs, friends and memory.** They earn coins, pay rent, fall ill from hunger, study, open a stall, buy a flat, marry and keep a diary.
-- **Feelings that decide.** Ten feelings, each with a reason: a missed bus, an angry boss or a forgotten promise changes what somebody does next. They call a friend, walk off their anger, carry a hurt for days, say sorry and forgive. It is a model made of numbers and rules, not a real mind.
+- **27 feelings that decide.** From joy, love, fear and shame to envy, nostalgia, awe, boredom and relief, each with a cause in the city and a deed that follows: envy makes a day at work longer, a craving ends at a stall, a friend in trouble gets a visit, a dirty kitchen is left out for days. They call a friend, walk off their anger, carry a hurt, say sorry and forgive. It is a model made of numbers and rules, not a real mind.
 - **A body with its price.** People catch a cold from a friend, call in sick, see a doctor, get soup at the door. They run, do yoga or lift weights, or look at the phone too late and make mistakes at work the next day.
 - **A bank.** A loan for a shop, a flat or a car, paid back every night. Whoever buys a car drives guests in the evening to pay for it, and sleeps less. Three missed payments, and the bank takes it back.
 - **Elections and leaders.** Eight wards vote for a councillor every ten city days. Candidates make a promise, hold a speech, and the city really pays for it, or people are angry about a broken promise. A board shows the richest, the best known, the best liked and the fittest.

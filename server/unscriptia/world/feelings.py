@@ -1,7 +1,8 @@
 """How feelings fade: the numbers behind heart.py."""
 
 HOUR = 600.0  # seconds in one hour of the town
-FADES = dict(joy=8, pride=14, love=36, hope=20, sadness=16, loneliness=10, anger=6, fear=8, shame=12, worry=10)  # hours until a feeling is half as strong
+FADES = dict(joy=8, pride=14, love=36, hope=20, sadness=16, loneliness=10, anger=6, fear=8, shame=12, worry=10,
+             admiration=14, amusement=5, awe=8, awkwardness=6, boredom=5, calm=9, confusion=5, craving=4, curiosity=8, disgust=48, empathy=12, envy=18, excitement=8, nostalgia=9, relief=8, satisfaction=8, surprise=4)  # hours until a feeling is half as strong
 KEEPS = 6  # hurts and debts of the heart that somebody carries
 DAYS = dict(hurt=6, regret=5)  # after so many days they are forgotten
 

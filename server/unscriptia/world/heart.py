@@ -9,8 +9,10 @@ import math
 from . import body, layout, social, state
 from .feelings import HOUR, level, levels
 
-MOOD = dict(joy="happy", pride="proud", love="happy", hope="hopeful", sadness="sad", loneliness="lonely", anger="angry", fear="wary", shame="sad", worry="worried")
-OF = dict(happy="joy", amused="joy", proud="pride", hopeful="hope", sad="sadness", lonely="loneliness", angry="anger", worried="worry", wary="fear")
+MOOD = dict(joy="happy", pride="proud", love="happy", hope="hopeful", sadness="sad", loneliness="lonely", anger="angry", fear="wary", shame="sad", worry="worried",
+            admiration="impressed", amusement="amused", awe="amazed", awkwardness="uneasy", boredom="bored", calm="calm", confusion="confused", craving="hungry for a treat", curiosity="curious", disgust="disgusted", empathy="moved",
+            envy="envious", excitement="excited", nostalgia="wistful", relief="relieved", satisfaction="satisfied", surprise="surprised")
+OF = dict(happy="joy", amused="amusement", curious="curiosity", proud="pride", hopeful="hope", sad="sadness", lonely="loneliness", angry="anger", worried="worry", wary="fear")
 NATURE = {"warm": dict(joy=1.2, love=1.3, loneliness=1.2), "witty": dict(joy=1.3, sadness=.8), "patient": dict(anger=.4, worry=.7), "honest": dict(shame=1.4), "curious": dict(fear=.7, hope=1.2), "gentle": dict(anger=.5, shame=1.2, sadness=1.2),
           "proud": dict(pride=1.4, shame=1.4, anger=1.3), "stubborn": dict(anger=1.3, shame=.6), "wary": dict(fear=1.6, worry=1.4), "restless": dict(anger=1.2, hope=1.2, loneliness=.8), "blunt": dict(anger=1.4, shame=.6), "dreamy": dict(hope=1.4, sadness=1.2)}
 LATE_FROM, GONE = 25, 150  # minutes after which the boss says something, and after which it is another shift
@@ -18,6 +20,7 @@ LEAST, MOST = 10, 100  # the patience of a boss
 OWN = {"bhel seller", "boatman", "bookseller", "carpenter", "chaiwala", "fisher", "fruit seller", "singer", "street cook", "street painter", "tailor", "taxi driver", "writer"}  # nobody is their boss; only customers wait
 LACK = dict(food="has not eaten for a long time", rest="needs sleep", company="has talked to nobody for a long time", purpose="has nothing to do")
 SAYS = ["I am sorry, {other}. I should have come. I thought about it all day.", "{other}, I let you down. That was not right of me.", "I owe you an apology, {other}. I forgot, and you waited."]
+SWEET = "{other}! I had such a good day. Buy yourself something sweet."
 
 
 def nature(a, feeling):
@@ -45,6 +48,8 @@ class Heart:
         """A mood that something gave them. It leaves a feeling behind."""
         if f := OF.get(mood):
             self.touch(a, f, by, why, who)
+        if by >= 34 and mood in ("proud", "sad"):
+            self.shared(a, mood == "proud", why)
         self.show(a, mood, why)
 
     def show(self, a, mood, why=""):
@@ -116,6 +121,7 @@ class Heart:
             self.emit("shift", a["id"], dict(day=day, boss=boss, late=0))
             if boss % 15 < 3 and boss > 70:
                 self.touch(a, "pride", 24, f"the {chief(a)} said well done")
+                self.shared(a, True, f"the {chief(a)} said well done")
                 self.emit("memory", a["id"], dict(text=f"The {chief(a)} at {place} said I can be relied on.", weight=3))
             return go()
         way = self.r.choices(("sorry", "explain", "lie", "argue"), self.answers(a))[0]
@@ -152,6 +158,7 @@ class Heart:
         name = social.first(a)
         self.emit("shift", a["id"], dict(day=self.day(), boss=45))
         self.touch(a, "sadness", 34, "was sent away from work")
+        self.shared(a, False, "was sent away from work")
         ours = a["owner"] or a["ai"] or a["resident"] and self.t - a["job_t"] < 30 * 1440 * self.minute
         if ours or self.t - a["job_t"] < 10 * 1440 * self.minute:
             self.emit("memory", a["id"], dict(text=f"The {chief(a)} at {place} sent me home without a day's wage. Once more, and I can look for other work.", weight=6))
@@ -187,6 +194,7 @@ class Heart:
             done = True
         elif strong("joy", 50) and a["money"] >= 30 and self.r.random() < .4:
             done = self.treat(a)
+        done = done or self.by_shade(a, feels)
         if done:
             m["felt"] = self.t + 3 * HOUR
         return bool(done)
@@ -209,6 +217,7 @@ class Heart:
                 self.emit("memory", p["id"], dict(text=f"I called {r['name']}, only to hear a voice." if p is a else f"{r['name']} called me, just like that.", weight=2))
             self.touch(a, "loneliness", -30, who=o["id"])
             self.touch(a, "joy", 16, f"talked with {social.first(o)}", o["id"])
+            self.shade(o, "surprise", 26, f"a call from {social.first(a)}, out of nowhere", a["id"], .5)
             if self.r.random() < .4:
                 self.feel(o, a, 1, "called me, just like that")
             if not o["ai"] and not o["ill"] and self.area(a) is self.area(o) and (plan := self.invite(a, o)):  # and out of a call comes a plan
@@ -227,6 +236,7 @@ class Heart:
 
     def do_calmer(self, a, q, rest):
         self.touch(a, q["feel"], -.6 * level(a["heart"], q["feel"], self.t))
+        self.shade(a, "calm", 24, "a while in the fresh air", odds=.5)
         self.mood_now(a)
         self.decide(a)
 
@@ -236,7 +246,7 @@ class Heart:
         if not near:
             return False
         o = self.r.choice(near)
-        self.approach(a, o, dict(do="give", to=o["id"], amount=2, words=f"{social.first(o)}! I had such a good day. Buy yourself something sweet."))
+        self.approach(a, o, dict(do="give", to=o["id"], amount=2, words=SWEET.format(other=social.first(o))))
         return True
 
     # --- a hurt, and saying sorry ---

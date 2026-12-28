@@ -11,7 +11,7 @@ import pytest
 from conftest import live
 
 from unscriptia.mind import routines
-from unscriptia.world import characters, social, tasks
+from unscriptia.world import characters, heart, shades, social, tasks
 
 ROOT = Path(__file__).resolve().parents[2]
 ROWS = [q.split(" | ") for q in (ROOT / "web/src/lingo/lines.txt").read_text(encoding="utf-8").splitlines() if q and q[0] != "#"]
@@ -23,7 +23,7 @@ def told():
     """Every line that somebody without an AI can say."""
     r = routines
     lists = [r.GREET, r.WELCOME, r.ARRIVED, r.GREET_LATE, *r.TALK.values(), r.FRIEND, r.RIVAL, r.COLD, r.COLD_BYE, r.MET, r.INVITE, r.YES, r.ANSWER, r.BYE, *r.ASK.values(), r.EATEN, r.HUNGRY, r.WANT, r.RESTED, r.WEARY,
-             r.MADE, r.GOOD, r.ILL_SAID, r.MEH, r.LOST, *tasks.Tasks.HELLO.values()]
+             r.MADE, r.GOOD, r.ILL_SAID, r.MEH, r.LOST, *tasks.Tasks.HELLO.values(), heart.SAYS, [heart.SWEET], shades.JOKES, shades.ASKS, shades.PRAISE, shades.COMFORT, shades.NEWS, shades.NEW]
     return {x for q in lists for x in q} | {"This is for you.", "I thought of you when I saw this.", "I am saving for {name}. {n} coins to go.", "I have the coins for {name}. Now I only need the courage."}
 
 

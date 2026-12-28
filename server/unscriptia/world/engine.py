@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks, wards
+from . import bank, body, characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, shades, social, state, streets, tasks, wards
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -202,6 +202,7 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
         if owner:
             self.emit("news", aid, dict(text=f"{name} arrived in Mumbai."))
             self.send_welcome(self.s["agents"][aid])
+            self.new_here(self.s["agents"][aid], f"{name} is new in Mumbai")
         return aid
 
     def is_new(self, a):
@@ -451,6 +452,7 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
         m = self.mem(a["id"])
         m["last"] = why
         self.task_failed(a, why)
+        self.went_wrong(a)
         if m.pop("eager", False):  # the guide asked for this: think again at once, one time, with the same wish in mind
             m["next"], m["again"] = self.t, m.get("order", "")
         self.stand(a, 6 + self.r.random() * 6, "changing plans")
@@ -611,6 +613,7 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
         wage = min(self.wage_of(a, a["act"].get("label") not in self.own_work(a)), max(0, s["till"]))
         if wage:
             self.emit("money", a["id"], {"from": shop, "to": a["id"], "amount": wage, "why": "wages"})
+            self.paid_work(a, a["money"] - wage)
         if s["item"] and s["stock"] < (60 if s["item"] == "wood" else 30):
             self.emit("item", a["id"], dict(to=shop, item=s["item"], qty=4))
         if not wage:
@@ -632,7 +635,7 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
         here, mall = self.area(a)["id"], layout.building(layout.inside_of(self.pos(a)[:2]) or "")
         shops, own = self.s["shops"], layout.WHOLE.get(mall, ())
         out = [k for k in (shops if anywhere else (*layout.AT.get(here, ()), *own)) if (x := shops.get(k)) and x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and self.open_now(k)]
-        return out + [k for k, x in self.s["things"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or x["area"] == here) and x["owner"] != a["id"]]
+        return self.off_food(a, out + [k for k, x in self.s["things"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or x["area"] == here) and x["owner"] != a["id"]])
 
     def start_eat(self, a, target, d):
         carried = next((i for i in a["items"] if i in layout.FOOD), None)
@@ -694,10 +697,11 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
         if to != a["id"]:
             self.emit("money", a["id"], {"from": a["id"], "to": to, "amount": shop["price"], "why": f"bought {item}"})
         self.emit("item", a["id"], {"from": q["seller"], "to": None if q["eat"] else a["id"], "item": item, "qty": 1})
-        where = x["name"] if x else layout.PLACES[q["seller"]]["name"]
+        where = name = x["name"] if x else layout.PLACES[q["seller"]]["name"]
         if q["eat"] and item in layout.FOOD:
             self.emit("ate", a["id"], dict(item=item, value=layout.FOOD[item]))
             sit, table = bool(q.get("spot") and q["spot"]["pose"] == "sit"), q["seller"] in layout.TABLES  # inside at a table one takes one's time
+            self.ate_at(a, q["seller"], name, table)
             other, there, since = self.mem(a["id"]).get("table") or ("", "", 0)
             o = self.s["agents"].get(other)
             if table and there == q["seller"] and o and self.t - since < 40 * 60:  # a meal with company
@@ -716,6 +720,8 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
 
     def do_act(self, a, q, rest):
         self.act(a, q["kind"], q["label"], q["seconds"], rest, q.get("spot"), q.get("anim"), q.get("place"), thing=q.get("thing"))
+        if q["kind"] in ("sit", "look"):
+            self.takes_in(a, q.get("place"))
 
     def start_job(self, a, target, d):
         job = next((j for j in layout.JOBS if j == target.lower()), None)
@@ -792,6 +798,7 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
             return self.fail(a, "The moment passed and you kept your coins.")
         self.emit("money", a["id"], {"from": a["id"], "to": o["id"], "amount": q["amount"], "why": "a gift"})
         self.feel(o, a, 2, f"gave me {q['amount']} coins")
+        self.shade(o, "surprise", 30, f"a gift from {social.first(a)}", a["id"])
         self.emit("memory", o["id"], dict(text=f"{a['name']} gave me {q['amount']} coins.", weight=3))
         self.do_talk(a, dict(q, words=q["words"] or "This is for you."), [])
 
@@ -1036,6 +1043,8 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
             if sid:
                 self.emit("skill_learned", a["id"], dict(id=sid))
         self.mood(a, "proud", "made something", 45)
+        if thing := next((ev[2]["thing"] for ev in events if ev[0] == "thing_added"), None):
+            self.new_here(a, f"{social.first(a)} built {made}", thing["id"])
         self.act(a, "look", "admiring the result", 12, anim="cheer")
 
     # --- deciding ---
@@ -1091,6 +1100,7 @@ class Engine(heart.Heart, body.Body, bank.Bank, wards.Wards, social.Social, rule
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time
         d = routines.choose(self.r, self.s, a, state.needs_at(a, self.t), self.hour, free, self.food_places(a), self.is_new(a), self.plate_due(a), self.t)
         self.mood_now(a)
+        self.daily(a, d)
         self.start(a, d)
 
     def answer(self, a, offer, yes):

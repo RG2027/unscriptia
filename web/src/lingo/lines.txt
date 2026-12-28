@@ -219,6 +219,24 @@ Walk with me a little, {other}? | थोड़ा साथ चलें, {other
 I have been thinking about what you said, {other}. | आपकी बात अब तक दिमाग़ में घूम रही है, {other}। | तुमचं बोलणं अजून डोक्यात घोळतंय, {other}.
 This is for you. | ये आपके लिए। | हे तुमच्यासाठी.
 I thought of you when I saw this. | इसे देखकर आपकी याद आई। | हे बघून तुमची आठवण आली.
+I am sorry, {other}. I should have come. I thought about it all day. | माफ़ करना, {other}। मुझे आना चाहिए था। दिन भर यही बात मन में रही। | माफ कर, {other}. मी यायला हवं होतं. दिवसभर मनात तेच होतं.
+{other}, I let you down. That was not right of me. | {other}, मेरी वजह से तुम्हें बुरा लगा। ये मुझसे ग़लत हुआ। | {other}, माझ्यामुळे तुला वाईट वाटलं. माझं चुकलं.
+I owe you an apology, {other}. I forgot, and you waited. | मुझे तुमसे माफ़ी माँगनी है, {other}। मुझे याद नहीं रहा, और तुम्हें राह देखनी पड़ी। | मला तुझी माफी मागायची आहे, {other}. माझ्या लक्षात राहिलं नाही, आणि तुला वाट बघावी लागली.
+{other}! I had such a good day. Buy yourself something sweet. | {other}! आज का दिन कमाल का था। लो, कुछ मीठा खा लेना। | {other}! आजचा दिवस एकदम मस्त होता. घे, काहीतरी गोड खा.
+{other}, my umbrella and the rain have an agreement: they never come on the same day. | {other}, मेरे छाते और बारिश में समझौता है: दोनों एक ही दिन कभी नहीं आते। | {other}, माझी छत्री आणि पाऊस यांचा करार आहे: दोघं एकाच दिवशी कधी येत नाहीत.
+I ran for the 8:12, {other}, and caught the 7:50. It was late. | 8:12 के लिए दौड़ लगाई, {other}, और मिल गई 7:50 वाली। वो लेट थी। | 8:12 साठी धाव घेतली, {other}, आणि मिळाली 7:50 ची. ती लेट होती.
+{other}, I asked for half a cutting chai. He gave me the glass and kept the tea. | {other}, आधी कटिंग माँगी थी। गिलास मुझे मिला और चाय उसने रख ली। | {other}, अर्धी कटिंग मागितली होती. ग्लास मला मिळाला आणि चहा त्यानेच ठेवला.
+A pigeon has the best flat in Mumbai, {other}. Sea view, no rent, and it still complains. | मुंबई का सबसे अच्छा फ़्लैट एक कबूतर के पास है, {other}। समुंदर सामने, किराया शून्य, फिर भी शिकायत चालू। | मुंबईतला सगळ्यात भारी फ्लॅट एका कबुतराकडे आहे, {other}. समोर समुद्र, भाडं शून्य, तरी तक्रार चालूच.
+{other}, I am quite lost today. What would you do in my place? | {other}, आज कुछ समझ नहीं आ रहा। मेरी जगह कोई हो तो क्या करे? | {other}, आज काहीच सुचत नाहीये. माझ्या जागी तू काय केलं असतंस?
+Nothing goes as I thought, {other}. Can I ask you something? | कुछ भी सोचा हुआ नहीं हो रहा, {other}। एक बात पूछूँ? | काहीच ठरवल्यासारखं होत नाहीये, {other}. एक विचारू का?
+{other}, I heard about it. How did you do that? I would like to learn from you. | {other}, मैंने सुना। ये कैसे किया? मुझे भी सीखना है। | {other}, मी ऐकलं. हे कसं जमलं? मलाही शिकायचं आहे.
+I keep thinking of what you did, {other}. Well done, truly. | {other}, तुम्हारी वो बात मन से जाती ही नहीं। सच में, शाबाश। | {other}, तुझी ती गोष्ट मनातून जातच नाही. खरंच, शाब्बास.
+{other}, I heard. I am here, if you want to talk or if you do not. | {other}, मुझे पता चला। मैं यहीं हूँ, बात करनी हो तो भी, न करनी हो तो भी। | {other}, मला कळलं. मी इथेच आहे, बोलायचं असेल तरी, नसेल तरी.
+You do not have to carry it alone, {other}. Sit, I will get tea. | ये सब अकेले नहीं उठाना है, {other}। बैठो, मैं चाय लेके आऊँ। | हे सगळं एकटं सोसायचं नाही, {other}. बस, मी चहा आणू दे.
+{other}, you will not believe what a day this is! | {other}, आज का दिन कैसा है, यक़ीन नहीं होगा! | {other}, आजचा दिवस कसा आहे, विश्वास बसणार नाही!
+Listen, {other}. I have news, and I have to tell somebody. | सुनो, {other}। एक ख़बर है, और किसी को तो बतानी ही है। | ऐक, {other}. एक बातमी आहे, आणि कुणाला तरी सांगायलाच हवी.
+I have not seen you here before, {other}. What brings you to this corner? | {other}, इस तरफ़ आज पहली बार देखा। इधर कैसे आना हुआ? | {other}, या बाजूला आज पहिल्यांदाच भेट. इकडे कसं येणं झालं?
+{other}, is it? I like to know who lives around me. | {other}, यही नाम है ना? आसपास कौन रहता है, ये जानना मुझे अच्छा लगता है। | {other}, हेच नाव ना? आजूबाजूला कोण राहतं हे जाणून घ्यायला मला आवडतं.
 # what somebody dreams of
 dream: row to the island and back before sunrise | सूरज निकलने से पहले नाव से टापू तक जाकर लौटना | सूर्योदयापूर्वी नावेने बेटापर्यंत जाऊन परत येणं
 dream: own a boat with a proper roof | ढंग की छत वाली अपनी एक नाव | नीट छप्पर असलेली स्वतःची एक नाव

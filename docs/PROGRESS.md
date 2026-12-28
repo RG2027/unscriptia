@@ -453,6 +453,28 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 54: 27 feelings (28 Dec)
+New: besides joy, pride, love, hope, sadness, loneliness, anger, fear, shame and worry, people now know admiration, amusement, awe, awkwardness, boredom, calm, confusion, craving, curiosity, disgust, empathy, envy, excitement, nostalgia, relief, satisfaction and surprise: 27 in all. Each has a cause in the city, a strength, a reason, and a time in which it fades.
+
+| Feeling | Comes from | Leads to |
+|---|---|---|
+| admiration, envy | somebody they know gets a flat, a shop, praise at work or a seat in the ward | going there to learn from them; or a longer day at work, and a cooler look at the other one |
+| empathy | somebody they know is ill, in the lock-up, or lost the work | a visit or a call, and five coins if the other one has none |
+| amusement, surprise, excitement | a laugh, a gift, a call out of nowhere, a promise to meet a good friend | a joke or the news told to somebody near; whoever is excited sets off early |
+| awe, calm | the sea, the Gateway, the old forest, a temple, yoga | standing still for a while; worry, fear and anger get lighter, and sleep comes sooner |
+| boredom, curiosity | the third walk in a row; something new, a new face | a place not seen for long; a look at the new thing, a talk with the stranger |
+| confusion | two plans that fail within two hours | asking somebody for advice |
+| craving, disgust | the hour before dinner, rain; now and then a meal that was not fresh | a stall, even without hunger; that kitchen is left out for some days |
+| nostalgia | rain on warm ground, an old friend | a call about old times, or a box of photographs |
+| relief, satisfaction | wages just in time, health, the last instalment, freedom; a day's work, a good meal | breathing out; an evening at home |
+| awkwardness | a talk that went wrong | keeping to oneself for an hour |
+
+Where the names come from: Cowen and Keltner (PNAS, 2017) found 27 kinds of feelings in what people told about short films. Our 27 are not exactly theirs. The ten we had stay, and the other names come from the terms of that study; sexual desire is left out, because this is a public site.
+
+What it costs: no AI is asked. Another person's mood never costs an owner a thought: people with an AI are left out when somebody looks for company. The town writes about four of a hundred more lines into its diary than before.
+
+Weak: how strong and how likely each feeling is, is our own choice. It is a model made of numbers and rules, not a mind that feels. Faces show a few kinds of mood, not 27.
+
 ## Level 53: elections in eight wards, and the leaders of the city (28 Dec)
 
 New:

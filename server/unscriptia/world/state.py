@@ -223,6 +223,7 @@ def _heart(s, a, d, t, ev):
         h["keep"] = [k for k in h["keep"] if k["kind"] != drop or k["who"] != d["who"]]
     if d.get("keep"):
         h["keep"] = [*(k for k in h["keep"] if k["kind"] != d["keep"] or k["who"] != d["who"]), dict(kind=d["keep"], text=d["text"], who=d["who"], t=t)][-feelings.KEEPS:]
+    h["v"] = {f: v for f, v in h["v"].items() if feelings.level(h, f, t) >= 1}  # what has faded is gone
     h["keep"] = [k for k in h["keep"] if t - k["t"] < feelings.DAYS[k["kind"]] * 24 * feelings.HOUR]
 
 

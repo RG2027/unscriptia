@@ -9,6 +9,7 @@ import math
 from ..mind import prompts, routines
 from ..mind.schemas import Night
 from . import characters, kit, layout, life, referee, state
+from .feelings import level
 
 FRIENDS, CLOSE, RIVALS = 4, 8, -4
 ORDERS = 80  # what the city puts into an empty till every morning: eight to eleven shifts
@@ -132,6 +133,8 @@ class Social:
         fit = suits(a, o)
         good, ill = max(.05, .25 + fit * .1) * (1 - max(0, score(a, o)) / 13), max(.04, .2 - fit * .08)
         k = self.r.random()
+        for p, q in ((a, o), (o, a)):
+            self.talked(p, q, -1 if good <= k < good + ill else 1)
         if k < good:
             self.feel(a, o, 1, f"{GOOD[self.r.choice(o['traits'])]}")
         elif k < good + ill:
@@ -160,6 +163,8 @@ class Social:
         where = layout.PLACES[plan["place"]]["name"]
         for p, q in ((a, o), (o, a)):
             self.emit("memory", p["id"], dict(text=f"I promised to meet {q['name']} at {where} {plan['words']}.", weight=2, quiet=True))
+            if score(p, q) >= 4:
+                self.shade(p, "excitement", 30, f"meeting {first(q)} {plan['words']}", q["id"], .5)
 
     def way_to(self, a, d):
         """The seconds that somebody needs to the place of a promise, with the train and the stations."""
@@ -172,6 +177,8 @@ class Social:
         if not d:
             return None
         travel = self.way_to(a, d) + 45  # people are never ready the moment they should be
+        if level(a["heart"], "excitement", self.t) >= 20:  # and whoever cannot wait is there early
+            travel += 25 * self.minute
         return d if self.t >= d["at"] - travel - ahead else None
 
     def keep(self, a, d):

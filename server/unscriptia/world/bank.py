@@ -115,6 +115,7 @@ class Bank:
             self.emit("loan", a["id"], dict(loan=None))
             self.emit("memory", a["id"], dict(text=f"I paid the last instalment for {loan['what']}. It is mine now.", weight=7))
             self.emit("news", a["id"], dict(text=f"{social.first(a)} paid off the loan for {theirs(loan['what'])}."))
+            self.shade(a, "relief", 40, "the loan is paid off")
             return self.touch(a, "pride", 50, "paid off the loan")
         missed = loan["missed"] + 1
         if missed >= PATIENCE:

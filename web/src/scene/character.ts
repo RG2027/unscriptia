@@ -463,7 +463,7 @@ prop('eat', () => [[new THREE.CylinderGeometry(.075, .045, .06, 12), '#f3e6cd', 
 prop('serve', () => [[new THREE.CylinderGeometry(.045, .036, .09, 12), '#fbf5e8', [0, .03, .06]]])
 
 export type Pose = { kind: string; pose?: string | null; anim?: string | null; speaking: boolean; mood: string; walked: number; speed: number; t: number; dt: number; phase: number }
-const SAD = new Set(['sad', 'worried', 'lonely', 'tired', 'ill']), GLAD = new Set(['happy', 'amused', 'hopeful', 'proud', 'content'])
+const SAD = new Set(['sad', 'worried', 'lonely', 'tired', 'ill', 'uneasy', 'bored', 'confused', 'disgusted', 'moved', 'envious', 'wistful']), GLAD = new Set(['happy', 'amused', 'hopeful', 'proud', 'content', 'impressed', 'amazed', 'calm', 'excited', 'relieved', 'satisfied'])
 
 /** Nobody has a body before somebody looks at him. It has the same sorts of numbers as a body, so that the shader for it is made with all the others at the start. */
 const NOBODY = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]] as const) NOBODY.setAttribute(k, new THREE.BufferAttribute(k === 'skinIndex' ? new Uint16Array(3 * n) : new Float32Array(3 * n), n))
@@ -553,7 +553,7 @@ export class Figure {
     // Face
     if ((this.blink -= dt) < -.13) this.blink = 1.6 + Math.random() * 3.6
     B_.eyes.scale.y = this.blink < 0 ? .08 : low ? .8 : 1; const m = o.speaking ? .1 + 1.15 * Math.abs(sin(t * 11) * sin(t * 6.3)) : .04
-    B_.mouth.scale.set(this.go('mw', GLAD.has(o.mood) ? 1.12 : low ? .94 : 1, dt), this.go('mo', m, dt, 24), 1); B_.brows.position.y = this.J.brows[1] - this.J.head[1] + this.go('brow', o.mood === 'angry' ? -.01 : o.mood === 'curious' || o.speaking ? .007 : 0, dt)
+    B_.mouth.scale.set(this.go('mw', GLAD.has(o.mood) ? 1.12 : low ? .94 : 1, dt), this.go('mo', m, dt, 24), 1); B_.brows.position.y = this.J.brows[1] - this.J.head[1] + this.go('brow', o.mood === 'angry' || o.mood === 'envious' ? -.01 : o.mood === 'curious' || o.speaking ? .007 : 0, dt)
   }
   dispose() { this.gone = true; this.hold(''); this.old.forEach(g => g.dispose()); this.fine?.dispose(); this.rough?.dispose(); this.mesh.skeleton.dispose() }
 }

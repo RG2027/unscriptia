@@ -309,6 +309,7 @@ class Feasts:
         if needs["food"] < (22 if mine else 28) or needs["rest"] < 10:
             return False
         if self.t < off:
+            self.shade(a, "excitement", 34, f"{m['name'] or m['text']} is today")
             self.stand(a, min(120, off - self.t + 1), f"getting ready for {m['name'] or m['text']}")
             return True
         if mine and self.could_join(a, m, 0):

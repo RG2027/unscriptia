@@ -103,6 +103,7 @@ class Law:
 
     def do_freed(self, a, q, rest):
         self.emit("memory", a["id"], dict(text="They let me out of the lock-up. The street has never smelled so good.", weight=4))
+        self.shade(a, "relief", 40, "is free again")
         self.stand(a, 6, "walking free again")
 
     def do_crime(self, a, q, rest):

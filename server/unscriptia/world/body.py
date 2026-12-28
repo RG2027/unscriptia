@@ -21,7 +21,7 @@ def speed(a, t):
 def stress(a, t):
     """From 0 to 100: worry, shame, anger, debts, an angry boss and short nights. Exercise helps."""
     h = a["heart"]
-    n = .5 * level(h, "worry", t) + .3 * level(h, "shame", t) + .3 * level(h, "anger", t) + .3 * level(h, "fear", t) + min(25, a["debt"] * 1.5) + max(0, 50 - a["boss"]) * .5 + 12 * min(3, a["short"]) + (15 if a["homeless"] else 0) - .15 * (a["fit"] - 40)
+    n = .5 * level(h, "worry", t) + .3 * level(h, "shame", t) + .3 * level(h, "anger", t) + .3 * level(h, "fear", t) + min(25, a["debt"] * 1.5) + max(0, 50 - a["boss"]) * .5 + 12 * min(3, a["short"]) + (15 if a["homeless"] else 0) - .15 * (a["fit"] - 40) - .5 * level(h, "calm", t)
     return state.clamp(n)
 
 
@@ -102,6 +102,8 @@ class Body:
         self.emit("memory", a["id"], dict(text=f"I woke up with {name}.", weight=3))
         self.touch(a, "sadness", 14, f"has {name}")
         self.show(a, "ill", f"has {name}")
+        if what != "headache":
+            self.shared(a, False, f"has {name}")
         if a["owner"] and what in ("fever", "back"):
             self.emit("owner_msg", a["id"], dict(who="agent", ai=False, text=f"I have {name} today. A doctor and a day in bed would help. It will pass either way."))
 
@@ -109,7 +111,7 @@ class Body:
         name = ILLS[a["ill"]["what"]][0]
         self.emit("ill", a["id"], dict(ill=None))
         self.emit("memory", a["id"], dict(text=f"I am well again after {name}.", weight=2))
-        self.touch(a, "joy", 22, "is well again")
+        self.shade(a, "relief", 34, "is well again")
 
     def passes_on(self, a, b):
         """Two people talked. Whoever has a cold may give it away."""
@@ -311,6 +313,8 @@ class Body:
                 self.emit("boost", a["id"], dict(need=need, value=n))
         if eases and (x := level(a["heart"], eases, self.t)) > 8:
             self.touch(a, eases, -.4 * x)
+        if q["habit"] in ("yoga", "sea", "walk"):
+            self.shade(a, "calm", 26, "a quiet hour of their own", odds=.5)
         if q["habit"] in SPORT:
             self.touch(a, "joy", 12, "moved a little")
         elif q["habit"] == "home":
