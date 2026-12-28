@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
+from . import body, characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, body.Body, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -327,7 +327,7 @@ class Engine(heart.Heart, social.Social, rules.Law, life.Life, feasts.Feasts, fi
             if not by and not law and (m := self.no_time_for(a, x, z, queue)):
                 return self.stand(a, 90, f"passing the time before {m['name'] or m['text']}")
             return self.to_train(a, here, there, dict(x=x, z=z, label=label, queue=queue, place=place, home=place == "home"))
-        slow = .8 if state.needs_at(a, self.t)["rest"] < 15 else 1
+        slow = body.speed(a, self.t) * (.8 if state.needs_at(a, self.t)["rest"] < 15 else 1)
         if state.needs_at(a, self.t)["food"] < 8:
             slow *= .75
         speed, start = round(a["gait"]["speed"] * slow, 3), (round(px, 2), round(pz, 2))
@@ -493,6 +493,8 @@ class Engine(heart.Heart, social.Social, rules.Law, life.Life, feasts.Feasts, fi
                              [dict(do="act", kind="look", label=f"looking at {x['name']}", seconds=self.r.uniform(15, 40), spot=spot, thing=x["id"])])
         place = self.near_place(a, target) or self.nearby(a, layout.STROLL)
         name = layout.PLACES[place]["name"]
+        if a["ill"] and not a["ill"]["seen"] and place in layout.CLINIC.values():
+            return self.to_doctor(a, place)
         self.go(a, place, f"walking to {name}", lambda spot: [dict(
             do="act", kind="sit" if spot["pose"] == "sit" else "look", label=f"{'sitting' if spot['pose'] == 'sit' else 'spending time'} at {name}",
             seconds=self.r.uniform(25, 80), spot=spot, place=place)])
@@ -525,17 +527,20 @@ class Engine(heart.Heart, social.Social, rules.Law, life.Life, feasts.Feasts, fi
         if not self.close_day(a):
             return  # it was the last day
         night = (self.hour - a["owl"]) % 24
-        nap = ((6 - night) % 24 + self.r.uniform(-.6, .4)) * 60 * self.minute if night >= 21 or night < 5 else 900
-        self.act(a, "rough", "sleeping on a station bench", self.until_hungry(a, nap), spot=q["spot"], place=q["place"])
+        dark = night >= 21 or night < 5
+        nap = ((6 - night) % 24 + self.r.uniform(-.6, .4)) * 60 * self.minute if dark else 900
+        self.act(a, "rough", "sleeping on a station bench", self.until_hungry(a, nap), [dict(do="wake", t0=round(self.t, 1), night=dark)], spot=q["spot"], place=q["place"])
 
     def do_sleep(self, a, q, rest):
+        if self.up_late(a, q):
+            return
         tired = 100 - state.needs_at(a, self.t)["rest"]
         if not self.close_day(a):
             return
         nap, night = max(240, min(4200, tired * 36)), (self.hour - a["owl"]) % 24
         if night >= 21 or night < 5:  # the night lasts until the morning, not until the first yawn is gone
             nap = ((6 - night) % 24 + self.r.uniform(-.6, .8)) * 60 * self.minute
-        self.act(a, "sleep", "asleep at home", self.until_hungry(a, nap), self.morning(a) if q.get("bed") else (), spot=q.get("bed"), place="home")
+        self.act(a, "sleep", "asleep at home", self.until_hungry(a, nap), [dict(do="wake", t0=round(self.t, 1), night=night >= 21 or night < 5), *(self.morning(a) if q.get("bed") else ())], spot=q.get("bed"), place="home")
 
     def morning(self, a):
         """What somebody does who gets up in a home that one can look into: tea first."""
@@ -612,6 +617,7 @@ class Engine(heart.Heart, social.Social, rules.Law, life.Life, feasts.Feasts, fi
             self.unpaid(a)
         if a["debt"]:
             self.pay_back(a, 3)
+        self.slips(a)
         self.decide(a)
 
     def do_restock(self, a, q, rest):
@@ -920,6 +926,7 @@ class Engine(heart.Heart, social.Social, rules.Law, life.Life, feasts.Feasts, fi
             if o and len({x["who"] for x in talk["lines"]}) > 1:
                 self.keen(a, o)
                 if me == talk["a"]:
+                    self.passes_on(a, o)
                     self.romance(a, o)
             old = talk["after"] if me == talk["b"] else None
             if old and old["kind"] != "walk":  # go back to what the talk interrupted
@@ -1071,7 +1078,7 @@ class Engine(heart.Heart, social.Social, rules.Law, life.Life, feasts.Feasts, fi
             return
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
-        if self.keep_word(a) or not ai and self.duty(a) or self.pursue(a) or not ai and self.by_heart(a) or self.outing(a):
+        if self.keep_word(a) or not ai and (self.ill_day(a) or self.by_habit(a) or self.duty(a)) or self.pursue(a) or not ai and self.by_heart(a) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time

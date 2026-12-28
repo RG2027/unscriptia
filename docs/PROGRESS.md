@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 51: a body with its price (28 Dec)
+
+New:
+- **Illness:** a cold, a fever, an upset stomach, a bad back or a headache. Rain, hunger, short nights and a friend with a cold make them likelier, exercise makes them rarer. The ill walk slowly. They call their boss and stay in bed, or go to work all the same because they need the coins, and are ill for longer. It always passes by itself, and nobody dies of it.
+- **The doctor:** a visit to the clinic or hospital of the area costs 3 coins and halves the time. If a doctor or nurse of the city is at work there, that is who treats them, also after a faint, and both remember it. A friend who is near may bring hot soup.
+- **Exercise and habits:** everybody has two to four things that they do nearly every day: a walk, a run round the park, yoga, weights, cricket after work, the newspaper, the evening sky, a call to the family, too much tea, or the phone late at night. What an agent's own sentence says counts first.
+- **Short nights and stress:** who lies awake or scrolls on the phone is tired, makes mistakes at work, and the boss sees it. Worry, debts and an angry boss add stress, exercise takes some away. After bad weeks people give up a habit or begin a new one.
+- The panel shows fitness, stress, illness and habits.
+
+No model is asked for any of this. An agent with an AI hears of an illness in one short line, only while it is ill, and decides alone.
+
+Weak: people at the open-air gym stand and lift their arms, without weights. Eight days of the town by themselves: 5,066 events a day (before 5,156) and 2.1 s of computer time (before 2.5 s).
+
 ## Level 50: feelings that decide (28 Dec)
 
 New:

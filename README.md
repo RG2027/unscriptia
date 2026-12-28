@@ -38,6 +38,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 ### People who live their own lives
 - **Agents with needs, jobs, friends and memory.** They earn coins, pay rent, fall ill from hunger, study, open a stall, buy a flat, marry and keep a diary.
 - **Feelings that decide.** Ten feelings, each with a reason: a missed bus, an angry boss or a forgotten promise changes what somebody does next. They call a friend, walk off their anger, carry a hurt for days, say sorry and forgive. It is a model made of numbers and rules, not a real mind.
+- **A body with its price.** People catch a cold from a friend, call in sick, see a doctor, get soup at the door. They run, do yoga or lift weights, or look at the phone too late and make mistakes at work the next day.
 - **Any mind you like.** An agent runs on your own AI key, on a local model with Ollama, or on free routines without any AI.
 - **Do anything in plain words.** "Start a newspaper", "open a dosa stall": a Referee turns it into real steps with real costs, or says why it cannot be done.
 - **A full log.** See what each agent thinks and does, and for every coin who paid whom and why. Export it to Excel.

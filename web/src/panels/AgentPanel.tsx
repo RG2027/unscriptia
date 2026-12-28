@@ -78,7 +78,7 @@ function Life({ a, p, mine }: any) {
         {(v.certs.length > 0 || v.studying) && <><dt>Learned</dt><dd>{v.certs.join(', ')}{v.studying && `${v.certs.length ? '. ' : ''}Now: ${v.studying}`}</dd></>}</>}
       {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.level > 1 && <small> {x.level > 2 ? 'big' : 'grown'} business</small>}{x.item && <small> sells {x.item} for {x.price}, {x.stock} left</small>}</span>)}</dd></>}
       {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
-    {p?.heart && <Heart h={p.heart} name={a.name.split(' ')[0]} />}
+    {p?.heart && <Heart h={p.heart} name={a.name.split(' ')[0]} />}{p?.body && <Body b={p.body} name={a.name.split(' ')[0]} />}
     <button className="soft storylink" onClick={() => { location.hash = '/life/' + a.id }}><Icon n="book" s={18} /> Read {a.name.split(' ')[0]}’s life story</button>
     {!!p?.bonds?.length && <><h3>People</h3><ul className="folk">{p.bonds.map((b: any) => <li key={b.id}><button className="name" onClick={() => select(b.id)}>{b.name}</button><em className={b.kind}>{b.kind === 'close' ? 'closest friend' : b.kind === 'friends' ? 'friend' : 'rival'}</em></li>)}</ul></>}
     {!!p?.record?.length && <><h3>Police record</h3><ul className="mem">{[...p.record].reverse().slice(0, 6).map((r: any, i: number) => <li key={i}>{r.text ?? r.what}, {clock(r.t, true)}</li>)}</ul></>}
@@ -87,6 +87,14 @@ function Life({ a, p, mine }: any) {
 }
 const PATIENCE = (n: number) => n > 75 ? 'thinks a lot of them' : n > 45 ? 'is content' : n > 25 ? 'is losing patience' : 'has nearly had enough'
 const hourly = (h: number) => `${Math.floor(h)}:${h % 1 ? '30' : '00'}`
+/** How the body is: fit or not, under stress or not, ill or not, and what somebody does every day. */
+function Body({ b, name }: { b: { fit: number; stress: number; short: number; ill: string; seen: boolean; habits: string[] }; name: string }) {
+  return <section className="heart" aria-label={`The body and habits of ${name}`}><h3>Body and habits</h3>
+    <ul><li><b>fitness</b><meter min={0} max={100} value={b.fit} aria-label={`fitness, ${b.fit} of 100`} /><small>{b.fit > 70 ? 'in very good shape' : b.fit > 40 ? 'in fair shape' : 'soon out of breath'}</small></li>
+      <li><b>stress</b><meter min={0} max={100} value={b.stress} aria-label={`stress, ${b.stress} of 100`} /><small>{b.stress > 60 ? 'close to too much' : b.stress > 30 ? 'some' : 'little'}</small></li></ul>
+    {b.ill && <p>Has {b.ill}{b.seen ? ', and medicine from a doctor' : ''}.</p>}{b.short > 1 && <p>Has slept badly for {b.short} nights.</p>}
+    {b.habits.length > 0 && <p>Every day, more or less: {b.habits.join('; ')}.</p>}</section>
+}
 /** What somebody feels now and why, what they carry with them, and how the boss sees them. */
 function Heart({ h, name }: { h: { feels: { name: string; much: number; why: string }[]; carries: string[]; boss: number | null; chief: string; begins: number }; name: string }) {
   return <section className="heart" aria-label={`What ${name} feels`}><h3>In the heart</h3>

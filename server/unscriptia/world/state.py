@@ -4,7 +4,7 @@ The state is plain JSON and is always the sum of the events, so replay and resta
 """
 import copy
 
-from . import feelings, layout, move, streets
+from . import feelings, habits, layout, move, streets
 
 NEEDS = ("food", "rest", "company", "purpose")
 DRAIN = dict(food=100 / 11000, rest=100 / 12000, company=100 / 7000, purpose=100 / 12000)
@@ -63,6 +63,11 @@ def _slow(a):
     a.setdefault("why", "")
     a.setdefault("boss", 60)
     a.setdefault("shift", None)
+    a.setdefault("ill", None)  # what they have (body.py), since when, until when, and if a doctor has seen it
+    a.setdefault("fit", 45.0)
+    a.setdefault("short", 0)  # short nights in a row
+    if "habits" not in a:
+        a["habits"] = habits.born_with(a)
 
 
 def _planned(m):
@@ -167,6 +172,18 @@ def _act(s, a, d, t, ev):
 
 def _mood(s, a, d, t, ev):
     a["mood"], a["why"] = d["mood"], d.get("why", "")
+
+
+def _body(s, a, d, t, ev):
+    a.update({k: d[k] for k in ("fit", "short") if k in d})
+
+
+def _ill(s, a, d, t, ev):
+    a["ill"] = d["ill"]
+
+
+def _habits(s, a, d, t, ev):
+    a["habits"] = d["habits"]
 
 
 def _heart(s, a, d, t, ev):
@@ -509,12 +526,12 @@ _HANDLERS = {n[1:]: f for n, f in list(globals().items())
 
 # What strangers may see. Anything not listed here is private.
 PUBLIC_AGENT = ("id", "name", "sentence", "look", "gait", "house", "home", "job", "dream", "backstory", "traits",
-                "mood", "why", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
+                "mood", "why", "ill", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
 PUBLIC_EVENTS = {
     "agent_added": ("agent",), "agent_removed": (), "walk": ("path", "speed", "until", "label", "place", "waits", "by", "lead", "next"),
     "act": ("kind", "x", "z", "face", "pose", "anim", "until", "label", "place", "with", "thing", "ride", "up", "next"),
     "ticket": ("to", "from", "name", "fare", "used"), "offence": ("what", "text", "fine", "jail", "by"), "room": ("homeless",), "stopped": ("stopped",),
-    "say": ("to", "text", "ai"), "mood": ("mood", "why"), "money": ("from", "to", "amount", "why"), "ate": ("item",),
+    "say": ("to", "text", "ai"), "mood": ("mood", "why"), "ill": ("ill",), "money": ("from", "to", "amount", "why"), "ate": ("item",),
     "item": ("from", "to", "item", "qty"), "thing_added": ("thing",), "thing_changed": ("id", "set"),
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
     "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until"),

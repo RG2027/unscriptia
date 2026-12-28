@@ -6,7 +6,7 @@ numbers and rules. It is not a mind that suffers. However sad somebody is, no ru
 """
 import math
 
-from . import layout, social, state
+from . import body, layout, social, state
 from .feelings import HOUR, level, levels
 
 MOOD = dict(joy="happy", pride="proud", love="happy", hope="hopeful", sadness="sad", loneliness="lonely", anger="angry", fear="wary", shame="sad", worry="worried")
@@ -55,6 +55,8 @@ class Heart:
         """How they look now: the strongest feeling, or what they lack."""
         needs, top = state.needs_at(a, self.t), levels(a, self.t)[:1]
         low = min(needs, key=needs.get)
+        if a["ill"] and self.t < a["ill"]["until"] and not (top and top[0][1] >= 45):
+            return self.show(a, "ill", f"has {body.ill_words(a, self.t)}")
         if top and top[0][1] >= (25 if needs[low] >= 25 else 45):
             return self.show(a, MOOD[top[0][0]], top[0][2])
         if needs[low] < 25:
@@ -74,7 +76,8 @@ class Heart:
         self.mem(a["id"])["duty"] = day
         if self.r.random() < .12:  # some days one does not get up from the tea
             self.mem(a["id"])["why_late"] = "I took too long over my tea"
-            self.act(a, "sit" if a["act"].get("pose") == "sit" else "look", "lingering over the tea, although it is late", self.r.uniform(40, 80) * self.minute, [dict(do="set_off_late")], spot=a["act"], anim="eat", place=a["act"].get("place"))
+            seat = a["act"] if a["act"].get("pose") == "sit" and "x" in a["act"] else None
+            self.act(a, "sit" if seat else "look", "lingering over the tea, although it is late", self.r.uniform(40, 80) * self.minute, [dict(do="set_off_late")], spot=seat, anim="eat", place=a["act"].get("place"))
         else:
             self.start_work(a, "", {})
         return True

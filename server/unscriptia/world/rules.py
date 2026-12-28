@@ -196,6 +196,9 @@ class Law:
 
     def do_discharge(self, a, q, rest):
         self.emit("ate", a["id"], dict(item="hospital food", value=52))
+        if by := self.doctor_at(a["act"].get("place") or layout.CLINIC[self.area(a)["id"]], a):
+            self.emit("memory", a["id"], dict(text=f"{by['name']} looked after me in hospital.", weight=5))
+            self.thanked(by, a, "weakness")
         bill = 12
         paid = min(bill, a["money"])
         if paid:
