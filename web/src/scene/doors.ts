@@ -6,6 +6,7 @@ import { read } from './real/busy'
 import { hosts, units } from './units'
 import { inns } from './inns'
 import { civics, type Centre } from './civics'
+import { CRAFTS } from './craftdata'
 import { booked, booking } from './booking'
 
 // The houses of worship, the schools and the colleges that one can go into: every building of the map that carries the name of one. Their doors are worked out here from what the city has loaded anyway, and their rooms are made when somebody opens one (inside/make.ts). Nothing about them is stored, and nothing is asked from the server.
@@ -16,7 +17,7 @@ Promise.all([import('./tradedata'), import('./centredata')]).then(([m, c]) => { 
 /** The rooms of a tile. `all` false: those behind shop boards only if they are known already, for many tiles are asked at once. */
 const of = (t: Tile, all = true): Room[] => {
   let out = known.get(t); if (out && ((all ? (out as { done?: boolean }).done : (out as { inns?: boolean }).inns || !trades))) return out; const on = hosts(t.boards, t.houses, t.x, t.z); if (!out) { known.set(t, out = worship(t.boards, t.houses, t.x, t.z, on)); for (const q of civics(t.boards, t.houses, t.x, t.z, out, on)) if (!booked(q.room.x, q.room.z)) { out.push(q.room); if (q.whole) doorOf.set(q.house, null) } }
-  if (trades && !(out as { inns?: boolean }).inns) { (out as { inns?: boolean }).inns = true; if (centres[t.key]) for (const q of civics(t.boards, t.houses, t.x, t.z, out, on, centres[t.key])) if (!booked(q.room.x, q.room.z)) { out.push(q.room); if (q.whole) doorOf.set(q.house, null) } for (const q of inns(t.boards, trades[t.key] ?? '', t.houses, t.x, t.z, out, on)) if (!booked(q.room.x, q.room.z)) { out.push(q.room); doorOf.set(q.house, null) } }
+  if (trades && !(out as { inns?: boolean }).inns) { (out as { inns?: boolean }).inns = true; for (const [list, what] of [[centres[t.key], 'centre'], [CRAFTS[t.key], 'works']] as const) if (list) for (const q of civics(t.boards, t.houses, t.x, t.z, out, on, list, what)) if (!booked(q.room.x, q.room.z)) { out.push(q.room); if (q.whole) doorOf.set(q.house, null) } for (const q of inns(t.boards, trades[t.key] ?? '', t.houses, t.x, t.z, out, on)) if (!booked(q.room.x, q.room.z)) { out.push(q.room); doorOf.set(q.house, null) } }
   if (trades && all) { const own = out.slice(), beds = own.filter(r => r.hall!.what === 'hotel'); out.push(...units(t.boards, trades[t.key] ?? '', t.houses, t.x, t.z, hallRoom, on).filter(r => !own.some(q => q.name === r.name && Math.hypot(q.x - r.x, q.z - r.z) < 30) && !booked(r.cx, r.cz) && !booked(r.x, r.z) && !(r.hall!.trade === 'z' && beds.some(q => within(q.outline, r.cx, r.cz)))), ...booking.filter(r => r.x >= t.x - 250 && r.x < t.x + 250 && r.z >= t.z - 250 && r.z < t.z + 250)); (out as { done?: boolean }).done = true } return out
 }
 /** The rooms of one tile, or nothing while they are still to be found: `may` says whether there is time for that now. */

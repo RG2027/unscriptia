@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 74: 467 factories one can walk into (28 Dec)
+The large sheds of Rabale, Taloja, Andheri, Ambernath and Bhiwandi were shut. Now 467 factories and workshops with a name are open: weaving mills, dyeing houses, machine shops, steel workshops, foundries, plastics, printing presses, packaging, chemistry, medicine, food, electrical things and wood.
+
+- **Inside:** a gate with goods and a forklift, the office behind its own wall, a way with yellow lines, and on both sides the machines in the order in which the goods pass them, up to the high rack at the back. 45 kinds of machines and things are new: looms, lathes, presses, furnaces, welding bays, moulding machines, printing towers, mixing vessels, ovens, packing belts. Heavy ones have a crane under the roof. Time clock, switches, fire buckets, fans and lamps are where one expects them.
+- **The people** stand and sit at their machines in work clothes, with a cap where medicine or food is made. They work from 8 to 8, half of them eat at half past one, and on Sunday the gate is shut.
+- **How true:** the name and the place of a factory come from Overture Maps, and OpenStreetMap has to agree: it shows an industrial building or industrial ground there, or the same name. 1,182 names without such a second proof stay out, and so do names on homes, hospitals and offices.
+- Those without a name board on our map got one, on the wall that looks to the road.
+- **Checked:** in every one of them one comes from the gate to nearly everybody, nobody stands in a machine, and nothing reaches through a wall. The middle hall has 19,000 triangles and is ready in 50 ms.
+
+Everything is made on the own computer from the outline of the house. The server has nothing more to do.
+
+Weak: what stands inside is our own design and follows from the name; no real hall was measured. Four of ten are machine shops, because so many names say "engineering". The machines do not move yet, and nobody of the city has work there.
+
 ## Level 73: power lines, water towers, tanks and chimneys (28 Dec)
 Where the high voltage lines of the city run there was only sky. Now 4,466 masts carry 31,287 wires over 1,199 km, from the power stations at Trombay and Uran to Vasai, Bhiwandi and Badlapur. Beside them stand 185 water towers, 791 tanks, 41 chimneys, 33 lattice masts for radio and television and 3 silos.
 

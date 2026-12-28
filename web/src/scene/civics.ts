@@ -7,7 +7,7 @@ import { hallRoom } from './worship'
 // Which houses of the map belong to the city itself: police stations, courts, post offices, fire stations, ward and other offices, libraries. The name on the board says it. Small, and without three.js: the tests read this file too.
 export type Civic = 'police' | 'court' | 'post' | 'fire' | 'ward' | 'library' | Venue
 /** The least room such a place needs, in square metres, and which picture one sees through its glass (real/fronts.ts). */
-const LEAST: Record<Venue, number> = { cinema: 170, stage: 110, feast: 75, museum: 70, market: 90, centre: 150 }, PIC: Record<Venue, string> = { cinema: 'c', stage: 'z', feast: 'z', museum: 'a', market: 'g', centre: 'f' }
+const LEAST: Record<Venue, number> = { cinema: 170, stage: 110, feast: 75, museum: 70, market: 90, centre: 150, works: 70 }, PIC: Record<Venue, string> = { cinema: 'c', stage: 'z', feast: 'z', museum: 'a', market: 'g', centre: 'f', works: 'v' }
 type House = { h: number; x0: number; z0: number; x1: number; z1: number; r: ArrayLike<number>; sort?: number }
 type Board = { x: number; y?: number; z: number; face: number; kind: number; name: string; i?: number }
 /** Homes, streets, halts and shops that only have such a word in their name. */
@@ -27,12 +27,12 @@ export function civic(n: string, kind: number): Civic | null {
   return null
 }
 /** A shopping centre, a small mall or a big store that a second source confirms (tools/city/centres.py): its board, how many floors have shops (0: not known), and the shops that are known to be in it, one after the other with a bar between: the floor or x, the letter of units.ts, the name. */
-export type Centre = [name: string, x: number, z: number, floors?: number, known?: string]
+export type Centre = [name: string, x: number, z: number, floors?: number, known?: string, /** Of a factory that the map shows without a board: the board, its height, the way it looks and its width. */ y?: number, face?: number, wide?: number]
 /** Those of one tile, each with its house. `own`: the rooms that are known already. */
-export function civics<H extends House>(boards: Board[], houses: H[], X: number, Z: number, own: Room[] = [], on = hosts(boards, houses, X, Z), /** Only these shopping centres and big stores (centredata.ts), and nothing else; without a list everything but them. */ sure?: Centre[]): { room: Room; house: H; /** Whether the whole house is theirs, or homes lie above it. */ whole: boolean }[] {
+export function civics<H extends House>(boards: Board[], houses: H[], X: number, Z: number, own: Room[] = [], on = hosts(boards, houses, X, Z), /** Only these shopping centres and big stores (centredata.ts), and nothing else; without a list everything but them. */ sure?: Centre[], /** What those of the list are. */ list: 'centre' | 'works' = 'centre'): { room: Room; house: H; /** Whether the whole house is theirs, or homes lie above it. */ whole: boolean }[] {
   const of = new Map<H, { b: Board; k: Civic }>(), out: { room: Room; house: H; whole: boolean }[] = [], rank = (k: Civic) => ['court', 'fire', 'police', 'post', 'ward', 'library', ...VENUES].indexOf(k)
   /** Office buildings with many tenants, of which such an office is one. */ const let_ = new Set<H>()
-  boards.forEach((b, n) => { const h = on[n]; if (!h) return; if (LET.test(b.name)) let_.add(h); const k = sure ? venue(b.name, b.kind) === 'centre' && sure.some(c => c[0] === b.name && Math.hypot(c[1] - b.x, c[2] - b.z) < 3) ? 'centre' : null : civic(b.name, b.kind) ?? venue(b.name, b.kind); if (!k || !sure && k === 'centre') return; const q = of.get(h); if (!q || rank(k) < rank(q.k)) of.set(h, { b, k }) })
+  boards.forEach((b, n) => { const h = on[n]; if (!h) return; if (LET.test(b.name)) let_.add(h); const k = sure ? (list === 'works' || venue(b.name, b.kind) === 'centre') && sure.some(c => c[0] === b.name && Math.hypot(c[1] - b.x, c[2] - b.z) < 3) ? list : null : civic(b.name, b.kind) ?? venue(b.name, b.kind); if (!k || !sure && k === 'centre') return; const q = of.get(h); if (!q || rank(k) < rank(q.k)) of.set(h, { b, k }) })
   for (const [h, { b, k }] of of) { if ((k === 'ward' || k === 'post' || k === 'library') && let_.has(h)) continue; const out_ = VENUES.includes(k) // where the city goes out
     let a = 0; const r = h.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; a = Math.abs(a / 2); if (a < (out_ ? LEAST[k as Venue] : 30) || h.h < 2.4 || Math.max(h.x1 - h.x0, h.z1 - h.z0) > 170) continue
     const ring = Array.from(r, (v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), m = r.length; let sum = 0; for (let i = 0, j = m - 2; i < m; j = i, i += 2) sum += r[j] * r[i + 1] - r[i] * r[j + 1]; const turn = sum > 0 ? 1 : -1
@@ -44,8 +44,8 @@ export function civics<H extends House>(boards: Board[], houses: H[], X: number,
       wide = Math.max(1.6, Math.min(w, Math.max(wide, cell)) - .04); at = Math.max(Math.min(.9, L / 2), Math.min(L - Math.min(.9, L / 2), at)); x = ax + cx * at + X; z = az + cz * at + Z
     }
     const room = hallRoom(b.name, 'civic', ring, h.h, x, z, face); if (own.some(q => q.id === room.id)) continue; const whole = out_ ? h.h < 12 || (h.sort ?? 3) > 2 && !let_.has(h) : (h.sort ?? 3) > 2 || h.h < 21; room.hall!.civic = k; room.hall!.wide = Math.max(1.6, wide); room.hall!.front = Math.max(2.1, Math.min(k === 'fire' ? 3.3 : 3, (b.y ?? 3.5) > 6 ? 3 : (b.y ?? 3.5) - .05, h.h - .3)); room.hall!.trade = out_ ? PIC[k as Venue] : k === 'post' || k === 'ward' ? 'n' : 'a' // which picture one sees through the glass (real/fronts.ts)
-    const c = k === 'centre' ? sure!.find(c => c[0] === b.name && Math.hypot(c[1] - b.x, c[2] - b.z) < 3)! : null; if (c) room.hall!.known = c[4]
-    room.tall = c ? Math.min(c[3] || (centreOf(b.name) === 'mall' ? 4 : centreOf(b.name) === 'arcade' && whole ? 3 : 2), deskFloors(h.h)) : out_ ? k === 'museum' && whole ? Math.min(3, deskFloors(h.h)) : 1 : whole ? Math.min(k === 'court' || k === 'ward' ? 8 : k === 'police' || k === 'fire' ? 4 : 3, deskFloors(h.h)) : Math.min(2, deskFloors(h.h)); room.hall!.tall = room.tall; out.push({ room, house: h, whole })
+    const c = k === 'centre' || k === 'works' ? sure!.find(c => c[0] === b.name && Math.hypot(c[1] - b.x, c[2] - b.z) < 3)! : null; if (c) room.hall!.known = c[4]
+    room.tall = k === 'works' ? h.h < 9 || (h.sort ?? 3) > 3 ? 1 : Math.min(c![3] || 4, deskFloors(h.h)) : c ? Math.min(c[3] || (centreOf(b.name) === 'mall' ? 4 : centreOf(b.name) === 'arcade' && whole ? 3 : 2), deskFloors(h.h)) : out_ ? k === 'museum' && whole ? Math.min(3, deskFloors(h.h)) : 1 : whole ? Math.min(k === 'court' || k === 'ward' ? 8 : k === 'police' || k === 'fire' ? 4 : 3, deskFloors(h.h)) : Math.min(2, deskFloors(h.h)); room.hall!.tall = room.tall; out.push({ room, house: h, whole })
   } return out
 }
 /** How busy such a place is at an hour, 0 to 1. Police and fire brigade never sleep; the others have their hours, and most rest on Sunday. */

@@ -211,7 +211,8 @@ def test_the_town_shows_it_and_goes_on_alone_when_it_ends(make):
 
 
 def test_the_page_gets_it(tmp_path, service):
-    s = service.says(forecast(at=int(time.time()), sign="rain", mm=3.0))
+    began = int(time.time())
+    s = service.says(forecast(at=began, sign="rain", mm=3.0))
     app = create_app(Config(data=tmp_path, warm_days=0, origin="https://testserver", weather_url=s.url, real_weather=1))
     with TestClient(app, base_url="https://testserver") as c:
         for _ in range(80):
@@ -220,4 +221,4 @@ def test_the_page_gets_it(tmp_path, service):
                 break
         with c.websocket_connect("wss://testserver/ws", headers=dict(origin="https://testserver")) as ws:
             hello = json.loads(ws.receive_text())["hello"]
-        assert hello["weather"] == "rain" and hello["air"]["temp"] == 27 and len(service.asked) == 1
+        assert hello["weather"] == "rain" and hello["air"]["temp"] - 27 in (0, int(time.time()) // 3600 - began // 3600) and len(service.asked) == 1  # it gets a degree warmer with every hour, and the hour may turn meanwhile
