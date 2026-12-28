@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 75: 639 courts and pitches, 382 swimming pools, 375 playgrounds (28 Dec)
+The playing fields of the city were brown or green patches. Now they are what they are in reality.
+
+- **Courts and pitches:** 190 for tennis, 129 for badminton, 129 for basketball, 55 for football, 100 cricket strips, and volleyball, padel, pickleball, hockey and a skate park. Each has the lines of its rules, nets, posts, hoops, goals, fences and lamps. The strip has stumps and creases, and on a large ground a rope runs round it. A few lie on the roof of a low house, because they do so on the map.
+- **Pools:** the real outline, tiles with moving light, a paved edge, ladders; long ones have lanes and starting blocks, others long chairs and umbrellas where there is ground for them.
+- **Playgrounds:** slides, swings, seesaws, merry-go-rounds, climbing frames, spring horses and benches, as many as have room. 33 open-air gyms have their blue and yellow machines.
+- **People:** in the morning and from four until the lamps go out they play in sports clothes, football in two teams. Children climb on the playgrounds, and swimmers stand up to the chest in water.
+- **How true:** place, size, direction and kind of sport come from OpenStreetMap. What is too small for its sport, stands under a house of our map or is only a point stays out.
+- **Checked in every tile:** no house and no tree stands on a court, nothing of ours was there before, no shape is broken, and a tile with its courts is ready in 43 ms.
+
+The lines are worked out in the paint, so a court is one rectangle and costs no draw call. The server has nothing to do.
+
+Weak: colours, nets and what stands on a playground are our own design; the map does not say. The players walk about, but there is no ball and no racket yet. How many play is a guess.
+
 ## Level 74: 467 factories one can walk into (28 Dec)
 The large sheds of Rabale, Taloja, Andheri, Ambernath and Bhiwandi were shut. Now 467 factories and workshops with a name are open: weaving mills, dyeing houses, machine shops, steel workshops, foundries, plastics, printing presses, packaging, chemistry, medicine, food, electrical things and wood.
 

@@ -330,8 +330,17 @@ def test_the_past_can_be_watched_but_shows_no_secret(town):
     assert all(x["t"] <= r["start"] for x in r["base"]) and all(r["start"] < x["t"] <= r["end"] for x in r["events"])
     assert any(x["type"] == "say" and x["data"]["text"] == said["data"]["text"] for x in r["events"])
     assert {x["type"] for x in r["base"] + r["events"]} <= {"walk", "act", "say", "mood", "thing_added", "thing_changed", "weather", "bond", "job"}
-    for word in ("queue", "memory", "thought", "owner_msg"):
-        assert word not in json.dumps(r), word
+    keys = set()  # what the answer consists of; the words of the people may well be "I thought so"
+
+    def look(x):
+        if isinstance(x, dict):
+            keys.update(x)
+        for y in x.values() if isinstance(x, dict) else x if isinstance(x, list) else ():
+            look(y)
+    look(r)
+    assert not [k for k in keys if any(word in k for word in ("queue", "memory", "thought", "owner_msg"))]
+    aloud, text = {x["data"]["text"] for x in log if x["type"] == "say"}, json.dumps(r)
+    assert not [x for x in log if x["type"] in ("thought", "memory", "diary", "owner_msg") and len(x["data"].get("text") or "") > 12 and x["data"]["text"] not in aloud and json.dumps(x["data"]["text"])[1:-1] in text]
     on_loop(app, e.emit, "agent_edited", said["agent"], dict(hidden=True))
     r = visitor.get(f"/api/replay?t={said['t']}").text
     assert said["agent"] not in r and said["data"]["text"] not in r

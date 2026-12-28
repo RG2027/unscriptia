@@ -5,6 +5,8 @@ import type { Built, Shape } from './tile.worker'
 import { gate } from '../gate'
 import { toss } from './arrive'
 import { uNight, uTime } from '../geo'
+import { COURT_LINES } from './courtpaint'
+import { COURT_PAINT } from './courts'
 import { FLAG_MOVES, FLAG_PAINT } from './flag'
 import { CASTS, MIRRORED, share } from '../light'
 import { booked } from '../booking'
@@ -27,7 +29,7 @@ export type Tile = { key: string; x: number; z: number; group: THREE.Group; edge
 export const siteMat = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
 siteMat.onBeforeCompile = (s, r) => {
   share(s); s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.tWall = layers(r, 'wall'); s.vertexShader = 'attribute vec2 aU; attribute vec4 aK; varying vec2 vU; varying vec4 vK; varying vec3 vP; uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vK = aK; vP = position;').replace('#include <project_vertex>', FLAG_MOVES)
-  s.fragmentShader = NAMED + FLAG_PAINT + `uniform float uNight, uTime; uniform sampler2DArray tWall; varying vec2 vU; varying vec4 vK; varying vec3 vP; float gLamp = 0.; vec3 gGlow = vec3(0.);
+  s.fragmentShader = NAMED + FLAG_PAINT + COURT_LINES + `uniform float uNight, uTime; uniform sampler2DArray tWall; varying vec2 vU; varying vec4 vK; varying vec3 vP; float gLamp = 0.; vec3 gGlow = vec3(0.);
     float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float mild(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y); }
     float bar(float x, float step_, float w) { float d = abs(fract(x / step_ + .5) - .5) * step_, a = fwidth(x) * .7; return 1. - smoothstep(w, w + a, d); }\n` + s.fragmentShader.replace('#include <color_fragment>', `vec3 c = vK.rgb / 255.; int f = int(vK.w + .5); float wide = max(fwidth(vU.x), fwidth(vU.y)), n = mild(vP.xz * .6 + vP.y * .9); vec2 pg = vU / (f == 1 ? 2.6 : 2.4); vec3 pic = texture(tWall, vec3(pg, f == 1 ? W_BRICK : f == 3 ? W_SHEET : W_CONCRETE)).rgb * 2.; float fine = 1. - smoothstep(.02, .12, wide);
@@ -46,7 +48,7 @@ siteMat.onBeforeCompile = (s, r) => {
     else if (f == 11) { vec2 e = vU; vec3 a2 = c.gbr, b2 = vec3(1.) - c * .7; float w1 = sin(e.x * .9 + 2. * sin(e.y * .5 + c.r * 9.)) , w2 = length(e - vec2(4.5 + 1.6 * sin(c.g * 20.), 3.6)) - 1.9; vec3 pic = mix(c * 1.1, a2, smoothstep(-.1, .1, w1 + (e.y - 3.4) * .5)); pic = mix(pic, b2, 1. - smoothstep(0., .12, w2)); float rim = min(min(e.x, 9. - e.x), e.y); pic = mix(vec3(.9), pic, smoothstep(.16, .22, rim)); c = pic; gGlow = pic * .55; }
     else if (f == 12) { float j = max(bar(vU.x, 3.2, .025), bar(vU.y, 1.5, .025)); c *= .93 + .1 * dice(floor(vU / vec2(3.2, 1.5))) * fine + .05 * n; c *= 1. - .3 * j * fine; gGlow = c * .05; }
     else if (f == 13) { float s1 = mild(vP.xz * 3.1 + vP.y * 2.), s2 = dice(floor(vP.xz * 7. + vP.y * 5.)); bool bed = c.r > c.g * 1.02 || c.b > .7; vec3 leaf = vec3(.24, .36, .17); c = bed ? mix(leaf, c, step(.42, mix(.6, s2, 1. - smoothstep(.05, .3, wide)))) : c; c *= .62 + .6 * s1; }
-    else if (f == 14) { c *= .9 + .12 * n; gGlow = c * .34; }
+    else if (f == 14) { c *= .9 + .12 * n; gGlow = c * .34; }${COURT_PAINT}
     else if (f == 15) { float g = bar(vU.y, .9, .06) * fine; c *= (.88 + .14 * n) * (1. - .3 * g); gGlow = c * .3; }
     else if (f == 8) { vec2 q = vU / vec2(.24, .09); vec2 e = fract(q); c *= .7 + .5 * dice(floor(q)) * fine; c *= 1. - fine * .5 * (1. - smoothstep(0., .12, min(min(e.x, 1. - e.x), min(e.y, 1. - e.y)))); }
     diffuseColor.rgb = c * c * 1.1;`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (gLamp * vK.rgb / 255. * 2.2 + gGlow * gGlow * 2.6) * uNight;')

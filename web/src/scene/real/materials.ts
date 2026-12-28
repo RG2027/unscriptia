@@ -1,3 +1,4 @@
+import { COURT_LINES } from './courtpaint'
 import * as THREE from 'three'
 import { origin } from '../bend'
 import { gone, uNight, uTime } from '../geo'
@@ -349,7 +350,7 @@ export const floorMat = paint(new THREE.MeshStandardMaterial({ roughness: .8 }),
 /** How much of a town stands around the viewer: 0 fields, 1 streets. The ground between the houses follows. */
 export const uTown = { value: 1 }
 /** The ground of a town. Where: 0 grey pavers, 1 red pavers, 2 tiles, 3 concrete in bays, 4 tar, 5 earth, 6 grass. gLay and gWide: the photo and its metres, for the bumps. */
-const YARD = `
+const YARD = `${COURT_LINES}
   uniform float uTown; float gLay = G_EARTH, gWide = 2.5;
   vec3 laidOut(vec2 g, float s, float n) {
     float l = s < 1.5 ? G_PAVER : s < 2.5 ? G_SQUARE : s < 4.5 ? G_ROAD : s < 5.5 ? G_EARTH : G_LUSH, w = s < 1.5 ? 1.5 : s < 2.5 ? 1.8 : 2.6; gLay = l; gWide = w;
@@ -383,6 +384,8 @@ export const landMat = layer(2, paint(new THREE.MeshStandardMaterial({ roughness
     c *= 1. - .13 * smoothstep(.55, .8, soft(g * .9 + 30.) * .75 + soft(g * 3.) * .25);
   } else if (k == 12) { // at the foot of a house: a plinth, a wet dark edge with moss, and what the owner has laid
     float h = hash(vec2(vK.z, 4.)), d = vU.x, n = soft(g * .6), s = h < .4 ? 3. : h < .6 ? 0. : h < .74 ? 1. : h < .9 ? 2. : 4.; if (uTown < .5) s = h < .5 ? 3. : 5.; c = laidOut(g, s, n); c = mix(c, vec3(.55, .53, .49), (1. - smoothstep(.2, .24 + fwidth(d), d)) * .8); c = mix(c, vec3(.27, .29, .2), smoothstep(.45, .8, soft(g * 1.7 + 8.) + .3 - d * .5) * .5); c *= mix(.5, 1., smoothstep(-.1, 1.1, d));
+  } else if (k == 14) { gLay = G_ROAD; gWide = 3.; c = courtPaint(vU, vK.yzw, soft(g * .11 + 3.), soft(g * .5)); c *= .9 + .2 * soft(g * 6.); gGlow += c * .06 * uNight;
+  } else if (k == 15) { c = vK.yzw / 255. * (.8 + .3 * soft(g * 1.7)) * (.9 + .2 * soft(g * 9.));
   } else if (k == 6 || k == 9) c = between(g, max(uTown, k == 6 ? .8 : 0.));
   else {
     vec3 soil = twice(tGround, g / 2.5, G_EARTH), other = twice(tGround, g / 2.3, k == 1 || k == 2 ? G_LUSH : k == 3 || k == 5 ? G_DRY : G_MUD); float ol = light(other), leaf = clamp(.25 + (soil.g - soil.r) * 2., 0., 1.), n = soft(g * .09); gLay = k == 5 || k < 4 ? G_DRY : G_MUD; gWide = 2.4; c = vec3(.63, .56, .46) * mix(soil, other, .5);
