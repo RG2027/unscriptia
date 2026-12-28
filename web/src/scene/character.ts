@@ -454,7 +454,8 @@ export function buildBody(L: Look, q = 1) {
 }
 
 const PROPS: Record<string, () => THREE.Mesh[]> = {}
-function prop(name: string, fn: () => [THREE.BufferGeometry, string, V3, V3?][]) { PROPS[name] = () => fn().map(([g, c, p, r]) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: .8 })); m.position.set(...p); if (r) m.rotation.set(...r); m.castShadow = true; return m }) }
+/** A color that begins with ! gives light of its own. */
+function prop(name: string, fn: () => [THREE.BufferGeometry, string, V3, V3?][]) { PROPS[name] = () => fn().map(([g, c, p, r]) => { const own = c[0] === '!', col = own ? c.slice(1) : c, m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: .8, ...(own && { emissive: col, emissiveIntensity: 2.2 }) })); m.position.set(...p); if (r) m.rotation.set(...r); m.castShadow = !own; return m }) }
 prop('hammer', () => [[new THREE.CylinderGeometry(.016, .018, .34, 7), '#a8744a', [0, 0, .1], [Math.PI / 2, 0, 0]], [new THREE.BoxGeometry(.07, .15, .07), '#5a5c60', [0, 0, .26]]])
 prop('sweep', () => [[new THREE.CylinderGeometry(.016, .016, 1.35, 7), '#a8744a', [0, -.2, .1], [.25, 0, 0]], [new THREE.ConeGeometry(.12, .3, 9), '#d5ad5f', [0, -.9, -.07], [.25, 0, 0]]])
 prop('water', () => [[new THREE.CylinderGeometry(.085, .1, .19, 12), '#4c8a80', [0, -.1, .06]], [new THREE.CylinderGeometry(.013, .02, .24, 7), '#4c8a80', [0, -.06, .22], [1, 0, 0]], [new THREE.TorusGeometry(.07, .012, 6, 12), '#4c8a80', [0, .01, .05], [0, Math.PI / 2, 0]]])
@@ -465,8 +466,10 @@ prop('phone', () => [[new THREE.BoxGeometry(.074, .012, .15), '#1c1f28', [.01, -
 prop('ear', () => [[new THREE.BoxGeometry(.012, .15, .07), '#1c1f28', [-.03, -.03, .02]]])
 prop('paper', () => [[new THREE.BoxGeometry(.24, .008, .34), '#ece6d6', [.1, .02, .16], [-.55, 0, .16]], [new THREE.BoxGeometry(.24, .008, .34), '#e4ddca', [.335, .02, .16], [-.55, 0, -.16]]])
 prop('camera', () => [[new THREE.BoxGeometry(.13, .085, .06), '#22242b', [.07, .01, .06]], [new THREE.CylinderGeometry(.034, .038, .08, 12), '#15171c', [.07, -.045, .06]]])
-const UP = 2.42, rise = (d: number): V3 => [0, Math.cos(UP) * d, Math.sin(UP) * d] // straight up, seen from the hand that holds an umbrella
+const UP = 2.42, rise = (d: number, up = UP): V3 => [0, Math.cos(up) * d, Math.sin(up) * d] // straight up, seen from the hand that holds an umbrella
 prop('rain', () => [[new THREE.CylinderGeometry(.008, .008, .86, 6), '#3a3d45', rise(.3), [UP, 0, 0]], [new THREE.ConeGeometry(.58, .24, 10, 1, true), '#2b2f45', rise(.7), [UP, 0, 0]], [new THREE.ConeGeometry(.575, .235, 10, 1, true).scale(1, 1, -1), '#20232f', rise(.695), [UP, 0, 0]]])
+const LIT = 1.85 // the same for the hand with a candle
+prop('candle', () => [[new THREE.CylinderGeometry(.011, .012, .15, 10), '#f6efdf', rise(.07, LIT), [LIT, 0, 0]], [new THREE.ConeGeometry(.045, .05, 14, 1, true).scale(1, -1, 1), '#efe3c8', rise(.045, LIT), [LIT, 0, 0]], [new THREE.SphereGeometry(.011, 8, 8).scale(1, 2, 1), '!#ffc258', rise(.168, LIT), [LIT, 0, 0]]])
 prop('serve', () => [[new THREE.CylinderGeometry(.045, .036, .09, 12), '#fbf5e8', [0, .03, .06]]])
 
 export type Pose = Manner & { walked: number; speed: number; dt: number }
@@ -555,11 +558,12 @@ export class Figure {
       case 'phone': if (/scroll|typing|filing/.test(o.label ?? '')) { aRx = -.5; aRy = .5; fR = -1.6; aRz = 0; hX = .34; hY *= .2 } else { aRx = -.95; aRy = .28; fR = -2.42; aRz = -.16; hZ = -.1; hX = .03 } break
       case 'paper': aLx = aRx = -.62; fL = fR = -1.22; aLz = .02; aRz = -.02; hX = .2 + .03 * sin(t * .4); hY = .16 * sin(t * .23 + o.phase); break
       case 'camera': aLx = -1.05; aRx = -1.05; aLy = -.42; aRy = .3; fL = -1.86; fR = -1.9; aLz = 0; aRz = 0; hX = .02; hY = 0; spY = .3 * sin(t * .5 + o.phase); break
+      case 'candle': aRx = -.5; fR = -1.35; aRy = .55; aRz = .06; aLx = -.3; aLy = -.6; fL = -1.25; hX = .24 + .03 * sin(t * .5 + o.phase); hY *= .3; spX = .04; break
       case 'rain': aRx = -.92 + (walking ? .03 * sin(o.walked * 4) : 0); fR = -1.5; aRz = .1; break
     }
     const J: Joints = { hipY, hipRoll, spX, spY, spZ, hX, hY, hZ, aLx, aLy, aLz, fL, aRx, aRy, aRz, fR, lL, lR, kL, kR }; manner(J, o, walking, !prop); ({ hipY, hipRoll, spX, spY, spZ, hX, hY, hZ, aLx, aLy, aLz, fL, aRx, aRy, aRz, fR, lL, lR, kL, kR } = J)
     const low = SAD.has(o.mood); if (low && !o.speaking) { hX += .12; spX += .05 }
-    this.hold(prop === 'phone' && !/scroll|typing|filing/.test(o.label ?? '') ? 'ear' : prop && PROPS[prop] && (!walking || prop === 'rain' || prop === 'phone') ? prop : '')
+    this.hold(prop === 'phone' && !/scroll|typing|filing/.test(o.label ?? '') ? 'ear' : prop && PROPS[prop] && (!walking || prop === 'rain' || prop === 'phone' || prop === 'candle') ? prop : '')
     const set = (b: THREE.Bone, k: string, x: number, y: number, z: number, r = rate) => b.rotation.set(this.go(k + 'x', x, dt, r), this.go(k + 'y', y, dt, r), this.go(k + 'z', z, dt, r))
     B_.hips.position.y = this.base + this.go('hipY', hipY, dt, rate); B_.hips.position.x = this.go('hipX', hipZ, dt, rate); set(B_.hips, 'h', 0, hipYaw, hipRoll)
     set(B_.spine, 's', spX, spY, spZ); set(B_.head, 'n', hX, hY, hZ, 6); set(B_.armL, 'al', aLx, aLy, aLz); set(B_.armR, 'ar', aRx, aRy, aRz); set(B_.foreL, 'fl', fL, 0, 0); set(B_.foreR, 'fr', fR, 0, 0)

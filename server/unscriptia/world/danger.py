@@ -1,8 +1,8 @@
 """Danger on the road. People want to live, so they look twice; whoever is late, angry or tired looks once, and a driver in a hurry drives too fast.
 
-Most of it ends with a fright. Now and then somebody is hurt and lies in hospital, pays for it and drives slower for a long time. An accident alone never takes the last of somebody's health:
-whoever is well comes out of it alive, and what happens to those who were very weak before follows the rules of health that hold for everybody (life.py).
-An agent that belongs to somebody only gets the fright. No blood is shown anywhere.
+Most of it ends with a fright. Now and then somebody is hurt and lies in hospital, pays for it and drives slower for a long time.
+Driving much too fast can cost a life, but only that of somebody who belongs to the city itself, and rarely: see `ends_a_life`. Every other accident leaves people at least FLOOR of their health.
+An agent that belongs to somebody, or that has an AI, only gets the fright. No wound and no blood is shown anywhere.
 """
 from . import habits, layout, life, social, state
 from .feelings import level
@@ -11,7 +11,11 @@ FAST, SLOW = 9.6, 7.0  # metres a second of a vehicle whose driver hurries, and 
 # how often something happens on one way: by the book, and in a hurry
 ODDS = dict(crossing=(0, .4), ride=(.0015, .05), wheel=(.002, .045))
 ENDS = (("fright", 62), ("bruise", 27), ("hurt", 11)), (("fright", 46), ("bruise", 33), ("hurt", 21))  # by the book, and in a hurry
-FLOOR = 40  # no accident brings anybody's health below this, so it never brings anybody near the end either
+FLOOR = 40  # an accident that somebody lives through never brings the health below this
+LAST = .12  # so many of the bad accidents at far too high a speed end a life ...
+REST_DAYS, FEW = 30, 36  # ... but at most one in so many town days, and none while fewer people than this belong to the city
+ROAD = "It was an accident at"  # the first words of what is written down then
+CANDLES = 6  # so many people come with a candle
 HOW = dict(crossing=("a car that braked too late", "crossing in front of the cars at {place}"), ride=("a rickshaw that took the corner too fast", "in a rickshaw at {place}"), wheel=("my own car, too fast round the corner", "at the wheel at {place}"))
 REPAIR, TICKET = 6, 12
 
@@ -66,18 +70,73 @@ class Danger:
             self.touch(a, "fear", 34, "fell on the road")
             self.emit("memory", a["id"], dict(text=f"I was {where}, and {what} threw me down. A knee, an elbow, and a very loud heart. It could have been the end.", weight=6))
             return self.act(a, "look", "at the side of the road, holding a sore knee", self.r.uniform(12, 25) * self.minute, then)
+        last = self.ends_a_life(a, how, fast)
         self.lose_health(a, self.r.uniform(18, 34), f"Hurt on the road by {what}.")
         self.emit("news", a["id"], dict(text=f"{a['name']} was hurt on the road in {place} and is in hospital."))
-        self.tip("crash", f"Somebody was hurt on the road in {place}", self.area(a)["id"], who=[a["id"]], fact=f"{a['name']} was {where} when it happened{', and it went much too fast' if fast else ''}. {social.first(a)} is in hospital and will be well again.")
+        self.tip("crash", f"Somebody was hurt on the road in {place}", self.area(a)["id"], who=[a["id"]], fact=f"{a['name']} was {where} when it happened{', and it went much too fast' if fast else ''}. {social.first(a)} is in hospital, {'and the doctors do what they can' if last else 'and will be well again'}.")
         self.touch(a, "fear", 60, "lay on the road and thought it was the end")
-        self.act(a, "faint", "lying at the side of the road, people come running", 16, [dict(do="crash_help", what=what)])
+        self.act(a, "faint", "lying at the side of the road, people come running", 16, [dict(do="crash_help", what=what, last=last, how=how, where=self.area(a)["id"])])
+
+    def ends_a_life(self, a, how, fast):
+        """Is this accident the end? Only at far too high a speed, only for people of the city itself, and seldom."""
+        if not fast or how not in ("ride", "wheel") or a["owner"] or a["ai"] or self.t < a["safe"]:
+            return False
+        if (a["family"] or {}).get("kids") and not self.partner(a):
+            return False  # no child is left alone
+        own = sum(not o["owner"] for o in self.s["agents"].values())
+        lately = any(x["why"].startswith(ROAD) and self.day() - x["day"] < REST_DAYS for x in self.s["gone"].values())
+        return own >= FEW and not lately and self.r.random() < LAST
 
     def do_crash_help(self, a, q, rest):
         """The ambulance, the bed, a friend at its side; and an arm in plaster to take home."""
         to = layout.CLINIC[self.area(a)["id"]]
         spot = self.free_spot(layout.VISIT[to], a) or layout.VISIT[to][0]
+        if q.get("last"):
+            self.walk(a, spot["x"], spot["z"], "in an ambulance", [dict(do="act", kind="hospital", label="in hospital, the doctors do what they can", seconds=90 * self.minute, spot=spot, place=to), dict(do="farewell", how=q["how"], where=q["where"])], to, by="ambulance")
+            return self.call_a_friend(a, to)
         self.walk(a, spot["x"], spot["z"], "in an ambulance", [dict(do="act", kind="hospital", label="in hospital, with an arm in plaster", seconds=240 * self.minute * .6, spot=spot, place=to), dict(do="patched", what=q["what"])], to, by="ambulance")
         self.call_a_friend(a, to)
+
+    def do_farewell(self, a, q, rest):
+        """The end of a life on the road. Everybody who hears of it goes more slowly for a while; friends and neighbours come with a candle."""
+        name, first, where = a["name"], social.first(a), layout.AREA[q["where"]]
+        road = "in a rickshaw that went much too fast" if q["how"] == "ride" else "at the wheel, much too fast"
+        friends = [o for o in self.s["agents"].values() if o is not a and (social.bond(self.s, a["id"], o["id"]) in ("friends", "close") or o is self.partner(a))]
+        around = sorted((o for o in self.s["agents"].values() if o is not a and o not in friends and not o["owner"] and not o["ai"]), key=lambda o: -o["opinions"].get(a["id"], {}).get("score", 0))
+        if not self.hurt(a, 100, f"{ROAD} {where['name']}, {road}. The doctors could not save {first}."):
+            return self.do_patched(a, dict(what="a very bad accident"), rest)
+        self.tip("crash", f"{name} did not live through the accident in {where['name']}", q["where"], fact=f"{first} was {road}. The doctors could not help any more. Friends and neighbours bring candles to the station, and the police ask everybody to go slowly: two minutes are not worth a life.")
+        for o in friends:
+            if not o["owner"]:
+                self.inner(o, fears=dict(o["inner"]["fears"], road=round(min(100, o["inner"]["fears"].get("road", 0) + 45), 1)))
+                self.emit("memory", o["id"], dict(text=f"{first} is dead because somebody drove too fast. I will never again ask a driver to hurry.", weight=9))
+        for o in ([o for o in friends if not o["owner"] and not o["ai"]] + around)[:CANDLES]:
+            self.mem(o["id"])["candle"] = (first, q["where"], self.day() + 2)
+
+    def by_candle(self, a):
+        """In the evening people stand together where it happened. True if they go."""
+        m = self.mem(a["id"])
+        if not (c := m.get("candle")):
+            return False
+        first, area, until = c
+        to = f"{area}_station"
+        if self.day() > until or to not in layout.VISIT:
+            m.pop("candle")
+            return False
+        if not 17 <= self.hour < 22:
+            return False
+        p = layout.PLACES[to]
+        if self.travel_time(a, p["x"], p["z"]) > 900:
+            m.pop("candle")
+            return False
+        m.pop("candle")
+        self.go(a, to, f"bringing a candle for {first} to {p['name']}", lambda spot: [dict(do="act", kind="look", label=f"standing with a candle for {first}", seconds=self.r.uniform(18, 35) * self.minute, spot=spot, place=to), dict(do="candle", who=first)])
+        return True
+
+    def do_candle(self, a, q, rest):
+        self.shade(a, "empathy", 26, f"so many came for {q['who']}")
+        self.emit("memory", a["id"], dict(text=f"I stood with a candle for {q['who']}. Nobody said much. A rickshaw went by, quite slowly.", weight=6))
+        self.decide(a)
 
     def do_patched(self, a, q, rest):
         self.emit("ate", a["id"], dict(item="hospital food", value=52))

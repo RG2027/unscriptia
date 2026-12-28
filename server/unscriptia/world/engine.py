@@ -1109,7 +1109,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
         own = not ai and not state.step_of(a)[0]  # what the owner asked for goes before habits and moods
-        if self.keep_word(a) or own and (self.ill_day(a) or self.by_mortal_fear(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.by_press(a) or self.by_film(a) or self.duty(a) or self.wants_loan(a) or self.by_trouble(a) or self.by_news(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
+        if self.keep_word(a) or own and (self.ill_day(a) or self.by_mortal_fear(a) or self.by_candle(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.by_press(a) or self.by_film(a) or self.duty(a) or self.wants_loan(a) or self.by_trouble(a) or self.by_news(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time

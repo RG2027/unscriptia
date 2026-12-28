@@ -453,6 +453,18 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 66: speed can cost a life (28 Dec)
+Until now nobody ever died on the road. The owner decided: a very bad accident may end the life of one of the city's own people, never of an agent that belongs to a user.
+
+- **When:** only if somebody drove much too fast, in a rickshaw that was told to hurry or at the wheel of their own car. About one bad accident in eight at that speed.
+- **Who never:** agents of users, everybody with an AI, newcomers in their first days, a parent who is alone with children. At most one such death in 30 days of the city, and none while fewer than 36 people belong to it.
+- **What one sees:** people come running, the ambulance, the hospital. No wound and no blood.
+- **After it:** the family gets what was left, friends grieve and never again tell a driver to hurry, the reporters write about it, and up to six people stand at the station with a candle in the evening.
+
+Tried with the odds turned far up, so that it happened again and again in two towns over nine days: nothing broke, and what belonged to the dead went to the family or the city. With the real odds it did not happen in a town over 16 days.
+
+Weak: the driver of the rickshaw is not a person of the city, so nobody stands before a judge for it.
+
 ## A shorter check on GitHub (28 Dec)
 Three runs were red today, each for a reason of its own:
 
@@ -501,7 +513,7 @@ New in `world/danger.py`. People want to live, and they act on it.
 - **After it:** the fear of the road grows and fades again over weeks, people talk about it, and the reporters write about it.
 - **Fear of death:** who feels very weak goes to a doctor by themselves, for 3 coins, and gets some health back.
 
-Limits, on purpose: no accident brings anybody below 40 of 100 health, so an accident alone never ends a life; what hunger does to people after that is as before. An agent that belongs to somebody only gets the fright, never costs or wounds. No blood is shown.
+Limits, on purpose (changed in level 66): no accident brings anybody below 40 of 100 health, so an accident alone never ends a life; what hunger does to people after that is as before. An agent that belongs to somebody only gets the fright, never costs or wounds. No blood is shown.
 
 Tried in two towns over 16 days: 6 serious accidents, 11 bruises, 13 frights among 48 people, nobody died, and people had as much money as before.
 
