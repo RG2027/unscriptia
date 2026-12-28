@@ -453,6 +453,18 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 79: trouble one can see (28 Dec)
+Water, fire and packed trains were in the news of the city and in the moods of its people, but hardly in the streets.
+
+- **Water in the streets:** at the 11 places where it really stands, brown water comes up over the road after an hour of rain and goes down again. Rickshaws and cars take another way, and steps splash.
+- **A fire at a market** sends up black smoke that is seen from far away, and a fire engine stands at the nearest wide road with its lamps turning.
+- **Packed trains and fuller platforms** on the line whose signal has failed.
+- **Corrected on the way:** the shadow of a sari, a dupatta or a loose shirt moves with the cloth, and people of the crowd no longer walk on the rails of a station.
+
+All of it is drawn in the browser of the visitor; the server only sends the trouble itself, as before.
+
+Weak: a platform fills up only as far as a normal PC can draw it. The edge of the water is a round one, not the real line of a flood. The fire engine is our own drawing, and no real fire station is behind it.
+
 ## Level 78: trains from Thane to Vashi and Nerul, and to Uran (28 Dec)
 Fourteen more stations have their trains: Digha Gaon, Airoli, Rabale, Ghansoli, Koparkhairane and Turbhe on the way from Thane, and Targhar, Bamandongri, Kharkopar, Gavan, Shematikhar, Nhava Sheva, Dronagiri and Uran beyond Nerul.
 
@@ -469,7 +481,9 @@ Ready and switched off until the five settings of a bucket are in `.env` ([HOSTI
 - **Nobody notices when something is wrong.** The page gets the address of the bucket only after the server has fetched a file of each kind there as a visitor's browser would. A browser that gets no answer from the bucket takes the file from this server. The admin page says in plain words what is missing.
 - **Checked** against a small copy of the R2 interface: all 12,521 files (67 MB) went up in 15 seconds, the second start sent none, and the city looked the same from the bucket, and with the bucket gone.
 
-Weak: not tried with a real bucket yet, since there is none.
+The first real bucket was filled the same evening: the whole city went up in about 13 minutes, and visitors have got it from there since.
+
+Weak: a new map goes up as a whole, also the parts that did not change. An `r2.dev` address is slowed down by Cloudflare when many people come; a domain of one's own is not.
 
 ## Level 76: 547 gyms, dojos and studios one can walk into (28 Dec)
 Mumbai trains, and now one can see it: 350 gyms, 94 dance studios, 57 sports halls, 21 yoga studios, 20 dojos and boxing clubs and 5 billiard halls are open.

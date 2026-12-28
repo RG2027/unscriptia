@@ -18,6 +18,8 @@ export const heard = {
   flash: 0,
   /** Thunder on its way: when it starts (page time in ms) and how far off it is, in metres. */
   thunder: null as null | { at: number; far: number },
+  /** The lamps on the roof of a fire engine at work. */
+  beacon: null as null | { x: number; y: number; z: number; turn: number; k: number },
   /** The last spark at the overhead wire: where, its number, and when (page time in ms). */
   spark: null as null | { x: number; y: number; z: number; n: number; at: number },
 }

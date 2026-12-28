@@ -6,6 +6,8 @@ The places where the water stands are those that Mumbai knows from every monsoon
 from . import layout, state
 
 WATER = {"andheri": "Andheri subway", "santacruz": "Milan subway", "khar": "Khar subway", "malad": "Malad subway", "dahisar": "Dahisar subway", "parel": "Hindmata", "dadarc": "Dadar TT", "gtbnagar": "King's Circle", "sion": "Sion Road No. 24", "kurla": "LBS Road", "chunabhatti": "Chunabhatti"}
+# Where the water stands, in metres of the map: under the tracks, and at the crossings that lie lowest.
+LOW = {"andheri": (-28068, -2187), "santacruz": (-24292, -1765), "khar": (-22609, -1550), "malad": (-35235, -2410), "dahisar": (-42618, -3413), "parel": (-15280, -1660), "dadarc": (-16242, -2245), "gtbnagar": (-17262, -3060), "sion": (-18629, -3556), "kurla": (-21837, -5133), "chunabhatti": (-20162, -4616)}
 LINES = {"W": "Western line", "C": "Central line", "H": "Harbour line", "T": "Trans-Harbour line", "U": "Uran line"}
 KINDS = dict(  # how often in a town day, how many town minutes it lasts, and between which hours it begins
     local=(.4, (40, 90), (8, 20)), power=(.3, (50, 150), (10, 23)), taps=(.25, (120, 300), (6, 10)), fire=(.12, (40, 80), (11, 21)))
@@ -71,6 +73,8 @@ class Trouble:
     def goes_wrong(self, kind, area, name, minutes, place=None, key=None):
         """`key`: it happened in the real Mumbai today (wire.py)."""
         p = layout.PLACES.get(place or (f"market_{area}" if kind == "fire" else "")) or layout.AREA[area]["platform"]
+        if kind == "flood" and area in LOW:
+            p = dict(x=LOW[area][0], z=LOW[area][1])
         x = dict(id=self.new_id("w"), kind=kind, area=area, line=layout.AREA[area]["corr"], name=name, x=round(p["x"], 1), z=round(p["z"], 1), at=round(self.t, 1), until=round(self.t + minutes * self.minute, 1), text=HEADS[kind].format(name=name) + (" It is the same in the real Mumbai today." if key else ""), **(dict(key=key) if key else {}))
         self.emit("trouble", None, dict(trouble=x))
         self.tip(kind, (HEADS.get(kind) or x["text"]).split(". ")[0].format(name=name).rstrip("."), area, place or (f"market_{area}" if kind == "fire" else None), fact=x["text"], ref=x["id"], real=bool(key))

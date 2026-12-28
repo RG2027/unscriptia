@@ -21,6 +21,8 @@ const join = (a: number, b: number) => 1 - (1 - near(a)) * (1 - near(b))
 export const weekday = (l: Pick<Layout, 'startHour' | 'minute'>, t: number) => (((Math.floor((l.startHour * 60 + t / l.minute - 240) / 1440) + 1) % 7) + 7) % 7
 
 // --- railway ---
+/** The lines on which a signal has failed now, by their letters: whoever wanted to travel stands on the platform or hangs in the door (scene/woes.tsx). */
+export const jam = { lines: '' }
 /** Who is on the way for other reasons than the work of that day. */
 const DAY = [0, .05, 1, .012, 1.6, .002, 3.8, .002, 4.6, .05, 6, .2, 7.5, .34, 11, .38, 17, .4, 21, .37, 22.3, .22, 23.5, .07], REST = [0, .06, 1, .015, 1.6, .002, 3.8, .002, 4.6, .04, 7, .14, 9.5, .26, 11.5, .42, 14.5, .4, 17.5, .52, 20.5, .52, 22, .3, 23.5, .1]
 /** How strong the way to work is on a day of the week: most offices are shut on Sunday, some on Saturday. */
@@ -34,10 +36,10 @@ export function flow(id: string, h: number, day: number) {
 /** The same as a crowd. Ten times as many passengers do not look ten times as full: the small stations have fewer trains and shorter roofs, so those who wait stand closer together. */
 const full = (f: number) => near(1.04 * Math.pow(f, .48) * Math.min(1, f / .004))
 /** Before somebody comes from the street, the platform waits; so the level of a platform is that of its station. A station that is not in the table counts as a small one. */
-export const platform = (id: string, h: number, day: number) => full(STATION[id] ? flow(id, h, day) : .05 * at(DAY, h))
+export const platform = (id: string, h: number, day: number, line = '') => { const f = full(STATION[id] ? flow(id, h, day) : .05 * at(DAY, h)); return line && jam.lines.includes(line) ? Math.max(.8, f) : f }
 /** How full a train is on its way from stop i of its line to the next, 0 to 1. The track back tells the evening. */
 export function inTrain(l: Layout, q: Line, i: number, h: number, day: number) {
-  const c = q.corr ?? 'W', a = TRAIN[c + q.track], b = TRAIN[c + (q.track ^ 1)]; if (!a || !b) return .5; const n = a.length, k = Math.max(0, Math.min(n - 2, (q.a ?? 0) + i)), m = a[k] / 100, e = b[Math.max(0, n - 2 - k)] / 100
+  const c = q.corr ?? 'W'; if (jam.lines.includes(c)) return .98; const a = TRAIN[c + q.track], b = TRAIN[c + (q.track ^ 1)]; if (!a || !b) return .5; const n = a.length, k = Math.max(0, Math.min(n - 2, (q.a ?? 0) + i)), m = a[k] / 100, e = b[Math.max(0, n - 2 - k)] / 100
   const work = WORK[day], to = Math.max(hump(h, 8.9, 1.5), .7 * hump(h, 10.3, 1)), back = Math.max(hump(h, 19, 1.5), .55 * hump(h, 20.8, 1.1)), f = Math.max((day ? at(DAY, h) : at(REST, h)) * (m + e) * .8, work * (m * to + e * back)); return near(.03 + Math.pow(f, .45))
 }
 /** Which stop a run left last, or stands at, and at which hour of the town that was: who sits in it changes only at stops. */

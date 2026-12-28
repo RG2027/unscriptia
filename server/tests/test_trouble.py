@@ -1,4 +1,9 @@
 """What goes wrong in the city, and what people do about it."""
+import math
+import shutil
+import subprocess
+from pathlib import Path
+
 import pytest
 from test_courts import ready as courts_ready
 from test_heart import at_hour
@@ -91,3 +96,22 @@ def test_an_old_world_gets_the_list_and_the_page_sees_it(make):
     state.upgrade(s)
     assert s["troubles"] == {}
     at_hour(e, 9)
+
+
+def test_water_stands_where_it_really_does(make):
+    """At the subways and crossings that Mumbai knows from every monsoon, not on the platforms."""
+    e, _ = ready(make)
+    assert set(trouble.LOW) == set(trouble.WATER)
+    for area, (x, z) in trouble.LOW.items():
+        w = e.goes_wrong("flood", area, trouble.WATER[area], 90)
+        assert (w["x"], w["z"]) == (x, z) and 100 < math.dist((x, z), (layout.AREA[area]["platform"]["x"], layout.AREA[area]["platform"]["z"])) < 1600
+    p = layout.AREA["dadarc"]["platform"]
+    assert e.goes_wrong("local", "dadarc", "Central line", 60)["x"] == round(p["x"], 1)
+
+
+def test_nothing_drives_through_deep_water():
+    node = shutil.which("node")
+    if not node or not (Path(__file__).parents[2] / "web/node_modules").exists():
+        pytest.skip("needs node and the packages of the page")
+    r = subprocess.run([node, str(Path(__file__).with_name("woes.mjs"))], capture_output=True, text=True, timeout=60)
+    assert r.stdout.strip() == "all good", r.stderr

@@ -2,14 +2,16 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { aim, lens } from '../camera/Rig'
-import { get, hour, useStore, type Layout } from '../net'
+import { get, hour, now, useStore, type Layout } from '../net'
 import { seeded, spot, uTime } from './geo'
 import { heard, sweep, type Kind, type Mover } from './heard'
 import { MIRRORED, stage } from './light'
 import { STUFF } from './real/kerb'
 import { state, tiles } from './real/tiles'
 import { SPECK, Specks, type Air } from './specks'
+import { swell } from './shut'
 import { night, wet } from './weather'
+import { flooded, woe } from './woes'
 
 // What the street does to the air and the light: smoke, steam, dust, spray, lamps, sparks, drops on the ground, lightning.
 const SMOKE: Partial<Record<Kind, [number, number, number]>> = { auto: [1.6, .13, .3], scooter: [1, .08, .2], bus: [3, .24, .5], truck: [4, .3, .55], taxi: [.5, .08, .25] }
@@ -19,8 +21,9 @@ const ENDS: Partial<Record<Kind, [number, number]>> = { auto: [1.37, 1.17], taxi
 const lookFirst = matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Every place near the viewer that gives something off at this hour. */
-function gather(l: Layout, x: number, z: number, h: number, dark: number, rain: boolean): Air[] {
-  const out: Air[] = [], calm = !lookFirst.matches, off = (a: number, b: number) => Math.hypot(a - x, b - z), cooks = h > 6 && h < 9.6 || h > 11.6 && h < 13.4 || h > 18 && h < 21.6
+function gather(l: Layout, x: number, z: number, h: number, dark: number, rain: boolean, near: boolean): Air[] {
+  const out: Air[] = [], b = woe('fire', 800), left = b ? swell(now(), b.at, b.until, .06, .3) : 0; if (b && left > .1) out.push({ k: SPECK.blaze, n: Math.round(90 * left), x: b.x, y: 4.5, z: b.z, r: 2 }); if (!near) return out
+  const calm = !lookFirst.matches, off = (a: number, b: number) => Math.hypot(a - x, b - z), cooks = h > 6 && h < 9.6 || h > 11.6 && h < 13.4 || h > 18 && h < 21.6
   for (const a of stage.airs?.() ?? []) if (calm || a.k < 20) out.push(a)
   if (calm && dark > .4 && !rain) for (const p of stage.lamps.filter(p => off(p[0], p[2]) < 75).sort((a, b) => off(a[0], a[2]) - off(b[0], b[2])).slice(0, 26)) out.push({ k: SPECK.insect, n: 22, x: p[0], y: p[1] - .25, z: p[2], r: .75 })
   if (calm && !rain) for (const s of stage.trees?.() ?? []) for (let i = 0; i < s.n; i++) { const m = i * 16, a = s.x + s.m[m + 12], b = s.z + s.m[m + 14]; if (off(a, b) < 55) out.push({ k: SPECK.leaf, n: 16, x: a, y: 3.4 * s.m[m + 5], z: b, r: 2.3 }) }
@@ -55,6 +58,7 @@ export function Effects({ l }: { l: Layout }) {
   const trail = (m: Mover, dt: number) => {
     const sx = -Math.sin(m.turn), sz = -Math.cos(m.turn), bx = m.x + sx * (m.len / 2 + .1), bz = m.z + sz * (m.len / 2 + .1), e = SMOKE[m.kind], j = () => Math.random() - .5
     if (e && Math.random() < e[0] * dt * (1 + Math.max(0, m.pull) * 2.2)) puff(bx + j() * .2, m.y + .38, bz + j() * .2, sx * (.7 - m.v * .1) + j() * .3, .35 + Math.random() * .3, sz * (.7 - m.v * .1) + j() * .3, 1.2 + Math.random(), e[2] * .6, e[2] * 1.7, e[1] * (1 + Math.max(0, m.pull) * .25), 1)
+    if (m.v > 1.2 && flooded(m.x, m.z)) for (const s of [-1, 1]) if (Math.random() < dt * m.v * 2.2) puff(m.x - sx * m.len * .3 + sz * s * .9, .3, m.z - sz * m.len * .3 - sx * s * .9, sx * .5 + sz * s * 1.7, 1.1, sz * .5 - sx * s * 1.7, .8, .3, 1.7, .3, 3)
     if (m.v > 3.5 && wet.value > .35 && Math.random() < dt * m.v * .8) puff(bx + j(), m.y + .25, bz + j(), sx * 1.2 + j(), .7, sz * 1.2 + j(), .7, .35, 1.5, .13 * wet.value, 3)
     else if (m.v > 4.5 && wet.value < .1 && (m.kind === 'bus' || m.kind === 'truck') && Math.random() < dt * 5) puff(bx + j() * 1.6, m.y + .2, bz + j() * 1.6, sx * .8 + j(), .3, sz * .8 + j(), 1.9, .5, 1.9, .1, 2)
   }
@@ -67,7 +71,7 @@ export function Effects({ l }: { l: Layout }) {
     if (near) for (const p of S.stalls) if (Math.random() < dt * 5) puff(p.x + (Math.random() - .5) * .9, 1.35, p.z + (Math.random() - .5) * .4, .12, .55 + Math.random() * .35, .05, 1.8 + Math.random() * 1.2, .16, .75, .2, 0)
     // --- the air: leaves, smoke, insects, sparks, dust and spray ---
     if (air.update(camera, x, z, size.height * gl.getPixelRatio(), n, wet.value)) S.air = ''
-    if (level !== 'low' && (S.when -= raw) < 0) { S.when = 1; const h = hour(), key = [Math.round(x / 14), Math.round(z / 14), Math.round(n * 2), Math.floor(h * 2), wet.value > .3, state.version, stage.airs?.().length ?? 0].join(); if (key !== S.air && near) { S.air = key; air.places(gather(l, x, z, h, n, wet.value > .3)) } }
+    if (level !== 'low' && (S.when -= raw) < 0) { S.when = 1; const h = hour(), key = [Math.round(x / 14), Math.round(z / 14), Math.round(n * 2), Math.floor(h * 2), wet.value > .3, state.version, stage.airs?.().length ?? 0, near, woe('fire', 800)?.id, Math.floor(h * 12) * +!!woe('fire', 800)].join(); if (key !== S.air && (near || woe('fire', 800))) { S.air = key; air.places(gather(l, x, z, h, n, wet.value > .3, near)) } }
     // --- lamps: red when the brakes are on, amber when turning, warm in front at night ---
     const lp = lamps.geo.attributes.position as THREE.BufferAttribute, lc = lamps.geo.attributes.color as THREE.BufferAttribute; let c = 0; const lamp = (X: number, y: number, Z: number, r: number, g: number, b: number) => { if (c < lamps.n) { lp.setXYZ(c, X - bx, y, Z - bz); lc.setXYZ(c++, r, g, b) } }
     const blink = uTime.value % .72 < .38; for (const m of heard.movers.values()) {
@@ -75,6 +79,9 @@ export function Effects({ l }: { l: Layout }) {
       for (const side of w[0] ? [-1, 1] : [0]) { const ox = q * w[0] * side, oz = -s * w[0] * side; if (red > .02) lamp(m.x - s * half + ox, m.y + w[1], m.z - q * half + oz, red, red * .07, red * .04); if (n * fore > .1) lamp(m.x + s * nose + ox, m.y + w[1], m.z + q * nose + oz, n * fore * .95, n * fore * .82, n * fore * .55); if (blink && Math.abs(m.spin) > .22 && m.v > .6 && side === Math.sign(m.spin)) for (const e of [-1, 1]) { const o = e < 0 ? -half : nose, a = e < 0 ? back : fore; if (a > .05) lamp(m.x + s * o + ox * 1.1, m.y + w[1], m.z + q * o + oz * 1.1, a, a * .5, a * .04) } }
       if (m.kind === 'van') { const on = uTime.value * 2.2 % 1 < .5; lamp(m.x + s * .9 + q * .45, 2.5, m.z + q * .9 - s * .45, on ? 1 : .1, .08, .05); lamp(m.x + s * .9 - q * .45, 2.5, m.z + q * .9 + s * .45, .1, .2, on ? .1 : 1) }
     }
+    // A fire: light behind the smoke, and the lamps of the engine turn on its roof.
+    const fire = woe('fire', 500); if (fire) { const left = swell(now(), fire.at, fire.until, .06, .5); if (left > .2) for (let i = 0; i < 7; i++) { const a = i * 2.4, q = left * (.55 + .3 * Math.sin(uTime.value * (2.1 + i * .37) + i * 2)); lamp(fire.x + Math.cos(a) * (.6 + i * .3), 3.4 + (i % 3) * .8, fire.z + Math.sin(a) * (.6 + i * .3), q * 1.5, q * .62, q * .14) } }
+    const e = heard.beacon; if (e) { const s = Math.sin(e.turn), q = Math.cos(e.turn); for (const side of [-1, 1]) { const w = .35 + .65 * Math.max(0, Math.sin(uTime.value * 4 + (side > 0 ? Math.PI : 0))); lamp(e.x + s * 2.6 + q * .3 * side, e.y, e.z + q * 2.6 - s * .3 * side, side > 0 ? .2 * w : 1.3 * w, .2 * w, side > 0 ? 1.4 * w : .1 * w) } }
     // The current jumps at a joint of the overhead wire.
     const f = heard.spark; if (f && f.n !== S.spark) { const age = (performance.now() - f.at) / 1000; if (age > .45) S.spark = f.n; else for (let i = 0; i < 9; i++) { const a = i * 2.4 + f.n, out = .3 + (i % 4) * .5, b = (1 - age / .45) * (i ? .9 : 1.6); lamp(f.x + Math.cos(a) * out * age * 3, f.y + (i ? .6 : 0) * age * 2 - 4.9 * age * age * (i ? 1 : 0), f.z + Math.sin(a) * out * age * 3, b * .8, b * .9, b * 1.2) } }
     lamps.geo.setDrawRange(0, c); lamps.o.visible = c > 0; if (c) lp.needsUpdate = lc.needsUpdate = true

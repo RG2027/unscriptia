@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Look } from '../net'
-import { personMat, uTime, uWind, type V3 } from './geo'
+import { personMat, personShade, uTime, uWind, type V3 } from './geo'
 
 // One skinned mesh per person: one draw call, with soft bends at elbows, knees and waist. All numbers are metres of a person of 1.70.
 const B = { hips: 0, spine: 1, head: 2, eyes: 3, mouth: 4, brows: 5, armL: 6, foreL: 7, armR: 8, foreR: 9, legL: 10, shinL: 11, legR: 12, shinR: 13 } as const
@@ -483,7 +483,7 @@ const SAD = new Set(['sad', 'worried', 'lonely', 'tired', 'ill', 'uneasy', 'bore
 /** Nobody has a body before somebody looks at him. It has the same sorts of numbers as a body, so that the shader for it is made with all the others at the start. */
 const NOBODY = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]] as const) NOBODY.setAttribute(k, new THREE.BufferAttribute(k === 'skinIndex' ? new Uint16Array(3 * n) : new Float32Array(3 * n), n))
 /** Stands in the scene, never seen, so that its shader is made at the start and not when the first person comes near. */
-export function spare() { const b = new THREE.Bone(), m = new THREE.SkinnedMesh(NOBODY, personMat); m.add(b); m.bind(new THREE.Skeleton([b])); m.visible = false; m.receiveShadow = m.castShadow = true; return m }
+export function spare() { const b = new THREE.Bone(), m = new THREE.SkinnedMesh(NOBODY, personMat); m.add(b); m.bind(new THREE.Skeleton([b])); m.visible = false; m.receiveShadow = m.castShadow = true; m.customDepthMaterial = personShade; return m }
 /** Who puts the bodies together: forge.ts hands it to a worker. */
 export const maker = { body: async (look: Look, q: number): Promise<THREE.BufferGeometry | null> => buildBody(look, q) }
 const suits = new WeakMap<Look, Record<string, Look>>(), CLOTH = ['#e07a1f', '#1d2f5e', '#ece8dc', '#7a1f2c', '#1f6f78', '#d9a92e']
@@ -500,7 +500,7 @@ export class Figure {
   constructor(public look: Look, public gait: Record<string, number>, far = false) {
     this.own = look; const names = Object.keys(B) as BoneName[], J = this.J = joints((womanly(look) ? .15 : .172) * mix(1, look.build, .5))
     for (const n of names) { const b = new THREE.Bone(), p = PARENT[n], o = p ? J[p] : [0, 0, 0]; b.position.set(J[n][0] - o[0], J[n][1] - o[1], J[n][2] - o[2]); this.bone[n] = b; if (p) this.bone[p].add(b) }
-    this.bone.armL.rotation.z = WIDE; this.bone.armR.rotation.z = -WIDE; this.mesh = new THREE.SkinnedMesh(NOBODY, personMat); this.mesh.visible = false; this.mesh.add(this.bone.hips, this.swing); this.mesh.bind(new THREE.Skeleton([...names.map(n => this.bone[n]), this.swing]))
+    this.bone.armL.rotation.z = WIDE; this.bone.armR.rotation.z = -WIDE; this.mesh = new THREE.SkinnedMesh(NOBODY, personMat); this.mesh.customDepthMaterial = personShade; this.mesh.visible = false; this.mesh.add(this.bone.hips, this.swing); this.mesh.bind(new THREE.Skeleton([...names.map(n => this.bone[n]), this.swing]))
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh)
     this.root.scale.set(look.height, look.height, look.height); if (!far) this.near(0)
   }

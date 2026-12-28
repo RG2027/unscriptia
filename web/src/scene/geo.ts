@@ -268,6 +268,9 @@ const lit = (k: number) => {
   }; return m
 }
 export const personMat = lit(.16), chosenMat = lit(.36)
+/** For the shadow of a person: loose cloth moves in it as it does on its wearer. */
+export const personShade = new THREE.MeshDepthMaterial()
+personShade.onBeforeCompile = s => { s.uniforms.uTime = uTime; s.uniforms.uWind = uWind; s.vertexShader = 'attribute vec2 kind; varying vec3 vRest; varying vec2 vKind; uniform float uTime; uniform vec4 uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', LOOSE) }
 export const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
 leafMat.onBeforeCompile = s => {
   share(s); s.uniforms.uTime = uTime

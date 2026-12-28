@@ -75,7 +75,7 @@ const STOREY = 1e6
 export function settle(act: Act): Act { const n = Math.round(-act.x / STOREY); if (!n) return act; const up = (x: number) => Math.round((x + n * STOREY) * 100) / 100; return { ...act, x: up(act.x), floor: n === 9 ? -1 : n, ...(act.path ? { path: act.path.map(p => [up(p[0]), p[1]] as [number, number]) } : {}) } }
 /** The live world. It changes many times a second, so React only watches the counters in the store. */
 /** Something that has gone wrong in a part of the city (trouble.py). */
-export type Woe = { id: string; kind: 'flood' | 'local' | 'power' | 'taps' | 'fire'; area: string; name: string; x: number; z: number; at: number; until: number; text: string }
+export type Woe = { id: string; kind: 'flood' | 'local' | 'power' | 'taps' | 'fire'; area: string; /** The railway line, for packed trains. */ line?: string; name: string; x: number; z: number; at: number; until: number; text: string }
 export const world = { agents: new Map<string, Agent>(), things: new Map<string, Thing>(), meetings: new Map<string, Meeting>(), festival: null as Festival, troubles: new Map<string, Woe>(), offset: 0, paused: false, pausedAt: 0, /** Real aircraft over the city, as the server heard of them last. */ planes: null as Planes | null }
 
 export type Air = { much: number; temp: number; wind: number } | null

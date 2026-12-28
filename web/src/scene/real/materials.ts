@@ -44,7 +44,7 @@ const EYE = `
  { vec3 sl = directionalLights[0].color; diffuseColor.rgb *= pow(clamp(light(sl) / max(sl, vec3(.0001)), .5, 3.), vec3(.4)); }
 #endif
 `
-type Kind = { uv: 2 | 4; color: string; light?: string; rough?: string; normal?: string; signs?: boolean; walls?: boolean; grounds?: boolean; town?: boolean; mirrors?: boolean }
+type Kind = { uv: 2 | 4; color: string; light?: string; rough?: string; normal?: string; signs?: boolean; walls?: boolean; grounds?: boolean; town?: boolean; mirrors?: boolean; flood?: boolean }
 let kinds = 0
 /** What the finer photos know: gFine.x is how rough a spot is (below 0: unknown), gFine.y how much of the sky it sees. Sheets of metal mirror only where there is something to mirror. */
 const FINE = `
@@ -81,9 +81,9 @@ const MIRROR = `
 function paint(m: THREE.MeshStandardMaterial, k: Kind) {
   const V = k.uv === 4 ? 'vec4' : 'vec2', maps = [...k.walls ? ['tWall', 'tWallN'] : [], ...k.grounds ? ['tGround', 'tGroundN'] : []], id = 'real' + kinds++
   m.onBeforeCompile = (s, r) => {
-    share(s); s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet; s.uniforms.uBase = uBase; if (k.signs) { s.uniforms.uSigns = { value: signMap() }; s.uniforms.uFete = uFete } if (k.walls) { s.uniforms.tWall = layers(r, 'wall'); s.uniforms.tWallN = layers(r, 'wall', true); s.uniforms.uFineW = layers(r, 'wall', true).fine; s.uniforms.uSpot = uSpot; s.uniforms.uPlain = uPlain } if (k.town) s.uniforms.uTown = uTown; if (k.grounds) { s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true); s.uniforms.uFineG = layers(r, 'ground', true).fine } if (k.mirrors) { s.uniforms.uMirror = uMirror; s.uniforms.uGaze = uGaze; s.uniforms.tMirror = tMirror }
+    share(s); s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet; s.uniforms.uBase = uBase; if (k.signs) { s.uniforms.uSigns = { value: signMap() }; s.uniforms.uFete = uFete } if (k.walls) { s.uniforms.tWall = layers(r, 'wall'); s.uniforms.tWallN = layers(r, 'wall', true); s.uniforms.uFineW = layers(r, 'wall', true).fine; s.uniforms.uSpot = uSpot; s.uniforms.uPlain = uPlain } if (k.flood) s.uniforms.uFlood = uFlood; if (k.town) s.uniforms.uTown = uTown; if (k.grounds) { s.uniforms.tGround = layers(r, 'ground'); s.uniforms.tGroundN = layers(r, 'ground', true); s.uniforms.uFineG = layers(r, 'ground', true).fine } if (k.mirrors) { s.uniforms.uMirror = uMirror; s.uniforms.uGaze = uGaze; s.uniforms.tMirror = tMirror }
     s.vertexShader = `uniform vec2 uBase;${k.walls ? ' uniform float uSpot, uPlain; varying float vOld; flat varying float vFar, vGate, vCare; attribute vec4 aC;' : ''} attribute ${V} aU; attribute vec4 aK; varying ${V} vU; varying vec4 vKi; varying vec3 vP;\n` + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vKi = aK; vP = position + vec3(modelMatrix[3].x + uBase.x, 0., modelMatrix[3].z + uBase.y);' + (k.walls ? ' vOld = smoothstep(-13600., -9000., modelMatrix[3].x + uSpot); vec4 mid = modelMatrix * vec4(aC.x * 2., aK.z, aC.y * 2., 1.); vCare = step(aC.w, -.5); vGate = abs(aC.w); /* less than nothing: a hospital */ vFar = step(uPlain, length(vec2(length(mid.xz - cameraPosition.xz) - aC.z * 2., max(cameraPosition.y - mid.y, 0.))));' : ''))
-    s.fragmentShader = `uniform float uNight, uTime, uWet;${k.walls ? ' varying float vOld; flat varying float vFar, vGate, vCare;' : ''} varying ${V} vU; varying vec4 vKi; varying vec3 vP; vec4 vK; float gLit = 0., gRough = 0., gMetal = 0., gOpen = 1., gShine = 0.; vec2 gFine = vec2(-1., 1.); vec3 gGlow = vec3(0.), gBend = vec3(0.), gShow = vec3(0.);${ONLY}${k.mirrors ? MIRROR : ''}${k.signs ? ' uniform sampler2D uSigns; uniform float uFete;' : ''}${maps.map(n => ` uniform sampler2DArray ${n};`).join('')}\n` + NOISE + (k.grounds ? STONES : '') + (k.town ? YARD : '') + (k.signs ? DRESS : '') + s.fragmentShader
+    s.fragmentShader = `uniform float uNight, uTime, uWet;${k.flood ? ' uniform float uFlood;' : ''}${k.walls ? ' varying float vOld; flat varying float vFar, vGate, vCare;' : ''} varying ${V} vU; varying vec4 vKi; varying vec3 vP; vec4 vK; float gLit = 0., gRough = 0., gMetal = 0., gOpen = 1., gShine = 0.; vec2 gFine = vec2(-1., 1.); vec3 gGlow = vec3(0.), gBend = vec3(0.), gShow = vec3(0.);${ONLY}${k.mirrors ? MIRROR : ''}${k.signs ? ' uniform sampler2D uSigns; uniform float uFete;' : ''}${maps.map(n => ` uniform sampler2DArray ${n};`).join('')}\n` + NOISE + (k.grounds ? STONES : '') + (k.town ? YARD : '') + (k.signs ? DRESS : '') + s.fragmentShader
       .replace('#include <color_fragment>', 'vK = floor(vKi + .5);\n' + k.color) // the numbers of a house are whole: a trace of blending between corners would be blown up to noise by hash()
       .replace('#include <alphatest_fragment>', EYE + '#include <alphatest_fragment>')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor - gRough, .08, 1.);')
@@ -408,6 +408,21 @@ export const waterMat = layer(2.5, paint(new THREE.MeshStandardMaterial({ roughn
   #endif
   diffuseColor.rgb = c * c * (1.05 - .6 * sky);`,
   normal: 'float wa = sin(vP.x * .9 + uTime * .9 + sin(vP.z * .7 + uTime * .5)), wb = sin(vP.z * 1.3 - uTime * 1.2 + sin(vP.x * .6)), wc = sin(vP.x * 2.7 + vP.z * 2.1 + uTime * 1.7); normal = normalize(normal + (viewMatrix * vec4(wa * .05 + wc * .03, 0., wb * .06 - wc * .03, 0.)).xyz / (1. + length(vViewPosition) * .02));' }))
+/** How far the water of a flood has spread, 0 to 1. */
+export const uFlood = { value: 0 }
+/** Water in the streets after hours of rain: brown, ruffled by the drops, with an edge that creeps along the ground. vU.x: from its middle to its rim. */
+export const floodMat = paint(new THREE.MeshStandardMaterial({ roughness: .16, metalness: .02, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 }), { uv: 2, mirrors: true, flood: true, color: `
+  float len = length(vViewPosition), wide = vU.x + (soft(vP.xz * .06) - .5) * .5 + (soft(vP.xz * .31 + 7.) - .5) * .12, deep = smoothstep(0., .2, uFlood * .82 - wide); if (deep < .01) discard;
+  vec3 eye = vViewPosition / len, up = (viewMatrix * vec4(0., 1., 0., 0.)).xyz; float low = 1. - abs(dot(eye, up)), sky = low * low * low * low, silt = soft(vP.xz * .05 + uTime * .01), chop = soft(vP.xz * .8 + vec2(uTime * .3, uTime * .2)) * .6 + soft(vP.xz * vec2(2.3, 1.9) - uTime * .6) * .4;
+  vec3 c = mix(vec3(.47, .4, .3), vec3(.39, .35, .28), silt); c *= 1. + (chop - .5) * .22; c = mix(c, vec3(.62, .58, .5), smoothstep(.0, .5, deep) * (1. - smoothstep(.5, .95, deep)) * .35 * smoothstep(.45, .7, soft(vP.xz * 1.7 + uTime * .1))); // froth and litter along the rim
+  #ifdef USE_FOG
+  if (!MIRRORS) gGlow += fogColor * sky * low * .4;
+  #endif
+  #ifdef SHADOWMAP_TYPE_BASIC
+  if (MIRRORS) { vec2 w = vec2(chop - .5, soft(vP.xz * 1.1 + vec2(uTime * .5, 9.)) - .5); float f = .03 + .97 * pow(1. - abs(dot(eye, up)) * .93, 5.); gShow = mirrored(vP.xz, w * .05 / (1. + len * .02) + vec2(0., .004), .6 + 1.2 * smoothstep(20., 260., len), .012) * f; gShine = 1.; c *= 1. - .25 * f; }
+  #endif
+  diffuseColor.rgb = c * c * (1.05 - .4 * sky); diffuseColor.a = smoothstep(0., .3, deep) * .62 + smoothstep(.3, 1., deep) * .3;`,
+  normal: 'float wa = sin(vP.x * 2.3 + uTime * 1.3 + sin(vP.z * 1.9)), wb = sin(vP.z * 2.9 - uTime * 1.6 + sin(vP.x * 1.6)); normal = normalize(normal + (viewMatrix * vec4(wa * .03, 0., wb * .03, 0.)).xyz / (1. + length(vViewPosition) * .03));' })
 /** Concrete: flyovers, pillars and parapets. The tone comes with the shape. */
 export const stoneMat = paint(new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide }), { uv: 2, walls: true, color: 'vec2 at = vec2(vP.x + vP.z * .6, vP.y + vP.z * .8); vec3 c = vK.rgb / 255. * (.86 + .2 * soft(at * .5)) * light(twice(tWall, at / 3.3, W_CONCRETE)); c *= 1. - .3 * soft(vec2(vP.x + vP.z, vP.y * .3) * 1.7) * .6; diffuseColor.rgb = c * c * 1.1;' })
 export const baseMat = once(new THREE.MeshStandardMaterial({ color: '#a8977c', roughness: 1, depthWrite: false }))

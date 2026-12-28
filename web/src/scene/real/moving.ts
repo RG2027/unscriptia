@@ -23,6 +23,7 @@ import { hired, lift } from '../lift'
 import { ashore, MARKS, spotOf } from './landmarks'
 import { sees, Swarm, thin, view, weld } from './far'
 import { grown, schoolRun, type Stander } from './street'
+import { closed, shut } from '../shut'
 import { along, deckAt, nodes, signal, state, tiles, WALK, type Edge, type Node, type Post } from './tiles'
 
 // Everything that moves on the real map and is not an agent: it runs in the browser only, and it keeps the rules of the road.
@@ -167,7 +168,7 @@ const FOOT = 1.4
 const TONES = ['#e8e4da', '#8fa39a', '#a33a4e', '#33506b', '#c9c4b8', '#4f5458', '#b5b9bb']
 const KINDS = ['auto', 'car', 'scooter', 'truck'] as const, LEN = [2.6, 4, 1.9, 6.6], RANGE = 240
 export class Traffic {
-  group = new THREE.Group(); private fleets: Fleet[]; private cars: Car[] = []; private busy: Fleet; private cab: Fleet; private buses = new Map<string, Bus>(); private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private at = { x: 1e9, z: 0 }; private r = seeded(5); private ways = new Ways(BUS.cell); private old: Way[] | null = null; private asked = new Set<string>(); private askAt = 0; private passes: { way: Way; on: [number, number][] }[] | null = null; private passed = { x: 0, z: 0, v: -1 }; private done = new Set<string>(); private fronts = new Fronts(); private boards = new StopBoards(); private gone = false; private here = new Arrival(); beams: [number, number, number, number][] = []; private stops: Post[] = []
+  group = new THREE.Group(); private fleets: Fleet[]; private cars: Car[] = []; private busy: Fleet; private cab: Fleet; private buses = new Map<string, Bus>(); private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private shut = ''; private at = { x: 1e9, z: 0 }; private r = seeded(5); private ways = new Ways(BUS.cell); private old: Way[] | null = null; private asked = new Set<string>(); private askAt = 0; private passes: { way: Way; on: [number, number][] }[] | null = null; private passed = { x: 0, z: 0, v: -1 }; private done = new Set<string>(); private fronts = new Fronts(); private boards = new StopBoards(); private gone = false; private here = new Arrival(); beams: [number, number, number, number][] = []; private stops: Post[] = []
   constructor(public base: THREE.Vector3, n: number) {
     this.fleets = [new Fleet(rickshaw(), n, base, undefined, 2), new Fleet(car(), n, base, undefined, 2.5), new Fleet(scooter(), n, base, undefined, 1.6), new Fleet(truck(), 12, base, undefined, 4)]; this.open(); this.busy = new Fleet(cityBus(), Math.max(8, Math.round(n / 3)), base); this.cab = new Fleet(taxi(), n, base, undefined, 2.5); this.group.add(...[...this.fleets, this.busy, this.cab].flatMap(f => f.m), this.fronts.mesh, this.boards.group)
     for (let i = 0; i < n; i++) { const q = this.r(), kind = q < .5 ? 0 : q < .74 ? 1 : q < .95 ? 2 : 3; this.cars.push({ kind, own: kind, e: null, way: 1, s: 0, v: 0, max: (kind === 3 ? 6.5 : kind === 2 ? 9 : 7.6) + this.r() * 2, len: LEN[kind], x: 0, z: 0, y: 0, turn: 0, tone: Math.floor(this.r() * 7), stuck: 0, lane: this.r() }) }
@@ -175,8 +176,8 @@ export class Traffic {
   /** Which roads may a car use? */
   private static fit = (e: Edge, kind: number) => e.c <= (kind === 3 ? 3 : kind === 1 ? 4 : 5) && e.w >= (kind === 3 ? 3.4 : e.one ? 1.6 : kind === 1 ? 2.5 : 1.9)
   private gather(x: number, z: number) {
-    if (this.seen === state.version && Math.hypot(this.at.x - x, this.at.z - z) < 40) return; this.seen = state.version; this.at = { x, z }; this.roads = []; this.sum = []; this.stops = []; let s = 0
-    for (const t of tiles.values()) { if (Math.abs(t.x - x) > RANGE + 260 || Math.abs(t.z - z) > RANGE + 260) continue; for (const e of t.edges) { if (e.c > 5 || e.L < 14 || e.w < 1.9) continue; along(e, e.L / 2, at); if (Math.hypot(at.x - x, at.z - z) > RANGE) continue; this.roads.push(e); s += e.L * [3, 3, 3, 2, 1, .5][e.c]; this.sum.push(s) } for (const p of t.posts) if (Math.hypot(p.x - x, p.z - z) < RANGE + 60) this.stops.push(p) }
+    if (this.shut !== shut.key) { this.shut = shut.key; this.seen = -1 } if (this.seen === state.version && Math.hypot(this.at.x - x, this.at.z - z) < 40) return; this.seen = state.version; this.at = { x, z }; this.roads = []; this.sum = []; this.stops = []; let s = 0
+    for (const t of tiles.values()) { if (Math.abs(t.x - x) > RANGE + 260 || Math.abs(t.z - z) > RANGE + 260) continue; for (const e of t.edges) { if (e.c > 5 || e.L < 14 || e.w < 1.9) continue; along(e, e.L / 2, at); if (Math.hypot(at.x - x, at.z - z) > RANGE || closed(e, t.x, t.z)) continue; this.roads.push(e); s += e.L * [3, 3, 3, 2, 1, .5][e.c]; this.sum.push(s) } for (const p of t.posts) if (Math.hypot(p.x - x, p.z - z) < RANGE + 60) this.stops.push(p) }
   }
   private place(c: Car, first: boolean, cam: THREE.Camera) {
     if (!this.roads.length) return
@@ -192,7 +193,7 @@ export class Traffic {
     const x = at.x + dz * off, z = at.z - dx * off, t = Math.atan2(dx, dz); let d = t - c.turn; d = Math.atan2(Math.sin(d), Math.cos(d)); if (k === 1) { c.x = x; c.z = z; c.turn = t } else { c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.turn += d * Math.min(1, k * .8) } c.y += (at.y - c.y) * (k === 1 ? 1 : .3)
   }
   private onward(c: Car) {
-    const e = c.e!, n: Node = c.way > 0 ? e.b : e.a, list = n.e.filter(q => q !== e && Traffic.fit(q, c.kind) && !(q.one && q.b === n && q.a !== n)); along(e, c.way > 0 ? e.L : 0, at); const hx = at.dx * c.way, hz = at.dz * c.way
+    const e = c.e!, n: Node = c.way > 0 ? e.b : e.a, list = n.e.filter(q => q !== e && Traffic.fit(q, c.kind) && !(q.one && q.b === n && q.a !== n) && !(c.t === undefined && shut.list.length && tiles.has(q.tile) && closed(q, tiles.get(q.tile)!.x, tiles.get(q.tile)!.z))); along(e, c.way > 0 ? e.L : 0, at); const hx = at.dx * c.way, hz = at.dz * c.way
     let best: Edge | null = null, w = 0; for (const q of list) { const out = q.a === n ? 1 : -1; along(q, out > 0 ? 0 : q.L, ahead); const dot = (ahead.dx * hx + ahead.dz * hz) * out; if (dot < -.85) continue; const m = (dot > .8 ? 3 : 1) * [4, 4, 4, 3, 1.2, .5][q.c]; w += m; if (this.r() * w < m) best = q }
     const over = c.way > 0 ? c.s - e.L : -c.s; if (!best) { if (c.t === undefined && (list.length || e.one)) { c.e = null; return } c.way = -c.way as 1; c.s = c.way > 0 ? over : e.L - over; return }
     c.e = best; c.way = best.a === n ? 1 : -1; c.s = c.way > 0 ? over : best.L - over
@@ -351,6 +352,12 @@ const PATHS = 2600
 /** What the tiles know of the places around, read once for each tile. */
 const known = new WeakMap<object, Spot[]>(), FAMOUS = MARKS.flatMap(m => { const kind = /beach/i.test(m.id) || /^marinedrive[1356]$/.test(m.id) ? 14 : /siddhivinayak|mahalaxmi$|hajiali|mountmary|iskcon|jivdani|pagoda|chaitya/.test(m.id) ? 6 : 0; if (!kind) return []; const s = read(...spotOf(m.lat, m.lon), kind, m.name)!; if (kind === 6) { s.much *= 1.7; s.reach = 110 } return [s] })
 /** Strangers. They keep to the footpath, go round the corner on their own side, and cross only on the stripes when the light lets them. How many there are follows the place, the hour and the day (busy.ts); who comes or goes does it out of sight. */
+/** Does this footpath run over the rails of a station, or between them? The map knows many that people have trodden there. Nobody of ours takes them: the bridge is for that. */
+const railway = new WeakMap<Edge, boolean>()
+function onRails(e: Edge) {
+  if (e.c < 5) return false; const known = railway.get(e); if (known !== undefined) return known; along(e, e.L / 2, at); const near = stationsNear(at.x, at.z, e.L / 2 + 40); let bad = false
+  for (let s = 0; s <= e.L && !bad; s += 3) { along(e, s, at); bad = near.some(f => { const [a, b] = f.in(at.x, at.z); if (Math.abs(a) > 175) return false; const z = f.tracks.map(q => f.trackZ(a, q)); return b > Math.min(...z) - 1.9 && b < Math.max(...z) + 1.9 && !f.s.plats.some(p => inside(p, a, b)) }) } railway.set(e, bad); return bad
+}
 export class Crowd {
   group = new THREE.Group(); private people: People; private list: Walker[] = []; private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private at = { x: 1e9, z: 0 }; private r = seeded(8); private here = new Arrival(); /** Shares of the walkers and of those who wait that are about, and what they are. wait: how many of ten wait at the station rather than walk. */ private much = { street: 0, platform: 0, office: 0, home: 0, wait: 0 }; private when = -1e9
   constructor(public base: THREE.Vector3, some: number, /** How many who stay at one spot. */ private guests = 0) {
@@ -361,8 +368,8 @@ export class Crowd {
     if (this.seen === state.version && Math.abs(t - this.when) < 8 && Math.hypot(this.at.x - x, this.at.z - z) < 30) return; this.seen = state.version; this.at = { x, z }; this.when = t; this.roads = []; this.sum = []; let s = 0, all = 0, office = 0, home = 0; const day = holiday(t) ? 0 : weekday(l, t), spots = FAMOUS.filter(q => Math.hypot(q.x - x, q.z - z) < 700)
     for (const q of tiles.values()) if (Math.abs(q.x - x) < 600 && Math.abs(q.z - z) < 600) { let own = known.get(q); if (!own) known.set(q, own = q.boards.map(b => read(b.x, b.z, b.kind, b.name)).filter(b => b !== null)); for (const b of own) if (Math.hypot(b.x - x, b.z - z) < 200 + b.reach * 1.6) spots.push(b) }
     const pull = around(l, x, z, hour, day, spots, 200)
-    for (const t of tiles.values()) { if (Math.abs(t.x - x) > 400 || Math.abs(t.z - z) > 400) continue; for (const e of t.edges) { if (e.L < 6 || e.lift) continue; along(e, e.L / 2, at); if (Math.hypot(at.x - x, at.z - z) > 100 + e.L / 2) continue; const w = Math.min(e.L, 200) * [1.6, 1.6, 1.6, 1.8, 1.4, 1.1, 1.1, .5][e.c], b = busy(at.x, at.z, pull, wet.value, e.c); this.roads.push(e); all += w; office += w * b.street * b.office; home += w * b.street * b.home; s += w * b.street + 1e-4; this.sum.push(s) } }
-    const near = stationsNear(x, z, 130)[0]; this.much = { street: all ? s / all * Math.sqrt(Math.min(1, all / PATHS)) : 0, platform: near ? platform(near.area, hour, day) : 0, office: s ? office / s : 0, home: s ? home / s : 0, wait: near ? [-10, 0, 10].some(d => { const [a, b] = near.in(x, z); return near.s.plats.some(p => inside(p, a, b + d)) }) ? 8 : 4 : 0 }
+    for (const t of tiles.values()) { if (Math.abs(t.x - x) > 400 || Math.abs(t.z - z) > 400) continue; for (const e of t.edges) { if (e.L < 6 || e.lift || onRails(e)) continue; along(e, e.L / 2, at); if (Math.hypot(at.x - x, at.z - z) > 100 + e.L / 2) continue; const w = Math.min(e.L, 200) * [1.6, 1.6, 1.6, 1.8, 1.4, 1.1, 1.1, .5][e.c], b = busy(at.x, at.z, pull, wet.value, e.c); this.roads.push(e); all += w; office += w * b.street * b.office; home += w * b.street * b.home; s += w * b.street + 1e-4; this.sum.push(s) } }
+    const near = stationsNear(x, z, 130)[0]; this.much = { street: all ? s / all * Math.sqrt(Math.min(1, all / PATHS)) : 0, platform: near ? platform(near.area, hour, day, near.key[0]) : 0, office: s ? office / s : 0, home: s ? home / s : 0, wait: near ? [-10, 0, 10].some(d => { const [a, b] = near.in(x, z); return near.s.plats.some(p => inside(p, a, b + d)) }) ? 8 : 4 : 0 }
   }
   /** How far from the middle of the road somebody walks. */
   private off = (e: Edge) => e.w >= 3.5 && e.c <= 5 ? e.w - FOOT / 2 : e.c >= 6 ? Math.max(.1, e.w * .45) : Math.max(.3, e.w - .55)
@@ -389,7 +396,7 @@ export class Crowd {
         else {
           if (walk) w.s += w.v * w.way * dt; X = at.x + nx * o; Z = at.z + nz * o; if (walk) w.turn += Math.atan2(Math.sin(Math.atan2(at.dx * w.way, at.dz * w.way) - w.turn), Math.cos(Math.atan2(at.dx * w.way, at.dz * w.way) - w.turn)) * Math.min(1, dt * 7); else w.turn = Math.atan2(-nx, -nz)
           if (w.s > e.L || w.s < 0) { // round the corner, always along the same row of houses
-            const back = Math.atan2(-at.dx * w.way, -at.dz * w.way); let best: Edge = e, bd = 9, out: 1 | -1 = w.way > 0 ? -1 : 1; for (const q of node.e) { if (q === e || q.lift) continue; const d: 1 | -1 = q.a === node ? 1 : -1; along(q, d > 0 ? 0 : q.L, ahead); let a = (Math.atan2(ahead.dx * d, ahead.dz * d) - back) * -w.side; a = ((a % 6.2832) + 6.2832) % 6.2832; if (a < bd) { bd = a; best = q; out = d } }
+            const back = Math.atan2(-at.dx * w.way, -at.dz * w.way); let best: Edge = e, bd = 9, out: 1 | -1 = w.way > 0 ? -1 : 1; for (const q of node.e) { if (q === e || q.lift || onRails(q)) continue; const d: 1 | -1 = q.a === node ? 1 : -1; along(q, d > 0 ? 0 : q.L, ahead); let a = (Math.atan2(ahead.dx * d, ahead.dz * d) - back) * -w.side; a = ((a % 6.2832) + 6.2832) % 6.2832; if (a < bd) { bd = a; best = q; out = d } }
             w.e = best; w.way = out; w.s = out > 0 ? .01 : best.L - .01; if (best === e) w.side = -w.side as 1; w.wish = this.r()
           }
         }
