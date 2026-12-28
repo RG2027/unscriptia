@@ -1,0 +1,43 @@
+import type { Room } from './rooms'
+import { deskFloors } from './tall'
+import { hosts } from './units'
+import { hallRoom } from './worship'
+
+// Which houses of the map belong to the city itself: police stations, courts, post offices, fire stations, ward and other offices, libraries. The name on the board says it. Small, and without three.js: the tests read this file too.
+export type Civic = 'police' | 'court' | 'post' | 'fire' | 'ward' | 'library'
+type House = { h: number; x0: number; z0: number; x1: number; z1: number; r: ArrayLike<number>; sort?: number }
+type Board = { x: number; y?: number; z: number; face: number; kind: number; name: string; i?: number }
+/** Homes, streets, halts and shops that only have such a word in their name. */
+const NOT = /quarters?\b|\bvasahat|colony|\bchs\b|society|hospital|dispensary|health|maternity|clinic|\bground\b|\bcamp\b|canteen|bus (stop|station|depot)|\bstop\b|residen|gymkhana|\bclub\b|petrol|fuel|welfare|hotel|\bparade\b|tower|chambers|apartment|housing|\bgate\b|parking|temple|mandir|masjid|dargah|\b(road|lane|marg|nagar|chowk|signal|naka|circle|galli|flyover|bridge|metro)$|restaurant|\bbar\b|\bcafe\b|dosa|stores?\b|academy|classes|garden|badminton|tennis|toilet|\btea\b|stud(io|y cent)|marriage|employees|union|associates|solutions|consult|agency|agent|\bpvt\b|\bllp\b|equipment|safety|services\b|toy library|book ?(shop|store)|school|college|vidyalay|\biit\b|institute|university|computer|bank\b/i
+const LET = /\bchambers?\b|\btowers?\b|business (park|cent|bay)|plaza|commercial (complex|cent|building)|trade cent|corporate|shopping|\bmall\b/i
+/** Names that leave no doubt, as long as none of the second list stands beside them. */
+const SURE = /police (station|stn|chowk[iy]|head ?quarters|hq)|post office|fire (station|brigade)|\bward office/i, YET = /quarters?\b(?<!head ?quarters)|colony|\bbus\b|recreation|temple|society|\bchs\b|hospital|school|building|bistro|\bbar\b|\b(office|station|chowki|brigade) (road|lane|marg|chowk|gate)$/i
+/** What the words before the name of a real one are. `null`: something else. */
+export function civic(n: string, kind: number): Civic | null {
+  if (kind > 9 && kind !== 16 || kind === 6 || kind === 2 && !/station|court/i.test(n)) return null; if ((SURE.test(n) ? YET : NOT).test(n) && !(/^(central|public|district|city|municipal).*library$/i.test(n))) return null
+  if (/police (station|stn|chow[kd]?i|chowk[iy]|head ?quarters|hq|commissioner|cp office|office)|commiss?ioner of police|superintendent of police|traffic police|^police$|chowky?\b.*police|police.*chowk[iy]|police station/i.test(n)) return 'police'
+  if (/high court|sessions? court|session court|(magistrate|megistrate).*court|small causes?|family court|(civil|criminal)( panvel)? court|civil (court|&)|juvenile court|labour court|co-?operative court|district court|^(vasai|panvel|vikhroli|andheri|kurla|mulund|dindoshi|borivali|kalyan|mazgaon|esplanade|bandra|bhoiwda|sewri|thane|virar|bhiwandi) (cmm )?court|cmm court/i.test(n)) return 'court'
+  if (/post office|\bg\.?p\.?o\.?\b|head post|sub post/i.test(n)) return 'post'
+  if (/fire (brigade|station)|agni ?shaman/i.test(n)) return 'fire'
+  if (/library|granthalay|vachanalay|reading room/i.test(n)) return 'library'
+  if (/ward office|municipal (corporation|council|head|office|building)|mahanagar ?palika|gram ?panchayat|nagar ?parishad|panchayat samiti|tah?sil|tehsil|collector'?s? office|collectorate|mantralaya|\brto\b|regional transport|passport (office|seva)|income tax|aay?a?kar bhavan|customs? house|registrar|talathi|municipal corporation|zilla parishad$|\b(bmc|mcgm)\b.*\bward\b|citizen facilit|employment exchange|post master general/i.test(n) && !/\bmarket\b|\bhall\b|theatre|pool|pump/i.test(n)) return 'ward'
+  return null
+}
+/** Those of one tile, each with its house. `own`: the rooms that are known already. */
+export function civics<H extends House>(boards: Board[], houses: H[], X: number, Z: number, own: Room[] = [], on = hosts(boards, houses, X, Z)): { room: Room; house: H; /** Whether the whole house is theirs, or homes lie above it. */ whole: boolean }[] {
+  const of = new Map<H, { b: Board; k: Civic }>(), out: { room: Room; house: H; whole: boolean }[] = [], rank = (k: Civic) => ['court', 'fire', 'police', 'post', 'ward', 'library'].indexOf(k)
+  /** Office buildings with many tenants, of which such an office is one. */ const let_ = new Set<H>()
+  boards.forEach((b, n) => { const h = on[n]; if (!h) return; if (LET.test(b.name)) let_.add(h); const k = civic(b.name, b.kind); if (!k) return; const q = of.get(h); if (!q || rank(k) < rank(q.k)) of.set(h, { b, k }) })
+  for (const [h, { b, k }] of of) { if ((k === 'ward' || k === 'post' || k === 'library') && let_.has(h)) continue
+    let a = 0; const r = h.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; a = Math.abs(a / 2); if (a < 30 || h.h < 2.4 || Math.max(h.x1 - h.x0, h.z1 - h.z0) > 170) continue
+    const ring = Array.from(r, (v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), m = r.length; let sum = 0; for (let i = 0, j = m - 2; i < m; j = i, i += 2) sum += r[j] * r[i + 1] - r[i] * r[j + 1]; const turn = sum > 0 ? 1 : -1
+    let best = 1e9, x = b.x, z = b.z, face = b.face, wide = 3; for (let i = 0; i < m; i += 2) { const ax = r[i], az = r[i + 1], bx = r[(i + 2) % m] - ax, bz = r[(i + 3) % m] - az, L = Math.hypot(bx, bz); if (L < 1.8) continue; const t = ((b.x - X - ax) * bx + (b.z - Z - az) * bz) / (L * L), e = Math.min(.5, (k === 'fire' ? 2.4 : 1.7) / L), u = Math.max(e, Math.min(1 - e, t)), d = Math.hypot(b.x - X - ax - bx * Math.max(0, Math.min(1, t)), b.z - Z - az - bz * Math.max(0, Math.min(1, t))); if (d < best) { best = d; x = ax + bx * u + X; z = az + bz * u + Z; face = Math.atan2(bz / L * turn, -bx / L * turn); wide = Math.min(k === 'fire' ? 7.2 : k === 'court' || k === 'ward' ? 5 : 3.6, 2 * Math.min(u, 1 - u) * L - .2) } }
+    const room = hallRoom(b.name, 'civic', ring, h.h, x, z, face); if (own.some(q => q.id === room.id)) continue; const whole = (h.sort ?? 3) > 2 || h.h < 21; room.hall!.civic = k; room.hall!.wide = Math.max(1.6, wide); room.hall!.front = Math.max(2.1, Math.min(k === 'fire' ? 3.3 : 3, (b.y ?? 3.5) > 6 ? 3 : (b.y ?? 3.5) - .05, h.h - .3)); room.hall!.trade = k === 'post' || k === 'ward' ? 'n' : 'a' // which picture one sees through the glass (real/fronts.ts)
+    room.tall = whole ? Math.min(k === 'court' || k === 'ward' ? 8 : k === 'police' || k === 'fire' ? 4 : 3, deskFloors(h.h)) : Math.min(2, deskFloors(h.h)); room.hall!.tall = room.tall; out.push({ room, house: h, whole })
+  } return out
+}
+/** How busy such a place is at an hour, 0 to 1. Police and fire brigade never sleep; the others have their hours, and most rest on Sunday. */
+export function open_(k: Civic, h: number, day: number) {
+  const up = (a: number, w: number) => Math.exp(-(((h - a) / w) ** 2)), from = (a: number, b: number) => Math.max(0, Math.min(1, (h - a) / .6, (b - h) / .6)), sunday = day === 0
+  return k === 'police' ? .3 + .35 * up(12, 3) + .4 * up(19.5, 3) : k === 'fire' ? .45 + .3 * up(11, 4) : k === 'court' ? sunday || day === 6 ? 0 : from(10, 17.8) * (.6 + .4 * up(12, 1.6)) : k === 'post' ? sunday ? 0 : from(9, 17.4) * (.45 + .5 * up(11.5, 1.6)) : k === 'ward' ? sunday ? 0 : from(9.6, 18) * (.5 + .45 * up(12, 1.8)) : from(8, 21) * (.35 + .4 * up(11, 2) + .5 * up(18, 2)) * (sunday ? .7 : 1)
+}

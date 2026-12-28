@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 46: police, courts, post offices, fire stations, ward offices and libraries (28 Dec)
+New: 807 houses of the city itself can be entered: 322 police stations and chowkis, 163 ward, municipal and other public offices, 155 post offices, 65 libraries, 64 fire stations and 38 courts. Until now most of them had homes inside. The name on the board is that of the real map; which room lies where is our own design.
+
+- **Police:** the long desk with the open diary, people who wait, the lock-up behind bars, the senior inspector, a women's help desk, the wireless room, seized goods, and above them the barrack and the mess. Officers in khaki, at every hour of the day.
+- **Courts:** court rooms with the judge on a platform under a pair of scales, the clerks, a witness box, lawyers in black with white bands, and benches for the public. People wait in the corridor. Open on weekdays from ten.
+- **Post offices:** windows with a number above each, a red letter box, a desk to write at, the sorting room with its pigeonholes and mail bags, parcels and a scale.
+- **Fire stations:** red engines behind the gate, coats and helmets on their pegs, hoses, the control desk, and the pole down from the dormitory. Outside a red folding gate.
+- **Ward offices and libraries:** counters, sections full of files, meeting rooms; reading rooms, rows of shelves, the day's papers, a corner for children.
+- **At weddings** in the hotels the bride wears red with her head covered, the groom a cream sherwani and a turban, and the guests silk and kurtas. The flowers have petals.
+
+`scene/civics.ts` says which houses these are and when they are open, `inside/civic.ts` which rooms they have, `inside/civicware.ts` what stands in them. The server does not know them. `node server/tests/care.mjs 1 civic` walks through all of them, about 1,860 floors.
+
+Weak: no emblem of any office is shown, and nobody of the city works there yet. In 5 fire stations the rooms are too shallow for an engine. In high houses with homes only the first two floors belong to them.
+
 ## Level 45: hotels from the lobby to the last guest room, and a hand at the strap (28 Dec)
 New: 1,908 hotels, lodges and guest houses of the real map can be entered. The board on the house is theirs; which room lies where is our own design.
 
