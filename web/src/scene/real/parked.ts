@@ -8,17 +8,17 @@ const N = '#1b1c20', W = '#ffffff', G = '#33424a'
 type Q3 = [number, number, number]; const ACROSS: Q3 = [0, 0, Math.PI / 2]
 /** Both have a dark patch under them in place of a real shadow. */
 const under = (k: Parts, w: number, d: number) => k.paint(-w / 2, w / 2, -d / 2, d / 2, '#3d3b36', .012)
-function bike() {
+export function bike() {
   const k = new Parts(31); under(k, .34, 1.8); for (const z of [.64, -.6]) k.cyl(.27, .27, .07, '#17181a', [0, .28, z], ACROSS, 9)
   k.slab(.16, .26, .42, '#6b6f72', [0, .44, .02]); k.slab(.2, .2, .46, W, [0, .84, .22], [-.14, 0, 0]); k.slab(.2, .07, .74, N, [0, .83, -.38], [.08, 0, 0]); k.slab(.17, .15, .5, W, [0, .72, -.52], [.2, 0, 0]); k.slab(.05, .74, .05, '#b9bdbf', [0, .62, .56], [-.36, 0, 0]); k.slab(.6, .03, .03, N, [0, 1.06, .42]); k.slab(.15, .17, .1, '#f1ecdb', [0, .92, .54]); return k
 }
 /** The scooter of half the city: a shield before the knees, a floor, a round back. */
-function moped() {
+export function moped() {
   const k = new Parts(33); under(k, .4, 1.65); for (const z of [.6, -.52]) k.cyl(.22, .22, .09, '#17181a', [0, .23, z], ACROSS, 9)
   k.slab(.42, .62, .07, W, [0, .66, .42], [-.28, 0, 0]); k.slab(.26, .14, .4, W, [0, .5, .6]); k.slab(.34, .07, .5, '#4a4d50', [0, .32, .12]); k.slab(.36, .34, .72, W, [0, .56, -.44], [.08, 0, 0]); k.slab(.28, .09, .72, N, [0, .79, -.38], [.03, 0, 0]); k.slab(.3, .16, .14, W, [0, 1, .34]); k.slab(.62, .035, .035, N, [0, 1.06, .32]); k.slab(.16, .1, .03, '#f6f1e0', [0, 1, .425]); return k
 }
 /** A small car from boxes with slanted ends: enough from five steps away. */
-function hatch() {
+export function hatch() {
   const k = new Parts(32), R: [number, number, number] = [0, 0, Math.PI / 2], ring = (pts: [number, number][], w0: number, w1: number, y0: number, color: string, top: string | null = null) => {
     const g = new THREE.BufferGeometry(), p: number[] = [], ymax = Math.max(...pts.map(q => q[1])), wide = (y: number) => w0 + (w1 - w0) * (y - y0) / (ymax - y0 || 1), n = pts.length; for (let i = 0; i < n; i++) { const [z0, a] = pts[i], [z1, b] = pts[(i + 1) % n], A = wide(a), B = wide(b); p.push(-A, a, z0, B, b, z1, A, a, z0, -A, a, z0, -B, b, z1, B, b, z1) } for (const s of [1, -1]) for (let i = 1; i < n - 1; i++) { const t = [pts[0], pts[i], pts[i + 1]]; if (s < 0) t.reverse(); for (const [z, y] of t) p.push(s * wide(y), y, z) }
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); k.add(g, top ?? color, {}, 'solid', .1) }

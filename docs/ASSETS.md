@@ -8,6 +8,7 @@
 | The newest houses, floors and named shops, hospitals, banks and places of worship of the same map | OpenStreetMap, © OpenStreetMap contributors, weekly extract of Mumbai by [BBBike](https://download.bbbike.org/osm/bbbike/Bombay/), of 20 December 2026 | Open Database License (ODbL) 1.0 |
 | Outlines of buildings that nobody has drawn yet | Google Open Buildings and Microsoft Global ML Building Footprints, by way of Overture Maps | Open Database License (ODbL) 1.0 |
 | Shops, offices and their PIN codes | Overture Maps places (Meta, Microsoft, Foursquare, AllThePlaces and others) | CDLA-Permissive-2.0; Foursquare part Apache-2.0; AllThePlaces CC0 |
+| Petrol pumps: place, outline of the roof, company | OpenStreetMap, © OpenStreetMap contributors, and Overture Maps places (AllThePlaces, Meta, Microsoft, Foursquare) | ODbL 1.0; places as above |
 | Houses that Overture left out, and heights measured from above in 2023 | [Google Open Buildings](https://sites.research.google/open-buildings/) v3 and 2.5D Temporal: an open data set, not Google Maps | CC BY 4.0 (also ODbL 1.0) |
 | Names of neighbourhoods, houses and roads as people write them in addresses | worked out from the addresses of the Overture Maps places above | as above |
 | Year, height and stone of about 100 well-known buildings (`tools/city/looks.py`) | common public knowledge | facts only |

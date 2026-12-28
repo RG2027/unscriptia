@@ -5,6 +5,7 @@ import { farTree, foliage } from '../foliage'
 import { glowMat, leafMat, signTexture, solidMat } from '../geo'
 import type { SignAt } from './shapes'
 import { ARENAS } from './arenalist'
+import { PUMPS } from './pumps'
 
 // Famous places of the real city, each at its true position (OpenStreetMap or Overture outline, checked against public coordinates). The builders are in marks.ts; a worker puts them together (forge.ts).
 /** lat, lon: the middle. turn: where the front looks, 0 west, PI / 2 south, PI east. radius: how far it reaches. cut: circles [x, z, r] from the middle where the plain houses of the map are left out; without it one circle of `radius`. */
@@ -50,7 +51,8 @@ export const MARKS: Mark[] = [
 const LAT0 = 18.88, LON0 = 72.85, MY = 110690, MX = 111320 * Math.cos(19.28 * Math.PI / 180)
 /** From degrees to metres in the world: the same rule as in tools/city/regions.py. */
 export const spotOf = (lat: number, lon: number): [number, number] => [-1000 - (lat - LAT0) * MY, -2494.4 - (lon - LON0) * MX]
-const placed = MARKS.map(q => { const [x, z] = spotOf(q.lat, q.lon); return { ...q, x, z } })
+const fuel = PUMPS.map((p, i) => ({ id: 'pump' + i, name: p.name, lat: 0, lon: 0, turn: p.turn, radius: Math.hypot(p.w, p.d) / 2 + 8, cut: p.cut.map(([x, z, r]): [number, number, number] => [x - p.x, z - p.z, r]), arg: i, more: true, x: p.x, z: p.z }))
+const placed: (Mark & { x: number; z: number })[] = [...MARKS.map(q => { const [x, z] = spotOf(q.lat, q.lon); return { ...q, x, z } }), ...fuel]
 /** The pieces of Marine Drive, from south to north. */
 export const DRIVE = placed.filter(q => /^marinedrive/.test(q.id))
 /** The map has the footpath there a little too far out: who would walk among the stones in the sea walks on the town side of the wall instead. */
@@ -65,8 +67,11 @@ export function cuts(tx: number, tz: number) {
   const out: number[] = []; for (const [x, z] of PITCHES) if (Math.abs(x - tx) < 288 && Math.abs(z - tz) < 288) out.push(x - tx, z - tz, 38)
   for (const q of placed) for (const [x, z, r] of q.cut ?? [[0, 0, q.radius]]) { const a = q.x + x - tx, b = q.z + z - tz; if (Math.abs(a) < 250 + r && Math.abs(b) < 250 + r) out.push(a, b, r) } return out
 }
+/** The landmarks and the pumps in the squares of 1 km around a point: many ask, and there are hundreds. */
+const squares = new Map<string, typeof placed>(); for (const q of placed) for (let a = Math.floor((q.x - 640) / 1000); a <= Math.floor((q.x + 640) / 1000); a++) { const R = Math.max(q.radius, ...(q.cut ?? []).map(c => Math.hypot(c[0], c[1]) + c[2])) + 2; for (let b = Math.floor((q.z - R) / 1000); b <= Math.floor((q.z + R) / 1000); b++) { const k = a + '_' + b, l = squares.get(k); if (l) l.push(q); else squares.set(k, [q]) } }
+const near = (x: number, z: number) => squares.get(Math.floor(x / 1000) + '_' + Math.floor(z / 1000)) ?? []
 /** Does a landmark stand here? Nothing is parked in it. */
-export const taken = (x: number, z: number) => placed.some(q => Math.abs(q.x - x) < 640 && (q.cut ?? [[0, 0, q.radius]]).some(([a, b, r]) => Math.hypot(q.x + a - x, q.z + b - z) < r + 2))
+export const taken = (x: number, z: number) => near(x, z).some(q => Math.abs(q.x - x) < 640 && (q.cut ?? [[0, 0, q.radius]]).some(([a, b, r]) => Math.hypot(q.x + a - x, q.z + b - z) < r + 2))
 /** Hills under landmarks, the only ground that is not flat: x, z, height, and how far they reach to each eighth of the compass (from south, by west). */
 export const HILLS: { x: number; z: number; h: number; top: number; r: number[] }[] = [{ id: 'jivdani', h: 212, top: 46, r: [335, 300, 390, 440, 460, 450, 440, 400] }, { id: 'gandhi', h: 24, top: 15, r: [70, 72, 66, 70, 78, 84, 80, 74] }].map(q => { const p = placed.find(o => o.id === q.id)!; return { x: p.x, z: p.z, h: q.h, top: q.top, r: q.r } })
 /** The coast of Elephanta island, from OpenStreetMap: x, z, x, z in world metres. */

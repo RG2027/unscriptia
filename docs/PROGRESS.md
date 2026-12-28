@@ -453,6 +453,18 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 72: 252 petrol pumps (28 Dec)
+The map had names of petrol pumps, but under them stood ordinary houses or nothing. Now 252 pumps stand at their real place, from Colaba to Bhiwandi, Badlapur and Uran.
+
+- **What is there:** the roof on its columns, islands with dispensers and hoses, buckets with sand and extinguishers, air for the tyres, the board at the road, and an office with a counter, shelves and a lamp that one can look into. Somebody in uniform stands at every island, day and night; scooters, cars and rickshaws come to fill up, and their drivers wait beside them.
+- **How true:** a pump stands only where OpenStreetMap has it, where the list of the oil company itself has it, or where two sources that do not copy each other agree. 63 have the real outline of their roof and 84 that of the house drawn there; the plot of 11 is known. For 94 we lay a roof of common size beside the road on free ground.
+- **Left out:** 74 for which the map shows no free ground, 18 that lie inside a large house, and 10 outside our map.
+- No house in which somebody of the city lives or works had to go, no house stands under a roof, and no parked car or tree stands in a pump.
+
+It is drawn like the landmarks: only near the viewer, made on the own computer, the middle one with 13,000 triangles. The server has nothing more to do.
+
+Weak: the colours follow the company, but the signs are plain ones of our own without any logo. The number of islands follows from the size of the roof. One cannot fill up yet.
+
 ## Level 71: Uran and the south of Panvel (28 Dec)
 South of Ulwe and Panvel the map ended in the open. Now Uran, Dronagiri, Nhava Sheva with its port, Jasai, and the towns and villages along the roads to Goa, Pune and Karjat stand there: 131,445 houses on 323 km2, with 1,966 km of roads. 1,481,000 houses became 1,613,000.
 
