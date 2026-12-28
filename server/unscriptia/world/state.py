@@ -61,6 +61,7 @@ def _slow(a):
     a.setdefault("family", None)
     a.setdefault("tasks", [])
     a.setdefault("heart", dict(v={}, keep=[]))  # what they feel (heart.py): strength, since when, why; and the hurts they carry
+    a["inner"] = {**feelings.inner(), **a.get("inner", {})}
     a.setdefault("why", "")
     a.setdefault("boss", 60)
     a.setdefault("shift", None)
@@ -226,6 +227,16 @@ def _heart(s, a, d, t, ev):
         h["keep"] = [*(k for k in h["keep"] if k["kind"] != d["keep"] or k["who"] != d["who"]), dict(kind=d["keep"], text=d["text"], who=d["who"], t=t)][-feelings.KEEPS:]
     h["v"] = {f: v for f, v in h["v"].items() if feelings.level(h, f, t) >= 1}  # what has faded is gone
     h["keep"] = [k for k in h["keep"] if t - k["t"] < feelings.DAYS[k["kind"]] * 24 * feelings.HOUR]
+
+
+def _inner(s, a, d, t, ev):
+    a["inner"].update(d["set"])
+
+
+def _became(s, a, d, t, ev):
+    """Somebody has slowly changed: another trait, and the old one is remembered."""
+    a["traits"] = d["traits"]
+    a["inner"].update(changed=d["day"], was=dict(was=d["was"], now=d["now"], t=round(t)), lean={})
 
 
 def _shift(s, a, d, t, ev):
@@ -593,7 +604,7 @@ PUBLIC_EVENTS = {
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
     "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until"),
     "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "news": ("text",), "weather": ("weather", "much", "temp", "wind"),
-    "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"),
+    "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"), "became": ("traits", "was", "now"),
 }
 
 

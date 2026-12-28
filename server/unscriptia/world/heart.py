@@ -42,6 +42,7 @@ class Heart:
     def touch(self, a, feeling, by, why="", who=None, keep=None):
         """Something moved somebody. `keep`: a hurt or a regret that stays, in words."""
         by = round(by * (nature(a, feeling) if by > 0 else 1), 1)
+        self.felt(a, feeling, by, why, who)
         self.emit("heart", a["id"], dict(feel=feeling, by=by, why=why[:80], who=who, **(dict(keep=keep[0], text=keep[1][:110]) if keep else {})))
 
     def mood(self, a, mood, why="", by=22, who=None):
@@ -76,10 +77,10 @@ class Heart:
             return False
         ahead = (hour - begins(a) + 12) % 24 - 12
         needs = state.needs_at(a, self.t)
-        if not -1.8 <= ahead < 2 or needs["food"] < 24 or needs["rest"] < 22:
+        if not (-2.3 if self.wise(a, "early") else -1.8) <= ahead < 2 or needs["food"] < 24 or needs["rest"] < 22:
             return False
         self.mem(a["id"])["duty"] = day
-        if self.r.random() < .12:  # some days one does not get up from the tea
+        if self.r.random() < (.03 if self.wise(a, "early") else .12):  # some days one does not get up from the tea
             self.mem(a["id"])["why_late"] = "I took too long over my tea"
             seat = a["act"] if a["act"].get("pose") == "sit" and "x" in a["act"] else None
             self.act(a, "sit" if seat else "look", "lingering over the tea, although it is late", self.r.uniform(40, 80) * self.minute, [dict(do="set_off_late")], spot=seat, anim="eat", place=a["act"].get("place"))
@@ -117,6 +118,7 @@ class Heart:
                 self.emit("memory", a["id"], dict(text=f"{why} and opened {late} minutes late. The first customers had already gone.", weight=3))
             return go()
         if late <= LATE_FROM:
+            self.mem(a["id"])["in_time"] = day
             boss = min(MOST, a["boss"] + 3)
             self.emit("shift", a["id"], dict(day=day, boss=boss, late=0))
             if boss % 15 < 3 and boss > 70:
@@ -136,6 +138,8 @@ class Heart:
     def do_told_off(self, a, q, rest):
         late, way, place, who = q["late"], q["way"], q["place"], chief(a)
         found = way == "lie" and self.r.random() < .35
+        if found:
+            self.caught_lying(a)
         cost = min(22, 6 + late // 12)
         boss = a["boss"] - {"sorry": cost // 2, "explain": cost * 2 // 3, "lie": cost // 3, "argue": cost + 6}[way] - (14 if found else 0)
         text = {"sorry": f"{q['why']} and came {late} minutes late to {place}. The {who} was angry. I said sorry and stayed longer.",
@@ -192,7 +196,7 @@ class Heart:
             done = self.ring(a) if self.r.random() < .5 else self.walk_off(a, "sadness", "sitting alone with a heavy heart")
         elif strong("fear", 45) and self.at_home(a, "staying at home, where it is safe", self.r.uniform(60, 120)):
             done = True
-        elif strong("joy", 50) and a["money"] >= 30 and self.r.random() < .4:
+        elif strong("joy", 50) and a["money"] >= (45 if self.wise(a, "save") else 30) and self.r.random() < .4:
             done = self.treat(a)
         done = done or self.by_shade(a, feels)
         if done:
@@ -215,6 +219,7 @@ class Heart:
             for p, r in ((a, o), (o, a)):
                 self.emit("boost", p["id"], dict(need="company", value=34 if p is a else 18))
                 self.emit("memory", p["id"], dict(text=f"I called {r['name']}, only to hear a voice." if p is a else f"{r['name']} called me, just like that.", weight=2))
+            self.mem(a["id"])["called"] = self.day()
             self.touch(a, "loneliness", -30, who=o["id"])
             self.touch(a, "joy", 16, f"talked with {social.first(o)}", o["id"])
             self.shade(o, "surprise", 26, f"a call from {social.first(a)}, out of nowhere", a["id"], .5)
@@ -246,6 +251,7 @@ class Heart:
         if not near:
             return False
         o = self.r.choice(near)
+        self.mem(a["id"])["treat"] = self.day()
         self.approach(a, o, dict(do="give", to=o["id"], amount=2, words=SWEET.format(other=social.first(o))))
         return True
 
@@ -254,6 +260,7 @@ class Heart:
         """`o` let `a` down: one carries a hurt, the other a regret."""
         self.touch(a, "sadness", 26, what, o["id"], ("hurt", f"{o['name']} {his}"))
         self.touch(a, "anger", 14, what, o["id"])
+        self.trusts(a, o["id"], -2.5)
         self.touch(o, "shame", 24, f"let {social.first(a)} down", a["id"], ("regret", f"I let {a['name']} down"))
 
     def do_sorry(self, a, q, rest):
@@ -264,6 +271,7 @@ class Heart:
         t = set(o["traits"])
         if forgiven := self.r.random() < .7 + .12 * len(t & {"gentle", "warm", "patient"}) - .2 * len(t & {"proud", "stubborn"}):
             self.feel(o, a, 2, "said sorry, and meant it")
+            self.trusts(o, a["id"], 1.5)
             self.emit("heart", o["id"], dict(feel="hope", by=14, why=f"{social.first(a)} said sorry", who=a["id"], drop="hurt"))
             self.emit("news", a["id"], dict(text=f"{social.first(a)} said sorry to {social.first(o)}, and {social.first(o)} forgave."))
         self.emit("heart", a["id"], dict(feel="hope" if forgiven else "sadness", by=16, why="was forgiven" if forgiven else f"{social.first(o)} could not forgive yet", who=o["id"], drop="regret"))

@@ -41,6 +41,7 @@ export function tell(e: Entry): Told | null {
     case 'date': return { kind: 'thought', head: 'Agreed to meet somebody' }
     case 'health': return d.why ? { kind: 'law', head: `Health ${Math.round(d.value)} of 100: ${d.why.replace(/\.$/, '').toLowerCase()}` } : null
     case 'task': return { kind: 'thought', head: d.state === 'open' ? `New task from you: ${d.text}` : d.state === 'done' ? `Task done: ${d.text}` : d.state === 'failed' ? `Could not do: ${d.text}` : `Left the task: ${d.text}`, more: d.why && d.state === 'failed' ? [d.why] : [] }
+    case 'became': return { kind: 'did', head: `Has slowly changed: less ${d.was}, more ${d.now}` }
     case 'cert': return { kind: 'did', head: `Finished the course ${d.name}` }
     case 'study': return d.study ? { kind: 'did', head: `Took lesson ${d.study.done} of a course` } : null
     case 'flat': return { kind: 'did', head: d.flat ? 'Owns a flat now' : 'Sold the flat' }

@@ -138,6 +138,7 @@ class Social:
         k = self.r.random()
         for p, q in ((a, o), (o, a)):
             self.talked(p, q, -1 if good <= k < good + ill else 1)
+            self.between(p, q, not good <= k < good + ill)
         if k < good:
             self.feel(a, o, 1, f"{GOOD[self.r.choice(o['traits'])]}")
         elif k < good + ill:
@@ -151,7 +152,7 @@ class Social:
 
     def invite(self, a, o):
         """A place and time to suggest, or None."""
-        if self.date_of(a["id"]) or self.date_of(o["id"]) or min(score(a, o), score(o, a)) < 2 or self.r.random() > (.75 if min(score(a, o), score(o, a)) >= 4 else .5):
+        if self.date_of(a["id"]) or self.date_of(o["id"]) or min(score(a, o), score(o, a)) < 2 or min(self.trust(a, o["id"]), self.trust(o, a["id"])) < 3 or self.r.random() > (.75 if min(score(a, o), score(o, a)) >= 4 else .5):
             return None
         ahead = [(((h - self.hour) % 24) * 60, words) for h, words in SLOTS]
         minutes, words = self.r.choice(sorted(x for x in ahead if x[0] > 90)[:3])
@@ -220,6 +221,7 @@ class Social:
             self.emit("date_over", None, dict(id=d["id"], how="kept"))
             for p, r in ((a, o), (o, a)):
                 self.feel(p, r, 1, f"came to {where}, as promised")
+                self.trusts(p, r["id"], .8)
                 self.emit("memory", p["id"], dict(text=f"{r['name']} kept a promise and met me at {where}.", weight=4))
             return self.approach(a, o, dict(do="talk", to=o["id"], words=self.r.choice(routines.MET).format(other=first(o), place=where)))
         coming = repr(d["id"]) in repr(o["queue"])  # on the way, and has said so
@@ -346,6 +348,7 @@ class Social:
             return True
         self.rent(a)
         self.drift(a)
+        self.look_back(a)
         self.family_night(a)
         if not self.health_at_night(a):
             return False

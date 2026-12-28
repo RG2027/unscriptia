@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, characters, courts, feasts, films, heart, kit, layout, life, matches, move, referee, rules, shades, social, state, streets, tasks, wards
+from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, referee, rules, shades, social, state, streets, tasks, wards
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, growth.Growth, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -822,7 +822,7 @@ class Engine(heart.Heart, shades.Shades, courts.Courts, body.Body, bank.Bank, wa
         sitting = old.get("pose") == "sit"
         self.act(o, "talk", f"talking with {a['name'].split()[0]}", 120, o["queue"], spot=dict(
             x=round(ox, 2), z=round(oz, 2), face=old["face"] if sitting else round(face + math.pi, 3), pose="sit" if sitting else "stand"), with_=a["id"])
-        talk = dict(a=a["id"], b=o["id"], lines=[], turn=0, next=self.t + .6, max=self.r.choice([4, 5, 6]), opener=q.get("words", ""), wait=False,
+        talk = dict(a=a["id"], b=o["id"], lines=[], turn=0, next=self.t + .6, max=self.r.choice([4, 5, 6]), opener=q.get("words", "") or not a["ai"] and self.words_for(a, o) or "", wait=False,
                     after=dict(old) if o["queue"] else None)
         self.talks[a["id"]] = self.talks[o["id"]] = talk
 
@@ -1101,7 +1101,7 @@ class Engine(heart.Heart, shades.Shades, courts.Courts, body.Body, bank.Bank, wa
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
         own = not ai and not state.step_of(a)[0]  # what the owner asked for goes before habits and moods
-        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.duty(a) or self.wants_loan(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a)) or self.outing(a):
+        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.duty(a) or self.wants_loan(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_homesick(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time

@@ -17,6 +17,7 @@ export function told(e: any, name: string) {
     case 'bond': return d.kind === 'friends' ? [`${me} and ${d.name} became friends`, '', 'warm'] : d.kind === 'close' ? [`${d.name} became one of the closest people in ${me}’s life`, '', 'warm'] : d.kind === 'rivals' ? [`${me} and ${d.name} fell out`, '', 'failed'] : d.was === 'rivals' ? [`${me} and ${d.name} made peace`, '', 'warm'] : [`${me} and ${d.name} drifted apart`, '', '']
     case 'job': return [`${me} gave up being a ${d.was}`, `New work: ${(JOB[d.job] ?? d.job).toLowerCase()}.`, '']
     case 'meeting': return [d.kind === 'wedding' ? `${d.name}` : `${me} called people together`, `“${d.text}”`, 'made']
+    case 'became': return [`${me} has slowly changed: less ${d.was}, more ${d.now}`, 'It came out of many days, one by one.', 'made']
     case 'cert': return [`${me} finished a course: ${d.name}`, 'Every lesson was paid with coins from work.', 'made']
     case 'flat': return d.flat ? [`${me} bought a flat`, `It cost ${d.flat.price} coins. No more rent.`, 'made'] : [`${me} had to sell the flat`, '', 'failed']
     case 'land': return d.owner ? [`${me} bought a piece of land`, '', 'made'] : null

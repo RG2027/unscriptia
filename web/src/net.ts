@@ -149,6 +149,7 @@ function apply(e: Ev) {
     case 'say': if (a) a.say = { text: spoken(d.text), at: e.t, ai: d.ai, to: d.to }; break
     case 'mood': if (a) { a.mood = d.mood; a.why = d.why ?? '' } break
     case 'job': if (a) a.job = d.job; break
+    case 'became': if (a) a.traits = d.traits; break
     case 'room': if (a) { a.homeless = d.homeless; set(s => ({ people: s.people + 1 })) } break
     case 'stopped': if (a) { a.stopped = d.stopped; set(s => ({ people: s.people + 1 })) } break
     case 'ai': if (a) { a.ai = d.ai; set(s => ({ people: s.people + 1 })) } break

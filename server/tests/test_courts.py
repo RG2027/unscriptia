@@ -234,8 +234,8 @@ def test_a_city_with_courts_for_some_days(make, seed):
     e, people = ready(make, seed=seed)
     for p in people[:5]:
         e.do_fined(p, dict(what="theft", then=[]), [])
-    for _ in range(3 * 14400):
-        e.tick(1.0)
+    for _ in range(3 * 14400):  # six days: the court is closed at the weekend
+        e.tick(2.0)
     done = courts.docket(e.s, False)
     assert done and all(c["over"]["text"] for c in done)
     assert sum(c["put_off"] for c in e.s["cases"].values()) < 2.2 * len(e.s["cases"]), "most people come to their hearing"

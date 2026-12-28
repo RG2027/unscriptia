@@ -233,6 +233,18 @@ Nothing goes as I thought, {other}. Can I ask you something? | कुछ भी 
 I keep thinking of what you did, {other}. Well done, truly. | {other}, तुम्हारी वो बात मन से जाती ही नहीं। सच में, शाबाश। | {other}, तुझी ती गोष्ट मनातून जातच नाही. खरंच, शाब्बास.
 {other}, I heard. I am here, if you want to talk or if you do not. | {other}, मुझे पता चला। मैं यहीं हूँ, बात करनी हो तो भी, न करनी हो तो भी। | {other}, मला कळलं. मी इथेच आहे, बोलायचं असेल तरी, नसेल तरी.
 You do not have to carry it alone, {other}. Sit, I will get tea. | ये सब अकेले नहीं उठाना है, {other}। बैठो, मैं चाय लेके आऊँ। | हे सगळं एकटं सोसायचं नाही, {other}. बस, मी चहा आणू दे.
+{other}, not 'old'! I said 'bold'! | {other}, 'बुड्ढा' नहीं, 'बढ़िया' कहा था! | {other}, 'म्हातारं' नाही, 'मस्त' म्हटलं होतं!
+{other}, not 'slow'! I said 'low', the price! | {other}, 'सुस्त' नहीं, 'सस्ता' कहा था, दाम की बात थी! | {other}, 'सुस्त' नाही, 'स्वस्त' म्हटलं होतं, भावाबद्दल!
+{other}, not 'cheap'! I said 'sheep', there was one on the road! | {other}, 'कंजूस' नहीं, 'जुलूस' कहा था, सड़क पर निकला था! | {other}, 'चिकट' नाही, 'तिकीट' म्हटलं होतं!
+{other}, not 'lazy'! I said 'hazy', the sky! | {other}, 'आलसी' नहीं, 'आलू' कहा था, भाव बढ़ गए हैं! | {other}, 'आळशी' नाही, 'आकाश' म्हटलं होतं!
+I will believe it when I see it, {other}. | जब दिखेगा तब मानेंगे, {other}। | दिसेल तेव्हा मानेन, {other}.
+You said that last time too, {other}. | पिछली बार भी यही कहा था, {other}। | मागच्या वेळीही हेच म्हटलं होतं, {other}.
+You laughed a lot today, {other}. Not with me. | आज बहुत हँसी आई, {other}। पर मेरे साथ नहीं। | आज खूप हसू आलं, {other}. पण माझ्यासोबत नाही.
+{other}, do I still make you laugh like that? | {other}, क्या मेरी बातों पर अब भी वैसी हँसी आती है? | {other}, माझ्या बोलण्यावर अजूनही तसं हसू येतं का?
+The colour suits you, {other}. Really. | यह रंग तुम पर जँचता है, {other}। सच में। | हा रंग तुला शोभतो, {other}. खरंच.
+Your cooking, {other}! I took a second plate. | तुम्हारे हाथ का खाना, {other}! दूसरी प्लेट भी साफ़। | तुझ्या हातचं जेवण, {other}! दुसरी प्लेटही संपली.
+You look well rested, {other}. | चेहरे पर ताज़गी है, {other}। | चेहऱ्यावर ताजेपणा आहे, {other}.
+Of course I remembered it, {other}. | बिल्कुल याद था, {other}। | अगदी लक्षात होतं, {other}.
 {other}, you will not believe what a day this is! | {other}, आज का दिन कैसा है, यक़ीन नहीं होगा! | {other}, आजचा दिवस कसा आहे, विश्वास बसणार नाही!
 Listen, {other}. I have news, and I have to tell somebody. | सुनो, {other}। एक ख़बर है, और किसी को तो बतानी ही है। | ऐक, {other}. एक बातमी आहे, आणि कुणाला तरी सांगायलाच हवी.
 I have not seen you here before, {other}. What brings you to this corner? | {other}, इस तरफ़ आज पहली बार देखा। इधर कैसे आना हुआ? | {other}, या बाजूला आज पहिल्यांदाच भेट. इकडे कसं येणं झालं?

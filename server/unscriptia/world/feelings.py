@@ -22,3 +22,8 @@ def words(a, t):
     """For a model: at most two feelings and one thing that is carried along."""
     out = [f"{f}{' (strong)' if x > 55 else ''}{f', {why}' if why else ''}" for f, x, why in levels(a, t)[:2] if x >= 20]
     return out + [k["text"] for k in a["heart"]["keep"][-1:]]
+
+
+def inner():
+    """What somebody has made of their days so far (growth.py): the last evening they looked back, the plan for tomorrow, what they learnt, and whom they trust less."""
+    return dict(day=None, aim=None, learnt=[], lean={}, changed=None, was=None, fears={}, trust={}, wish=None, mix=None)

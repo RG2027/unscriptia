@@ -198,8 +198,9 @@ class Shades:
 
     def out_of_craving(self, a, o, why):
         shops = [k for k in self.food_places(a) if (self.s["shops"].get(k) or self.s["things"][k])["price"] <= a["money"] - 10]
-        if not shops:
+        if not shops or self.wise(a, "save") and a["money"] < 40:
             return False
+        self.mem(a["id"])["treat"] = self.day()
         self.start_eat(a, self.nearby(a, shops, 60), {})
         return True
 

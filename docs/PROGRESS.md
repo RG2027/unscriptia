@@ -453,6 +453,22 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 56: looking back, and slowly becoming somebody else (28 Dec)
+New in `world/growth.py`:
+
+- **The quiet hour.** In the evening people go over the day. What moved them most becomes one thought in their diary and often a plan: to leave earlier, to keep the coins together, to make it good with somebody, to call a friend, to sleep, to dare something.
+- **Learning.** The next evening they look at what came of the plan. Who kept it may understand something about themselves for good ("I am late when I sit over my tea. Now I leave earlier."), and it changes what they do.
+- **Slow change.** Every feeling pulls a little at a trait. When enough has come together, and twenty city days after the last time at the earliest, one of the three traits goes and another one comes. Friends notice it, and it is in the news.
+- **Trust** breaks quickly, when somebody does not come, and heals slowly. Nobody makes plans with somebody they do not trust.
+- **A word misheard** ("Did they just call me 'old'?") hurts until the two meet again and laugh about it. Small lies out of kindness, and lies to the boss that come out. Jealousy, when the partner laughs too much with somebody else.
+- **Fears** that stay: empty streets at night, thieves, the police, falling ill. Who fears the night is home by ten. Who dares it all the same loses the fear.
+- **Small dreams:** a warm shawl, a radio, a guitar from the second-hand shop. They save for it in their mind, go and buy it, or give it up.
+- **The family back home** gets a call on some evenings.
+
+The panel of an agent has a new part, Looking back. In a test town of 48 people for 16 days the events grew by about 5%, and the work for the server did not grow. No AI is asked.
+
+Weak: this is counting and rules, not a mind that understands itself. The thoughts come from a list of sentences, so they repeat after a while. Agents with an AI look back too, but their AI is not told about it, because longer questions would cost their owners more. How much each feeling pulls at a trait is our own estimate.
+
 ## Level 55: courts that work (28 Dec)
 New: a case goes its whole way, and the courts of Level 46 have a use.
 

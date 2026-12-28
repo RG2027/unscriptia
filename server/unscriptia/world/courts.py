@@ -17,7 +17,7 @@ WHAT = dict(theft="stealing", damage="breaking things", fraud="cheating people",
             name="bad words in public", deal="a deal")
 # What happens to everybody in a big city now and then: kind, against whom, about what, how good the proof is, and the coins.
 TROUBLE = [("room", "the landlord", "a roof that has leaked since June", .6, 8), ("room", "the landlord", "a deposit that never came back", .62, 12), ("deal", "the contractor", "a kitchen that was paid for and never finished", .6, 12),
-           ("deal", "the power company", "a bill for three flats instead of one", .66, 9), ("deal", "the removal men", "a cupboard that arrived in four pieces", .55, 7), ("deal", "a phone shop", "a phone that died on the second day", .6, 9),
+           ("deal", "the power company", "a bill for three flats instead of one", .66, 9), ("deal", "the removal men", "a cupboard that arrived in four pieces", .55, 7), ("deal", "a phone shop", "a phone that stopped working on the second day", .6, 9),
            ("deal", "the builder", "a lift that was promised and is a staircase", .5, 10), ("room", "the landlord", "a rent that went up in the middle of the year", .58, 6)]
 POLICE = ("theft", "damage", "fraud", "violence", "ticket")  # here the city itself goes to court
 FEE, SITTING, LATE = 6, 25, 2  # a lawyer's fee; how many town minutes a case takes once it is called; how often a case is put off because somebody did not come
@@ -87,7 +87,7 @@ class Courts:
         self.emit("case", None, dict(case=c))
         where = layout.PLACES[court]["name"]
         self.emit("memory", a["id"], dict(text=(f"I have to answer for {c['about']} at the {where}." if state else f"I filed a case about {c['about']} at the {where}.") + f" {law[1]} speaks for me{'' if fee else ', and the city pays: legal aid'}.", weight=6))
-        self.emit("news", a["id"], dict(text=f"{title(c)}, about {c['about']}: the {where} hears it on {self.time_of(c['at'])}."))
+        self.emit("news", a["id"], dict(text=f"{title(c)}, about {c['about']}: the {where} hears it at {self.time_of(c['at'])}."))
         if law[0]:
             self.emit("memory", law[0], dict(text=f"I took the case {title(c)}, about {c['about']}.", weight=4))
         self.touch(a, "worry", 20, "has to go to court")

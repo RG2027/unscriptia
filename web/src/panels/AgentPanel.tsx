@@ -25,6 +25,7 @@ function line(h: any) {
     case 'skill_added': return <><b>Invented a skill:</b> {d.skill.name}</>
     case 'meeting': return <><b>Announced:</b> {d.name || d.text}</>
     case 'guest': return <>Went to {d.name}</>
+    case 'became': return <><b>Has slowly changed:</b> less {d.was}, more {d.now}</>
     case 'cert': return <><b>Finished a course:</b> {d.name}</>
     case 'flat': return d.flat ? <><b>Bought a flat</b></> : <>Sold the flat</>
     case 'land': return d.owner ? <><b>Bought land</b></> : null
@@ -80,7 +81,7 @@ function Life({ a, p, mine }: any) {
       {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.level > 1 && <small> {x.level > 2 ? 'big' : 'grown'} business</small>}{x.item && <small> sells {x.item} for {x.price}, {x.stock} left</small>}</span>)}</dd></>}
       {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
     {p?.case && <p className="case"><b>{p.case.role === 'judge' ? 'Judge in' : p.case.role === 'lawyer' ? 'Lawyer in' : 'In court:'}</b> {p.case.title}, about {p.case.what}. {p.case.court}, {clock(p.case.at, true)}.</p>}
-    {p?.heart && <Heart h={p.heart} name={a.name.split(' ')[0]} />}{p?.body && <Body b={p.body} name={a.name.split(' ')[0]} />}
+    {p?.heart && <Heart h={p.heart} name={a.name.split(' ')[0]} />}{p?.inner && <Inner n={p.inner} name={a.name.split(' ')[0]} />}{p?.body && <Body b={p.body} name={a.name.split(' ')[0]} />}
     <button className="soft storylink" onClick={() => { location.hash = '/life/' + a.id }}><Icon n="book" s={18} /> Read {a.name.split(' ')[0]}’s life story</button>
     {!!p?.bonds?.length && <><h3>People</h3><ul className="folk">{p.bonds.map((b: any) => <li key={b.id}><button className="name" onClick={() => select(b.id)}>{b.name}</button><em className={b.kind}>{b.kind === 'close' ? 'closest friend' : b.kind === 'friends' ? 'friend' : 'rival'}</em></li>)}</ul></>}
     {!!p?.record?.length && <><h3>Police record</h3><ul className="mem">{[...p.record].reverse().slice(0, 6).map((r: any, i: number) => <li key={i}>{r.text ?? r.what}, {clock(r.t, true)}</li>)}</ul></>}
@@ -103,6 +104,17 @@ function Heart({ h, name }: { h: { feels: { name: string; much: number; why: str
     {h.feels.length ? <ul>{h.feels.map(f => <li key={f.name}><b>{f.name}</b><meter min={0} max={100} value={f.much} aria-label={`${f.name}, ${f.much} of 100`} />{f.why && <small>{f.why}</small>}</li>)}</ul> : <p className="hint">Quiet and even, just now.</p>}
     {h.carries.length > 0 && <p>Still carries: {h.carries.join('; ')}.</p>}
     {h.boss !== null && <p>{h.chief === 'teacher' ? 'Class' : 'Work'} begins at {hourly(h.begins)}. The {h.chief} {PATIENCE(h.boss)}.</p>}</section>
+}
+type Learnt = { learnt: string[]; aim: string | null; fears: string[]; was: { was: string; now: string } | null; wish: { name: string; cost: number; saved: number } | null; doubts: string[] }
+/** What they made of their days: understood about themselves, afraid of, saving for. */
+function Inner({ n, name }: { n: Learnt; name: string }) {
+  if (!n.learnt.length && !n.aim && !n.fears.length && !n.was && !n.wish && !n.doubts.length) return null
+  return <section className="heart" aria-label={`What ${name} makes of it`}><h3>Looking back</h3>
+    {n.aim && <p>Last evening's plan: {n.aim}.</p>}
+    {n.learnt.length > 0 && <ul>{n.learnt.map(x => <li key={x}>“{x}”</li>)}</ul>}
+    {n.was && <p>Has slowly changed: less {n.was.was}, more {n.was.now}.</p>}
+    {n.fears.length > 0 && <p>Afraid of {n.fears.join(' and ')}.</p>}{n.doubts.length > 0 && <p>Does not quite trust {n.doubts.join(', ')} at the moment.</p>}
+    {n.wish && <p>Saves for {n.wish.name}: {n.wish.saved} of {n.wish.cost} coins.</p>}</section>
 }
 function Past({ p, id }: any) {
   if (!p) return <p className="hint">Looking it up…</p>
