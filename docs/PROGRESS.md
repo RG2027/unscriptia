@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 69: Bhiwandi (28 Dec)
+The city of the power looms, Kalher and its warehouses, and the villages as far as Kalyan, Thane and Padagha were meadows. 131,293 houses stand there now, on 312 km2, with 2,032 km of roads, water, green, name boards and addresses. 1,274,000 houses became 1,405,000.
+
+- **From where:** Overture Maps (OpenStreetMap, Microsoft, Google), Google Open Buildings, and the heights that were measured from above in 2023. Many small houses are only in the second and third source: the first one alone has 96,000.
+- **How true:** of 4,085 houses of the source, drawn by lot, 99.7 in 100 stand on our map; half of them within 1 cm and nine in ten within 20 cm. Of 4,000 of our houses none stands on a road.
+- **Inside:** homes, shops, places of worship, schools, hospitals, offices and hotels are furnished by the same rules as in the rest of the city.
+- **Addresses:** a place there says Bhiwandi and the village or part of town; many wrote only Thane or Kalyan, whose offices are in charge.
+- **Everywhere in the city:** no tree beside a street grows through a flyover any more.
+
+The tiles that stood keep their bytes, so nobody loads them again. The new ones weigh 3.8 MB in all, and a browser loads only those around it. The server has nothing more to do.
+
+Weak: only 1,180 places there have a name on the free maps; the other name boards, all fronts and what is inside are our own design. There is no train to Bhiwandi Road yet, and nobody of the city lives there.
+
 ## Level 68: shopping centres, small malls and big stores (28 Dec)
 The arcades, plazas and small malls that Mumbai shops in were houses with a name board. 526 of them are open now, on 1,265 floors, besides the 45 large malls.
 

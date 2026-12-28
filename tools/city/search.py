@@ -84,7 +84,7 @@ def make(houses, built, points, ground, roads, lines, stops, stations, label, at
         up = INSIDE.get(re.sub(r"\s+(East|West)$", "", raw).strip(), "")
         return (f"{n}, {up}" if up else n), side, up or n
     for d in div:
-        if d["kind"] == "macrohood" or d["cls"] == "village" or d["name"] in ("Dharavi", "Manori", "Gorai", "Uttan", "Naigaon"):
+        if d["kind"] == "macrohood" or d["cls"] == "village" or d["name"] in ("Dharavi", "Manori", "Gorai", "Uttan", "Naigaon", "Bhiwandi", "Uran"):
             n, side, base = area_name(d["name"])
             if re.search(r"Ward|^Vasai$", d["name"]) and d["cls"] != "village":
                 continue

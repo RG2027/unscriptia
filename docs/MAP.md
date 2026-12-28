@@ -1,6 +1,6 @@
 # The real map
 
-Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar and Kalyan-Dombivli, and the land along the lines to Asangaon and Panvel: 1,965 km2, 1,274,000 buildings, 7,861 tiles, 40 MB. 82 real stations on three lines:
+Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar, Kalyan-Dombivli and Bhiwandi, and the land along the lines to Asangaon and Panvel: 2,277 km2, 1,405,000 buildings, 9,107 tiles, 44 MB. 82 real stations on three lines:
 
 | Line | From, to | Stations | Tracks |
 |---|---|---|---|
@@ -65,6 +65,14 @@ node tools/city/outline.mjs && node server/tests/find.mjs
 python -m pytest server/tests
 ```
 The server needs none of this.
+
+**More land without a new line** goes a shorter way, and leaves every tile that stands as it is, so that browsers need not load them again: `build.py --try .cache/try` with the larger region.json, then
+```
+.cache/geo/bin/python tools/city/graft.py .cache/try --town=Bhiwandi:Kalher,Mankoli,Bhadvad     the new tiles only; the town of the places there
+OVERTURE=... .cache/geo/bin/python tools/city/trades.py && .cache/geo/bin/python tools/city/busy.py
+node tools/city/outline.mjs
+node tools/city/centres.mjs > cand.json && OVERTURE=... .cache/geo/bin/python tools/city/centres.py cand.json
+```
 
 `build.py --stay=<file>` with `{"folder": <the tiles that are live>, "tiles": [[ix, iz], ...]}` keeps the bytes of those tiles, as long as no new line runs through them, so that browsers need not load them again.
 

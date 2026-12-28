@@ -342,9 +342,11 @@ def convert():
     for f in out.glob("*.json"):
         f.unlink()
     for k, v in dict(buildings=bld, ways=ways, areas=areas, points=points).items():
-        v.sort(key=lambda e: e["id"])
-        (out / f"{k}-0.json").write_text(json.dumps(dict(elements=v), ensure_ascii=False), encoding="utf8")
+        v.sort(key=lambda e: e["id"], reverse=True)
         print(k, len(v), flush=True)
+        for i in range(math.ceil(len(v) / 100000)):  # in parts, each forgotten once it is written: the houses of the whole region fill the memory
+            (out / f"{k}-{i}.json").write_text(json.dumps(dict(elements=v[:-100001:-1]), ensure_ascii=False), encoding="utf8")
+            del v[-100000:]
     div = [dict(name=(dict(r["names"]["common"] or ()).get("en") or r["names"]["primary"]), kind=r["subtype"], cls=r["class"], id=r["id"], lon=g.x, lat=g.y, also=places.other_names(r["names"])) for r, g in div]
     shape = {r["division_id"]: shapely.simplify(g, .00005).wkt for r, g in rows("division_area", box) if r["subtype"] in ("neighborhood", "macrohood", "microhood", "locality")}
     (out.parent.parent / "divisions.json").write_text(json.dumps([dict(d, **({"wkt": shape[d["id"]]} if d["id"] in shape else {})) for d in div], ensure_ascii=False), encoding="utf8")
