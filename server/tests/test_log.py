@@ -61,7 +61,12 @@ def test_every_coin_is_in_the_log_with_its_other_end(site):
     uid = e.store.one("SELECT id FROM users")["id"]
     before = {k: x["money"] for k, x in e.s["agents"].items()}
     since = e.s["seq"]
-    on(c, lambda: [e.tick(1.0) for _ in range(6000)] and None)
+    def month():
+        for _ in range(6000):
+            e.tick(1.0)
+        e.tick = lambda dt: None  # from here on the city stands still, or it would earn more coins while we count them
+
+    on(c, month)
     assert e.s["seq"] == e.store.one("SELECT MAX(seq) n FROM events")["n"]
     n, whys, wages = 0, set(), 0
     for aid, a in list(e.s["agents"].items())[:24]:

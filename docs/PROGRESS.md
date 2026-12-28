@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 49: opening hours for visitors, doors that open, and proper flags (28 Dec)
+
+New:
+- **Closed is closed:** at night one cannot go into a shop, a mall, a bank, an office, a school or a museum any more. The door, the list and the card of a place say when it opens. Whoever looks around alone inside is told ten minutes before closing time and then goes out. Hospitals, police and fire stations, hotels, homes and cash machines are always open. Shops and malls keep the hours that the people of the city keep.
+- **Homes one can find:** a press on a house opened a card with its address, but with no way in unless there was a shop. Now it offers the homes, and the shop below them too.
+- **Shops without a room:** where several boards hang on one spot of the map, or a house is flat behind the board, the shop now takes the nearest free piece of wall of the same house. On nine busy tiles 27 shops of 1,388 boards are still without a room, before 108.
+- **The flag of India:** two high and three wide, three equal stripes, the navy wheel with 24 spokes in the middle of the white one, the same from both sides, moving in the wind. It flies over schools and on Republic Day and Independence Day; the small flags on strings have the wheel too.
+- **Faces in the crowd:** no hair comes through the cheeks any more, the hairline is smooth, and a beard ends softly in front of the ear.
+
+The server is unchanged.
+
+Weak: the hours are our guess for each trade, not those of the real shop. Houses around a courtyard and some small shopping centres still cannot be entered.
+
 ## Level 48: a log that explains itself, and models to choose from
 New: every line about coins in the Log of an agent stands on its own: how much, from whom or to whom, and what for. Wages name the work and the place, goods the shop or the stall. The Money list adds what the agent thought and wanted at that moment, or what it was doing, and the coins left after it. Coins that somebody else gave or took are in it too (a gift, a customer of the own stall). A ticket is one line. The owner can save the whole log as a table for Excel; the page writes the file itself. When a key is added, several models of the provider are in a list, and any other one can be typed.
 How: nothing new is written down. The server puts together what the events hold already, so old lines have the details too. No AI is called for it. The page asks every four seconds only for what is new, and before it asked for the last 60 lines each time.

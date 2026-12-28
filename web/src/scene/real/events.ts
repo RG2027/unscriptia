@@ -9,7 +9,9 @@ import { People } from './moving'
 import { litMat, shapeOf, stuffMat, type Mould } from './stalls'
 import { STUFF } from './kerb'
 import { grown } from './street'
-import { along, roofAt, tiles } from './tiles'
+import { along, roofAt, siteMat, tiles } from './tiles'
+import { hoist } from './flag'
+import type { Out } from './sites'
 
 // What the people of the city put on: cricket in the lane, tournaments, parties, weddings, the festivals. The server says what, where and until when; the browser draws the crowd around it. Loaded when the first one comes near.
 /** Half a town hour: the time to put things up. */
@@ -63,7 +65,7 @@ function plan(m: Meeting, fest: string, some: number): Plan {
 const PUPILS = Array.from({ length: 990 }, (_, i) => i + 3).filter(i => { const k = (i * .6180340) % 1; return i % 5 < 2 ? k > .925 : k > .915 })
 /** One event: where it turns to, its things in one mesh, its crowd. */
 class Show {
-  plan: Plan; turn = 0; mesh: THREE.Mesh | null = null; private job: Generator<void>; ready = false; people: Guest[] = []; board: { o: THREE.Mesh; map: THREE.CanvasTexture; g: CanvasRenderingContext2D; n: number } | null = null
+  plan: Plan; turn = 0; mesh: THREE.Mesh | null = null; private flags: THREE.Mesh | null = null; private job: Generator<void>; ready = false; people: Guest[] = []; board: { o: THREE.Mesh; map: THREE.CanvasTexture; g: CanvasRenderingContext2D; n: number } | null = null
   constructor(public m: Meeting, public key: string, fest: string, some: number) { this.plan = plan(m, fest, some); this.turn = facing(m.x, m.z); this.job = this.make() }
   out(x: number, z: number): [number, number] { const c = Math.cos(this.turn), s = Math.sin(this.turn); return [this.m.x + x * c + z * s, this.m.z - x * s + z * c] }
   /** Works for some milliseconds. True when all stands. */
@@ -76,13 +78,14 @@ class Show {
     for (const { m, x, y, z, t, s } of list) { const c = Math.cos(t), d = Math.sin(t), p = m.p, q = m.nor; for (let k = 0, e = a * 3, f = a * 4, j = 0; k < p.length; k += 3, j += 4, e += 3, f += 4) { P[e] = x + (p[k] * c + p[k + 2] * d) * s; P[e + 1] = y + p[k + 1] * (y || s > 3 ? Math.min(s, 1.4) : s) + .02; P[e + 2] = z + (p[k + 2] * c - p[k] * d) * s; N[f] = q[j] * c + q[j + 2] * d; N[f + 1] = q[j + 1]; N[f + 2] = q[j + 2] * c - q[j] * d } A.set(m.col, a * 4); B.set(m.uv, a * 2); for (let k = 0; k < m.m; k++) I[b + k] = m.i[k] + a; a += m.n; b += m.m; yield }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aC', new THREE.BufferAttribute(A, 4, true)); g.setAttribute('aB', new THREE.BufferAttribute(B, 2, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, -10), 34)
     this.mesh = new THREE.Mesh(g, litMat); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.name = 'event'
+    const masts = this.plan.things.filter(q => q[0] === 'mast'); if (masts.length) { const o: Out = { p: [], n: [], u: [], i: [], k: [] }; masts.forEach((q, i) => hoist(o, q[2] + .05, 8.9, q[3], 1.8, 1, 0, i * 9)); const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); f.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(o.n), 4, true)); f.setAttribute('aU', new THREE.Float32BufferAttribute(o.u, 2)); f.setAttribute('aK', new THREE.BufferAttribute(new Uint8Array(o.k), 4)); f.setIndex(o.i); this.flags = new THREE.Mesh(f, siteMat); this.flags.name = 'flag'; this.mesh.add(this.flags) }
   }
   /** The score of a match, painted again after every ball. */
   score(group: THREE.Group, t: number) {
     const n = Math.floor(t / 10); if (this.plan.play !== 'cup') return; if (!this.board) { const cv = document.createElement('canvas'); cv.width = 384; cv.height = 192; const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.75), new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .25 })), c = Math.cos(.3), s = Math.sin(.3); o.position.set(-13 + s * .07, 2.42, -41 + c * .07); o.rotation.y = .3; group.add(o); this.board = { o, map, g: cv.getContext('2d')!, n: -1 } }
     const b = this.board; if (b.n === n) return; b.n = n; const from = Math.floor(this.m.at / 10), [total, out, balls] = runs(from, Math.min(n, Math.floor(this.m.until / 10))), g = b.g; g.fillStyle = '#1f3a2c'; g.fillRect(0, 0, 384, 192); g.fillStyle = '#f2f0e6'; g.textAlign = 'center'; g.font = '700 30px Arial, sans-serif'; g.fillText('BLUES v TIGERS', 192, 42); g.font = '700 74px Arial, sans-serif'; g.fillText(total + ' - ' + out, 192, 118); g.font = '700 28px Arial, sans-serif'; g.fillText('Overs ' + Math.floor(balls / 6) + '.' + balls % 6, 192, 166); b.map.needsUpdate = true
   }
-  dispose() { this.mesh?.geometry.dispose(); if (this.board) { this.board.o.geometry.dispose(); (this.board.o.material as THREE.Material).dispose(); this.board.map.dispose() } }
+  dispose() { this.mesh?.geometry.dispose(); this.flags?.geometry.dispose(); if (this.board) { this.board.o.geometry.dispose(); (this.board.o.material as THREE.Material).dispose(); this.board.map.dispose() } }
 }
 /** Points on the roads around a place: x, z, half width. */
 function nearWays(x: number, z: number) { const out: [number, number, number][] = [], at = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }; for (const t of tiles.values()) if (Math.abs(t.x - x) < 300 && Math.abs(t.z - z) < 300) for (const e of t.edges) { if (e.lift || e.c > 5) continue; for (let d = 0; ; d += 2) { along(e, Math.min(d, e.L), at); if (Math.hypot(at.x - x, at.z - z) < 48) out.push([at.x, at.z, e.w]); if (d >= e.L) break } } return out }

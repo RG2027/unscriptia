@@ -42,16 +42,30 @@ export function units(boards: Board[], letters: string, houses: House[], X: numb
     for (let i = 0; i < m; i += 2) { const ax = r[i], az = r[i + 1], bx = r[(i + 2) % m] - ax, bz = r[(i + 3) % m] - az, l = Math.hypot(bx, bz); if (l < 1.8) continue; const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (l * l))), q = Math.hypot(x - ax - bx * t, z - az - bz * t); if (q < d) { d = q; e = i; s = t * l; L = l } } if (d > 1.2) return
     const l = of.get(h); if (l) l.push({ b, k: k === '?' ? 'u' : k, e, s, L }); else of.set(h, [{ b, k: k === '?' ? 'u' : k, e, s, L }])
   })
-  const cut: Cut[] = []
+  const cut: Cut[] = [], late: { h: House; q: { b: Board; k: string; e: number; s: number }; turn: number }[] = []
+  const put = (h: House, b: Board, k: string, c: number[], fx: number, fz: number, face: number) => { const o = room(b.name, 'shop', c.map((v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), h.h, fx + X, fz + Z, face); o.hall!.trade = k; o.hall!.front = Math.max(1.9, Math.min(3.4, b.y ?? 3.3, h.h - .3)) /* its upper edge lies behind the board */; o.tall = 1; o.id = o.base = 'in' + o.id; out.push(o) }
   for (const [h, list] of of) { const r = h.r, m = r.length; let sum = 0; for (let i = 0, j = m - 2; i < m; j = i, i += 2) sum += r[j] * r[i + 1] - r[i] * r[j + 1]; const turn = sum > 0 ? 1 : -1
     for (const q of list) {
       const { e, s, L, k } = q, ax = r[e], az = r[e + 1], ux = (r[(e + 2) % m] - ax) / L, uz = (r[(e + 3) % m] - az) / L, nx = -uz * turn, nz = ux * turn /* inwards */, T = TRADE[k]; let lo = .12, hi = L - .12
-      for (const o of list) if (o !== q && o.e === e) { if (Math.abs(o.s - s) < 1) { if (list.indexOf(o) < list.indexOf(q)) { lo = 1; hi = 0 } } else if (o.s < s) lo = Math.max(lo, (o.s + s) / 2 + .06); else hi = Math.min(hi, (o.s + s) / 2 - .06) } if (hi - lo < 1.7) continue
+      for (const o of list) if (o !== q && o.e === e) { if (Math.abs(o.s - s) < 1) { if (list.indexOf(o) < list.indexOf(q)) { lo = 1; hi = 0 } } else if (o.s < s) lo = Math.max(lo, (o.s + s) / 2 + .06); else hi = Math.min(hi, (o.s + s) / 2 - .06) } if (hi - lo < 1.7) { late.push({ h, q, turn }); continue }
       let a = Math.max(lo, s - T[1] / 2), b = Math.min(hi, a + T[1]); a = Math.max(lo, b - T[1]); let deep = T[2]; const P = (t: number, d: number): [number, number] => [ax + ux * t + nx * d, az + uz * t + nz * d]
       for (let t = a + .05; ; t += Math.max(.25, (b - a) / 24)) { const u = Math.min(t, b - .05), [px, pz] = P(u, .15); for (let i = 0; i < m; i += 2) { const cx = r[i], cz = r[i + 1], dx = r[(i + 2) % m] - cx, dz = r[(i + 3) % m] - cz, den = nx * dz - nz * dx; if (Math.abs(den) < 1e-6) continue; const f = ((cx - px) * dz - (cz - pz) * dx) / den, g = ((cx - px) * nz - (cz - pz) * nx) / den; if (f > .02 && g >= -.001 && g <= 1.001) deep = Math.min(deep, f - .02) } if (u !== t) break }
       const ring = (d: number) => [...P(a, .02), ...P(b, .02), ...P(b, d), ...P(a, d)]; let c = ring(deep); for (let n = 0; n < 12 && deep > 1.5 && cut.some(o => Math.abs(o[0] - c[0]) < 34 && Math.abs(o[1] - c[1]) < 34 && meet(o, c)); n++) c = ring(deep *= .82)
-      if (deep < 1.7 || cut.some(o => Math.abs(o[0] - c[0]) < 34 && Math.abs(o[1] - c[1]) < 34 && meet(o, c)) || ![.25, .5, .75].every(t => { const [x, z] = P(a + (b - a) * t, deep * .5); return inside(r, x, z) })) continue; cut.push(c)
-      const [fx, fz] = P((a + b) / 2, 0), o = room(q.b.name, 'shop', c.map((v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), h.h, fx + X, fz + Z, Math.atan2(-nx, -nz)); o.hall!.trade = k; o.hall!.front = Math.max(1.9, Math.min(3.4, q.b.y ?? 3.3, h.h - .3)) /* its upper edge lies behind the board */; o.tall = 1; o.id = o.base = 'in' + o.id; out.push(o)
+      if (deep < 1.7 || cut.some(o => Math.abs(o[0] - c[0]) < 34 && Math.abs(o[1] - c[1]) < 34 && meet(o, c)) || ![.25, .5, .75].every(t => { const [x, z] = P(a + (b - a) * t, deep * .5); return inside(r, x, z) })) { late.push({ h, q, turn }); continue } cut.push(c)
+      const [fx, fz] = P((a + b) / 2, 0); put(h, q.b, k, c, fx, fz, Math.atan2(-nx, -nz))
     } }
+  // Whoever found no room behind the own board, because the house is flat there or several boards hang on one spot, takes the nearest free piece of a wall of the same house that has air before it.
+  for (const { h, q, turn } of late) {
+    const r = h.r, m = r.length, bx = q.b.x - X, bz = q.b.z - Z, T = TRADE[q.k]; let best: { c: number[]; x: number; z: number; face: number } | null = null, far = 16; const by = houses.filter(o => o !== h && o.x1 > h.x0 - 2 && o.x0 < h.x1 + 2 && o.z1 > h.z0 - 2 && o.z0 < h.z1 + 2), near = cut.filter(o => Math.abs(o[0] - bx) < 40 && Math.abs(o[1] - bz) < 40)
+    for (let e = 0; e < m; e += 2) {
+      const ax = r[e], az = r[e + 1], L = Math.hypot(r[(e + 2) % m] - ax, r[(e + 3) % m] - az); if (L < 2.7) continue; const ux = (r[(e + 2) % m] - ax) / L, uz = (r[(e + 3) % m] - az) / L, nx = -uz * turn, nz = ux * turn, P = (t: number, d: number): [number, number] => [ax + ux * t + nx * d, az + uz * t + nz * d]
+      for (const w of [Math.min(T[1], 4.2), 3, 2.5]) for (let s = w / 2 + .12; s <= L - w / 2 - .1; s += .9) {
+        const [x, z] = P(s, 0), d = Math.hypot(x - bx, z - bz) + (4.2 - w) * 1.5 + (e === q.e ? 0 : 3); if (d >= far) continue; const [sx, sz] = P(s, -1.2); if (by.some(o => sx > o.x0 && sx < o.x1 && sz > o.z0 && sz < o.z1 && inside(o.r, sx, sz))) continue
+        for (const deep of [Math.min(T[2], 6), 4, 3]) { const c = [...P(s - w / 2, .02), ...P(s + w / 2, .02), ...P(s + w / 2, deep), ...P(s - w / 2, deep)]; if (near.some(o => meet(o, c))) continue
+          let ok = true; for (let i = 0; ok && i <= 6; i++) for (let j = 1; ok && j <= 4; j++) { const [px, pz] = P(s - w / 2 + .04 + (w - .08) * i / 6, deep * j / 4 - .03); ok = inside(r, px, pz) } if (!ok) continue; best = { c, x, z, face: Math.atan2(-nx, -nz) }; far = d; break }
+      }
+    }
+    if (best) { cut.push(best.c); put(h, q.b, q.k, best.c, best.x, best.z, best.face) }
+  }
   return out
 }

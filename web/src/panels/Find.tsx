@@ -7,8 +7,7 @@ import { due } from '../find/rail'
 import { far, long } from '../find/words'
 import { now, useStore } from '../net'
 import { Icon } from './ui'
-import { enter } from './Inside'
-import { roomNear } from '../scene/rooms'
+import { WayIn } from './Inside'
 
 const KINDS: Record<string, [icon: string, word: string]> = { station: ['train', 'Railway station'], area: ['pin', 'Part of the city'], road: ['way', 'Road'], building: ['home', 'Building'], flats: ['home', 'Apartment building'], office: ['home', 'Office'], shop: ['shop', 'Shop'], food: ['food', 'Food and drink'], school: ['school', 'School or college'], hospital: ['cross', 'Hospital or clinic'], temple: ['temple', 'Place of worship'], park: ['tree', 'Park or open ground'], hotel: ['bed', 'Hotel'], bank: ['bank', 'Bank'], mall: ['shop', 'Mall'], market: ['shop', 'Market'], hall: ['film', 'Hall or theatre'], sight: ['eye', 'Landmark'], post: ['home', 'Post office'], fire: ['shield', 'Fire station'], salon: ['shop', 'Salon'], garage: ['auto', 'Garage or showroom'], metro: ['train', 'Metro or monorail station'], festival: ['flag', 'Festival group: its pandal stands here in the season'], bus: ['bus', 'Bus stop or depot'], site: ['crane', 'Building site'], fuel: ['fuel', 'Petrol or CNG pump'], atm: ['bank', 'Cash machine'], cinema: ['film', 'Cinema'], police: ['shield', 'Police'], chemist: ['cross', 'Chemist'], gym: ['gym', 'Gym'], spot: ['pin', 'Point on the map'], other: ['pin', 'Place'] }
 const icon = (k: string) => (KINDS[k] ?? KINDS.other)[0]
@@ -41,7 +40,7 @@ function Search() {
   </>
 }
 function Card({ p }: { p: Place }) {
-  useFind(s => s.ready); const s = nearestStation(p), a = address(p), spot = p.kind === 'spot', room = p.kind === 'road' || p.kind === 'area' ? null : roomNear(p.x, p.z, 12)
+  useFind(s => s.ready); const s = nearestStation(p), a = address(p), spot = p.kind === 'spot', house = p.kind !== 'road' && p.kind !== 'area'
   return <>
     <header><span className="sort"><Icon n={icon(p.kind)} /></span><div className="who"><h2>{p.name}</h2><p>{KINDS[p.kind]?.[1] ?? 'Place'}</p></div><button className="x" aria-label="Close" onClick={closeFind}><Icon n="close" /></button></header>
     <div className="body">
@@ -49,7 +48,7 @@ function Card({ p }: { p: Place }) {
       {p.also && <p className="hint tightly">Also called {p.also.split(' / ').join(', ')}.</p>}
       {spot && <p className="hint tightly">The map has no name for this house, so this is what stands closest.</p>}
       {s && p.kind !== 'station' && <p className="stn"><Icon n="train" s={18} /> {s.name} Station, about {s.walk < 5400 ? `${long(s.walk)} on foot` : `${far(s.far)} away`}</p>}
-      <div className="acts2">{room && <button className="main" onClick={() => enter(room)}><Icon n="door" s={18} /> Look inside</button>}<button className="main" onClick={() => directions(null, p)}><Icon n="way" s={18} /> Directions</button><button className="soft" onClick={() => flyPlace(p.x, p.z, true)}><Icon n="target" s={18} /> Go there</button><button className="soft" onClick={() => copy(full(p), 'Address copied.')}><Icon n="copy" s={18} /> Copy address</button><button className="soft" onClick={() => copy(location.origin + location.pathname + hashOf(p), 'Link to this place copied.')}><Icon n="link" s={18} /> Share link</button></div>
+      <div className="acts2">{house && <WayIn x={p.x} z={p.z} />}<button className="main" onClick={() => directions(null, p)}><Icon n="way" s={18} /> Directions</button><button className="soft" onClick={() => flyPlace(p.x, p.z, true)}><Icon n="target" s={18} /> Go there</button><button className="soft" onClick={() => copy(full(p), 'Address copied.')}><Icon n="copy" s={18} /> Copy address</button><button className="soft" onClick={() => copy(location.origin + location.pathname + hashOf(p), 'Link to this place copied.')}><Icon n="link" s={18} /> Share link</button></div>
     </div>
   </>
 }

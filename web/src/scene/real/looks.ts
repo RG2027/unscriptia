@@ -1,4 +1,5 @@
 import { inside, type Out } from './sites'
+import { hoist } from './flag'
 // Looks by kind for places that are many: temples, mosques, churches, malls, hospitals, schools and gardens. Only shapes: this runs in the tile worker, so nothing of three.js may be imported here.
 // Colours and surfaces travel in `k`: red, green, blue, and what it is (see siteMat in tiles.ts).
 type P3 = [number, number, number]; type RGB = [number, number, number]
@@ -95,7 +96,7 @@ const hoop = (o: Out, x: number, z: number, t: number) => { box(o, x, 0, z, .14,
 export function school(o: Out, x: number, z: number, face: number, seed: number, free: Free) {
   const rnd = dice(seed); for (let i = 0; i < 40; i++) { const d = 10 + i * 1.1, a = face + (rnd() - .5) * (1 + i * .16), X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; if (!free(X, Z, 9)) continue; const c = Math.cos(face), s = Math.sin(face), at = (u: number, v: number): [number, number] => [X + u * c + v * s, Z - u * s + v * c], flat = (u: number, v: number, w: number, l: number, y: number, col: RGB) => { const A = at(u - w / 2, v + l / 2), B = at(u + w / 2, v + l / 2), C = at(u + w / 2, v - l / 2), D = at(u - w / 2, v - l / 2); quad(o, [A[0], y, A[1]], [B[0], y, B[1]], [C[0], y, C[1]], [D[0], y, D[1]], col) }
     flat(0, 0, 9, 15, .07, [96, 128, 104]); for (const u of [-4.2, 4.2]) flat(u, 0, .09, 14.2, .09, WHITE); for (const v of [-7.1, 0, 7.1]) flat(0, v, 8.4, .09, .09, WHITE); let p = at(0, -7.6); hoop(o, p[0], p[1], face); p = at(0, 7.6); hoop(o, p[0], p[1], face + Math.PI)
-    p = at(6.4, 5); lathe(o, p[0], 0, p[1], [[.9, 0], [.9, .3], [.5, .32], [.5, .6], [.06, .62], [.04, 8.6]], 8, WHITE); for (const e of [1, -1]) for (let j = 0; j < 3; j++) { const y = 7.2 + j * .4, A: P3 = [p[0], y, p[1]], B: P3 = [p[0] + 1.7, y, p[1]], C: P3 = [B[0], y + .4, B[2]], D: P3 = [A[0], y + .4, A[2]], col = ([[40, 128, 70], [246, 246, 240], [240, 140, 50]] as RGB[])[j]; if (e > 0) quad(o, A, B, C, D, col); else quad(o, B, A, D, C, col) } for (const v of [-4, 0]) { p = at(6.6, v); bench(o, p[0], p[1], face - Math.PI / 2) } return }
+    p = at(6.4, 5); lathe(o, p[0], 0, p[1], [[.9, 0], [.9, .3], [.5, .32], [.5, .6], [.06, .62], [.04, 8.6]], 8, WHITE); hoist(o, p[0] + .04, 8.5, p[1], 1.2, 1, 0, seed); for (const v of [-4, 0]) { p = at(6.6, v); bench(o, p[0], p[1], face - Math.PI / 2) } return }
 }
 const play = (o: Out, x: number, z: number, t: number, free: Free) => {
   const c = Math.cos(t), s = Math.sin(t), at = (u: number, v: number): [number, number] => [x + u * c + v * s, z - u * s + v * c]; const A = at(-6, 5), B = at(6, 5), C = at(6, -5), D = at(-6, -5); quad(o, [A[0], .06, A[1]], [B[0], .06, B[1]], [C[0], .06, C[1]], [D[0], .06, D[1]], [206, 176, 122])

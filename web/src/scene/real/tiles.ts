@@ -3,7 +3,8 @@ import type { Layout } from '../../net'
 import type { Built, Shape } from './tile.worker'
 import { gate } from '../gate'
 import { toss } from './arrive'
-import { uNight } from '../geo'
+import { uNight, uTime } from '../geo'
+import { FLAG_MOVES, FLAG_PAINT } from './flag'
 import { CASTS, MIRRORED, share } from '../light'
 import { booked } from '../booking'
 import { cuts, rise } from './landmarks'
@@ -22,10 +23,10 @@ type House = { /** Its kind as in the tiles (docs/MAP.md) and its number of luck
 export type Tile = { key: string; x: number; z: number; group: THREE.Group; edges: Edge[]; posts: Post[]; boards: Board[]; houses: House[]; /** Bridges and ramps. */ lifts: { e: Edge; x0: number; x1: number; z0: number; z1: number }[]; grid: Map<number, House[]>; points: Float32Array[]; tanks: Float32Array; rooms: Float32Array; /** What stands along the roads (kerb.ts), and the same without what is in the way of a station or a track, once that is known. */ along: Float32Array; clear?: Float32Array; /** Which tiles next to it were there when `clear` was last looked through. */ round?: number; /** How many of the trees and palms are from the map; the others were added along the roads. */ own: number[]; yard?: THREE.Mesh }
 
 /** Concrete, bricks, nets, tin sheets and steel of buildings that are not finished. The kinds are in sites.ts. Openings are cut out, so a net is two triangles. */
-const siteMat = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
+export const siteMat = new THREE.MeshStandardMaterial({ roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })
 siteMat.onBeforeCompile = (s, r) => {
-  share(s); s.uniforms.uNight = uNight; s.uniforms.tWall = layers(r, 'wall'); s.vertexShader = 'attribute vec2 aU; attribute vec4 aK; varying vec2 vU; varying vec4 vK; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vK = aK; vP = position;')
-  s.fragmentShader = NAMED + `uniform float uNight; uniform sampler2DArray tWall; varying vec2 vU; varying vec4 vK; varying vec3 vP; float gLamp = 0.; vec3 gGlow = vec3(0.);
+  share(s); s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.tWall = layers(r, 'wall'); s.vertexShader = 'attribute vec2 aU; attribute vec4 aK; varying vec2 vU; varying vec4 vK; varying vec3 vP; uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vK = aK; vP = position;').replace('#include <project_vertex>', FLAG_MOVES)
+  s.fragmentShader = NAMED + FLAG_PAINT + `uniform float uNight, uTime; uniform sampler2DArray tWall; varying vec2 vU; varying vec4 vK; varying vec3 vP; float gLamp = 0.; vec3 gGlow = vec3(0.);
     float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float mild(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y); }
     float bar(float x, float step_, float w) { float d = abs(fract(x / step_ + .5) - .5) * step_, a = fwidth(x) * .7; return 1. - smoothstep(w, w + a, d); }\n` + s.fragmentShader.replace('#include <color_fragment>', `vec3 c = vK.rgb / 255.; int f = int(vK.w + .5); float wide = max(fwidth(vU.x), fwidth(vU.y)), n = mild(vP.xz * .6 + vP.y * .9); vec2 pg = vU / (f == 1 ? 2.6 : 2.4); vec3 pic = texture(tWall, vec3(pg, f == 1 ? W_BRICK : f == 3 ? W_SHEET : W_CONCRETE)).rgb * 2.; float fine = 1. - smoothstep(.02, .12, wide);
@@ -37,6 +38,7 @@ siteMat.onBeforeCompile = (s, r) => {
     else if (f == 4) { vec2 q = vec2(fract(vU.x / 1.7) , fract(vU.y / 1.7)); float x = min(abs(q.x - q.y), abs(q.x + q.y - 1.)) , e = min(min(q.x, 1. - q.x), min(q.y, 1. - q.y)); if (wide < .7) { if (min(x * .7, e) > .06 + wide * .3) discard; } else c *= .8; }
     else if (f == 5) { float p = max(bar(vU.x, 1.7, .05), max(bar(vU.y, 1.75, .045), bar(vU.x + vU.y, 10., .05) )); if (p < .5) { if (wide < .5 || dice(gl_FragCoord.xy) > .12) discard; } c *= .8 + .4 * mild(vU * 3.); }
     else if (f == 6) gLamp = 1.;
+    else if (f == 16) { c = tiranga(vU, uTime, vK.x); gGlow = c * .42; } // a flag that flies at night is lit
     else if (f == 7) { if (bar(vU.x + .1, .13, .016 + wide * .25) < .5) discard; }
     else if (f == 9) { vec2 q = vU / vec2(1.6, 2.1), i = floor(q); float line = max(bar(vU.x, 1.6, .045), max(bar(vU.y, 2.1, .06), bar(vU.y, 4.2, .16))), up = clamp(vP.y / 26., 0., 1.); vec3 sky = mix(c * .62, vec3(.66, .77, .84), up * .5 + .22 * mild(vec2(vP.x + vP.z, vP.y) * .13)); sky *= .84 + .3 * dice(i) * fine; c = mix(sky, vec3(.74, .75, .74), line * .7); float on = step(.24, dice(floor(vec2(vU.x / 4.8, vU.y / 4.2)) + 3.)); gGlow = mix(vec3(1., .82, .56), vec3(.8, .92, 1.), step(.8, dice(floor(vU / 9.)))) * on * (1. - line) * (.3 + .32 * dice(i + 7.)); }
     else if (f == 10) { vec2 q = vec2((fract(vU.x / 3.1) - .5) * 3.1, mod(vU.y, 4.3) - 1.); float hw = .62, top = 1.7, d = q.y < top ? abs(q.x) - hw : length(vec2(q.x, (q.y - top) * .8)) - hw, a = max(wide * .7, .01); c *= .88 + .16 * n; float frame = 1. - smoothstep(.16 - a, .16 + a, abs(d - .08) + .08), hole = (1. - smoothstep(-a, a, d)) * step(0., q.y) * step(q.y, top + .85); float low = step(-.1, q.y); c = mix(c, c * .72 + .1, frame * low * .8); float on = step(.35, dice(floor(vec2(vU.x / 3.1, vU.y / 4.3)) + 2.)); c = mix(c, vec3(.2, .22, .24), hole * .92); gGlow = vec3(1., .72, .38) * hole * on * .55 + c * .16 * (1. - hole); }
