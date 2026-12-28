@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, areaAt, get, now, phone, select, set, toast, useStore, world, type Agent, type Meeting, type Woe } from '../net'
+import { api, areaAt, get, now, phone, select, set, small, toast, useStore, world, type Agent, type Meeting, type Woe } from '../net'
 import { runs } from '../scene/cricket'
 import { fixture, score as board } from '../scene/match'
 import { ARENAS, type Arena } from '../scene/real/arenalist'
 import { clock } from './Log'
+import { Slide } from './slide'
 import { Go, Icon } from './ui'
 
 const KIND: Record<string, string> = { gathering: 'Gathering', cricket: 'Gully cricket', tournament: 'Tournament', party: 'Party', wedding: 'Wedding', festival: 'Festival', fair: 'Fair', match: 'Match', stadium: 'Match in the stadium', exercise: 'Morning exercise', games: 'Carrom and chess', talk: 'Talk', music: 'Music', stories: 'Stories' }
@@ -25,7 +26,7 @@ export function folk(m: Meeting) {
 /** The score of a match, worked out from the same balls that the 3D city shows. */
 /** The stadium in which an event takes place, and what its board says. */
 const arena = (m: Meeting) => m.kind === 'stadium' ? ARENAS.find(a => a.name === m.where) : undefined
-export const score = (m: Meeting, t: number) => { const a = arena(m), l = get().layout; if (a && l) { const g = t < m.at ? null : fixture(l, ARENAS.indexOf(a), Math.min(t, m.until - 41)), s = g && board(g, t); return s ? `${s.big}, ${s.small}` : '' } if (!SPORT.includes(m.kind) || t < m.at + 10) return ''; const [n, out, balls] = runs(Math.floor(m.at / 10), Math.floor(Math.min(t, m.until) / 10)); return `${n} for ${out} after ${Math.floor(balls / 6)}.${balls % 6} overs` }
+export const score = (m: Meeting, t: number) => { const a = arena(m), l = get().layout; if (a && l) { const g = t < m.at ? null : fixture(l, ARENAS.indexOf(a), Math.min(t, m.until - 41)), s = g && board(g, t); return s && s.big !== 'v' ? `${s.big}, ${s.small}` : '' } if (!SPORT.includes(m.kind) || t < m.at + 10) return ''; const [n, out, balls] = runs(Math.floor(m.at / 10), Math.floor(Math.min(t, m.until) / 10)); return `${n} for ${out} after ${Math.floor(balls / 6)}.${balls % 6} overs` }
 const known = (t: number) => [...world.meetings.values()].filter(m => m.until > t).sort((a, b) => a.at - b.at)
 export const openEvents = (on: boolean) => { localStorage.setItem('events', on ? '1' : ''); set(on ? { eventsOpen: true, dialog: null } : { eventsOpen: false }) }
 
@@ -56,18 +57,20 @@ function List({ seat, go, at, list, on, t, shut, away, focus }: { seat?: (a: Are
   const eye = at(), far = (m: Meeting) => Math.hypot(m.x - eye[0], m.z - eye[1]), shown = list.filter(m => fits(m, filter, eye, t)); if (filter === 'near') shown.sort((a, b) => Number(t < a.at) - Number(t < b.at) || far(a) - far(b))
   const parts = [['On now', shown.filter(m => t >= m.at)], ['Soon', shown.filter(m => t < m.at && m.at - t < 1800)], ['Later', shown.filter(m => m.at - t >= 1800)]] as const, fest = world.festival && t < world.festival.until ? world.festival : null
   const street = filter === 'all' || filter === 'now' ? [...world.agents.values()].filter(a => a.act.kind === 'work' && /^(singing|sing |painting a wall|practising)/.test(a.act.label)).slice(0, 4) : [], done = (mine?.sent ?? []).filter(s => s.state !== 'open').slice(0, 3)
-  return <aside className={'panel evs' + (away ? ' beside' : '')} aria-label="Events in the city" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }}>
+  return <Slide name={'evs' + (away ? ' beside' : '')} label="Events in the city" close={shut} idle={away && small()} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }}>
     <header><div className="who"><h2 ref={head} tabIndex={-1}>Events</h2><p>{on ? `${on} on now` : 'Nothing on right now'}{list.length > on ? `, ${list.length - on} later` : ''}{fest ? `. Today is ${fest.name}` : ''}</p></div><button className="icon" aria-label="Close the list of events" onClick={shut}><Icon n="close" /></button></header>
-    <div className="chips tight" role="group" aria-label="Show only">{FILTERS.map(([k, n]) => <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{n}</button>)}</div>
-    <div className="body">
+    <div className="body all">
+      <div className="chips tight" role="group" aria-label="Show only">{FILTERS.map(([k, n]) => <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{n}</button>)}</div>
+      <div className="tabbed">
       {!people && <p className="hint bring">{me ? 'Bring someone to Mumbai, then you can send them to any of these.' : 'Sign in and bring someone to Mumbai, then you can send them to any of these.'} <button className="name" onClick={() => set({ dialog: me ? 'add' : 'signin' })}>{me ? 'Bring someone' : 'Sign in'}</button></p>}
       {done.length > 0 && <ul className="came" aria-label="What your people did">{done.map(s => <li key={s.who + s.t} className={s.state}><b>{world.agents.get(s.who)?.name.split(' ')[0]}</b>, {s.name}: {s.why || (s.state === 'done' ? 'was there.' : 'did not get there.')}</li>)}</ul>}
       {!shown.length && <p className="hint">{list.length ? filter === 'near' ? 'Nothing within 3 km of where you look. Try All.' : 'Nothing of this kind today. Try All.' : 'Nothing is planned right now. The next morning in the city brings new events.'}</p>}
       {parts.map(([n, part]) => part.length > 0 && <section key={n} aria-label={n}><h3>{n}</h3><ul>{part.map(m => <Row key={m.id} {...{ seat, m, t, go, mine, load }} area={areaAt(l, m.x, m.z).name} open={who === m.id} toggle={() => setWho(who === m.id ? '' : m.id)} people={me?.agents ?? []} />)}</ul></section>)}
       {street.length > 0 && <section aria-label="On the street"><h3>On the street</h3><ul>{street.map(a => <li key={a.id} className="busk"><div className="t"><b>{a.name.split(' ')[0]} is {a.act.label.replace(/^sing /, 'singing ')}</b></div><span>{l.places[a.act.place ?? '']?.name ?? areaAt(l, a.act.x, a.act.z).name}, {areaAt(l, a.act.x, a.act.z).name}</span><p className="do"><button className="soft" onClick={() => select(a.id)}><Icon n="pin" s={16} /> Go there</button></p></li>)}</ul></section>}
       <p className="hint">Minutes are your own time. A day of the city lasts {Math.round(l.minute * 1440 / 360) / 10} hours, and clock times are those of the city. People who live here go by themselves when they are near, free and able to pay.</p>
+      </div>
     </div>
-  </aside>
+  </Slide>
 }
 function Row({ seat, m, t, area, go, open, toggle, people, mine, load }: { seat?: (a: Arena) => void; m: Meeting; t: number; area: string; go: (x: number, z: number) => void; open: boolean; toggle: () => void; people: string[]; mine: Mine | null; load: () => Promise<unknown> }) {
   const on = t >= m.at, { here, way } = folk(m), host = m.by ? world.agents.get(m.by) : null, sport = SPORT.includes(m.kind), runs_ = score(m, t), where = m.where && !m.where.includes(area) ? `${m.where}, ${area}` : m.where ?? area, can = mine?.can[m.id], busy = people.filter(id => ['way', 'there'].includes(can?.[id]?.[0] ?? '') || mine?.sent.some(s => s.who === id && s.event === m.id && s.state === 'open'))

@@ -38,7 +38,7 @@ function News() {
 export function App() { return <Needs3d><City /></Needs3d> }
 function City() {
   const [late, setLate] = useState(false); useEffect(() => { const i = setTimeout(() => setLate(true), 12000); return () => clearTimeout(i) }, []) // never hide a city that has trouble with one street
-  const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording, slow, room, aboard, walk: afoot } = useStore(); useStore(s => s.people); const find = useFind(s => s.open)
+  const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording, slow, room, aboard, walk: afoot, follow } = useStore(); useStore(s => s.people); const find = useFind(s => s.open)
   useEffect(() => { begin() }, [])
   // Nobody has touched anything for a while: the Director takes over, like a window on the city.
   useEffect(() => {
@@ -63,6 +63,7 @@ function City() {
         {!me && <button className="soft sign" onClick={() => set({ dialog: 'signin' })}>Sign in</button>}
       </div>
       <Seek /><Mine /><News /><Stops away={!!sel} /><button className="credit" onClick={() => set({ dialog: 'about' })}>© OpenStreetMap contributors</button>
+      {sel && !follow && !room && !aboard && <button className="main again" onClick={() => set({ follow: true })}><Icon n="target" s={18} /> Follow {world.agents.get(sel)?.name.split(' ')[0]}</button>}
       <Doorway /><Walk />{!room && !aboard && !afoot && <div className={'dock' + (sel ? ' away' : '')}>
         {(!me || me.agents.length < me.room) && <button className="main" onClick={openAdd}><Icon n="plus" s={18} /> Bring someone to Mumbai</button>}
         {!me && <button className="soft show" onClick={start}>Show me around</button>}

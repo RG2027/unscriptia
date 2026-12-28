@@ -453,6 +453,21 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 80: every screen, from a small phone to a wide monitor (28 Dec)
+On a phone the panel of an agent hid most of the city, its own heading left only a thin strip for the chat and the log, and it could not be moved.
+
+- **Panels that a finger moves:** on a phone they come up from below and stand at three heights: a strip with the name, half the screen, or nearly all of it. One pulls them by the name or the handle, or by their content when that is at its top; from the strip one more pull puts them away. Dialogs go away with a pull as well.
+- **All of it scrolls:** what somebody does now, the tabs and the chat, the log or the life story are one piece. The tabs stay in sight, the line to write in stays at the foot, and a chat opens at its newest message. Whoever reads further up is not pulled down by a new one.
+- **The keyboard of a phone** no longer covers the field or the chat: the panel takes the room above it.
+- **Four layouts:** a phone held upright from 320 points on, a phone on its side, tablets, and windows of a computer from low to wide. The clock and the buttons, the station and "My people", the news and the buttons below, the events and the search no longer lie on each other.
+- **The camera** looks past the panel wherever a finger has left it, stays well below the roof of a station, and does not stop with its nose at one. When the view was moved away from somebody, one press follows them again.
+- **A sharper picture on phones:** half as many dots again in each direction, as far as the phone keeps up. A whole picture still has fewer than on a computer. Computers draw as many as before.
+- **Corrected on the way:** the bar of the way through the city had its speed button in the wrong place, and the map of the lines was wider than a phone.
+
+The server does nothing for it. Checked: `node server/tests/slide.mjs` pulls the sheets, and the panels were drawn at 320, 360 and 395 points, on three phones lying on their side, two tablets and four windows.
+
+Weak: drawn and pulled in a program that stands for a phone, not on a real one of every make. The inside of rooms and vehicles uses the same bars as before.
+
 ## Level 79: trouble one can see (28 Dec)
 Water, fire and packed trains were in the news of the city and in the moods of its people, but hardly in the streets.
 

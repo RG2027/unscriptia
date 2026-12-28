@@ -1,5 +1,6 @@
 import { SIGHTS } from '../camera/director'
-import { get, hour, now, select, set, world, type Agent } from '../net'
+import { get, hour, now, select, set, small, world, type Agent } from '../net'
+import { cover } from '../panels/slide'
 import { METRO_LINE, metroLineOf, piece, shuttles, type Shuttle } from '../scene/metros'
 import { COACH, corridors, frameOf, LINE, lines, loadLines, LONG, metroHalts, trainsNear } from '../scene/rails'
 import { whereIs, type Spot } from '../where'
@@ -79,12 +80,12 @@ export class FlatMap {
   /** Where the visitor starts: around the station that has the most people awake close by. */
   start() {
     const l = get().layout; if (!l) return; const up = [...world.agents.values()].filter(a => a.act.kind !== 'sleep').map(a => whereIs(a, now(), this.spot(a.id))); let best = l.areas[0], most = -1
-    for (const a of l.areas) { const n = up.filter(p => Math.hypot(p.x - a.x, p.z - a.platform.z) < 1300).length; if (n > most) { most = n; best = a } } Object.assign(view, { x: best.x, z: best.platform.z, s: this.W < 760 ? .42 : .62 })
+    for (const a of l.areas) { const n = up.filter(p => Math.hypot(p.x - a.x, p.z - a.platform.z) < 1300).length; if (n > most) { most = n; best = a } } Object.assign(view, { x: best.x, z: best.platform.z, s: small() ? .42 : .62 })
   }
   /** Goes to somebody who was just chosen, close enough to see them. */
   meet(id: string) { const a = world.agents.get(id); if (!a) return; const p = whereIs(a, now(), this.spot(id)), s = Math.max(view.s, 1.5); if (Math.hypot(p.x - view.x, p.z - view.z) * view.s > 1500) { view.s = s; Object.assign(view, this.middle(p)); this.aim = null } else this.aim = { ...this.middle(p, s), s } }
   /** The panel covers a part of the picture: the chosen person stands in the middle of the rest. */
-  private middle(p: { x: number; z: number }, s = view.s) { const wide = this.W > 760; return { x: p.x + (wide ? 0 : this.H * .49 / 2 / s), z: p.z - (wide ? 382 / 2 / s : 0) } }
+  private middle(p: { x: number; z: number }, s = view.s) { return { x: p.x + Math.min(cover.up, this.H * .6) / 2 / s, z: p.z - cover.right / 2 / s } }
   private spot(id: string) { let p = this.spots.get(id); if (!p) this.spots.set(id, p = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }); return p }
   private who(px: number, py: number, r: number) { return this.seen.map(p => ({ p, d: Math.hypot(p.x - px, p.y - py) })).filter(q => q.d < r).sort((a, b) => a.d - b.d).map(q => q.p.a.id) }
   private tap(px: number, py: number, r: number) {

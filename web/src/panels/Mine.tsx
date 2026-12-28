@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, select, set, useStore, world } from '../net'
+import { api, select, set, small, useStore, world } from '../net'
 import { openAdd } from './Dialogs'
 import { clock, Face, Flags, lasting, type Card } from './Log'
 import { Go, Icon, usd } from './ui'
@@ -20,7 +20,7 @@ export function Mine() {
   useEffect(() => { if (!open || !me) return; let on = true; const load = () => { if (!document.hidden) api('/mine').then(x => on && setD(x)).catch(() => {}) }; load(); const a = setInterval(load, 4000), b = setInterval(() => tick(x => x + 1), 1000); return () => { on = false; clearInterval(a); clearInterval(b) } }, [open, me?.name, n])
   if (!me) return null
   return <section className={'minetab' + (open ? ' open' : '')} aria-label="My people">
-    <button className="tab" aria-expanded={open} onClick={() => set({ mineOpen: !open })}><span className="dots" aria-hidden>{me.agents.slice(0, 3).map(id => <i key={id} style={{ background: world.agents.get(id)?.look.topColor }} />)}</span>My people<b>{n}</b><Icon n={open ? 'up' : 'down'} s={16} /></button>
+    <button className="tab" aria-expanded={open} onClick={() => set({ mineOpen: !open, ...(!open && small() ? { sel: null, follow: false } : {}) })}><span className="dots" aria-hidden>{me.agents.slice(0, 3).map(id => <i key={id} style={{ background: world.agents.get(id)?.look.topColor }} />)}</span>My people<b>{n}</b><Icon n={open ? 'up' : 'down'} s={16} /></button>
     {open && <div className="cards">
       {!d && <p className="hint">Looking for them…</p>}{d && !d.agents.length && <p className="hint">You have nobody here yet. Bring someone to the city and see what they do.</p>}
       {d?.agents.map(c => <article key={c.id} aria-current={sel === c.id || undefined}>

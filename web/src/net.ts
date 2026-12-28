@@ -100,6 +100,9 @@ type Store = {
   slow: boolean
 }
 const saved = (localStorage.getItem('quality') as Store['quality']) || 'auto'
+/** A narrow screen: panels come from below. A phone that lies on its side has them at the side, like wide screens. The same words stand in styles.css. */
+const slim = matchMedia('(max-width: 760px) and (min-height: 521px), (max-width: 479px)')
+export const small = () => slim.matches
 export const phone = matchMedia('(max-width: 760px), (pointer: coarse)').matches
 /** The name of the graphics chip, if the browser tells it. */
 export const chip = (() => { const g = document.createElement('canvas').getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), name = g && x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext(); return name })()

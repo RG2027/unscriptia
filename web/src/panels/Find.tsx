@@ -5,7 +5,8 @@ import { address, type Place } from '../find/search'
 import { again, choose, closeFind, copy, current, directions, F, full, hashOf, nearestStation, openSearch, put, seeker, swap, theFinder, useFind, type Kind, type Plan } from '../find/state'
 import { due } from '../find/rail'
 import { far, long } from '../find/words'
-import { now, useStore } from '../net'
+import { now, small, useStore } from '../net'
+import { Slide } from './slide'
 import { Icon } from './ui'
 import { WayIn } from './Inside'
 
@@ -22,8 +23,6 @@ export function Seek() {
 function Search() {
   const { end, ready, error } = useFind(), [q, setQ] = useState(''), [on, setOn] = useState(0), field = useRef<HTMLInputElement>(null), here = useMemo(seeker, []), past = useMemo(again, [])
   useEffect(() => { field.current?.focus({ preventScroll: true }) }, [end])
-  // The keyboard of a phone lies over the page: the list ends above it.
-  useEffect(() => { const v = window.visualViewport, root = document.documentElement; if (!v) return; const f = () => root.style.setProperty('--kb', Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px'); f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); root.style.removeProperty('--kb') } }, [])
   const list = useMemo(() => q.trim() && ready ? theFinder()!.search(q, here.x, here.z, 20) : [], [q, ready]), exact = !list.length || theFinder()!.exact, show = q.trim() ? list : past; useEffect(() => setOn(0), [q])
   const key = (e: React.KeyboardEvent) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = Math.max(0, Math.min(show.length - 1, on + (e.key === 'ArrowDown' ? 1 : -1))); setOn(n); document.getElementById('hit' + n)?.scrollIntoView({ block: 'nearest' }) } else if (e.key === 'Enter' && show[on]) { e.preventDefault(); choose(show[on]) } }
   return <>
@@ -66,10 +65,11 @@ function Ways() {
   const end = (k: 'from' | 'to', q: Place | null) => <button className="end" onClick={() => openSearch(k)}><i className={k} /><span><small>{k === 'from' ? 'From' : 'To'}</small><b>{q ? q.name : k === 'from' ? 'Choose a start' : 'Choose a place'}</b></span></button>
   return <>
     <header><button className="x" aria-label="Back to the place" onClick={() => to ? put({ open: 'place', place: to, plans: {} }) : closeFind()}><Icon n="back" /></button><div className="who"><h2>Directions</h2></div><button className="x" aria-label="Close" onClick={closeFind}><Icon n="close" /></button></header>
+    <div className="body all">
     <div className="ends"><div>{end('from', from)}{end('to', to)}</div><button className="icon" aria-label="Swap start and goal" title="Swap start and goal" disabled={!from || !to} onClick={swap}><Icon n="swap" /></button></div>
     <div className="by" role="tablist" aria-label="How to go">{MODE.map(([k, i, name]) => { const q = plans[k]; return <button key={k} role="tab" aria-selected={mode === k} aria-label={name} title={name} onClick={() => put({ mode: k })}><Icon n={i} s={19} /><b>{q === 'busy' ? '…' : typeof q === 'object' ? long(q.time) : '–'}</b></button> })}</div>
-    <div className="body" aria-live="polite">{error ? <p className="warn" role="alert">{error}</p> : !from || !to ? <p className="hint">Choose where to start and where to go.</p> : p ? <>
-      <div className="total"><p><b>{long(p.time)}</b><span>{far(p.length)}{p.fare ? `, ${p.fare} ${p.fare === 1 ? 'coin' : 'coins'}` : ', free'}</span></p><button className="main" onClick={go}><Icon n="play" s={17} /> Go</button></div><Steps p={p} /></> : state === 'busy' || !state ? <p className="hint">Looking for the best way…</p> : <p className="hint">{state as string}</p>}</div>
+    <div className="tabbed" aria-live="polite">{error ? <p className="warn" role="alert">{error}</p> : !from || !to ? <p className="hint">Choose where to start and where to go.</p> : p ? <>
+      <div className="total"><p><b>{long(p.time)}</b><span>{far(p.length)}{p.fare ? `, ${p.fare} ${p.fare === 1 ? 'coin' : 'coins'}` : ', free'}</span></p><button className="main" onClick={go}><Icon n="play" s={17} /> Go</button></div><Steps p={p} /></> : state === 'busy' || !state ? <p className="hint">Looking for the best way…</p> : <p className="hint">{state as string}</p>}</div></div>
   </>
 }
 function Going() {
@@ -77,7 +77,7 @@ function Going() {
   return <section className="replay going" aria-label="On the way">
     {all && <div className="all"><Steps p={p} at={step} /></div>}
     <div className="now"><span className="big"><Icon n={STEP[s.icon]} s={26} /></span><p aria-live="polite"><b>{s.text}</b><small>{after ? `Then: ${after.text}` : 'Then you are there'}</small></p></div>
-    <div><button className="icon" aria-label={paused ? 'Go on' : 'Pause'} title={paused ? 'Go on' : 'Pause'} onClick={() => paused ? resume() : put({ paused: true })}><Icon n={paused ? 'play' : 'pause'} /></button><button className="icon" aria-label="Next step" title="Next step" disabled={!after} onClick={() => jumpTo(step + 1)}><Icon n="next" /></button><button className="icon speed" aria-label={`Speed ${fast} times. Change it`} title="Speed" onClick={() => put({ fast: fast === 1 ? 2 : fast === 2 ? 4 : 1 })}>{fast}×</button>
+    <div><button className="icon" aria-label={paused ? 'Go on' : 'Pause'} title={paused ? 'Go on' : 'Pause'} onClick={() => paused ? resume() : put({ paused: true })}><Icon n={paused ? 'play' : 'pause'} /></button><button className="icon" aria-label="Next step" title="Next step" disabled={!after} onClick={() => jumpTo(step + 1)}><Icon n="next" /></button><button className="icon rate" aria-label={`Speed ${fast} times. Change it`} title="Speed" onClick={() => put({ fast: fast === 1 ? 2 : fast === 2 ? 4 : 1 })}>{fast}×</button>
       <button className="icon" aria-label="All steps" title="All steps" aria-expanded={all} onClick={() => setAll(!all)}><Icon n="list" /></button><span className="left">{long(time)}<small>{far(left)}</small></span><button className="main" onClick={halt}>Stop</button></div>
   </section>
 }
@@ -85,5 +85,5 @@ export function Find() {
   const open = useFind(s => s.open), place = useFind(s => s.place), quiet = useStore(s => !!s.dialog || !!s.story)
   useEffect(() => { if (!open || quiet) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (F().open === 'go') halt(); else closeFind() } else if (e.key === ' ' && F().open === 'go' && !/BUTTON|INPUT/.test(document.activeElement?.tagName ?? '')) { e.preventDefault(); if (F().paused) resume(); else put({ paused: true }) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [open, quiet])
   if (!open) return null; if (open === 'go') return <Going />
-  return <aside className={'panel finder ' + open} aria-label={open === 'search' ? 'Search' : open === 'place' ? 'Address' : 'Directions'}>{open === 'search' ? <Search /> : open === 'place' ? place && <Card p={place} /> : <Ways />}</aside>
+  return <Slide key={open} name={'finder ' + open} label={open === 'search' ? 'Search' : open === 'place' ? 'Address' : 'Directions'} close={closeFind} fit={open !== 'way'} idle={open === 'search' && small()}>{open === 'search' ? <Search /> : open === 'place' ? place && <Card p={place} /> : <Ways />}</Slide>
 }

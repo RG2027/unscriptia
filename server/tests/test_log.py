@@ -137,7 +137,8 @@ def test_only_what_is_new_is_asked_for(site):
     aid, = arrive(c, "Asha Rane")
     on(c, lambda: [e.tick(1.0) for _ in range(60)] and None)
     log = c.get(f"/api/agents/{aid}/log").json()["log"]
-    assert c.get(f"/api/agents/{aid}/log?after={log[0]['seq']}").json()["log"] == []
+    assert [x for x in c.get(f"/api/agents/{aid}/log?after={log[0]['seq']}").json()["log"] if x["seq"] <= log[0]["seq"]] == []  # what happened in between is new
+    assert c.get(f"/api/agents/{aid}/log?after={log[0]['seq'] + 10**6}").json()["log"] == []
     assert [x["seq"] for x in c.get(f"/api/agents/{aid}/log?after={log[2]['seq']}").json()["log"] if x["seq"] <= log[0]["seq"]] == [x["seq"] for x in log[:2]]  # the town goes on meanwhile
     assert len(c.get(f"/api/agents/{aid}/log?size=100000").json()["log"]) <= 400
     c.post("/api/logout")

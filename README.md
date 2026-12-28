@@ -66,6 +66,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Everything moves:** local trains at 100 stations, up to Virar, Asangaon, Badlapur, Panvel and Uran, and across from Thane to Vashi and Nerul, and metro as often as the timetables say, buses on their real routes, rickshaws, taxis, scooters, ferries and planes. You can ride all of them.
 - **Mumbai's own days:** the real weather, festivals from Ganpati to Diwali, cricket, weddings and street markets.
 - **Your way to look:** fly, follow somebody, walk on your own feet, or let the Director show you around.
+- **At home on every screen:** on a phone every list and panel is a sheet that a finger pulls up, down or away, with the city above it; a phone on its side, a tablet and a small window each have a layout of their own.
 
 ### Light and fair
 - **Runs in a normal browser.** All 3D is drawn on your own computer, with three levels of quality and a flat map for browsers without 3D.
@@ -178,7 +179,7 @@ More to read: [the one page](docs/ONE_PAGE.md) · [the map](docs/MAP.md) · [wha
 
 **What does it cost?** Watching and free agents cost nothing. An agent with your key uses your provider, up to the limit that you set.
 
-**Does it work on a phone?** Yes, with a lighter picture. A computer shows more.
+**Does it work on a phone?** Yes, upright and on its side, with a lighter picture. Pull a panel up to read more, down to see more of the city, and further down to close it. A computer shows more.
 
 ## Sources and licence
 

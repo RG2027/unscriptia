@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { sight } from '../scene/real/tiles'
-import { get, set, toast } from '../net'
+import { get, set, small, toast } from '../net'
 import { current, F, openPlace, put, type Leg, type Plan } from './state'
 import { pointAt } from './words'
 
@@ -30,7 +30,7 @@ export function travel(dt: number, T: THREE.Vector3, cam: THREE.Vector3, cut: ()
   if (s.paused) return false
   const far = Math.hypot(p[0] - T.x, p[1] - T.z); if (fresh && far > 420) { cut(); jump = true } if (fresh) test = 0
   let q = trip.face - look; q = Math.atan2(Math.sin(q), Math.cos(q)); look += jump || (fresh && far < 1) ? q : q * (1 - Math.exp(-dt * (leg.mode === 'train' ? 1.5 : 2.2) * Math.sqrt(s.fast)))
-  const [B, U] = BACK[leg.mode], k = leg.mode === 'walk' && innerWidth < 760 ? 1.25 : 1, at = (t: number) => v.set(p[0] - Math.sin(look) * B * k * (1 - .72 * t), p[2] + U * k * (1 + t * 1.1), p[1] - Math.cos(look) * B * k * (1 - .72 * t))
+  const [B, U] = BACK[leg.mode], k = leg.mode === 'walk' && small() ? 1.25 : 1, at = (t: number) => v.set(p[0] - Math.sin(look) * B * k * (1 - .72 * t), p[2] + U * k * (1 + t * 1.1), p[1] - Math.cos(look) * B * k * (1 - .72 * t))
   // Between tall houses the camera climbs until it sees the street.
   if ((test -= dt) < 0) { test = .3; want = 1; for (const t of [0, .3, .6]) { at(t); if (sight(p[0], p[2] + 2, p[1], v.x, v.y, v.z) >= Math.hypot(v.x - p[0], v.y - p[2] - 2, v.z - p[1]) - .5) { want = t; break } } }
   tilt += (want - tilt) * (jump ? 1 : 1 - Math.exp(-dt * 1.8)); const soft = jump ? 1 : 1 - Math.exp(-dt * 4.2 * Math.sqrt(s.fast)); at(tilt); T.lerp(new THREE.Vector3(p[0], p[2] + 1.6, p[1]), soft); cam.lerp(v, soft); fresh = jump = false; return true

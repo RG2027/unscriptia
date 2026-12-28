@@ -2,7 +2,8 @@ import { foot } from './foot'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { get, now, select, useStore, world, type Agent } from '../net'
+import { cover } from '../panels/slide'
+import { get, now, select, small, useStore, world, type Agent } from '../net'
 import { chosenMat, personMat } from './geo'
 import { origin } from './bend'
 import { wet } from './weather'
@@ -91,7 +92,7 @@ function Person({ id }: { id: string }) {
     let diff = (turn - S.turn) % (Math.PI * 2); if (diff > Math.PI) diff -= Math.PI * 2; if (diff < -Math.PI) diff += Math.PI * 2
     S.swing += (Math.max(-3, Math.min(3, diff * 7)) - S.swing) * Math.min(1, dt * 5); S.turn += diff * (car ? 1 : Math.min(1, dt * 7)); if (lies) S.turn = spot.face; group.current.rotation.set(lies ? -Math.PI / 2 : 0, S.turn, 0, 'YXZ')
     let v = seen.get(id); if (!v) seen.set(id, v = new THREE.Vector3()); v.copy(G)
-    const { sel, replay } = get(), dist = camera.position.distanceTo(G), age = A.say ? t - A.say.at : 99, hold = A.say ? 1.8 + Math.min(6.5, A.say.text.length * .055) : 0, speaking = age < hold - .5 && age >= -1 && !asleep
+    const { sel } = get(), dist = camera.position.distanceTo(G), age = A.say ? t - A.say.at : 99, hold = A.say ? 1.8 + Math.min(6.5, A.say.text.length * .055) : 0, speaking = age < hold - .5 && age >= -1 && !asleep
     const here = !asleep && dist < 700 && !(foot.on && !indoors.on && Math.hypot(G.x - foot.x, G.z - foot.z) < .5); S.away = dist > 900; group.current.visible = here && act.by !== 'car'; /* behind the wheel, under the roof */ if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = (!bus || bus.rest > 1.8 || aboard.on?.seat.id === bus.id) && act.by !== 'ambulance' && !(car?.kind === 'taxi' && aboard.on?.seat.id !== car.id) && !(act.by && below(f.x, f.z)); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: S.sits || act.by && !(bus && bus.rest > 1.8) ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase, label: act.label, bend: act.kind === 'walk' && !act.by ? S.swing : 0, look: eye(id, S, G, dist, act, dt), greet: S.greet, rain: wet.value > .3 && !S.room && !act.ride && !act.by && act.pose !== 'sit' && !(stationFloor(spot.x, spot.z) && act.kind !== 'walk') })
     // One label at a time: speech, else the name when chosen, else a small sign of thinking.
     const talk = age < hold && age >= -1 && !asleep, key = asleep ? '' : talk ? 's' + A.say!.at : sel === id && !(act.kind === 'talk' && mateSpeaks(act.with, t)) ? 'n' : act.kind === 'think' && A.ai ? '…' : ''
@@ -104,12 +105,12 @@ function Person({ id }: { id: string }) {
     if (sprite.visible) {
       const M = sprite.material, clean = get().level === 'high' ? THREE.CustomBlending : THREE.NormalBlending; if (M.blending !== clean) { M.blending = clean; M.blendSrc = THREE.SrcAlphaFactor; M.blendDst = M.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; M.blendSrcAlpha = THREE.ZeroFactor } // no contact shadows on words (high.ts)
       // Keep the words readable: about the same size on screen, slightly smaller far away.
-      const cam = camera as THREE.PerspectiveCamera, px = (2 * Math.tan(cam.fov * Math.PI / 360) * dist) / size.height, scale = px * THREE.MathUtils.clamp(15 / dist, .55, 1) * (size.width < 700 ? .74 : .82)
+      const cam = camera as THREE.PerspectiveCamera, px = (2 * Math.tan(cam.fov * Math.PI / 360) * dist) / size.height, scale = px * THREE.MathUtils.clamp(15 / dist, .55, 1) * (small() ? .74 : .82)
       // Speech and the name of the chosen person stay inside the picture: beside the panel, below the clock, and never cut off at the edge.
       if (talk || sel === id) {
-        const W = size.width, wide = W > 760, bw = S.w * scale / px, bh = S.h * scale / px; head.set(G.x, G.y + (act.pose === 'sit' ? 1.72 : 1.98) * A.look.height, G.z).sub(ORIGIN.set(origin.x, 0, origin.z)).project(camera)
-        const hx = (head.x + 1) / 2 * W, hy = (1 - head.y) / 2 * size.height, right = W - (wide && sel && !replay ? 392 : 8), on = hx > 0 && hx < right && head.z < 1
-        sprite.center.set(on ? THREE.MathUtils.clamp(.5, Math.max(.06, 1 - (right - hx) / bw), Math.max(.06, Math.min(.94, (hx - 8) / bw))) : .5, on ? THREE.MathUtils.clamp((bh - hy + (wide ? 76 : 50)) / bh, 0, .4) : 0)
+        const W = size.width, wide = !small(), bw = S.w * scale / px, bh = S.h * scale / px; head.set(G.x, G.y + (act.pose === 'sit' ? 1.72 : 1.98) * A.look.height, G.z).sub(ORIGIN.set(origin.x, 0, origin.z)).project(camera)
+        const hx = (head.x + 1) / 2 * W, hy = (1 - head.y) / 2 * size.height, right = W - (cover.right ? cover.right + 10 : 8), on = hx > 0 && hx < right && head.z < 1, tab = size.height < 521 ? 106 : wide ? 0 : 122, left = get().me && hy - bh * .6 < tab ? 200 : 8 /* past the button "My people" */
+        sprite.center.set(on ? THREE.MathUtils.clamp(.5, Math.max(.06, 1 - (right - hx) / bw), Math.max(.06, Math.min(.94, (hx - left) / bw))) : .5, on ? THREE.MathUtils.clamp((bh - hy + (!wide ? 122 : size.height < 521 ? 106 : 76)) / bh, 0, .4) : 0)
       } else sprite.center.set(.5, 0)
       sprite.scale.set(S.w * scale, S.h * scale, 1); if (lies) sprite.position.set(0, 1.5 * A.look.height, .5); else sprite.position.set(0, bus && bus.rest <= 1.8 && aboard.on?.seat.id !== bus.id ? 2.5 : (act.pose === 'sit' || bus && bus.rest <= 1.8 ? 1.72 : 1.98) * A.look.height, 0); sprite.material.opacity = Math.min(1, talk ? Math.min((hold - age) * 4, (age + .1) * 6) : 1, (reach - dist) / 6)
     }

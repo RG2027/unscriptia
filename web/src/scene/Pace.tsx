@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import type { EffectComposer } from 'postprocessing'
 import { useEffect, useRef, type RefObject } from 'react'
-import { get, set, useStore } from '../net'
+import { get, phone, set, useStore } from '../net'
 import { gate } from './gate'
 import { state } from './real/tiles'
 
@@ -14,8 +14,10 @@ const STEPS: Record<keyof typeof DOTS, [number, 0 | 1 | 2][]> = { high: [[1, 0],
 /** The last frames, in milliseconds, for whoever measures. hold: the quality must not change now. */
 export const pace = { frames: [] as number[], keep: false, hold: false, scale: 1, /** See STEPS. */ ease: 0 as 0 | 1 | 2 }
 
+/** A phone holds two or three dots where a computer has one, and shows every step at the edge of a roof when it gets only one. Its screen is small: with half as many dots again it still draws fewer than a computer. How many a whole picture may have there, and how many at most for one point of the page. */
+const FINE = { high: [1.6e6, 2], medium: [1.15e6, 1.75], low: [.8e6, 1.5] } as const
 /** Dots of the picture per dot of the page. */
-export const dots = (level: keyof typeof DOTS, scale: number) => Math.min(DOTS[level][1], Math.max(DOTS[level][0], devicePixelRatio)) * scale
+export const dots = (level: keyof typeof DOTS, scale: number) => { const top = phone ? Math.max(DOTS[level][1], Math.min(FINE[level][1], Math.sqrt(FINE[level][0] / (innerWidth * innerHeight)))) : DOTS[level][1]; return Math.min(top, Math.max(DOTS[level][0], devicePixelRatio)) * scale }
 export function Pace({ composer }: { composer: RefObject<EffectComposer | null> }) {
   const level = useStore(s => s.level), quality = useStore(s => s.quality), size = useThree(s => s.size)
   const S = useRef({ step: 0, last: 0, sum: [] as number[], from: 0, slow: 0, good: 0, since: 0, ready: 0, /** When a better quality may be tried again: later after each time it was too much. */ again: 0, wait: 30000, rose: 0, /** How often it was slow at its lightest. */ poor: 0 }).current

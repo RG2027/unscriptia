@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, areaAt, get, loadMe, now, select, set, spotOf, toast, useStore, world } from '../net'
 import { ago, Go, Icon, usd } from './ui'
 import { clock, Cost, Flags, lasting, Log } from './Log'
+import { Slide } from './slide'
 import { calling, JOB } from './words'
 
 function useProfile(id: string) {
@@ -42,24 +43,32 @@ export function AgentPanel({ id }: { id: string }) {
   const [p, load] = useProfile(id), a = useLive(id), me = useStore(s => s.me), follow = useStore(s => s.follow), want = useStore(s => s.tab), l = useStore(s => s.layout), [tab, setTab] = useState('life')
   const mine = !!p?.private
   useEffect(() => { setTab(want || (get().me?.agents.includes(id) ? 'talk' : 'life')) }, [id, want])
+  // One piece scrolls: what somebody does now, the tabs, which stay in sight, and what stands below them. A chat opens at its newest message, everything else at its beginning.
+  const body = useRef<HTMLDivElement>(null), bar = useRef<HTMLElement>(null), talks = tab === 'talk' && mine, said = talks ? p.private.inbox.length + (p.private.waiting ? .5 : 0) : 0, here = !!a
+  useLayoutEffect(() => { const b = body.current; if (b) b.scrollTop = 0 }, [id])
+  useLayoutEffect(() => { const b = body.current, n = bar.current; if (!b || !n || talks && said) return; if (b.scrollTop > n.offsetTop) b.scrollTop = n.offsetTop }, [tab, talks])
+  const chat = useRef('')
+  useLayoutEffect(() => { const b = body.current, key = said ? id : ''; if (!b || !said) { chat.current = ''; return } const own = p.private.inbox.at(-1)?.who === 'owner'; if (chat.current !== key || own || b.scrollHeight - b.scrollTop - b.clientHeight < 260) b.scrollTop = b.scrollHeight; chat.current = key }, [said, id, here]) // whoever reads further up is left alone
   if (!a) return null
   // What comes next is known the moment somebody is chosen: the steps travel with what the agent does now. The server adds the plans behind them.
   const next: string[] = p?.next?.length && p.id === id ? [...new Set([...(a.act.next ?? []), ...p.next])].filter(x => !a.act.label.toLowerCase().includes(x.toLowerCase())).slice(0, 3) : (a.act.next ?? []).filter(x => !a.act.label.toLowerCase().includes(x.toLowerCase())), where = l && areaAt(l, ...spotOf(a)).name
   const tabs = mine ? [['talk', 'Talk'], ['log', 'Log'], ['mind', 'Mind'], ['life', 'Life'], ['setup', 'Setup']] : [['life', 'Life'], ['past', 'History']]
   return (
-    <aside className="panel" aria-label={a.name}>
+    <Slide label={a.name} close={() => select(null)} open={id + want}>
       <header>
         <div className="face" style={{ background: a.look.topColor }}><span style={{ background: a.look.skin }} /><i style={{ background: a.look.hairColor }} /></div>
-        <div className="who"><h2>{a.name}</h2><p>{calling(a)} · feeling {a.mood}{a.why && <small className="why">, {a.why}</small>}</p></div>
+        <div className="who"><h2>{a.name}</h2><p><span className="job">{calling(a)}</span><span className="act">{a.act.label}</span></p></div>
         <button className={'icon' + (follow ? ' on' : '')} title="Follow with the camera" aria-label="Follow with the camera" aria-pressed={follow} onClick={() => set({ follow: !follow })}><Icon n="target" /></button>
         <button className="icon" aria-label="Close" onClick={() => select(null)}><Icon n="close" /></button>
       </header>
+      <div className="body all" ref={body}>
       <div className="top"><dl className="nownext"><dt>Now</dt><dd><b>{a.act.label}</b><small>{lasting(a.act.t0)}, {where}</small></dd>
         {mine && p.private.thought && <><dt>Thinks</dt><dd className="clip" title={p.private.thought}>“{p.private.thought}”</dd></>}
+        <dt>Feels</dt><dd>{a.mood}{a.why && <small className="why">{a.why}</small>}</dd>
         <dt>Next</dt><dd>{a.stopped ? 'Nothing: stopped by the people who run the city' : next.length ? next.join(', then ') : 'Decides in a moment'}</dd></dl>
-        <p className="tags"><em className={a.ai ? 'ai' : ''}>{a.ai === 'practice' ? 'Practice mind' : a.ai ? 'AI mind' : 'Free routines'}</em>{mine && <em title="Real dollars of your AI key that this agent has used">{usd(p.private.cost)} used</em>}<Flags c={{ stopped: !!a.stopped, hidden: !!p?.private?.hidden, homeless: !!a.homeless, debt: p?.private?.debt ?? 0, health: p?.private?.health }} /></p></div>
-      <nav role="tablist">{tabs.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</nav>
-      <div className="body">
+        <p className="tags"><em className="slim">{calling(a)}</em><em className={a.ai ? 'ai' : ''}>{a.ai === 'practice' ? 'Practice mind' : a.ai ? 'AI mind' : 'Free routines'}</em>{mine && <em title="Real dollars of your AI key that this agent has used">{usd(p.private.cost)} used</em>}<Flags c={{ stopped: !!a.stopped, hidden: !!p?.private?.hidden, homeless: !!a.homeless, debt: p?.private?.debt ?? 0, health: p?.private?.health }} /></p></div>
+      <nav role="tablist" ref={bar}>{tabs.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</nav>
+      <div className="tabbed">
         {tab === 'life' && <Life a={a} p={p} mine={mine} />}
         {tab === 'past' && <Past p={p} id={id} />}
         {tab === 'talk' && mine && <Talk p={p} id={id} load={load} />}
@@ -67,9 +76,11 @@ export function AgentPanel({ id }: { id: string }) {
         {tab === 'mind' && mine && <Mind p={p} />}
         {tab === 'setup' && mine && <Setup p={p} id={id} load={load} />}
         {!mine && tab === 'life' && <p className="hint">{a.resident ? 'Lives here by free routines, written in code.' : me ? 'Private thoughts are visible only to the owner.' : 'Private thoughts are visible only to the owner. Sign in to add an agent of your own.'}</p>}
+        {!mine && <footer><Report id={id} /></footer>}
       </div>
-      {!mine && <footer><Report id={id} /></footer>}
-    </aside>
+      </div>
+      {talks && <Tell name={p.name} id={id} load={load} />}
+    </Slide>
   )
 }
 function Life({ a, p, mine }: any) {
@@ -124,20 +135,24 @@ function Past({ p, id }: any) {
   const rows = p.history.map((h: any) => [h, line({ ...h, agent: id })]).filter((x: any) => x[1])
   return rows.length ? <ol className="past">{rows.map(([h, l]: any) => <li key={h.seq} className={h.type}>{l}<time>{ago(now() - h.t)}</time></li>)}</ol> : <p className="hint">Nothing worth telling yet.</p>
 }
+/** Sends words to somebody of mine. True when they arrived. */
+const tell = async (id: string, text: string, load: () => void) => { try { await api(`/agents/${id}/tell`, 'POST', { text }); load(); return true } catch (e) { toast((e as Error).message); return false } }
 function Talk({ p, id, load }: any) {
-  const [text, setText] = useState(''), q = p.private, end = useRef<HTMLDivElement>(null), first = p.name.split(' ')[0]
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [q.inbox.length])
-  const send = async (t: string) => { if (!t.trim()) return; setText(''); try { await api(`/agents/${id}/tell`, 'POST', { text: t }); load() } catch (e) { setText(t); toast((e as Error).message) } }
+  const q = p.private, first = p.name.split(' ')[0]
   return <div className="talk">
     <Tasks list={q.tasks} />
     <div className="chat" aria-live="polite">
       {!q.inbox.length && <p className="hint">Tell {first} what to do, or leave {first} alone. {first} goes after a task until it is done, and tells you. Join steps with “then”.</p>}
       {q.inbox.map((m: any, i: number) => <p key={i} className={m.who}>{m.text}</p>)}
-      {q.waiting && <p className="agent wait">…</p>}<div ref={end} />
+      {q.waiting && <p className="agent wait">…</p>}
     </div>
-    {!q.inbox.length && <div className="chips">{(q.mind.connections.length ? ['Make a friend', 'Open a dosa stall', 'Learn computers'] : ['Make a friend', 'Earn 40 coins, then open a tea stall', 'Go to a party']).map(c => <button key={c} onClick={() => send(c)}>{c}</button>)}</div>}
-    <form onSubmit={e => { e.preventDefault(); send(text) }}><input value={text} maxLength={280} onChange={e => setText(e.target.value)} placeholder={`Say something to ${first}`} aria-label={`Say something to ${first}`} /><button className="main" aria-label="Send"><Icon n="send" /></button></form>
+    {!q.inbox.length && <div className="chips">{(q.mind.connections.length ? ['Make a friend', 'Open a dosa stall', 'Learn computers'] : ['Make a friend', 'Earn 40 coins, then open a tea stall', 'Go to a party']).map(c => <button key={c} onClick={() => tell(id, c, load)}>{c}</button>)}</div>}
   </div>
+}
+/** The line to write in. It stays at the foot of the panel, however far the chat is scrolled. */
+function Tell({ name, id, load }: { name: string; id: string; load: () => void }) {
+  const [text, setText] = useState(''), first = name.split(' ')[0]; useEffect(() => setText(''), [id])
+  return <form className="tell" onSubmit={async e => { e.preventDefault(); const t = text; if (!t.trim()) return; setText(''); if (!await tell(id, t, load)) setText(t) }}><input value={text} maxLength={280} enterKeyHint="send" autoComplete="off" onChange={e => setText(e.target.value)} placeholder={`Say something to ${first}`} aria-label={`Say something to ${first}`} /><button className="main" aria-label="Send"><Icon n="send" /></button></form>
 }
 const STATE: Record<string, string> = { open: 'Working on it', done: 'Done', failed: 'Could not do it', dropped: 'Left' }
 /** What the owner asked for: every step, how far it is, and why something failed. */
