@@ -38,7 +38,7 @@ Nobody writes the script.
 ## Who pays
 | Who | Mind | Host pays |
 |---|---|---|
-| The 19 residents | Free routines (code) | $0 |
+| The city's own residents | Free routines (code) | $0 |
 | A user's agent without a key | Free routines (code) | $0 |
 | A user's agent with a key | That user's model, inside that user's daily limits | $0 |
 
@@ -72,7 +72,7 @@ server/unscriptia/
 server/tests/
 web/src/    scene (scene/real = the real map), camera, panels, net
 tools/city/ turns the map into tiles, see MAP.md
-deploy/     Docker, Caddy (HTTPS)
+deploy/     setup and release scripts for a server
 run.py      one command starts everything
 ```
 
