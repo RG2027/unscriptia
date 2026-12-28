@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { get, now } from '../../net'
 import { open_, type Civic } from '../civics'
 import { shopsOf } from '../doors'
-import { uNight } from '../geo'
+import { uLamps } from '../geo'
 import { share } from '../light'
 import { TRADE, trade } from '../units'
 import { weekday } from './busy'
@@ -22,7 +22,7 @@ export class Fronts {
   constructor(private level: 'low' | 'medium' | 'high') {
     const most = MOST[level], g = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0); g.setAttribute('aF', this.a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4)); const map = this.map = new THREE.Texture(); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = level === 'low' ? 1 : 4; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.flipY = false
     const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); m.onBeforeCompile = s => {
-      share(s); s.uniforms.uFront = { value: map }; s.uniforms.uNight = uNight
+      share(s); s.uniforms.uFront = { value: map }; s.uniforms.uNight = uLamps
       s.vertexShader = 'attribute vec4 aF; flat varying vec4 vF; flat varying vec2 vS; varying vec2 vQ; flat varying vec3 vE;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vF = aF; vec3 ax = instanceMatrix[0].xyz, az = instanceMatrix[2].xyz; vS = vec2(length(ax), length(instanceMatrix[1].xyz)); vQ = vec2(position.x * vS.x, position.y * vS.y); vec3 e = cameraPosition - (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz; vE = vec3(dot(e, normalize(ax)), e.y, dot(e, normalize(az)));`)
       s.fragmentShader = 'uniform sampler2D uFront; uniform float uNight; flat varying vec4 vF; flat varying vec2 vS; varying vec2 vQ; flat varying vec3 vE; vec3 gFront = vec3(0.);\n' + s.fragmentShader.replace('#include <color_fragment>', `

@@ -194,6 +194,10 @@ lacquerMat.onBeforeCompile = s => { share(s); s.uniforms.uNight = uNight; s.vert
   #endif`) }
 /** 0 by day, 1 at night: panes are cool glass by day and lamplight after dark. */
 export const uNight = { value: 0 }
+/** The same for shop fronts and lamps close by: 0 as well while the power is gone where one stands. */
+export const uLamps = { value: 0 }
+/** Where the power is gone: the middle and how far it reaches. r is 0 when there is light everywhere. */
+export const gone = { x: 0, z: 0, r: 0 }
 /** How dark it is outside, also for those who stand in a room: what they see through its windows. */
 export const uDark = { value: 0 }
 // By day a pane is dark glass that mirrors the sky, more so at a flat angle. After dark it is lamplight, never quite even, like a real room.

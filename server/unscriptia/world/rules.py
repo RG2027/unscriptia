@@ -237,7 +237,7 @@ class Law:
 
     # --- streets ---
     def open_now(self, key):
-        return layout.is_open(key, self.hour)
+        return layout.is_open(key, self.hour) and not self.closed_by(key)
 
     def quiet_hours(self):
         return self.hour >= 22 or self.hour < 6
@@ -300,6 +300,8 @@ class Law:
         train = here is not there and layout.RAIL.catch(here["id"], there["id"], self.t)
         if not train or "walk" in train or "metro" in train or layout.track_of(here, layout.RAIL.by_id[train["line"]]) != q.get("track"):  # another platform now
             return self.to_platform(a, here, there, q["then"], q.get("dodge", False))
+        if self.packed(a, q):
+            return
         line = layout.RAIL.by_id[train["line"]].name
         when = f", which comes at {self.clock_at(train['opens'])}" if train["opens"] - self.t > layout.railway.LONG_WAIT else ""
         self.act(a, "wait", f"waiting for the {line} to {there['platform']['name']}{when}", max(.5, train["opens"] + 2 + self.r.random() * 5 - self.t), [dict(q, do="ride", line=train["line"], k=train["k"], **(dict(via=train["to"]) if train["to"] != there["id"] else {}))], q["spot"], place="platform")
@@ -374,15 +376,17 @@ class Law:
         """The fare, if this way is long enough and the coins are there."""
         if path_length < 420:
             return 0
+        if self.trouble(area["id"], "flood"):  # no rickshaw drives into the water
+            return 0
         fare = min(6, 1 + round(path_length / 500))
         return fare if a["money"] >= fare + 16 else 0
 
     def pillion(self, a, path_length):
         """The fare for the back seat of a scooter: a shorter way than one takes the bus for, when a rickshaw is too dear."""
-        return 1 if 420 <= path_length < 1000 and 8 <= a["money"] < 24 else 0
+        return 1 if 420 <= path_length < 1000 and 8 <= a["money"] < 24 and not self.trouble(self.area(a)["id"], "flood") else 0
 
     def bus(self, a, path_length):
         """The fare, for those who count their coins, on a way of a kilometre or more, while the buses run."""
-        if path_length < 1000 or not 8 <= a["money"] < 45 or not 5 <= self.hour < 23:
+        if path_length < 1000 or not 8 <= a["money"] < 45 or not 5 <= self.hour < 23 or self.trouble(self.area(a)["id"], "flood"):
             return 0
         return 1 if path_length < 3000 else 2

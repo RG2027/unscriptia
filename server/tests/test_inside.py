@@ -139,7 +139,7 @@ def test_the_mall_keeps_its_hours(make):
     e = make()
     shop = next(iter(PLACES["phoenix"]["shops"]))
     for hour in range(24):
-        q = type("Clock", (), dict(hour=hour, s=e.s, open_now=e.__class__.open_now))()
+        q = type("Clock", (), dict(hour=hour, s=e.s, open_now=e.__class__.open_now, closed_by=e.closed_by))()
         assert q.open_now(shop) == (11 <= hour < 22), hour
     assert any("Phoenix" in text for _, text in rules.RULES)
 

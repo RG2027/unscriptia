@@ -12,6 +12,11 @@ TALK = {
     "rain": ["This rain gets into everything.", "My umbrella has given up on me.", "Trains will be late. Trains are always late in this.", "First rain smells better than any perfume."],
     "clear": ["Look at that sea. It costs nothing.", "Come to the sea wall later. The sunset will be good.", "Too hot already, and it is not even noon."],
     "fog": ["I cannot see the end of the street.", "Drive slowly in this fog.", "Even the crows are waiting for the fog to lift."],
+    "flood": ["My shoes are in my bag and my bag is on my head.", "The water at the subway is up to the knee again.", "Every year the same water, every year we are surprised."],
+    "local": ["I have let one train go, and the next one looks worse.", "Somebody's elbow and I are good friends now.", "They say it is the signal. It is always the signal."],
+    "power": ["No fan, no light, and suddenly everybody is outside and talking.", "I had forgotten how many stars there are.", "The ice cream man says: today everything has to go."],
+    "taps": ["One bucket for cooking, one for the rest. That is today.", "The tanker comes at the hour when nobody is at home.", "I know the whole building now, from standing in line."],
+    "fire": ["Did you see the smoke at the market? Everybody is out, thank God.", "The fire engine was there before my tea was cold."],
     "cloudy": ["It wants to rain, I can feel it.", "Good weather for chai.", "The sea has gone the colour of steel."],
     "chaiwala": ["Half a glass, full strength. That is cutting chai.", "Ginger first, then sugar, then gossip.", "I know who is in love by who orders two."],
     "cook": ["Bun, butter, chai. The rest is decoration.", "That table has heard forty years of arguments.", "No outside philosophy, please. Order first."],
@@ -131,6 +136,7 @@ def line(r, s, a, other, turn, last, hour, needs, bond=""):
     if turn % 3 == 2 and r.random() < .5:
         return r.choice(ANSWER)
     keys = [s["weather"], a["job"], a["job"]]
+    keys += [x["kind"] for x in s["troubles"].values() if x["area"] == layout.area_at(*layout.act_at(a["act"]))["id"] or x["kind"] == "local"] * 3
     keys += ["tired"] if needs["rest"] < 35 else []
     keys += ["hungry"] if needs["food"] < 35 else []
     keys += ["poor"] if a["money"] < 8 else []

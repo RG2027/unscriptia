@@ -453,6 +453,21 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 58: trouble in the city (28 Dec)
+New in `world/trouble.py`: things go wrong, and people do something about it. About one thing happens in a city day.
+
+| What | When | What it does |
+|---|---|---|
+| Water in the streets | after about an hour of heavy rain in the real Mumbai, at places known from every monsoon: Andheri, Milan, Khar, Malad and Dahisar subway, Hindmata, King's Circle, Dadar TT, Kurla | no rickshaw, taxi or bus, and people walk slower; some push a car out of the water |
+| Packed trains | a signal fails on the Western, the Central or the Harbour line | people let one train go, and may be late for work with a true reason |
+| Power cut | from late morning to night, for one to two and a half hours | shops and restaurants of that part close; people sit outside together; at night the houses there are dark in the picture, while the railway keeps its light |
+| No water in the taps | from the morning on | a line with buckets at the tanker |
+| A small fire | at a market | everybody is out, the fire engine is there, the market opens again when it is over |
+
+Trouble costs time and patience. It takes no health and no coins, so nobody new to the city can be hurt by it. Hospitals, police, courts and hotels have light of their own. The news and the line at the edge of the picture say what is wrong and until when, and people talk about it in English, Hindi or Marathi.
+
+Weak: the trains in the picture run on time also while people say that they are packed. No water is drawn in the streets and no smoke over the market. How often things happen is our own guess.
+
 ## Level 57: real cinemas, markets, hotels and police stations in everyday life (28 Dec)
 New: the people of the city use 235 of the houses that stand since Level 48 and 49. For each of 73 parts of the city `tools/city/civic.py --rooms` takes the nearest real one of each kind that one can walk to: 46 cinemas, 48 markets, 61 police stations, 68 hotels and 12 museums.
 

@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, places, referee, rules, shades, social, state, streets, tasks, wards
+from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, places, referee, rules, shades, social, state, streets, tasks, trouble, wards
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, trouble.Trouble, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -284,6 +284,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, courts.Co
         self.events_over()
         self.count_votes()
         self.hearings()
+        self.troubles()
         for aid in list(self.s["agents"]):
             a = self.s["agents"].get(aid)
             if a and aid not in self.talks and self.t >= a["act"]["until"] and not a["stopped"]:
@@ -330,7 +331,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, courts.Co
             if not by and not law and (m := self.no_time_for(a, x, z, queue)):
                 return self.stand(a, 90, f"passing the time before {m['name'] or m['text']}")
             return self.to_train(a, here, there, dict(x=x, z=z, label=label, queue=queue, place=place, home=place == "home"))
-        slow = body.speed(a, self.t) * (.8 if state.needs_at(a, self.t)["rest"] < 15 else 1)
+        slow = body.speed(a, self.t) * (.8 if state.needs_at(a, self.t)["rest"] < 15 else 1) * (.7 if here is there and self.trouble(here["id"], "flood") else 1)
         if state.needs_at(a, self.t)["food"] < 8:
             slow *= .75
         if self.mem(a["id"]).get("welcome"):  # nobody lets a newcomer stand alone for long
@@ -1101,7 +1102,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, courts.Co
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
         own = not ai and not state.step_of(a)[0]  # what the owner asked for goes before habits and moods
-        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.duty(a) or self.wants_loan(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
+        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.duty(a) or self.wants_loan(a) or self.by_trouble(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, areaAt, get, now, phone, select, set, toast, useStore, world, type Agent, type Meeting } from '../net'
+import { api, areaAt, get, now, phone, select, set, toast, useStore, world, type Agent, type Meeting, type Woe } from '../net'
 import { runs } from '../scene/cricket'
 import { fixture, score as board } from '../scene/match'
 import { ARENAS, type Arena } from '../scene/real/arenalist'
@@ -32,8 +32,10 @@ export const openEvents = (on: boolean) => { localStorage.setItem('events', on ?
 /** One line above the news: what is on in the city today. */
 export function WhatsOn() {
   useStore(s => s.events); const open = useStore(s => s.eventsOpen), t = now(), n = known(t).length, f = world.festival && t < world.festival.until ? world.festival : null
-  return (n || f) && !open ? <li className="on"><button onClick={() => openEvents(true)}><Icon n="flag" s={15} /> {f ? `${f.name} today` : 'What is on'}{n ? `, ${n} ${n === 1 ? 'event' : 'events'}` : ''}</button></li> : null
+  const woes = [...world.troubles.values()].filter(w => t < w.until), said = woes.map(w => <li key={w.id} className="woe">{WOE[w.kind](w.name)}, until about {clock(w.until)}</li>)
+  return <>{said}{(n || f) && !open ? <li className="on"><button onClick={() => openEvents(true)}><Icon n="flag" s={15} /> {f ? `${f.name} today` : 'What is on'}{n ? `, ${n} ${n === 1 ? 'event' : 'events'}` : ''}</button></li> : null}</>
 }
+const WOE: Record<Woe['kind'], (n: string) => string> = { flood: n => `Water in the streets at ${n}`, local: n => `Packed trains on the ${n}`, power: n => `Power cut in ${n}`, taps: n => `No water in the taps in ${n}`, fire: n => `A small fire at ${n}` }
 type Sent = { who: string; event: string | null; name: string; state: string; why: string; play: boolean; t: number }
 type Mine = { can: Record<string, Record<string, [string, string]>>; sent: Sent[] }
 

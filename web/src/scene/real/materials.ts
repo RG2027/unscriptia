@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { origin } from '../bend'
-import { uNight, uTime } from '../geo'
+import { gone, uNight, uTime } from '../geo'
 import { share, uLight } from '../light'
 import { layers, NAMED } from './photos'
 import { SIGN_COLS, SIGN_ROWS, signMap } from './signs'
@@ -12,6 +12,9 @@ export const uWet = uLight.uWet
 /** What the drawn world lacks to the real map, without whole 4 km, so that numbers stay small. With it a pattern lies still when the zero point moves, and runs on from tile to tile. */
 const HERE = new THREE.Vector2()
 export const uBase = { get value() { return HERE.set(origin.x - Math.round(origin.x / 4000) * 4000, origin.z - Math.round(origin.z / 4000) * 4000) } }
+const DARK = new THREE.Vector3()
+/** The part of the city without power, in the numbers of vP. */
+const uGone = { get value() { return DARK.set(gone.x - Math.round(origin.x / 4000) * 4000, gone.z - Math.round(origin.z / 4000) * 4000, gone.r) } }
 /** How far along the coast the drawn world lies: south of Mahalaxmi the houses are older, many of them of stone. A tile has one answer. */
 /** Metres from the eye to where a house becomes a plain box. */
 export const uPlain = { value: 200 }
@@ -86,6 +89,9 @@ function paint(m: THREE.MeshStandardMaterial, k: Kind) {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clamp(gGlow, vec3(0.), vec3(30.));')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (k.normal ?? '') + FINE)
       .replace('#include <lights_fragment_end>', LAST)
+    if (k.walls) { // every lamp and window asks gNight: where the power is gone it stays 0
+      s.uniforms.uGone = uGone; s.fragmentShader = s.fragmentShader.replace(/\buNight\b/g, 'gNight').replace('uniform float gNight, uTime', 'uniform float uNight; uniform vec3 uGone; float gNight = 0.; uniform float uTime').replace('void main() {', 'void main() {\n gNight = uGone.z > 0. ? uNight * smoothstep(uGone.z - 40., uGone.z + 40., distance(vP.xz, uGone.xy)) : uNight;')
+    }
   }
   m.customProgramCacheKey = () => id
   return m

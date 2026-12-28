@@ -71,7 +71,9 @@ export type Tape = { start: number; end: number; before?: boolean; at: number; w
 const STOREY = 1e6
 export function settle(act: Act): Act { const n = Math.round(-act.x / STOREY); if (!n) return act; const up = (x: number) => Math.round((x + n * STOREY) * 100) / 100; return { ...act, x: up(act.x), floor: n === 9 ? -1 : n, ...(act.path ? { path: act.path.map(p => [up(p[0]), p[1]] as [number, number]) } : {}) } }
 /** The live world. It changes many times a second, so React only watches the counters in the store. */
-export const world = { agents: new Map<string, Agent>(), things: new Map<string, Thing>(), meetings: new Map<string, Meeting>(), festival: null as Festival, offset: 0, paused: false, pausedAt: 0, /** Real aircraft over the city, as the server heard of them last. */ planes: null as Planes | null }
+/** Something that has gone wrong in a part of the city (trouble.py). */
+export type Woe = { id: string; kind: 'flood' | 'local' | 'power' | 'taps' | 'fire'; area: string; name: string; x: number; z: number; at: number; until: number; text: string }
+export const world = { agents: new Map<string, Agent>(), things: new Map<string, Thing>(), meetings: new Map<string, Meeting>(), festival: null as Festival, troubles: new Map<string, Woe>(), offset: 0, paused: false, pausedAt: 0, /** Real aircraft over the city, as the server heard of them last. */ planes: null as Planes | null }
 
 export type Air = { much: number; temp: number; wind: number } | null
 type Store = {
@@ -161,6 +163,8 @@ function apply(e: Ev) {
     case 'meeting': world.meetings.set(d.id, { ...d, by: e.agent ?? null, guests: [], players: [] }); set(s => ({ events: s.events + 1 })); break
     case 'guest': { const m = world.meetings.get(d.id); if (m && e.agent) { if (!m.guests.includes(e.agent)) m.guests.push(e.agent); if (d.play && !m.players?.includes(e.agent)) m.players = [...(m.players ?? []), e.agent] } set(s => ({ events: s.events + 1 })); break }
     case 'meeting_over': world.meetings.delete(d.id); set(s => ({ events: s.events + 1 })); break
+    case 'trouble': world.troubles.set(d.trouble.id, d.trouble); set(s => ({ events: s.events + 1 })); break
+    case 'trouble_over': world.troubles.delete(d.id); set(s => ({ events: s.events + 1 })); break
     case 'festival': world.festival = d.id ? d : null; set(s => ({ events: s.events + 1 })); break
     case 'family': if (a) { a.family = d.family; set(s => ({ people: s.people + 1 })) } break
     case 'home': if (a) { a.home = d.home; set(s => ({ people: s.people + 1 })) } break
@@ -183,7 +187,7 @@ export function connect() {
     if (x.hello) {
       wait = 800
       const h = x.hello
-      world.agents = new Map((Object.entries(h.agents) as [string, Agent][]).map(([k, a]) => [k, { ...a, act: settle(a.act) }])); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null
+      world.agents = new Map((Object.entries(h.agents) as [string, Agent][]).map(([k, a]) => [k, { ...a, act: settle(a.act) }])); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null; world.troubles = new Map(Object.entries(h.troubles ?? {}))
       world.offset = h.t - performance.now() / 1000; world.paused = h.paused; world.pausedAt = h.t
       set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, weather: h.weather, air: h.air ?? null, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
       if (moment) watch(...moment)
