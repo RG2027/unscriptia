@@ -14,6 +14,7 @@ TALK = {
     "fog": ["I cannot see the end of the street.", "Drive slowly in this fog.", "Even the crows are waiting for the fog to lift."],
     "flood": ["My shoes are in my bag and my bag is on my head.", "The water at the subway is up to the knee again.", "Every year the same water, every year we are surprised."],
     "local": ["I have let one train go, and the next one looks worse.", "Somebody's elbow and I are good friends now.", "They say it is the signal. It is always the signal."],
+    "road": ["I look twice now. Nobody is waiting for me in heaven.", "They drive as if they had a second life in the boot.", "Two minutes later and alive. That is my new rule."],
     "power": ["No fan, no light, and suddenly everybody is outside and talking.", "I had forgotten how many stars there are.", "The ice cream man says: today everything has to go."],
     "taps": ["One bucket for cooking, one for the rest. That is today.", "The tanker comes at the hour when nobody is at home.", "I know the whole building now, from standing in line."],
     "fire": ["Did you see the smoke at the market? Everybody is out, thank God.", "The fire engine was there before my tea was cold."],
@@ -144,8 +145,9 @@ def line(r, s, a, other, turn, last, hour, needs, bond=""):
         return r.choice(ANSWER)
     keys = [s["weather"], a["job"], a["job"]]
     keys += [x["kind"] for x in s["troubles"].values() if x["area"] == layout.area_at(*layout.act_at(a["act"]))["id"] or x["kind"] == "local"] * 3
+    keys += ["road"] * (a["inner"]["fears"].get("road", 0) >= 25)
     if kind := a["read"]["kind"]:
-        keys += ["news", "news_trouble" if kind in ("flood", "fire", "power", "local", "taps", "road") else "news_court" if kind in ("court", "police", "vote") else "news_people"]
+        keys += ["news", "news_trouble" if kind in ("flood", "fire", "power", "local", "taps", "crash") else "news_court" if kind in ("court", "police", "vote") else "news_people"]
     keys += ["tired"] if needs["rest"] < 35 else []
     keys += ["hungry"] if needs["food"] < 35 else []
     keys += ["poor"] if a["money"] < 8 else []

@@ -8,6 +8,7 @@ ILLS = {
     "fever": ("a fever", 2.5, .7, .1, "shivering a little", "in bed with a fever"),
     "stomach": ("an upset stomach", 1.0, .8, 0, "holding the stomach", "in bed with an upset stomach"),
     "back": ("a bad back", 3.0, .75, 0, "stretching a sore back", "lying down with a bad back"),
+    "arm": ("an arm in plaster", 4.0, .92, 0, "holding the plastered arm", "resting with an arm in plaster"),  # only from an accident (danger.py)
     "headache": ("a headache", .5, .95, 0, "rubbing the forehead", "lying in the dark with a headache"),
 }
 HEAVY = {"porter", "carpenter", "dabbawala", "gardener", "sweeper", "fisher"}  # trades that go into the back

@@ -379,3 +379,6 @@ dream: print one day without a single mistake | एक दिन बिना �
 dream: write a letter instead of a headline | सुर्ख़ी की जगह एक चिट्ठी लिखना | मथळ्याऐवजी एक पत्र लिहिणं
 dream: sell the last paper before the first train | पहली ट्रेन से पहले आख़िरी अख़बार बेचना | पहिल्या ट्रेनआधी शेवटचा पेपर विकणं
 dream: read the whole paper once, in peace | एक बार पूरा अख़बार चैन से पढ़ना | एकदा तरी पूर्ण पेपर निवांत वाचणं
+I look twice now. Nobody is waiting for me in heaven. | अब दो बार देखना पड़ता है। ऊपर मेरा कोई इंतज़ार नहीं कर रहा। | आता दोनदा बघावं लागतं. वर माझी कोणी वाट बघत नाहीये.
+They drive as if they had a second life in the boot. | ऐसे चलाते हैं जैसे डिक्की में दूसरी ज़िंदगी रखी हो। | असे चालवतात जणू डिकीत दुसरं आयुष्य ठेवलंय.
+Two minutes later and alive. That is my new rule. | दो मिनट देर से, पर ज़िंदा। अब यही मेरा नियम है। | दोन मिनिटं उशिरा, पण जिवंत. आता हाच माझा नियम.

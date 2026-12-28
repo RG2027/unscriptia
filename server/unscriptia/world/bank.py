@@ -5,7 +5,7 @@ The bank lends what lies in the till of the city, so no coin is made here. No mo
 import math
 import re
 
-from . import layout, social, state, streets
+from . import danger, layout, social, state, streets
 from .feelings import HOUR
 
 INTEREST, NIGHTS = .12, 14  # what a loan costs more than it gives, and in how many nights it is paid back
@@ -182,10 +182,12 @@ class Bank:
             out = lane.alight(path, streets.CAR)
             if not out or math.dist(start, out) < 250:
                 continue
-            path, waits = layout.path_between(start, out, self.t, 7.0, streets.CAR, here)
+            fast = self.hurries(a)
+            speed = danger.FAST if fast else danger.SLOW
+            path, waits = layout.path_between(start, out, self.t, speed, streets.CAR, here)
             if len(path) < 2:
                 continue
-            self.set_off(a, path, waits, 7.0, f"driving a guest to {p['name']}", [dict(do="paid")], None, "car")
+            self.set_off(a, path, waits, speed, f"driving a guest to {p['name']}{', much too fast' if fast else ''}", self.on_the_way(a, "wheel", fast, [dict(do="paid")]), None, "car")
             return True
         return False
 

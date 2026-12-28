@@ -453,6 +453,21 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 63: danger on the road (28 Dec)
+New in `world/danger.py`. People want to live, and they act on it.
+
+- **Care:** how much somebody looks out follows from their nature, their fear of the traffic, anger, a short night and being late. Fear makes people careful.
+- **Hurry:** who is late may tell the rickshaw to hurry, and who drives guests in their own car may drive too fast. Then the vehicle really is faster on the map.
+- **What can happen:** a fright, a bruise, or an accident with ambulance, hospital, a friend at the bedside and an arm in plaster for some days. Whoever stands near runs there. A fast driver pays a fine of 12 coins and 6 for the dent.
+- **After it:** the fear of the road grows and fades again over weeks, people talk about it, and the reporters write about it.
+- **Fear of death:** who feels very weak goes to a doctor by themselves, for 3 coins, and gets some health back.
+
+Limits, on purpose: no accident brings anybody below 40 of 100 health, so an accident alone never ends a life; what hunger does to people after that is as before. An agent that belongs to somebody only gets the fright, never costs or wounds. No blood is shown.
+
+Tried in two towns over 16 days: 6 serious accidents, 11 bruises, 13 frights among 48 people, nobody died, and people had as much money as before.
+
+Weak: vehicles do not really touch each other in the picture; the accident is told by what people do, by the ambulance and in the news.
+
 ## Level 62: people who move like people (28 Dec)
 New in `web/src/scene/manner.ts`, all of it in the browser and only for people near the camera. The server is asked for nothing new.
 
