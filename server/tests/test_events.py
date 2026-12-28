@@ -112,6 +112,7 @@ def test_watching_is_not_playing(make):
     e = make()
     a, m = mine(e, money=5), event(e, "tournament", "Test Cup", at=1, minutes=300, price=4)
     start = coins(e.s)
+    e.tempted = lambda *_: False  # nobody runs over a red light today: the fine would take the coins
     e.send(a["id"], m["id"], False)
     assert run(e, 4000, .5, lambda: a["id"] in m["guests"])
     assert a["id"] not in m["players"] and a["money"] == 5 and a["act"]["label"] == "watching the tournament"

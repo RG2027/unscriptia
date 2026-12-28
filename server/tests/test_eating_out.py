@@ -29,6 +29,9 @@ def test_each_place_has_its_door_its_goods_and_its_people():
             jobs = {j for j, q in layout.ALSO.items() for w in q if w[0] == k}
             assert k not in layout.SHOPS and k in layout.CIVIC and jobs <= {"judge", "lawyer"} and len(layout.VISIT[k]) >= 3 and len(layout.WORK[k]) == 3, k
             continue
+        if p["trade"] in "CMPUL":  # the cinemas, markets, police stations, museums and hotels have a test of their own
+            assert k in layout.VENUES and len(layout.VISIT[k]) == 8 and len(layout.WORK[k]) == 2 and all(math.dist((s["x"], s["z"]), (p["x"], p["z"])) < 37 for s in (*layout.VISIT[k], *layout.WORK[k])), k
+            continue
         item, price, stock, till = layout.SHOPS[k]
         assert (k in layout.TABLES) == (p["trade"] in "rcqk") and item in (layout.FOOD if k in layout.TABLES else layout.FUN) and 1 < price < 16 and stock and till, k
         assert len(layout.VISIT[k]) >= 4 and len(layout.WORK[k]) == 1 and all(math.dist((s["x"], s["z"]), (p["x"], p["z"])) < 37 for s in (*layout.VISIT[k], *layout.WORK[k])), k
@@ -47,8 +50,8 @@ def test_behind_each_door_lies_its_room(tmp_path):
     r = subprocess.run([node, str(ROOT / "tools/city/rooms.mjs"), str(tmp_path / "at.json"), str(tmp_path / "rooms.json")], capture_output=True, text=True, timeout=200)
     assert r.returncode == 0, r.stderr[-1500:]
     rooms = {(round(x, 1), round(z, 1), name): k for name, k, x, z, *_ in json.loads((tmp_path / "rooms.json").read_text())}
-    rooms |= {(x, z, "court"): k for (x, z, _), k in rooms.items() if k == "J"}  # their boards say it in more words than people do
-    lost = [k for k, p in DOORS.items() if not any(rooms.get((round(p["x"] + a, 1), round(p["z"] + b, 1), "court" if p["trade"] == "J" else p["name"])) == p["trade"] for a in (0, .1, -.1) for b in (0, .1, -.1))]
+    rooms |= {(round(x, 1), round(z, 1), k): k for _, k, x, z, *_ in json.loads((tmp_path / "rooms.json").read_text()) if k in "JCMPUL"}  # their boards say it in more words than people do
+    lost = [k for k, p in DOORS.items() if not any(rooms.get((round(p["x"] + a, 1), round(p["z"] + b, 1), p["trade"] if p["trade"] in "JCMPUL" else p["name"])) == p["trade"] for a in (0, .1, -.1) for b in (0, .1, -.1))]
     assert not lost, lost[:9]
 
 

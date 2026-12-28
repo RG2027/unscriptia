@@ -504,7 +504,7 @@ def test_a_thief_is_caught_fined_and_locked_up(make):
     before = sum(x["money"] for x in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values())
     e.start(a, dict(action="try", words="steal mangoes from the market"))
     run(e, a, lambda: a["act"]["kind"] == "jail")
-    assert a["money"] == 0 and a["debt"] == 6 and a["record"][-1]["jail"] and a["act"]["place"] == "andheri_police"
+    assert a["money"] == 0 and a["debt"] == 6 and a["record"][-1]["jail"] and a["act"]["place"] == layout.POLICE["andheri"] == "police_andheri"
     assert any("police caught Farida" in n["text"] for n in e.s["news"]) and a["act"]["next"] == ["walk free again"]
     assert not e.approachable(a)
     run(e, a, lambda: a["act"]["kind"] != "jail", 2400)
@@ -602,7 +602,7 @@ def test_the_old_town_moves_to_the_real_map_once(make, tmp_path):
     help_ = sum(max(0, 40 - a["money"]) for a in was["agents"].values())
     assert coins(s) == coins(was) + new + help_ + sum(a["money"] for a in late) and set(s["shops"]) == set(layout.SHOPS)
     ids = list(was["agents"])
-    assert s["agents"][ids[2]]["act"]["place"] == "churchgate_police" and s["agents"][ids[1]]["ticket"] is None and s["meetings"]["m1"]["place"] == "forest" and s["things"]["x9"]["kind"] == "pavilion"
+    assert s["agents"][ids[2]]["act"]["place"] == layout.POLICE["churchgate"] and s["agents"][ids[1]]["ticket"] is None and s["meetings"]["m1"]["place"] == "forest" and s["things"]["x9"]["kind"] == "pavilion"
     asyncio.run(live(e, 3000))
     e.snapshot()
     e.store.close()

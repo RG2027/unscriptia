@@ -299,12 +299,41 @@ CIVIC = {}  # courts: what they hear, and whom they serve
 def _add_civic(k, q):
     """A court: one stands at its door on the lane and is inside from there on (tools/city/civic.py)."""
     PLACES[k], VISIT[k], WORK[k] = q["place"], q["visit"], q["work"]
+    if q["place"]["trade"] != "J":
+        return _add_venue(k, q["place"])
     CIVIC[k] = dict(hears=q["hears"], serves=q["serves"])
     if "magistrate" in q["hears"] or "sessions" in q["hears"]:
         ALSO.setdefault("lawyer", []).append((k, f"reading files in the bar room of the {q['place']['name']}", "hall"))
         ALSO.setdefault("judge", []).append((k, f"reading files at the {q['place']['name']}", "hall"))
 
 
+def _add_venue(k, p):
+    """A real cinema, market, police station, museum or hotel. They work like everything else in the city: with a till, with people who work there, and with opening hours."""
+    name, fish = p["name"], "fish" in p["name"].lower()
+    kind = {"C": "cinema", "M": "market", "P": "police", "U": "museum", "L": "hotel"}[p["trade"]]
+    VENUES[k] = kind
+    if kind == "cinema":
+        SHOPS[k] = ("film ticket", 4, 30, 50)
+        ALSO.setdefault("projectionist", []).append((k, f"starting the film at {name}", k))
+    elif kind == "market":
+        SHOPS[k] = ("fresh fish" if fish else "vegetables", 3, 40, 60)
+        FUN.setdefault(SHOPS[k][0], 11)
+        ALSO.setdefault("fisher" if fish else "fruit seller", []).append((k, f"calling out the prices at {name}", k))
+    elif kind == "hotel":
+        SHOPS[k] = ("hotel dinner", 9, 30, 60)
+        FOOD.setdefault("hotel dinner", 70)
+        TABLES.append(k)
+        for job, words in (("hotel keeper", "at the front desk of"), ("cook", "cooking in the kitchen of"), ("sweeper", "making the rooms ready at")):
+            ALSO.setdefault(job, []).append((k, f"{words} {name}", k))
+    elif kind == "police":
+        POLICE[p["area"]] = k
+        ALSO.setdefault("traffic police", []).append((k, f"writing the daily report at {name}", till if (till := f"{p['area']}_office") in SHOPS else "hall"))
+    else:
+        STROLL.append(k)
+        ALSO.setdefault("watchman", []).append((k, f"watching the rooms of {name}", till if (till := f"{p['area']}_office") in SHOPS else "hall"))
+
+
+VENUES = {}  # the real cinemas, markets, police stations, museums and hotels, and what each is
 _CIVIC = _load("civic.json")
 
 
@@ -506,7 +535,7 @@ def before(k):
 
 def meeting_place(k):
     """Can two people who hardly know each other meet there? Not in a home; in a mall they meet in its halls."""
-    return PLACES[k].get("inside", k) == k and PLACES[k]["style"] != "home"
+    return PLACES[k].get("inside", k) == k and PLACES[k]["style"] != "home" and VENUES.get(k) not in ("police", "hotel", "market")
 
 
 def shops_in(mall):

@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 57: real cinemas, markets, hotels and police stations in everyday life (28 Dec)
+New: the people of the city use 235 of the houses that stand since Level 48 and 49. For each of 73 parts of the city `tools/city/civic.py --rooms` takes the nearest real one of each kind that one can walk to: 46 cinemas, 48 markets, 61 police stations, 68 hotels and 12 museums.
+
+- **Cinema:** a ticket at the window, then the film. Projectionists work there.
+- **Market:** every second day somebody buys vegetables or fresh fish, carries the basket home and cooks in the evening. A pot from one's own kitchen fills more than a snack, and there is something for the partner too.
+- **Hotel:** a couple with enough coins goes out for dinner. Hotel keepers, cooks and people who make the rooms ready work there.
+- **Police station:** the lock-up is in the real one now, the officers write their reports there, and whoever has lost an umbrella asks for it. Half of the time somebody has handed it in.
+- **Museum:** a walk through the rooms, in the hours of the house.
+
+Whoever looks into one of these houses sees the people who are there. Doctors treat the sick in the real hospitals since Level 52.
+
+Weak: the names come from free maps, and some are old: a cinema that has closed may still be on the map. A board that names another part of the city is left out. Beds in hotels are not used yet, and a fish market sells only fish.
+
 ## Level 56: looking back, and slowly becoming somebody else (28 Dec)
 New in `world/growth.py`:
 

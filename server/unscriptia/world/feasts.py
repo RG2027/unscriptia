@@ -58,8 +58,8 @@ def called(g):
 
 
 def place_of(g):
-    """The place of the map that is closest to a ground."""
-    return min((k for k, p in layout.PLACES.items() if p["area"] == g["area"] and "inside" not in p), key=lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), (g["x"], g["z"])))
+    """The place of the map that is closest to a ground. Not a shop or a police station: whoever is at one of those is inside."""
+    return min((k for k, p in layout.PLACES.items() if p["area"] == g["area"] and "inside" not in p and "trade" not in p), key=lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), (g["x"], g["z"])))
 
 
 def goals(queue):

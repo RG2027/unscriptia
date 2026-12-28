@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, referee, rules, shades, social, state, streets, tasks, wards
+from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, places, referee, rules, shades, social, state, streets, tasks, wards
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, growth.Growth, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -497,7 +497,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, courts.Courts, body.Body
             spot = dict(x=round(x["door"][0] + side, 2), z=x["door"][1], face=round(face, 3), pose="stand")
             return self.walk(a, spot["x"], spot["z"], f"walking to {x['name']}",
                              [dict(do="act", kind="look", label=f"looking at {x['name']}", seconds=self.r.uniform(15, 40), spot=spot, thing=x["id"])])
-        place = self.near_place(a, target) or self.nearby(a, layout.STROLL)
+        place = self.near_place(a, target) or self.nearby(a, [k for k in layout.STROLL if k not in layout.VENUES or self.open_now(k)])
         name = layout.PLACES[place]["name"]
         if a["ill"] and not a["ill"]["seen"] and place in layout.CLINIC.values():
             return self.to_doctor(a, place)
@@ -637,7 +637,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, courts.Courts, body.Body
         """Where they can eat now: in this part of the city, because a ticket costs more than a meal."""
         here, mall = self.area(a)["id"], layout.building(layout.inside_of(self.pos(a)[:2]) or "")
         shops, own = self.s["shops"], layout.WHOLE.get(mall, ())
-        out = [k for k in (shops if anywhere else (*layout.AT.get(here, ()), *own)) if (x := shops.get(k)) and x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and self.open_now(k)]
+        out = [k for k in (shops if anywhere else (*layout.AT.get(here, ()), *own)) if (x := shops.get(k)) and x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and self.open_now(k) and (layout.VENUES.get(k) != "hotel" or a["money"] >= places.RICH)]
         return self.off_food(a, out + [k for k, x in self.s["things"].items() if x["item"] in layout.FOOD and x["stock"] > 0 and x["price"] <= a["money"] and (anywhere or x["area"] == here) and x["owner"] != a["id"]])
 
     def start_eat(self, a, target, d):
@@ -1101,7 +1101,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, courts.Courts, body.Body
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
         own = not ai and not state.step_of(a)[0]  # what the owner asked for goes before habits and moods
-        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.duty(a) or self.wants_loan(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_homesick(a)) or self.outing(a):
+        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.duty(a) or self.wants_loan(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time
