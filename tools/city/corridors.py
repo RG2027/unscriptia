@@ -1,4 +1,4 @@
-"""The railway lines that are not the Western one: Central (CSMT to Asangaon) and Harbour (CSMT to Panvel), followed along the real rails.
+"""The railway lines that are not the Western one: Central (CSMT to Asangaon), its branch from Kalyan to Badlapur, and Harbour (CSMT to Panvel), followed along the real rails.
 
 A corridor is a centre line with a point every 25 m of s (metres from CSMT), and for each of its tracks how far it lies to the left of that line
 when one travels away from CSMT. Track 0 slow out, 1 slow in, 2 fast out, 3 fast in; where only two tracks lie, 2 and 3 are the same as 0 and 1.
@@ -21,7 +21,11 @@ THROUGH = {
           (-41298, -34879), (-43978, -36341), (-47089, -39598), (-53789, -41306), (-59317, -46375), (-62974, -50625), (-63230, -50765)],
     "H": [(-7700, -932), (-8242, -995), (-8951, -1246), (-9950, -1398), (-10568, -1892), (-11785, -1890), (-12789, -1784), (-14143, -2972), (-16065, -3430), (-18490, -4002), (-20020, -4492), (-21457, -5574), (-21559, -6730), (-21205, -7889), (-20361, -9406), (-19611, -11101), (-21285, -18144), (-21585, -19260),
           (-20470, -20187), (-17996, -20163), (-16698, -20268), (-16390, -22363), (-17153, -24481), (-16105, -26726), (-15097, -28263), (-13155, -31045)],
+    "K": [(-40340, -31995), (-39611, -33870), (-38406, -35424), (-37540, -37646), (-32750, -43368), (-32030, -43980)],
 }
+# A line that leaves another one at a station: there its trains stand on the tracks of that line, and go over to their own behind the platforms. The other line, the station, and over which metres behind it they change.
+BRANCH = {"K": ("C", (-40340, -31995), 160, 640)}
+LEAD = 450  # metres of the other line before that station: a train is longer than half a platform
 
 
 def rails(ways, line):
@@ -157,16 +161,23 @@ def follow(sec, k, price, start=None, end=None):
     return np.array(out[::-1])
 
 
-BAD = dict(C=r"Western|Delhi|Harbour|Metro|Vasai|Carshed|Shed|Siding|Freight|Tunnel|Port|Pune Railway \(5|JNPT", H=r"Trans|Uran|Siding|Carshed|Shed|Konkan|Freight|Vasai|Western|Port|Delhi")
+BAD = dict(C=r"Western|Delhi|Harbour|Metro|Vasai|Carshed|Shed|Siding|Freight|Tunnel|Port|Pune Railway \(5|JNPT", K=r"Western|Delhi|Harbour|Metro|Vasai|Carshed|Shed|Siding|Freight|Tunnel|Port|JNPT", H=r"Trans|Uran|Siding|Carshed|Shed|Konkan|Freight|Vasai|Western|Port|Delhi")
 FOUR = dict(C=(-40320, -31950))  # four tracks up to here
 
 
 def corridor(k, R, log=print, other=None):
     """dict(p=centre line, o=offsets of the four tracks) for line k. `other`: a corridor whose tracks are already taken; near CSMT this one lies to its right."""
-    p = even(guide(R, THROUGH[k], log), STEP, 21)
+    way = guide(R, THROUGH[k], log)
+    if k in BRANCH:  # it begins on the other line, before the station
+        base = Curve(other)
+        s0 = base.where(*BRANCH[k][1])[0]
+        first = [tuple(base.at(s)) for s in range(int(s0 - LEAD), int(s0 + 120), STEP)]
+        L = LineString(way)
+        way = first + [q for q in way if L.project(Point(q)) > L.project(Point(first[-1])) + 60]
+    p = even(way, STEP, 21)
     sec = sections(p, R)
 
-    if other:  # from CSMT to Sandhurst Road the Harbour line has the tracks on the left
+    if other and k not in BRANCH:  # from CSMT to Sandhurst Road the Harbour line has the tracks on the left
         c, n = Curve(other), normals(p)
         for i in range(90):
             w = min((float((q - p[i]) @ n[i]) for j in (0, 1) for q in shapely.get_coordinates(c.track(j, 0, 2400).intersection(LineString([p[i] - n[i] * 60, p[i] + n[i] * 60])))), default=99)
@@ -174,8 +185,8 @@ def corridor(k, R, log=print, other=None):
 
     def pricer(sec):
         rank = [{o: sum(1 for q, m in c if q > o + 1.5 and not re.search(BAD[k], m)) for o, _ in c} for c in sec]
-        good = lambda n: k == "C" and n or "Harbour" in n
-        return lambda i, o, n: 9 if re.search(BAD[k], n) else (0 if good(n) else 1.2 if k == "C" else .3 if i < 40 else 3) + (.3 * rank[i][o] if k == "C" or i < 40 else abs(o) * .02)
+        good = lambda n: k in "CK" and n or "Harbour" in n
+        return lambda i, o, n: 9 if re.search(BAD[k], n) else (0 if good(n) else 1.2 if k in "CK" else .3 if i < 40 else 3) + (.3 * rank[i][o] if k in "CK" or i < 40 else abs(o) * .02)
     two = follow(sec, 2, pricer(sec))
     if k in FOUR:
         a = int(np.hypot(*(p - FOUR[k]).T).argmin()) + 8
@@ -187,6 +198,17 @@ def corridor(k, R, log=print, other=None):
         o[a:a + 44, 2:] = o[a:a + 44, :2] * w + (four[a - 1, 2:] - four[a - 1, :2] + o[a:a + 44, :2]) * (1 - w)
     else:
         o = np.concatenate([two, two], 1)
+    if k in BRANCH:
+        a0, b0 = (LEAD + v for v in BRANCH[k][2:])
+        near = [base.track(j, s0 - LEAD - 200, s0 + b0 + 300) for j in range(4)]
+        n = normals(p)
+        for i in range(int(b0 // STEP) + 1):
+            w = min(max((i * STEP - a0) / (b0 - a0), 0), 1)
+            w = w * w * (3 - 2 * w)
+            for j in range(4):
+                x = shapely.get_coordinates(near[j].intersection(LineString([p[i] - n[i] * 60, p[i] + n[i] * 60])))
+                if len(x):
+                    o[i, j] = min(((q - p[i]) @ n[i] for q in x), key=abs) * (1 - w) + o[i, j] * w
     # The centre line runs in the middle of the slow tracks; everything is measured again from there.
     n = normals(p)
     t = [p + n * o[:, j:j + 1] for j in range(4)]
@@ -199,14 +221,16 @@ def corridor(k, R, log=print, other=None):
             out[i, j] = min(((g.centroid.x - a[0]) * b[0] + (g.centroid.y - a[1]) * b[1] for g in getattr(x, "geoms", [x]) if not g.is_empty), key=lambda v: abs(v - (out[i - 1, j] if i else 0)), default=out[i - 1, j] if i else 2.2 - 4.4 * (j % 2))
         out[:, j] = np.convolve(np.pad(out[:, j], 1, mode="edge"), np.ones(3) / 3, "valid")
     # Drawn tracks may lie too close for two trains to pass: 4.4 metres between their middles at least.
-    last = next((i for i in range(len(q)) if abs(out[i, 2] - out[i, 0]) < 1), len(q)) - 24 if k in FOUR else 0
+    last = next((i for i in range(len(q)) if abs(out[i, 2] - out[i, 0]) < 1), len(q)) - (24 if k in FOUR else 4) if k in FOUR or k in BRANCH else 0
     for _ in range(40):
         for a, b in ((0, 1), (1, 2), (2, 3)):
             rows = slice(0, None if (a, b) == (0, 1) else max(0, last))
             gap = np.clip(4.4 - (out[rows, a] - out[rows, b]), 0, None) / 2
             out[rows, a] += gap
             out[rows, b] -= gap
-    if k not in FOUR:
+    if k in BRANCH:
+        out[last + 6:, 2:] = out[last + 6:, :2]
+    elif k not in FOUR:
         out[:, 2:] = out[:, :2]
     else:
         out[last + 24:, 2:] = out[last + 24:, :2]

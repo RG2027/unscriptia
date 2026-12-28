@@ -22,9 +22,11 @@ const turns = (c: Corridor | undefined, v: number, way: number) => !!c && (way >
 /** The middle of train k of a line at time t: v on its line and its speed, or null if it is not on its way. */
 export function trainAt(l: Layout, line: Line, k: number, t: number) {
   const S = line.stops, first = S[0][2], s = t - startOf(l, line, k), end = S[S.length - 1], c = corridors.get(line.corr ?? 'W')
+  // A train that goes on as one of another line, or came as one (railway.py, Branch), is there only while it is this one.
+  const same = line.on?.includes(k % (line.runs?.length || 1)), before = same ? line.way > 0 : line.joined && line.way < 0, after = same ? line.way < 0 : line.joined && line.way > 0
   let v: number, moving = 0
-  if (s < first) { const q = first - s; if (q > RUN) return null; v = S[0][1] - line.way * (turns(c, S[0][1], -line.way) ? -1 : 1) * .275 * q * q; moving = .55 * q }
-  else if (s > end[3]) { const q = s - end[3]; if (q > RUN) return null; v = end[1] + line.way * (turns(c, end[1], line.way) ? -1 : 1) * .275 * q * q; moving = .55 * q }
+  if (s < first) { const q = first - s; if (q > RUN || before) return null; v = S[0][1] - line.way * (turns(c, S[0][1], -line.way) ? -1 : 1) * .275 * q * q; moving = .55 * q }
+  else if (s > end[3]) { const q = s - end[3]; if (q > RUN || after) return null; v = end[1] + line.way * (turns(c, end[1], line.way) ? -1 : 1) * .275 * q * q; moving = .55 * q }
   else { let i = 0; while (i < S.length - 1 && S[i + 1][2] <= s) i++; const p = S[i]; if (s <= p[3] || i === S.length - 1) v = p[1]; else { const d = Math.abs(S[i + 1][1] - p[1]), at = (q: number) => moved(d, p[4], p[5], Math.min(p[4], q)); v = p[1] + line.way * at(s - p[3]); moving = (at(s - p[3] + .1) - at(s - p[3])) * 10 } }
   return { v, moving }
 }

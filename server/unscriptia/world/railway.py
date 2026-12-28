@@ -1,4 +1,4 @@
-"""The railway: one timetable for the server and for every browser. Three corridors: W Western, C Central, H Harbour.
+"""The railway: one timetable for the server and for every browser. Four corridors: W Western, C Central, H Harbour, and K, the branch of Central from Kalyan to Badlapur.
 
 Trains need no events: where each one is follows from the clock. A place on a line is v, in metres. On the Western line v = x,
 from Churchgate in the south to Virar in the north, which is smaller.
@@ -29,6 +29,8 @@ FAST = {"churchgate", "marinelines", "charniroad", "grantroad", "mumbaicentral",
 FAST_C = {"csmt", "byculla", "dadarc", "kurla", "ghatkopar", "mulund", "thane", "diva", "dombivli", "kalyan"}  # and every station behind Kalyan
 LONG = {"andheri", "borivali2", "dadar2", "csmt", "dadarc", "kurla", "ghatkopar", "thane", "dombivli", "kalyan", "vadala", "vashi", "nerul", "belapur"}
 HUBS = {"thane", "kalyan", "dadar2", "andheri", "borivali2"}  # where one changes between the trains of one line; stations with two lines are added to them
+BRANCH_A_DAY = 18  # trains of a town day to Badlapur or Ambernath and as many back: a sixth of the 111 of the timetable (service.py)
+BADLAPUR = {"Badlapur", "Ambernath", "Karjat", "Khopoli"}  # what stands on the front of the trains that go on from Kalyan to the branch
 SWAP = 60  # seconds from one platform to another of the same station
 LONG_WAIT = 480  # who would wait longer for a direct train looks for a way with a change
 
@@ -65,7 +67,7 @@ class Row:
             self.stops.append(dict(area=a, v=v, arr=t, dep=t + (LONG_DWELL if a in LONG else DWELL)))
         self.at = {s["area"]: i for i, s in enumerate(self.stops)}
         self.lines, self.runs = [], []
-        self.plan(SERVICE[key], [a for a, _ in stops], every, start)
+        self.plan(SERVICE.get(key), [a for a, _ in stops], every, start)
 
     def plan(self, S, order, every, start):
         """The runs: (start on the clock of the server, first stop, last stop, line, number in its line). `every`: all stations of the way, also those
@@ -151,6 +153,53 @@ class Row:
                 return dict(line=line.id, k=d * len(line.runs) + k, to=there, opens=start + A["arr"], leaves=start + A["dep"], arrives=start + B["arr"])
 
 
+class Branch(Row):
+    """The trains of a line that leaves another one at a station. They are the trains that end there on the front of which stands a place of the branch (BRANCH), and go on:
+    one has come in and stands, and the same one leaves as a train of this row. Towards the city it is the other way round."""
+
+    @staticmethod
+    def choose(rows, away, names, many):
+        """Which runs of the other line go on: all whose front says so (towards the city the fast ones), and then those that fill the longest pauses, until there are as many as in real life."""
+        all_ = sorted((((r + l.stops[-1 if away else 0]["arr"]) % DAY, l, i) for q in rows for l in q.lines if l.stops[-1 if away else 0]["area"] == "kalyan" for i, r in enumerate(l.runs)), key=lambda q: (q[0], q[1].id))
+        took = [q for q in all_ if (q[1].name.split()[0] in names if away else q[1].fast)]
+        far = lambda q: min((min((q[0] - p[0]) % DAY, (p[0] - q[0]) % DAY) for p in took), default=DAY)
+        while len(took) < many and (rest := [q for q in all_ if q not in took]) and far(best := max(rest, key=far)) > 240:
+            took.append(best)
+        return {(l.id, i) for _, l, i in took}
+
+    def __init__(self, key, stops, row, names, took):
+        self.row, self.names, self.took = row, names, took
+        super().__init__(key, stops, [a for a, _ in stops], 0)
+
+    def plan(self, _, order, every, start):
+        away, row = self.way < 0, self.row
+        first, last, stand = self.stops[0], self.stops[-1], LONG_DWELL
+        if away:  # it stands until who changes here is on board; a slow one also lets the fast one go first
+            more = (60 if self.fast else 190) - (first["dep"] - first["arr"])
+            for s in self.stops:
+                s["arr"], s["dep"] = s["arr"] + more * (s is not first), s["dep"] + more
+        found = []
+        for l in row.lines:
+            here = l.stops[-1 if away else 0]
+            if here["area"] == (first if away else last)["area"]:
+                found += [((r + here["arr"]) % DAY, l, i) for i, r in enumerate(l.runs) if (l.id, i) in self.took]
+        found.sort(key=lambda q: (q[0], q[1].id))
+        self.gap, by, near = DAY / max(1, len(found)), {}, {n: i for i, n in enumerate(order)}
+        for k, (at, l, i) in enumerate(found):
+            l.on.add(i)
+            name = l.name.split()[0]
+            if away and name not in self.names:  # it came as a train to Kalyan and gets a new front
+                name = "Badlapur" if k % 3 else "Ambernath"
+            a, b = (0, near.get(name.lower(), len(order) - 1)) if away else (0 if k % 3 else 1, len(order) - 1)  # every third one begins at the last station but one, Ambernath
+            begin = at + stand if away else at - stand - last["arr"]
+            by.setdefault((a, b, name), []).append(round(begin % DAY, 1))
+        for (a, b, name), runs in sorted(by.items()):
+            self.lines.append(Line(self, f"{self.key}{len(self.lines)}", f"{name} {'Fast' if self.fast else 'Slow'}", a, b, sorted(runs)))
+            self.lines[-1].joined = True
+        self.runs = sorted(((r, l.a, l.b, l, i) for l in self.lines for i, r in enumerate(l.runs)), key=lambda q: (q[0], q[3].id, q[4]))
+        self.when = [r[0] for r in self.runs]
+
+
 class Line:
     """The trains of one track that begin and end at the same stations, with the same name on the front. Its times count from the first station of the track."""
 
@@ -158,6 +207,8 @@ class Line:
         self.row, self.id, self.name, self.a, self.b, self.runs = row, sid, name, a, b, runs
         self.corr, self.way, self.fast, self.track, self.stops = row.corr, row.way, row.fast, row.track, row.stops[a:b + 1]
         self.at = {s["area"]: s for s in self.stops}
+        # The runs that go on at the end of this line, or came from another one before its first stop, and whether all of them did (Branch).
+        self.on, self.joined = set(), False
 
     def start(self, k):
         """The second at which run k would be at the first station of the track."""
@@ -189,7 +240,12 @@ class Railway:
             rows += [("CDF", [q for n, q in enumerate(c) if q[0] in FAST_C and (four is None or q[0] in four) or n > end], c), ("CDS", c[:end + 1], c)]
         if h:
             rows += [("HDS", h, h)]
+        k = sorted([(a, at["K"]) for a, at in more if "K" in at], key=lambda q: q[1])
         self.rows = [r for key, stops, line in rows for r in (Row(key, stops, [a for a, _ in line], start), Row(key[0] + "U" + key[2], stops[::-1], [a for a, _ in line[::-1]], start))]
+        for way in "DU" if len(k) > 1 else "":
+            both = [r for r in self.rows if r.key in ("C" + way + "F", "C" + way + "S")]
+            took = Branch.choose(both, way == "D", BADLAPUR, BRANCH_A_DAY)
+            self.rows += [Branch("K" + r.key[1:], k if way == "D" else k[::-1], r, BADLAPUR, took) for r in both]
         self.lines = [l for r in self.rows for l in r.lines]
         self.by_id = {l.id: l for l in self.lines}
         self.order += [a for a, _ in more]
@@ -202,7 +258,7 @@ class Railway:
         self.hubs = HUBS | set(self.walks) | set(self.foot) | {a for a, at in more if len(at) > 1}
         # Neighbours along the lines, for the fare.
         self.next = {a: {} for a in self.order}
-        for r in [self.order[:len(stations)], [a for a, _ in c], [a for a, _ in h]]:
+        for r in [self.order[:len(stations)], [a for a, _ in c], [a for a, _ in h], [a for a, _ in k]]:
             for a, b in zip(r, r[1:]):
                 self.next[a][b] = self.next[b][a] = 1
         for a, b, _ in changes:
@@ -299,4 +355,4 @@ class Railway:
     def for_browser(self):
         """The stops of each track once, and for every line its part of them (from, to) and its starts."""
         rows = [dict(corr=r.corr, way=r.way, track=r.track, gap=round(r.gap, 1), stops=[[s["area"], round(s["v"], 1), s["arr"], s["dep"], s.get("run", 0), s.get("pull", 0)] for s in r.stops]) for r in self.rows]
-        return dict(period=DAY, rows=rows, lines=[dict(id=l.id, name=l.name, row=self.rows.index(l.row), a=l.a, b=l.b, runs=l.runs) for l in self.lines], changes=[list(c) for c in self.changes])
+        return dict(period=DAY, rows=rows, lines=[dict(id=l.id, name=l.name, row=self.rows.index(l.row), a=l.a, b=l.b, runs=l.runs, **(dict(on=sorted(l.on)) if l.on else {}), **(dict(joined=1) if l.joined else {})) for l in self.lines], changes=[list(c) for c in self.changes])

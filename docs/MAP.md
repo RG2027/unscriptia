@@ -1,14 +1,15 @@
 # The real map
 
-Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar, Kalyan-Dombivli and Bhiwandi, and the land along the lines to Asangaon and Panvel: 2,277 km2, 1,405,000 buildings, 9,107 tiles, 44 MB. 82 real stations on three lines:
+Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar, Kalyan-Dombivli, Bhiwandi, Ulhasnagar, Ambernath and Badlapur, and the land along the lines to Asangaon and Panvel: 2,658 km2, 1,481,000 buildings, 10,633 tiles, 47 MB. 86 real stations on three lines and a branch:
 
 | Line | From, to | Stations | Tracks |
 |---|---|---|---|
 | W Western | Churchgate to Virar | 29 | 4 |
 | C Central | CSMT to Asangaon | 32 | 4 to Kalyan, then 2 |
+| K Badlapur | the branch from Kalyan to Badlapur | 4 and Kalyan | 2 |
 | H Harbour | CSMT to Panvel by Vadala, Kurla and Vashi | 25, three of them shared with Central | 2 |
 
-All 83 stations are frozen in `kept.json.gz`. Not built: the branch from Kalyan to Karjat and Khopoli, Harbour to Goregaon, Trans-Harbour (Thane to Vashi and Panvel), Uran, the monorail. Their tracks are drawn where the map has them.
+All 87 of them (Kurla, Masjid and the others that two lines share count once) are frozen in `kept.json.gz`. Not built: the branch beyond Badlapur to Karjat and Khopoli, Harbour to Goregaon, Trans-Harbour (Thane to Vashi and Panvel), Uran, the monorail. Their tracks are drawn where the map has them.
  The data is Overture Maps (release 2026-12-16): OpenStreetMap, plus building footprints of Google and Microsoft where nobody has drawn the houses yet, plus shops and offices with their PIN codes. Google Open Buildings (CC BY 4.0) adds the houses that Overture left out, and the measured height of each house in 2023. The page shows "© OpenStreetMap contributors, Overture Maps Foundation".
 
 ```
@@ -66,9 +67,10 @@ python -m pytest server/tests
 ```
 The server needs none of this.
 
-**More land without a new line** goes a shorter way, and leaves every tile that stands as it is, so that browsers need not load them again: `build.py --try .cache/try` with the larger region.json, then
+**More land** goes a shorter way, and leaves every tile that stands as it is, so that browsers need not load them again: `build.py --try .cache/try` with the larger region.json, then
 ```
 .cache/geo/bin/python tools/city/graft.py .cache/try --town=Bhiwandi:Kalher,Mankoli,Bhadvad     the new tiles only; the town of the places there
+.cache/geo/bin/python tools/city/graft.py .cache/try --only=<region.json> --line=K     with a line of `corridors.py` that leaves another one (`BRANCH`): its stations, tracks, and the tiles it runs through; then study.py, eating.py and civic.py too
 OVERTURE=... .cache/geo/bin/python tools/city/trades.py && .cache/geo/bin/python tools/city/busy.py
 node tools/city/outline.mjs
 node tools/city/centres.mjs > cand.json && OVERTURE=... .cache/geo/bin/python tools/city/centres.py cand.json
@@ -229,7 +231,7 @@ Open grounds for cricket and festivals (`tools/city/grounds.py`, `grounds.json`)
 ## Trains, metro, buses and aircraft
 **One rule for the clock.** A town day lasts four of our hours, but trains and buses drive at real speed. So whatever comes every four minutes in Mumbai at nine in the morning comes every four of *our* minutes when it is nine in the town: the town hour has a sixth of the real departures. A platform is as busy as the real one at that hour. A whole trip then takes long on the town's clock (Churchgate to Virar 80 minutes of ours, eight hours of theirs), as it always did.
 
-**Trains.** `world/service.py` holds counts from the published timetables: trains a day at each station, the share of each hour, where they begin and end. `world/railway.py` makes the timetable of a day from them when the server starts, always the same one. Every track has slots at even distances (three to five minutes); a slot carries a train where and while the figures ask for one, and ends at a station where real trains end. The boards say what the real ones say: Borivali Slow, Virar Fast, Kasara Fast, Karjat Fast, Panvel Local. Trains to Karjat, Khopoli, Badlapur and Ambernath leave our map at Kalyan, those to Goregaon and Bandra at Vadala Road, those to Kasara at Asangaon. Between about 1:00 and 4:00 no train runs: people go home in time, and who missed the last one waits on the platform. The browser gets each track once and the starts of each line (22 kB, 6 kB packed) and works out every position.
+**Trains.** `world/service.py` holds counts from the published timetables: trains a day at each station, the share of each hour, where they begin and end. `world/railway.py` makes the timetable of a day from them when the server starts, always the same one. Every track has slots at even distances (three to five minutes); a slot carries a train where and while the figures ask for one, and ends at a station where real trains end. The boards say what the real ones say: Borivali Slow, Virar Fast, Kasara Fast, Karjat Fast, Panvel Local. Trains to Badlapur and Ambernath go on from Kalyan on the branch (rows KDF, KDS, KUF, KUS): each is a train that has come in on the main line, stands, and leaves with the same coaches on the same track, and the other way round (`Branch` in `railway.py`, `joined` in the browser). Those to Karjat and Khopoli leave our map at Badlapur, those to Goregaon and Bandra at Vadala Road, those to Kasara at Asangaon. Between about 1:00 and 4:00 no train runs: people go home in time, and who missed the last one waits on the platform. The browser gets each track once and the starts of each line (22 kB, 6 kB packed) and works out every position.
 Not built: Trans-Harbour (its stations are not on our map), 15-car and AC trains, trains of our map that skip single fast stops.
 Why no copy: the two railways publish their timetables as documents without an open licence. How many trains run at an hour is a fact; the table itself may be protected.
 

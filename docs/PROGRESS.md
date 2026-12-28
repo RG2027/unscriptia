@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 70: Ambernath and Badlapur, with trains (28 Dec)
+The Central line ended at Kalyan for everybody who lives further south. Now the trains go on to Vithalwadi, Ulhasnagar, Ambernath and Badlapur, and 76,167 houses stand there that were meadows before, on 381 km2 with 1,188 km of roads. 1,405,000 houses became 1,481,000, and 82 stations became 86.
+
+- **The track** follows the real rails: half of it lies within 27 cm of them, 95 in 100 parts within a metre. It leaves Kalyan on the rails of the main line, as the real one does.
+- **The trains** are the ones that used to end at Kalyan with Badlapur, Ambernath, Karjat or Khopoli on their front. They stand there for a minute or three and go on with the same people in the same coach; nobody changes. CSMT to Badlapur takes 86 minutes. The boards, the travel time of the people of the city, their way to work, the map of the lines and the ride inside a coach know the branch.
+- **The stations** have their real place, platforms and footbridges from the map, and the bus stops, ticket windows, lanes and homes that every station of the city has. The people find real places there: Vaishali Talkies, Indra Gandhi Vegetable Market, the police stations, hospitals, restaurants and hotels.
+- **How true:** of 3,729 houses of Overture Maps, drawn by lot, 99.7 in 100 stand on our map, half of them within 1 cm and nine in ten within 10 cm. Of 4,000 of our houses one stands on a road.
+- 10 more shopping centres are open: 557 in all.
+
+The tiles away from the new line keep their bytes. The server has 36 more trains a day in its timetable, worked out once at the start.
+
+Weak: how often a train goes to Badlapur is modelled on the published numbers, at a sixth of the real day like everywhere in the city; how full it is comes from our model. Few places there have a name on the free maps; the other name boards, all fronts and what is inside are our own design. Beyond Badlapur (Karjat, Khopoli) there is no map yet.
+
 ## Level 69: Bhiwandi (28 Dec)
 The city of the power looms, Kalher and its warehouses, and the villages as far as Kalyan, Thane and Padagha were meadows. 131,293 houses stand there now, on 312 km2, with 2,032 km of roads, water, green, name boards and addresses. 1,274,000 houses became 1,405,000.
 

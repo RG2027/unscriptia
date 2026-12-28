@@ -10,7 +10,7 @@ type Row = { corr: string; ids: string[] }
 /** Every railway line with its areas, from the south to the north. */
 function railways(l: Layout): Row[] {
   const by = new Map<string, Map<string, number>>(); for (const t of l.trains.lines) { const m = by.get(t.corr ?? 'W') ?? new Map<string, number>(); by.set(t.corr ?? 'W', m); for (const s of t.stops) m.set(s[0], s[1]) }
-  return [...by].map(([corr, m]) => ({ corr, ids: [...m].sort((a, b) => b[1] - a[1]).map(q => q[0]).filter(id => l.areas.some(a => a.id === id)) }))
+  return [...by].sort((a, b) => 'WCKH'.indexOf(a[0]) - 'WCKH'.indexOf(b[0])).map(([corr, m]) => ({ corr, ids: [...m].sort((a, b) => b[1] - a[1]).map(q => q[0]).filter(id => l.areas.some(a => a.id === id)) }))
 }
 /** How far up the plan each area stands: along every line one step after the other, and areas where one changes trains side by side. */
 function steps(rows: Row[], changes: [string, string, number][]) {

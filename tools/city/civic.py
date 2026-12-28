@@ -31,7 +31,7 @@ MIDDLE = "chinchpokli curreyroad parel lowerparel prabhadevi dadar2 dadarc matun
 WEST = "bandra2 khar santacruz vileparle andheri jogeshwari rammandir goregaon malad kandivali borivali2 dahisar"
 EAST = "kurla vidyavihar ghatkopar vikhroli kanjurmarg bhandup nahur mulund chunabhatti tilaknagar chembur govandi mankhurd"
 VASAI = "naigaon vasai nallasopara virar"
-KALYAN, SHAHAPUR = "dombivli thakurli kalyan ambivli titwala", "khadavli vasind asangaon"
+KALYAN, SHAHAPUR = "dombivli thakurli kalyan ambivli titwala vithalwadi ulhasnagar ambernath badlapur", "khadavli vasind asangaon"
 THANE, NAVI, PANVEL = "thane kalwa mumbra diva kopar miraroad bhayandar", "vashi sanpada juinagar nerul seawoods belapur", "kharghar mansarovar khandeshwar panvel"
 ALL = "magistrate sessions civil rent family"
 # id: name, x and z of its door (what the page finds there: web/src/scene/civics.ts), what it hears, whom it serves
@@ -132,6 +132,8 @@ def main():
     todo = [("court_" + k, *q) for k, q in COURTS.items()] + [("film_" + k, *q, None) for k, q in FILM.items()]
     for k, name, x, z, hears, serves in todo:
         if k in out:
+            if serves is not None:  # a court that is there keeps its door; which stations it serves may grow
+                out[k].update(hears=hears.split(), serves=serves.split())
             continue
         near = [a for a in sorted(server["areas"], key=lambda a: math.hypot(a["x"] - x, a["z"] - z))[:4] if math.hypot(a["x"] - x, a["z"] - z) < 7000]
         box = [min(x, *(a["x"] for a in near)) - 700, min(z, *(a["z"] for a in near)) - 700, max(x, *(a["x"] for a in near)) + 700, max(z, *(a["z"] for a in near)) + 700]
@@ -301,6 +303,7 @@ def venues(file):
                 new[sid][0].update({p: p for p in points.values()})
                 new[sid][1].update(links)
             print(sid, {k.split("_")[0]: q["place"]["name"] for k, q in got.items()}, flush=True)
+    out.update({k: q for k, q in had["places"].items() if k not in out})  # saved worlds know the places that are there
     many = collections.Counter(q["place"]["name"] for q in (*out.values(), *doors["places"].values()))
     for q in out.values():
         if many[q["place"]["name"]] > 1:

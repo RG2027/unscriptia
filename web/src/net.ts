@@ -43,7 +43,8 @@ export type Site = { x: number; z: number; face: number; door: [number, number];
 /** corr: the railway it runs on, W Western, C Central or H Harbour. */
 export type Line = { id: string; name: string; corr?: string; way: 1 | -1; track: number; off: number; stops: [string, number, number, number, number, number][]
   /** From the server: its track in `rows`, the first and the last stop there, and its starts in a town day. The rest is filled in by scene/timetable.ts. */
-  row?: number; a?: number; b?: number; runs?: number[] }
+  row?: number; a?: number; b?: number; runs?: number[]
+  /** The runs that go on as trains of another line at the end of this one, or came as such to its first stop; and whether all of them did (the branch to Badlapur). */ on?: number[]; joined?: number }
 export type Area = { id: string; name: string; x: number; corr?: string; ang?: number; platform: { x: number; z: number; name: string } }
 export type Layout = {
   places: Record<string, { name: string; x: number; z: number; w: number; d: number; face: number; style: string; area: string; /** A restaurant, cafe or shop in a street: its letter in scene/units.ts. Who is there is inside. */ trade?: string; board?: [number, number, number]; cart?: [number, number, number]; /** What can be entered: how far it reaches, its walls and its doors. A shop in it names it in `inside`. */ r?: number; outline?: number[]; doors?: [number, number, number, number][]; inside?: string; /** Which floor of a mall this is or lies on, and where its moving stairs begin: x, z, direction. */ floor?: number; lifts?: [number, number, number][] }>

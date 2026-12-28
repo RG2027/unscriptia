@@ -15,7 +15,7 @@ WARDS = {
     "northwest": ("Goregaon to Dahisar", "goregaon malad kandivali borivali2 dahisar"),
     "north": ("Mira Road to Virar", "miraroad bhayandar naigaon vasai nallasopara virar"),
     "east": ("Kurla to Mulund", "kurla vidyavihar ghatkopar vikhroli kanjurmarg bhandup nahur mulund chunabhatti tilaknagar chembur govandi mankhurd"),
-    "thane": ("Thane to Asangaon", "thane kalwa mumbra diva kopar dombivli thakurli kalyan shahad ambivli titwala khadavli vasind asangaon"),
+    "thane": ("Thane to Asangaon and Badlapur", "thane kalwa mumbra diva kopar dombivli thakurli kalyan shahad ambivli titwala khadavli vasind asangaon vithalwadi ulhasnagar ambernath badlapur"),
     "newtown": ("Navi Mumbai", "vashi sanpada juinagar nerul seawoods belapur kharghar mansarovar khandeshwar panvel"),
 }
 WARD = {area: w for w, (_, areas) in WARDS.items() for area in areas.split()}

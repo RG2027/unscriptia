@@ -11,7 +11,7 @@ import { many } from './far'
 import { bedMat, floorMat, landMat, stoneMat } from './materials'
 import { roofAt } from './tiles'
 
-const STEEL = '#8b959a', TONE: Record<string, string> = { W: '#2d5f8a', C: '#8a3a2c', H: '#2c6a55' }, YELLOW = '#f0c02c', CREAM = '#efe2c6'
+const STEEL = '#8b959a', TONE: Record<string, string> = { W: '#2d5f8a', C: '#8a3a2c', K: '#8a3a2c', H: '#2c6a55' }, YELLOW = '#f0c02c', CREAM = '#efe2c6'
 /** The two edges of a platform at one x, or null beyond its end. */
 function span(p: [number, number][], x: number): [number, number] | null {
   const z: number[] = []; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][0] > x !== p[j][0] > x) z.push(p[i][1] + (p[j][1] - p[i][1]) * (x - p[i][0]) / (p[j][0] - p[i][0]))
@@ -162,7 +162,7 @@ export class Bed {
     // Masts on both sides with a beam over all tracks, and the wires that the trains take their power from.
     const k = new Parts(17, true), w: number[] = [], near = stationsNear(X, Z, 700), phase = c.id === 'W' ? 12 : 25
     for (let v = n * LONGEST + phase; v < n * LONGEST + LONGEST; v += 50) {
-      if (v < v0 || v > v1) continue; const pts = T.filter(t => !c.twin(v, t)).map(t => c.at(v, t)); if (pts.some(p => roofAt(p.x, p.z) > p.y + 3.4)) continue // the line runs under a building
+      if (v < v0 || v > v1) continue; const pts = T.filter(t => !c.twin(v, t)).map(t => c.at(v, t)); if (!pts.length || pts.some(p => roofAt(p.x, p.z) > p.y + 3.4)) continue // on the rails of another line, or under a building
       const m = pts[0], [ax, az] = c.id === 'W' ? [0, 1] : [-m.dz, m.dx], off = pts.map(p => (p.x - m.x) * ax + (p.z - m.z) * az), at = (o: number): [number, number] => [m.x + ax * o, m.z + az * o], turn = Math.atan2(ax, az), y = m.y
       if (near.some(f => { const [a, b] = f.in(m.x, m.z), q = f.s.bridge; return Math.abs(a - q.x + 6) < 13 && b > Math.min(...q.z) - 20 && b < Math.max(...q.z) + 20 })) continue
       const reach = (from: number, s: number) => { for (let i = 0; i < 9; i++) { const o = from + s * (3 + i * 2.6); const p = at(o); if (clear(p[0], p[1], c) && roofAt(p[0], p[1]) < y + 3.4) return o } return null }, a = reach(Math.max(...off), 1), b = reach(Math.min(...off), -1); if (a === null || b === null || a - b > 60) continue

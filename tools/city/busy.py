@@ -69,7 +69,9 @@ def ways(rows, walks, start, scale):
             nxt = [((s, i), row["gap"] / 2 * scale + (CHANGE * scale if d else 0)) for i, row in enumerate(rows) if s in row["at"] and row["at"][s] < len(row["stops"]) - 1] + [((o, -1), 300) for o in walks.get(s, ())]
         else:
             k, stops = rows[r]["at"][s], rows[r]["stops"]
-            nxt = [((s, -1), 0)] + ([((stops[k + 1][0], r), stops[k + 1][2] - stops[k][2])] if k < len(stops) - 1 else [])
+            # a train of a branch is one of the main line that goes on: nobody changes, but only some of those go there
+            nxt = [((s, i), max(0, row["gap"] - rows[r]["gap"]) / 2 * scale) for i, row in enumerate(rows) if "K" in (row["corr"], rows[r]["corr"]) and row["corr"] != rows[r]["corr"] and row["track"] == rows[r]["track"] and s in row["at"] and (k == len(stops) - 1 or row["at"][s] == 0 and rows[r]["corr"] != "K")]
+            nxt += [((s, -1), 0)] + ([((stops[k + 1][0], r), stops[k + 1][2] - stops[k][2])] if k < len(stops) - 1 else [])
         for m, c in nxt:
             if d + c < best.get(m, 1e9):
                 best[m], before[m] = d + c, n
@@ -152,13 +154,19 @@ def main():
                         (get_in if o[0] == s and (o not in before or before[o][1] < 0) else change)[no[o[0]]] += go[j]
                     m = o
                 get_out[j] += go[j]
+    for way in (1, -1):  # on the branch the fast and the slow ones stop at the same stations: half of the people take the one that comes first
+        two = [i for i, r in enumerate(rows) if r["corr"] == "K" and r["way"] == way]
+        both, often = sum(load[i] for i in two), sum(1 / rows[i]["gap"] for i in two)
+        for i in two:
+            load[i] = (load[i] + both / rows[i]["gap"] / often) / 2
     ride = minutes / np.maximum(1, get_in) / 60
     for i in range(n):  # who comes by metro and by bus to the station
         k = 1 + .1 * min(2, metro[i]) + .1 * min(1, bus[i] / 60)
         get_in[i] *= k
         get_out[i] *= k
     per = [l * r["gap"] / 3600 for l, r in zip(load, rows)]  # people in one train at the rush hour
-    top = max(p.max() for p in per)
+    top = max(p.max() for p, r in zip(per, rows) if r["corr"] != "K")  # few trains go to Badlapur, and none can be fuller than full
+    per = [np.minimum(p, top) for p in per]
     twin = lambda v: np.array([v[i] + sum(v[no[o]] for o in walks.get(s, ())) for i, s in enumerate(ids)])
     full = (twin(get_in) + twin(get_out) + twin(change)).max()
     # The model knows little: how many trains the railway really lets stop there says as much. The two count the same.

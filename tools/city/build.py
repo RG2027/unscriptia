@@ -525,9 +525,11 @@ def main():
     stand = lambda k: lay.Curve(dict(KEPT["corridors"][k], o=np.array(KEPT["corridors"][k]["o"]) / 10))
     curves = dict(H=stand("H") if KEPT and "corridors" in KEPT else lay.Curve(lay.corridor("H", R, log)))
     curves["C"] = stand("C") if KEPT and "corridors" in KEPT else lay.Curve(lay.corridor("C", R, log, dict(p=curves["H"].p, o=curves["H"].o)))
+    for k, (on, *_) in lay.BRANCH.items():
+        curves[k] = stand(k) if KEPT and k in KEPT.get("corridors", {}) else lay.Curve(lay.corridor(k, R, log, dict(p=curves[on].p, o=curves[on].o)))
     high = [LineString(line(e)) for e in ways.values() if e["tags"].get("railway") == "rail" and e["tags"].get("bridge") and len(line(e)) > 1]
     for k, c in curves.items():
-        c.heights(high, [c.where(*p)[0] for i, _, p, on in MORE if k in on and i != "sandhursth"])
+        c.heights(high, [c.where(*p)[0] for i, _, p, on in MORE if k in on and i != "sandhursth"] + ([c.where(*lay.BRANCH[k][1])[0]] if k in lay.BRANCH else []))
     corridor = unary_union([corridor, *[c.track(k).buffer(3.6) for c in curves.values() for k in range(4)]])
     # --- the ground ---
     ground = []
@@ -1051,7 +1053,7 @@ def main():
     m = linemerge(metro)
     data["browser"]["metro"] = [[[round(a, 1), round(b, 1)] for a, b in shapely.simplify(g, .4).coords] for g in getattr(m, "geoms", [m]) if g.length > 300]
     data["browser"]["tracks"] = dict(x0=float(xs[0]), step=25, z=[[round(float(z) * 10) for z in t] for t in tr])
-    data["browser"]["corridors"] = {k: dict(n=4 if k == "C" else 2, step=25, p=[[round(float(v), 1) for v in q] for q in c.p], o=[[round(float(v) * 10) for v in q] for q in c.o], y=[round(float(v), 1) for v in c.y]) for k, c in sorted(curves.items())}
+    data["browser"]["corridors"] = {k: dict(n=4 if k in "CK" else 2, step=25, p=[[round(float(v), 1) for v in q] for q in c.p], o=[[round(float(v) * 10) for v in q] for q in c.o], y=[round(float(v), 1) for v in c.y], **(dict(on=lay.BRANCH[k][0]) if k in lay.BRANCH else {})) for k, c in sorted(curves.items())}
     data["browser"]["metrostops"] = lay.metro_stops([LineString(g) for g in data["browser"]["metro"]], label, at, [(LineString(line(e)), e["tags"].get("name", "")) for e in ways.values() if e["tags"].get("railway") == "subway" and len(line(e)) > 1])
     ours = STRtree([c.track(k) for c in curves.values() for k in range(4)])
     # Other tracks: yards, sidings and long-distance lines. Only drawn.

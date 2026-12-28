@@ -1,4 +1,4 @@
-// Where every track and every station lies. Lines: W Western, C Central, H Harbour. No page here: the tests read this file too.
+// Where every track and every station lies. Lines: W Western, C Central, H Harbour, K the branch of Central from Kalyan to Badlapur. No page here: the tests read this file too.
 export const DECK = 6.5, LONG = 12, COACH = 20.7
 export const inside = (p: [number, number][], x: number, z: number) => { let on = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) on = !on; return on }
 export const PLAT = .9, STAIR = 14
@@ -10,7 +10,7 @@ export type Lines = {
   buses: { at: number; side: number; ref: string; to: string; real: boolean; path: [number, number][]; half: number; halts: number[] }[]
   metro: [number, number, number?][][]; tracks: { x0: number; step: number; z: number[][]; y?: number[] }; sidings: [number, number][][]
   /** The other lines: the middle every `step` metres, and there how far each of four tracks lies to its left, in decimetres. Where only two are laid, 2 and 3 repeat them. y: metres above the ground, on bridges and viaducts. */
-  corridors?: Record<string, { n: number; step: number; p: [number, number][]; o: number[][]; y?: number[] }>
+  corridors?: Record<string, { n: number; step: number; p: [number, number][]; o: number[][]; y?: number[]; /** The line on whose tracks this one begins. */ on?: string }>
   /** Stations of the metro: name, x, z, the way the track runs, and the number of the line. */
   metrostops?: [string, number, number, number, string][]
 }
@@ -34,7 +34,7 @@ export class Corridor {
   p: [number, number][] = []; side: [number, number][] = []; arc: number[] = [0]; private o: number[][] | null = null; private h: number[] | null = null
   id: string
   constructor(id: string, d: Lines) {
-    this.id = id; const q = id === 'W' ? null : d.corridors![id], t = d.tracks; this.name = LINE[id]?.name ?? id; this.n = q ? q.n : t.z.length; this.step = q ? q.step : t.step; this.v0 = q ? 0 : t.x0
+    this.id = id; const q = id === 'W' ? null : d.corridors![id], t = d.tracks; this.name = LINE[id]?.name ?? id; this.n = q ? q.n : t.z.length; this.step = q ? q.step : t.step; this.v0 = q ? 0 : t.x0; this.base = q?.on ?? ''
     if (q) { this.p = q.p; this.o = q.o; this.h = q.y ?? null } else { for (let i = 0; i < t.z[0].length; i++) this.p.push([t.x0 - i * t.step, t.z.reduce((s, z) => s + z[i], 0) / t.z.length / 10]); this.h = t.y ?? this.p.map(([x]) => Math.max(0, ...CREEKS.map(([a, b]) => 6.2 - .02 * Math.max(0, x - a, b - x)))) }
     const P = this.p, N = P.length; for (let i = 0; i < N; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(N - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; this.side.push([(b[1] - a[1]) / L, -(b[0] - a[0]) / L]); if (i) this.arc.push(q ? i * q.step : this.arc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])) }
     this.hi = this.v0; this.lo = this.v0 - (N - 1) * this.step
@@ -48,8 +48,13 @@ export class Corridor {
     const [x, mx] = curve(0), [z, mz] = curve(1), d = unit(-mx, -mz), O = this.o, w = (O[i][t] + (O[i + 1][t] - O[i][t]) * c_) / 10, slope = (O[i + 1][t] - O[i][t]) / 10 / this.step
     return { x: x - d.dz * w, z: z + d.dx * w, y: h, ...unit(d.dx + d.dz * slope, d.dz - d.dx * slope) }
   }
-  /** True where a track has the same rails as another one with a lower number. */
-  twin(v: number, t: number) { if (!this.o || t < 2) return false; const O = this.o[Math.max(0, Math.min(this.o.length - 1, Math.round((this.v0 - v) / this.step)))]; return Math.abs(O[t] - O[t - 2]) < 12 }
+  /** Where this line begins on the tracks of another one: up to which step each track lies on one of those. */
+  private lead: number[] | null = null; private base: string
+  /** True where a track has the same rails as another one with a lower number, or one of the line that this one leaves. */
+  twin(v: number, t: number) {
+    if (this.base) { const b = corridors.get(this.base); this.lead ??= b ? Array.from({ length: this.n }, (_, k) => { let i = 0; for (; i < 80; i++) { const p = this.at(this.v0 - i * this.step, k), q = b.near(p.x, p.z); if (Math.min(...Array.from({ length: b.n }, (_, m) => { const r = b.at(q.v, m); return Math.hypot(r.x - p.x, r.z - p.z) })) > .9) break } return i }) : null; if (this.lead && (this.v0 - v) / this.step < this.lead[t]) return true }
+    if (!this.o || t < 2) return false; const O = this.o[Math.max(0, Math.min(this.o.length - 1, Math.round((this.v0 - v) / this.step)))]; return Math.abs(O[t] - O[t - 2]) < 12
+  }
   private metres(v: number) { const u = (this.v0 - v) / this.step, i = Math.max(0, Math.min(this.arc.length - 2, Math.floor(u))); return this.arc[i] + (this.arc[i + 1] - this.arc[i]) * (u - i) }
   /** Real metres along the track from v to w, plus where v grows. */
   between(v: number, w: number) { return this.o ? w - v : this.metres(v) - this.metres(w) }
@@ -68,7 +73,7 @@ export class Corridor {
 }
 const unit = (x: number, z: number) => { const n = Math.hypot(x, z) || 1; return { dx: x / n, dz: z / n } }
 /** The lines as they are shown on maps and boards. */
-export const LINE: Record<string, { name: string; board: string; color: string }> = { W: { name: 'Western line', board: 'WESTERN RAILWAY LINE', color: '#7a4f94' }, C: { name: 'Central line', board: 'CENTRAL RAILWAY LINE', color: '#c8432f' }, H: { name: 'Harbour line', board: 'HARBOUR LINE', color: '#1f8a5b' }, T: { name: 'Trans-Harbour line', board: 'TRANS-HARBOUR LINE', color: '#2f7f94' } }
+export const LINE: Record<string, { name: string; board: string; color: string }> = { W: { name: 'Western line', board: 'WESTERN RAILWAY LINE', color: '#7a4f94' }, C: { name: 'Central line', board: 'CENTRAL RAILWAY LINE', color: '#c8432f' }, K: { name: 'Badlapur line', board: 'CENTRAL RAILWAY LINE', color: '#d9762f' }, H: { name: 'Harbour line', board: 'HARBOUR LINE', color: '#1f8a5b' }, T: { name: 'Trans-Harbour line', board: 'TRANS-HARBOUR LINE', color: '#2f7f94' } }
 export const corridors = new Map<string, Corridor>()
 /** Which side of the railway: 2 west, 1 east. */
 export function sideOf(x: number, z: number) { let best = 1e9, side = 1; for (const c of corridors.values()) { const q = c.near(x, z); if (q.d < best) { best = q.d; side = q.left > 0 ? 2 : 1 } } return side }

@@ -988,5 +988,17 @@
 }
 ],
 "khandeshwar": [],
-"panvel": []
+"panvel": [],
+"vithalwadi": [],
+"ulhasnagar": [],
+"ambernath": [
+{
+"name": "nehru park",
+"x": -37647.7,
+"z": -37190.5,
+"r": 29.0,
+"kind": "garden"
+}
+],
+"badlapur": []
 }

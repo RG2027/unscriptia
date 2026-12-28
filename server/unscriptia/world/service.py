@@ -6,7 +6,7 @@ For each direction (D away from the city, U towards it) and kind (F fast, S slow
     hours     how the calls at the stations spread over the 24 hours of the day, in thousandths
     ends      where the trains end, the name on their front, and how many a day
     starts    where trains begin
-Trains to Badlapur, Ambernath, Karjat and Khopoli leave our map at Kalyan, those to Goregaon and Bandra at Vadala Road, those to Kasara at Asangaon.
+Trains to Badlapur, Ambernath, Karjat and Khopoli go on from Kalyan as trains of the branch (Branch in railway.py), those to Goregaon and Bandra at Vadala Road, those to Kasara at Asangaon.
 Beyond Kalyan slow and fast trains share two tracks, so they are counted together there, in F.
 """
 SERVICE = {

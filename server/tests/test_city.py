@@ -139,7 +139,7 @@ def test_trains_keep_their_distance_and_the_real_running_times():
 
 def test_the_service_follows_the_published_figures():
     """A town hour has a sixth of the real trains of that hour, so that they come as often as in the real city. None run in the small hours."""
-    for r in layout.RAIL.rows:
+    for r in (r for r in layout.RAIL.rows if r.key in service.SERVICE):
         S, order = service.SERVICE[r.key], [s["area"] for s in r.stops]
         for a in set(S["trains"]) & set(order):
             i = r.at[a]
@@ -154,6 +154,25 @@ def test_the_service_follows_the_published_figures():
             assert order[p] in S["starts"] and line.name.rsplit(" ", 1)[0] in S["ends"][order[q]]
     names = {l.name for l in layout.RAIL.lines}
     assert {"Virar Fast", "Borivali Slow", "Churchgate Fast", "Kalyan Slow", "Kasara Fast", "Karjat Fast", "Panvel Local", "Goregaon Local"} <= names
+
+
+def test_the_trains_to_badlapur_are_trains_that_come_through_kalyan():
+    """Every train of the branch is one that has come in at Kalyan on the main line, or goes on there: the same track, the same time, a front that says where it goes."""
+    R, order = layout.RAIL, ["vithalwadi", "ulhasnagar", "ambernath", "badlapur"]
+    branch, main = [r for r in R.rows if r.corr == "K"], {l.id: l for r in R.rows if r.corr == "C" for l in r.lines}
+    assert [r.key for r in branch] == ["KDF", "KDS", "KUF", "KUS"] and all(9 > len(r.runs) - 4 > 2 for r in branch)
+    for r in branch:
+        away = r.way < 0
+        assert [s["area"] for s in r.stops] == (["kalyan", *order] if away else [*reversed(order), "kalyan"])
+        meets = sorted((t + l.stops[-1 if away else 0]["arr"]) % railway.DAY for l in main.values() if l.track == r.track for i, t in enumerate(l.runs) if i in l.on)
+        assert len(meets) == len(r.runs)
+        for t, p, q, line, _ in r.runs:
+            here = (t + (r.stops[0]["dep"] if away else r.stops[-1]["arr"])) % railway.DAY
+            assert line.joined and (p == 0 if away else q == len(r.stops) - 1)
+            assert any(25 <= (here - m if away else m - here) % railway.DAY <= 260 for m in meets), (r.key, here)
+            assert line.name.split()[0] in (("Ambernath", "Badlapur", "Karjat", "Khopoli") if away else ("CSMT", "Dadar", "Thane", "Kurla", "Kalyan"))
+    assert 14 < R.ride_time("kalyan", "badlapur") / 60 < 21 and 75 < R.ride_time("csmt", "badlapur") / 60 < 100
+    assert {l["id"]: l for l in R.for_browser()["lines"]}[branch[0].lines[0].id]["joined"] == 1
 
 
 def test_the_timetable_repeats_every_day_and_is_the_same_after_a_restart():
@@ -193,7 +212,7 @@ def test_somebody_on_a_train_of_the_old_timetable_still_arrives(make):
 
 def test_trains_and_changes_join_every_pair_of_stations():
     r, order = random.Random(3), layout.RAIL.order
-    assert sorted(order) == sorted(layout.AREA) and len(order) == 83 and {"csmt", "asangaon", "panvel", "kurla", "thane"} <= set(order)
+    assert sorted(order) == sorted(layout.AREA) and len(order) == 87 and {"csmt", "asangaon", "panvel", "kurla", "thane"} <= set(order)
     most = 0
     for a in order:
         for b in order:
