@@ -1,6 +1,7 @@
-"""The railway lines that are not the Western one: Central (CSMT to Asangaon), its branch from Kalyan to Badlapur, and Harbour (CSMT to Panvel), followed along the real rails.
+"""The railway lines that are not the Western one: Central (CSMT to Asangaon), its branch from Kalyan to Badlapur, Harbour (CSMT to Panvel), Trans-Harbour (Thane to Nerul) with its branch
+from Turbhe to Vashi, and the line from Nerul to Uran, followed along the real rails.
 
-A corridor is a centre line with a point every 25 m of s (metres from CSMT), and for each of its tracks how far it lies to the left of that line
+A corridor is a centre line with a point every 25 m of s (metres from CSMT, Thane or Nerul), and for each of its tracks how far it lies to the left of that line
 when one travels away from CSMT. Track 0 slow out, 1 slow in, 2 fast out, 3 fast in; where only two tracks lie, 2 and 3 are the same as 0 and 1.
 """
 import collections
@@ -12,6 +13,7 @@ import re
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point
+from shapely.ops import unary_union
 
 STEP = 25
 # Each line: the points it runs through (metres of the world, close to its rails), from s = 0; and up to which station it has four tracks.
@@ -22,9 +24,14 @@ THROUGH = {
     "H": [(-7700, -932), (-8242, -995), (-8951, -1246), (-9950, -1398), (-10568, -1892), (-11785, -1890), (-12789, -1784), (-14143, -2972), (-16065, -3430), (-18490, -4002), (-20020, -4492), (-21457, -5574), (-21559, -6730), (-21205, -7889), (-20361, -9406), (-19611, -11101), (-21285, -18144), (-21585, -19260),
           (-20470, -20187), (-17996, -20163), (-16698, -20268), (-16390, -22363), (-17153, -24481), (-16105, -26726), (-15097, -28263), (-13155, -31045)],
     "K": [(-40340, -31995), (-39611, -33870), (-38406, -35424), (-37540, -37646), (-32750, -43368), (-32030, -43980)],
+    "T": [(-34682, -15193), (-34840, -15723), (-34287, -17668), (-31835, -18193), (-29436, -18541), (-27166, -18990), (-25715, -19443), (-22711, -20136), (-20470, -20201), (-19200, -20250), (-17996, -20191), (-17640, -20140)],
+    "V": [(-22711, -20120), (-21593, -19260), (-21269, -18152), (-21163, -17909)],
+    "U": [(-18270, -20160), (-18033, -20144), (-16690, -20257), (-13170, -21862), (-11535, -20821), (-9849, -19745), (-4240, -19923), (-3017, -17013), (-1146, -14540), (-820, -13266), (-815, -12670)],
 }
 # A line that leaves another one at a station: there its trains stand on the tracks of that line, and go over to their own behind the platforms. The other line, the station, and over which metres behind it they change.
-BRANCH = {"K": ("C", (-40340, -31995), 160, 640)}
+BRANCH = {"K": ("C", (-40340, -31995), 160, 640), "V": ("T", (-22711, -20136), 160, 520)}
+# Other stations where a line stands beside one that was there before it: they have its platforms, and get its trains.
+HUBS = {"T": ("thane", "juinagar", "nerul"), "V": ("sanpada", "vashi"), "U": ("nerul", "seawoods")}
 LEAD = 450  # metres of the other line before that station: a train is longer than half a platform
 
 
@@ -161,12 +168,14 @@ def follow(sec, k, price, start=None, end=None):
     return np.array(out[::-1])
 
 
-BAD = dict(C=r"Western|Delhi|Harbour|Metro|Vasai|Carshed|Shed|Siding|Freight|Tunnel|Port|Pune Railway \(5|JNPT", K=r"Western|Delhi|Harbour|Metro|Vasai|Carshed|Shed|Siding|Freight|Tunnel|Port|JNPT", H=r"Trans|Uran|Siding|Carshed|Shed|Konkan|Freight|Vasai|Western|Port|Delhi")
+BAD = dict(C=r"Western|Delhi|Harbour|Metro|Vasai|Carshed|Shed|Siding|Freight|Tunnel|Port|Pune Railway \(5|JNPT", K=r"Western|Delhi|Harbour|Metro|Vasai|Carshed|Shed|Siding|Freight|Tunnel|Port|JNPT", H=r"Trans|Uran|Siding|Carshed|Shed|Konkan|Freight|Vasai|Western|Port|Delhi",
+           T=r"(?<!Trans-)Harbour|Uran|Siding|Carshed|Shed|Konkan|Freight|Vasai|Western|Port|Delhi|Central|Elevated|Bypass", V=r"Uran|Siding|Carshed|Shed|Konkan|Freight|Western", U=r"Harbour|Carshed|Shed|Konkan|Freight|JNPT|Western")
+GOOD = dict(H="Harbour", T="Trans-Harbour", V="Trans-Harbour", U="Uran")
 FOUR = dict(C=(-40320, -31950))  # four tracks up to here
 
 
-def corridor(k, R, log=print, other=None):
-    """dict(p=centre line, o=offsets of the four tracks) for line k. `other`: a corridor whose tracks are already taken; near CSMT this one lies to its right."""
+def corridor(k, R, log=print, other=None, taken=()):
+    """dict(p=centre line, o=offsets of the four tracks) for line k. `other`: a corridor whose tracks are already taken; near CSMT this one lies to its right. `taken`: other lines that keep their tracks."""
     way = guide(R, THROUGH[k], log)
     if k in BRANCH:  # it begins on the other line, before the station
         base = Curve(other)
@@ -177,6 +186,10 @@ def corridor(k, R, log=print, other=None):
     p = even(way, STEP, 21)
     sec = sections(p, R)
 
+    if taken:
+        his = unary_union([c.track(j) for c in taken for j in range(4)])
+        n_ = normals(p)
+        sec = [[q for q in c if his.distance(Point(p[i] + n_[i] * q[0])) > 2] for i, c in enumerate(sec)]
     if other and k not in BRANCH:  # from CSMT to Sandhurst Road the Harbour line has the tracks on the left
         c, n = Curve(other), normals(p)
         for i in range(90):
@@ -185,8 +198,8 @@ def corridor(k, R, log=print, other=None):
 
     def pricer(sec):
         rank = [{o: sum(1 for q, m in c if q > o + 1.5 and not re.search(BAD[k], m)) for o, _ in c} for c in sec]
-        good = lambda n: k in "CK" and n or "Harbour" in n
-        return lambda i, o, n: 9 if re.search(BAD[k], n) else (0 if good(n) else 1.2 if k in "CK" else .3 if i < 40 else 3) + (.3 * rank[i][o] if k in "CK" or i < 40 else abs(o) * .02)
+        good = lambda n: k in "CK" and n or k in GOOD and GOOD[k] in n
+        return lambda i, o, n: 9 if re.search(BAD[k], n) else (0 if good(n) else 1.2 if k in "CK" else .3 if i < 40 and k == "H" else 3) + (.3 * rank[i][o] if k in "CK" or i < 40 and k == "H" else abs(o) * .02)
     two = follow(sec, 2, pricer(sec))
     if k in FOUR:
         a = int(np.hypot(*(p - FOUR[k]).T).argmin()) + 8

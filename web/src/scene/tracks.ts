@@ -1,4 +1,4 @@
-// Where every track and every station lies. Lines: W Western, C Central, H Harbour, K the branch of Central from Kalyan to Badlapur. No page here: the tests read this file too.
+// Where every track and every station lies. Lines: W Western, C Central, H Harbour, K the branch of Central from Kalyan to Badlapur, T Trans-Harbour, V its branch from Turbhe to Vashi, U Nerul to Uran. No page here: the tests read this file too.
 export const DECK = 6.5, LONG = 12, COACH = 20.7
 export const inside = (p: [number, number][], x: number, z: number) => { let on = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) on = !on; return on }
 export const PLAT = .9, STAIR = 14
@@ -73,7 +73,7 @@ export class Corridor {
 }
 const unit = (x: number, z: number) => { const n = Math.hypot(x, z) || 1; return { dx: x / n, dz: z / n } }
 /** The lines as they are shown on maps and boards. */
-export const LINE: Record<string, { name: string; board: string; color: string }> = { W: { name: 'Western line', board: 'WESTERN RAILWAY LINE', color: '#7a4f94' }, C: { name: 'Central line', board: 'CENTRAL RAILWAY LINE', color: '#c8432f' }, K: { name: 'Badlapur line', board: 'CENTRAL RAILWAY LINE', color: '#d9762f' }, H: { name: 'Harbour line', board: 'HARBOUR LINE', color: '#1f8a5b' }, T: { name: 'Trans-Harbour line', board: 'TRANS-HARBOUR LINE', color: '#2f7f94' } }
+export const LINE: Record<string, { name: string; board: string; color: string }> = { W: { name: 'Western line', board: 'WESTERN RAILWAY LINE', color: '#7a4f94' }, C: { name: 'Central line', board: 'CENTRAL RAILWAY LINE', color: '#c8432f' }, K: { name: 'Badlapur line', board: 'CENTRAL RAILWAY LINE', color: '#d9762f' }, H: { name: 'Harbour line', board: 'HARBOUR LINE', color: '#1f8a5b' }, T: { name: 'Trans-Harbour line', board: 'TRANS-HARBOUR LINE', color: '#2f7f94' }, V: { name: 'Vashi line', board: 'TRANS-HARBOUR LINE', color: '#4b7fd1' }, U: { name: 'Uran line', board: 'URAN LINE', color: '#a8841f' } }
 export const corridors = new Map<string, Corridor>()
 /** Which side of the railway: 2 west, 1 east. */
 export function sideOf(x: number, z: number) { let best = 1e9, side = 1; for (const c of corridors.values()) { const q = c.near(x, z); if (q.d < best) { best = q.d; side = q.left > 0 ? 2 : 1 } } return side }

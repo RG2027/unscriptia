@@ -20,7 +20,7 @@ KINDS = (  # what a headline has to say
 # Never here: somebody hurt, a crime, politics, and what is old, planned far ahead or a story.
 NEVER = re.compile(r"dead|dies|died|death|dying|kill|casualt|toll|injur|hurt|wound|bod(?:y|ies)|burnt|charred|suffocat|trapped|missing|suicid|murder|rape|assault|stab|shoot|shot|gun|cease.?fire|under fire|fires? (?:back|at|on)|"
                    r"arrest|court|polic|accus|jail|bjp|congress|sena|minister|\bcm\b|mla|\bmp\b|election|protest|riot|bomb|terror|attack|anniversary|years? (?:ago|since|after)|history|film|movie|series|explain|opinion|how to|review|share|stock|sale", re.I)
-LINES = dict(western="W", central="C", harbour="H")
+LINES = {"western": "W", "central": "C", "trans-harbour": "T", "harbour": "H", "uran": "U"}  # the longer name first
 
 
 def _areas():

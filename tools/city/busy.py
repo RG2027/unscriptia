@@ -70,7 +70,7 @@ def ways(rows, walks, start, scale):
         else:
             k, stops = rows[r]["at"][s], rows[r]["stops"]
             # a train of a branch is one of the main line that goes on: nobody changes, but only some of those go there
-            nxt = [((s, i), max(0, row["gap"] - rows[r]["gap"]) / 2 * scale) for i, row in enumerate(rows) if "K" in (row["corr"], rows[r]["corr"]) and row["corr"] != rows[r]["corr"] and row["track"] == rows[r]["track"] and s in row["at"] and (k == len(stops) - 1 or row["at"][s] == 0 and rows[r]["corr"] != "K")]
+            nxt = [((s, i), max(0, row["gap"] - rows[r]["gap"]) / 2 * scale) for i, row in enumerate(rows) if {row["corr"], rows[r]["corr"]} in ({"C", "K"}, {"T", "V"}) and row["track"] == rows[r]["track"] and s in row["at"] and (k == len(stops) - 1 or row["at"][s] == 0 and rows[r]["corr"] not in "KV")]
             nxt += [((s, -1), 0)] + ([((stops[k + 1][0], r), stops[k + 1][2] - stops[k][2])] if k < len(stops) - 1 else [])
         for m, c in nxt:
             if d + c < best.get(m, 1e9):
@@ -165,7 +165,7 @@ def main():
         get_in[i] *= k
         get_out[i] *= k
     per = [l * r["gap"] / 3600 for l, r in zip(load, rows)]  # people in one train at the rush hour
-    top = max(p.max() for p, r in zip(per, rows) if r["corr"] != "K")  # few trains go to Badlapur, and none can be fuller than full
+    top = max(p.max() for p, r in zip(per, rows) if r["corr"] not in "KTVU")  # few trains go to Badlapur, Vashi and Uran, and none can be fuller than full
     per = [np.minimum(p, top) for p in per]
     twin = lambda v: np.array([v[i] + sum(v[no[o]] for o in walks.get(s, ())) for i, s in enumerate(ids)])
     full = (twin(get_in) + twin(get_out) + twin(change)).max()

@@ -453,6 +453,15 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 78: trains from Thane to Vashi and Nerul, and to Uran (28 Dec)
+Fourteen more stations have their trains: Digha Gaon, Airoli, Rabale, Ghansoli, Koparkhairane and Turbhe on the way from Thane, and Targhar, Bamandongri, Kharkopar, Gavan, Shematikhar, Nhava Sheva, Dronagiri and Uran beyond Nerul.
+
+- **Real tracks and platforms:** the lines lie within 8 cm of the rails of the map in the middle, and within 60 cm nearly everywhere. At Thane, Juinagar, Nerul, Sanpada, Vashi and Seawoods the new trains stop where they really do, and one changes there without leaving the station.
+- **Real numbers:** 252 trains a day between Thane and Navi Mumbai, by turns to Vashi and to Nerul, and 50 to and from Uran. A town day has a sixth of them, and four times as many on the Uran line, which would be empty otherwise. Thane to Vashi takes 26 minutes, Nerul to Uran 31.
+- **Life around them:** 32 places to eat, shop and work, 16 real markets, hotels, police stations and a cinema, homes, and sports grounds near the new stations. The map of the lines shows them, and the search finds the way with every change.
+
+Weak: half to Vashi and half to Nerul is our guess. Trains to Panvel end at Nerul, those from Belapur to Uran begin there. The roofs and stalls of the stations are our own drawing.
+
 ## Level 77: the heavy files can come from R2 (28 Dec)
 Ready and switched off until the five settings of a bucket are in `.env` ([HOSTING.md](HOSTING.md), "The heavy files in R2").
 

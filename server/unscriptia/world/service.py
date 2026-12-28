@@ -7,6 +7,9 @@ For each direction (D away from the city, U towards it) and kind (F fast, S slow
     ends      where the trains end, the name on their front, and how many a day
     starts    where trains begin
 Trains to Badlapur, Ambernath, Karjat and Khopoli go on from Kalyan as trains of the branch (Branch in railway.py), those to Goregaon and Bandra at Vadala Road, those to Kasara at Asangaon.
+Trans-Harbour (T) and the line to Uran (U): 252 and 50 trains a day in both directions, with their first and last ones (lists of the lines, December 2021 and December 2025). We found no
+count for each end: half of the Trans-Harbour trains go to Vashi, the others to Nerul, where those to Panvel leave our map; and those that go from Belapur to Uran begin at Nerul here.
+Their hours are ours: like the Harbour line between Thane and Nerul, and even over the day to Uran.
 Beyond Kalyan slow and fast trains share two tracks, so they are counted together there, in F.
 """
 SERVICE = {
@@ -60,4 +63,24 @@ SERVICE = {
         hours=(15, 1, 0, 0, 25, 41, 48, 55, 58, 60, 56, 48, 48, 42, 51, 51, 56, 62, 56, 52, 53, 52, 36, 34),
         ends=dict(csmt={"CSMT": 261}, vadala={"Vadala Road": 35, "Goregaon": 9}),
         starts=("panvel", "vadala", "belapur", "vashi")),
+    "TDS": dict(
+        trains=dict(thane=126, juinagar=63),
+        hours=(16, 0, 0, 0, 2, 32, 46, 54, 60, 60, 60, 54, 46, 48, 44, 50, 56, 60, 60, 58, 56, 52, 46, 32),
+        ends=dict(turbhe={"Vashi": 63}, nerul={"Nerul": 38, "Panvel": 25}),
+        starts=("thane",)),
+    "TUS": dict(
+        trains=dict(nerul=63, turbhe=126),
+        hours=(12, 0, 0, 0, 6, 38, 50, 58, 62, 60, 56, 50, 46, 44, 48, 50, 56, 62, 58, 54, 52, 50, 42, 28),
+        ends=dict(thane={"Thane": 126}),
+        starts=("nerul", "turbhe")),
+    "UDS": dict(
+        trains=dict(nerul=25),
+        hours=(20, 0, 0, 0, 0, 46, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 48),
+        ends=dict(uran={"Uran": 25}),
+        starts=("nerul",)),
+    "UUS": dict(
+        trains=dict(uran=25),
+        hours=(20, 0, 0, 0, 0, 46, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 48),
+        ends=dict(nerul={"Nerul": 25}),
+        starts=("uran",)),
 }

@@ -63,7 +63,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Sports:** 639 courts and pitches with their real lines, 382 swimming pools, 375 playgrounds and 33 open-air gyms, at their real places, with people who play in the morning and in the evening.
 - **You can go in:** homes, 45 large malls, 558 smaller malls, shopping centres and big stores on all their floors, about 40,000 shops, restaurants and banks, 5,900 houses of worship, 5,600 schools and colleges, 2,600 hospitals, offices, hotels, police stations, cinemas, museums, markets, 467 factories and workshops with their machines, 547 gyms, sports halls, dojos, yoga and dance studios, and 252 petrol pumps with their dispensers and offices. Closed doors say when they open.
 - **What stands between the houses:** 4,466 power masts with their wires, 185 water towers, 791 tanks and 41 chimneys, at their real places.
-- **Everything moves:** local trains at 86 stations, up to Virar, Asangaon, Badlapur and Panvel, and metro as often as the timetables say, buses on their real routes, rickshaws, taxis, scooters, ferries and planes. You can ride all of them.
+- **Everything moves:** local trains at 100 stations, up to Virar, Asangaon, Badlapur, Panvel and Uran, and across from Thane to Vashi and Nerul, and metro as often as the timetables say, buses on their real routes, rickshaws, taxis, scooters, ferries and planes. You can ride all of them.
 - **Mumbai's own days:** the real weather, festivals from Ganpati to Diwali, cricket, weddings and street markets.
 - **Your way to look:** fly, follow somebody, walk on your own feet, or let the Director show you around.
 

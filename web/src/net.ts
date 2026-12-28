@@ -41,7 +41,7 @@ export type Thing = {
   item: string; price: number; stock: number; members: string[]; area?: string; level?: number
 }
 export type Site = { x: number; z: number; face: number; door: [number, number]; area: string }
-/** corr: the railway it runs on, W Western, C Central or H Harbour. */
+/** corr: the railway it runs on, W Western, C Central, H Harbour and so on (LINE in scene/tracks.ts). */
 export type Line = { id: string; name: string; corr?: string; way: 1 | -1; track: number; off: number; stops: [string, number, number, number, number, number][]
   /** From the server: its track in `rows`, the first and the last stop there, and its starts in a town day. The rest is filled in by scene/timetable.ts. */
   row?: number; a?: number; b?: number; runs?: number[]

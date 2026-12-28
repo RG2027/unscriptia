@@ -1,8 +1,8 @@
-"""The railway: one timetable for the server and for every browser. Four corridors: W Western, C Central, H Harbour, and K, the branch of Central from Kalyan to Badlapur.
+"""The railway: one timetable for the server and for every browser. The corridors: W Western, C Central, K the branch of Central from Kalyan to Badlapur, H Harbour, T Trans-Harbour (Thane to Nerul), V its branch from Turbhe to Vashi, U the line from Nerul to Uran.
 
 Trains need no events: where each one is follows from the clock. A place on a line is v, in metres. On the Western line v = x,
 from Churchgate in the south to Virar in the north, which is smaller.
-On Central and Harbour v = -s, with s the metres from CSMT along the line, so that way -1 leads away from the city everywhere.
+On the others v = -s, with s the metres along the line from CSMT, Thane or Nerul, so that way -1 leads away from there everywhere.
 
 The timetable of a day is made from the figures in service.py. The town day is six times as fast as ours, but trains drive at real speed. So an hour of
 the town has a sixth of the real trains of that hour: then somebody on a platform sees them as often, in his own minutes, as he would in Mumbai at that time.
@@ -27,10 +27,13 @@ SLOW_N, SLOW_S, FAST_N, FAST_S = range(4)  # the tracks from west to east; train
 
 FAST = {"churchgate", "marinelines", "charniroad", "grantroad", "mumbaicentral", "dadar2", "bandra2", "andheri"}  # where the fast trains stop south of Borivali
 FAST_C = {"csmt", "byculla", "dadarc", "kurla", "ghatkopar", "mulund", "thane", "diva", "dombivli", "kalyan"}  # and every station behind Kalyan
-LONG = {"andheri", "borivali2", "dadar2", "csmt", "dadarc", "kurla", "ghatkopar", "thane", "dombivli", "kalyan", "vadala", "vashi", "nerul", "belapur"}
+LONG = {"andheri", "borivali2", "dadar2", "csmt", "dadarc", "kurla", "ghatkopar", "thane", "dombivli", "kalyan", "vadala", "vashi", "nerul", "belapur", "turbhe"}
 HUBS = {"thane", "kalyan", "dadar2", "andheri", "borivali2"}  # where one changes between the trains of one line; stations with two lines are added to them
-BRANCH_A_DAY = 18  # trains of a town day to Badlapur or Ambernath and as many back: a sixth of the 111 of the timetable (service.py)
-BADLAPUR = {"Badlapur", "Ambernath", "Karjat", "Khopoli"}  # what stands on the front of the trains that go on from Kalyan to the branch
+# The branches: the line and the station where each leaves it, what stands on the front of the trains that go on there, and how many of them a town day has each way (None: exactly those).
+# To Badlapur or Ambernath go a sixth of the 111 of the timetable (service.py).
+BRANCHES = {"K": ("C", "kalyan", ("Badlapur", "Ambernath", "Karjat", "Khopoli"), 18), "V": ("T", "turbhe", ("Vashi",), None)}
+TURNS = {"T"}  # half of the trains go to Vashi, the others to Nerul, by turns
+OFTENER = {"U": 4}  # 25 trains a day go to Uran. A sixth of them would leave one in six hours of the town, and nobody could live there: ours are four times as many
 SWAP = 60  # seconds from one platform to another of the same station
 LONG_WAIT = 480  # who would wait longer for a direct train looks for a way with a change
 
@@ -72,20 +75,20 @@ class Row:
     def plan(self, S, order, every, start):
         """The runs: (start on the clock of the server, first stop, last stop, line, number in its line). `every`: all stations of the way, also those
         that are passed. `start`: the hour at which the clock of the server began."""
-        most, day, trains, now = max(S["trains"].values()), sum(S["hours"]), [], 0
+        most, day, trains, now, six = max(S["trains"].values()), sum(S["hours"]), [], 0, 6 / OFTENER.get(self.corr, 1)
         for a in every:
             now = S["trains"].get(a, now)
             if a in order:
                 trains.append(now)
         H = S["hours"]
         hours = [(H[h - 1] + 2 * H[h] + H[(h + 1) % 24]) / 4 / day if min(H[h - 1], H[h], H[(h + 1) % 24]) > 10 else H[h] / day for h in range(24)]  # by day without the jumps from one hour to the next
-        n = math.ceil(most * max(hours) * 24 / 6)  # slots of a town day
+        n = math.ceil(most * max(hours) * 24 / six)  # slots of a town day
         self.gap = DAY / n
         ends, starts = [i for i, a in enumerate(order) if a in S["ends"]], [i for i, a in enumerate(order) if a in S["starts"]]
 
         def parts(share):
             """For every slot the parts of the way on which it has a train."""
-            given, due = collections.Counter(), {i: sum(S["ends"][order[i]].values()) / 6 for i in ends}
+            given, due = collections.Counter(), {i: sum(S["ends"][order[i]].values()) / six for i in ends}
             for k in range(n):
                 rank, clock, out, i = van_der_corput(k, n) + .5 / n, k * self.gap, [], 0
                 at = [int((clock + s["arr"]) // HOUR) % 24 for s in self.stops]
@@ -111,16 +114,24 @@ class Row:
                         yield clock, a, b
         # Trains can only begin and end at some stations, which adds to their way: use the slots so much less that the sum is right again.
         plans = [list(parts(q / 20)) for q in range(10, 23)]
-        best = min(plans, key=lambda p: abs(sum(b - a + 1 for _, a, b in p) - sum(trains) / 6))
+        best = min(plans, key=lambda p: abs(sum(b - a + 1 for _, a, b in p) - sum(trains) / six))
         # Where only a few trains go on to the end of the line, they come evenly over the day: nobody is left there from the afternoon on.
-        few = [i for i, q in enumerate(trains) if q < 45]
+        few = [i for i, q in enumerate(trains) if q < 7.5 * six]
         for side, far, near in ((2, len(order) - 1, max((i for i in ends if i not in few), default=0)), (1, 0, min((i for i in starts if i not in few), default=0))):
             if far in few:
                 late = lambda clock, i, j: any(H[int((clock + s["arr"]) // HOUR) % 24] <= 4 for s in self.stops[i:j + 1])
                 go = [r for r in best if r[side] in (near, far) and not late(r[0], min(near, far), max(near, far))]
-                want = min(len(go), round(max(trains[i] for i in few) / 6) + 1)
+                want = min(len(go), round(max(trains[i] for i in few) / six) + 1)
                 on = {go[int((k + .5) * len(go) / want)] for k in range(want)}
                 best = [tuple(far if i == side and r in on else near if i == side and r in go else q for i, q in enumerate(r)) for r in best]
+        if self.corr in TURNS:  # every other train goes to the one end, the rest to the other one (a branch begins between them)
+            side, ways = (2, ends) if len(ends) > 1 else (1, starts)
+            quiet = lambda clock, i, j: any(H[int((clock + s["arr"]) // HOUR) % 24] <= 4 for s in self.stops[i:j + 1])
+            for k, r in enumerate(sorted(best)):
+                q = list(r)
+                q[side] = ways[k % 2]
+                if not quiet(*q):
+                    best[best.index(r)] = tuple(q)
         by, had = {}, collections.Counter()
         for clock, a, b in best:
             names = S["ends"][order[b]]  # the names of the real trains that end there, in their real proportion
@@ -128,7 +139,7 @@ class Row:
             had[b, name] += 1
             by.setdefault((a, b, name), []).append((clock - start * HOUR) % DAY)
         for (a, b, name), runs in sorted(by.items()):
-            self.lines.append(Line(self, f"{self.key}{len(self.lines)}", f"{name} {'Local' if self.corr == 'H' else 'Fast' if self.fast else 'Slow'}", a, b, sorted(round(r, 1) for r in runs)))
+            self.lines.append(Line(self, f"{self.key}{len(self.lines)}", f"{name} {'Local' if self.corr in 'HTVU' else 'Fast' if self.fast else 'Slow'}", a, b, sorted(round(r, 1) for r in runs)))
         self.runs = sorted((r, l.a, l.b, l, i) for l in self.lines for i, r in enumerate(l.runs))
         self.when = [r[0] for r in self.runs]
 
@@ -158,12 +169,12 @@ class Branch(Row):
     one has come in and stands, and the same one leaves as a train of this row. Towards the city it is the other way round."""
 
     @staticmethod
-    def choose(rows, away, names, many):
+    def choose(rows, away, where, names, many):
         """Which runs of the other line go on: all whose front says so (towards the city the fast ones), and then those that fill the longest pauses, until there are as many as in real life."""
-        all_ = sorted((((r + l.stops[-1 if away else 0]["arr"]) % DAY, l, i) for q in rows for l in q.lines if l.stops[-1 if away else 0]["area"] == "kalyan" for i, r in enumerate(l.runs)), key=lambda q: (q[0], q[1].id))
-        took = [q for q in all_ if (q[1].name.split()[0] in names if away else q[1].fast)]
+        all_ = sorted((((r + l.stops[-1 if away else 0]["arr"]) % DAY, l, i) for q in rows for l in q.lines if l.stops[-1 if away else 0]["area"] == where for i, r in enumerate(l.runs)), key=lambda q: (q[0], q[1].id))
+        took = [q for q in all_ if (q[1].name.split()[0] in names if away else q[1].fast or many is None)]
         far = lambda q: min((min((q[0] - p[0]) % DAY, (p[0] - q[0]) % DAY) for p in took), default=DAY)
-        while len(took) < many and (rest := [q for q in all_ if q not in took]) and far(best := max(rest, key=far)) > 240:
+        while len(took) < (many or 0) and (rest := [q for q in all_ if q not in took]) and far(best := max(rest, key=far)) > 240:
             took.append(best)
         return {(l.id, i) for _, l, i in took}
 
@@ -174,7 +185,8 @@ class Branch(Row):
     def plan(self, _, order, every, start):
         away, row = self.way < 0, self.row
         first, last, stand = self.stops[0], self.stops[-1], LONG_DWELL
-        if away:  # it stands until who changes here is on board; a slow one also lets the fast one go first
+        kalyan = self.corr == "K"
+        if away and kalyan:  # it stands until who changes here is on board; a slow one also lets the fast one go first
             more = (60 if self.fast else 190) - (first["dep"] - first["arr"])
             for s in self.stops:
                 s["arr"], s["dep"] = s["arr"] + more * (s is not first), s["dep"] + more
@@ -190,11 +202,11 @@ class Branch(Row):
             name = l.name.split()[0]
             if away and name not in self.names:  # it came as a train to Kalyan and gets a new front
                 name = "Badlapur" if k % 3 else "Ambernath"
-            a, b = (0, near.get(name.lower(), len(order) - 1)) if away else (0 if k % 3 else 1, len(order) - 1)  # every third one begins at the last station but one, Ambernath
+            a, b = (0, near.get(name.lower(), len(order) - 1)) if away else (0 if k % 3 or not kalyan else 1, len(order) - 1)  # every third one begins at the last station but one, Ambernath
             begin = at + stand if away else at - stand - last["arr"]
             by.setdefault((a, b, name), []).append(round(begin % DAY, 1))
         for (a, b, name), runs in sorted(by.items()):
-            self.lines.append(Line(self, f"{self.key}{len(self.lines)}", f"{name} {'Fast' if self.fast else 'Slow'}", a, b, sorted(runs)))
+            self.lines.append(Line(self, f"{self.key}{len(self.lines)}", f"{name} {'Local' if not kalyan else 'Fast' if self.fast else 'Slow'}", a, b, sorted(runs)))
             self.lines[-1].joined = True
         self.runs = sorted(((r, l.a, l.b, l, i) for l in self.lines for i, r in enumerate(l.runs)), key=lambda q: (q[0], q[3].id, q[4]))
         self.when = [r[0] for r in self.runs]
@@ -240,12 +252,14 @@ class Railway:
             rows += [("CDF", [q for n, q in enumerate(c) if q[0] in FAST_C and (four is None or q[0] in four) or n > end], c), ("CDS", c[:end + 1], c)]
         if h:
             rows += [("HDS", h, h)]
-        k = sorted([(a, at["K"]) for a, at in more if "K" in at], key=lambda q: q[1])
+        on = {k: sorted([(a, at[k]) for a, at in more if k in at], key=lambda q: q[1]) for k in "TUKV"}
+        rows += [(f"{k}DS", on[k], on[k]) for k in "TU" if len(on[k]) > 1]
         self.rows = [r for key, stops, line in rows for r in (Row(key, stops, [a for a, _ in line], start), Row(key[0] + "U" + key[2], stops[::-1], [a for a, _ in line[::-1]], start))]
-        for way in "DU" if len(k) > 1 else "":
-            both = [r for r in self.rows if r.key in ("C" + way + "F", "C" + way + "S")]
-            took = Branch.choose(both, way == "D", BADLAPUR, BRANCH_A_DAY)
-            self.rows += [Branch("K" + r.key[1:], k if way == "D" else k[::-1], r, BADLAPUR, took) for r in both]
+        for k, (main, where, names, many) in BRANCHES.items():
+            for way in "DU" if len(on[k]) > 1 else "":
+                both = [r for r in self.rows if r.key in (main + way + "F", main + way + "S")]
+                took = Branch.choose(both, way == "D", where, names, many)
+                self.rows += [Branch(k + r.key[1:], on[k] if way == "D" else on[k][::-1], r, names, took) for r in both]
         self.lines = [l for r in self.rows for l in r.lines]
         self.by_id = {l.id: l for l in self.lines}
         self.order += [a for a, _ in more]
@@ -258,7 +272,7 @@ class Railway:
         self.hubs = HUBS | set(self.walks) | set(self.foot) | {a for a, at in more if len(at) > 1}
         # Neighbours along the lines, for the fare.
         self.next = {a: {} for a in self.order}
-        for r in [self.order[:len(stations)], [a for a, _ in c], [a for a, _ in h], [a for a, _ in k]]:
+        for r in [self.order[:len(stations)], [a for a, _ in c], [a for a, _ in h], *([a for a, _ in q] for q in on.values())]:
             for a, b in zip(r, r[1:]):
                 self.next[a][b] = self.next[b][a] = 1
         for a, b, _ in changes:

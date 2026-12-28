@@ -525,11 +525,12 @@ def main():
     stand = lambda k: lay.Curve(dict(KEPT["corridors"][k], o=np.array(KEPT["corridors"][k]["o"]) / 10))
     curves = dict(H=stand("H") if KEPT and "corridors" in KEPT else lay.Curve(lay.corridor("H", R, log)))
     curves["C"] = stand("C") if KEPT and "corridors" in KEPT else lay.Curve(lay.corridor("C", R, log, dict(p=curves["H"].p, o=curves["H"].o)))
-    for k, (on, *_) in lay.BRANCH.items():
-        curves[k] = stand(k) if KEPT and k in KEPT.get("corridors", {}) else lay.Curve(lay.corridor(k, R, log, dict(p=curves[on].p, o=curves[on].o)))
+    for k in sorted({*lay.THROUGH} - {*curves}, key=lambda k: (k in lay.BRANCH, k)):  # first the lines of their own, then those that leave them
+        on = curves[lay.BRANCH[k][0]] if k in lay.BRANCH else None
+        curves[k] = stand(k) if KEPT and k in KEPT.get("corridors", {}) else lay.Curve(lay.corridor(k, R, log, on and dict(p=on.p, o=on.o), [curves["H"], curves["C"]] if k in "TVU" else ()))
     high = [LineString(line(e)) for e in ways.values() if e["tags"].get("railway") == "rail" and e["tags"].get("bridge") and len(line(e)) > 1]
     for k, c in curves.items():
-        c.heights(high, [c.where(*p)[0] for i, _, p, on in MORE if k in on and i != "sandhursth"] + ([c.where(*lay.BRANCH[k][1])[0]] if k in lay.BRANCH else []))
+        c.heights(high, [c.where(*p)[0] for i, _, p, on in MORE if (k in on or i in lay.HUBS.get(k, ())) and i != "sandhursth"] + ([c.where(*lay.BRANCH[k][1])[0]] if k in lay.BRANCH else []))
     corridor = unary_union([corridor, *[c.track(k).buffer(3.6) for c in curves.values() for k in range(4)]])
     # --- the ground ---
     ground = []

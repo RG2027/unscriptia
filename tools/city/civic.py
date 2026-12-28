@@ -32,7 +32,7 @@ WEST = "bandra2 khar santacruz vileparle andheri jogeshwari rammandir goregaon m
 EAST = "kurla vidyavihar ghatkopar vikhroli kanjurmarg bhandup nahur mulund chunabhatti tilaknagar chembur govandi mankhurd"
 VASAI = "naigaon vasai nallasopara virar"
 KALYAN, SHAHAPUR = "dombivli thakurli kalyan ambivli titwala vithalwadi ulhasnagar ambernath badlapur", "khadavli vasind asangaon"
-THANE, NAVI, PANVEL = "thane kalwa mumbra diva kopar miraroad bhayandar", "vashi sanpada juinagar nerul seawoods belapur", "kharghar mansarovar khandeshwar panvel"
+THANE, NAVI, PANVEL = "thane kalwa mumbra diva kopar miraroad bhayandar", "vashi sanpada juinagar nerul seawoods belapur digha airoli rabale ghansoli koparkhairane turbhe", "kharghar mansarovar khandeshwar panvel targhar bamandongri kharkopar gavan shematikhar nhavasheva dronagiri uran"
 ALL = "magistrate sessions civil rent family"
 # id: name, x and z of its door (what the page finds there: web/src/scene/civics.ts), what it hears, whom it serves
 COURTS = {

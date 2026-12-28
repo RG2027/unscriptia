@@ -95,7 +95,7 @@ export function news(l: Layout, line: Line, k: number, t: number) {
 export function choices(l: Layout, t: number) {
   const best = new Map<string, { line: Line; k: number; left: number; score: number }>()
   for (const line of l.trains.lines) { if (!line.stops || !corridors.has(line.corr ?? 'W')) continue; const S = line.stops, end = S[S.length - 1][2], from = t - end, to = t - S[0][3]; for (let k = runFrom(l, line, from); startOf(l, line, k) <= to; k++) { const left = startOf(l, line, k) + end - t; if (left < 150) continue; const fast = /Fast/.test(line.name), key = (line.corr ?? 'W') + line.way + (line.corr === 'W' ? fast : ''), score = Math.min(left, 1500) + (fast ? 700 : 0) + S.length * 4; if ((best.get(key)?.score ?? -1) < score) best.set(key, { line, k, left, score }) } }
-  const order = 'WCKH'; return [...best.values()].sort((a, b) => order.indexOf(a.line.corr ?? 'W') - order.indexOf(b.line.corr ?? 'W') || b.score - a.score)
+  const order = 'WCKTVHU'; return [...best.values()].sort((a, b) => order.indexOf(a.line.corr ?? 'W') - order.indexOf(b.line.corr ?? 'W') || b.score - a.score)
 }
 /** How full: in words. */
 export const fullness = (much: number) => much > .85 ? 'packed' : much > .62 ? 'very full' : much > .4 ? 'full' : much > .22 ? 'some seats free' : 'nearly empty'

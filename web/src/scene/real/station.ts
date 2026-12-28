@@ -11,7 +11,7 @@ import { many } from './far'
 import { bedMat, floorMat, landMat, stoneMat } from './materials'
 import { roofAt } from './tiles'
 
-const STEEL = '#8b959a', TONE: Record<string, string> = { W: '#2d5f8a', C: '#8a3a2c', K: '#8a3a2c', H: '#2c6a55' }, YELLOW = '#f0c02c', CREAM = '#efe2c6'
+const STEEL = '#8b959a', TONE: Record<string, string> = { W: '#2d5f8a', C: '#8a3a2c', K: '#8a3a2c', H: '#2c6a55', T: '#28677a', U: '#7d641d' }, YELLOW = '#f0c02c', CREAM = '#efe2c6'
 /** The two edges of a platform at one x, or null beyond its end. */
 function span(p: [number, number][], x: number): [number, number] | null {
   const z: number[] = []; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][0] > x !== p[j][0] > x) z.push(p[i][1] + (p[j][1] - p[i][1]) * (x - p[i][0]) / (p[j][0] - p[i][0]))

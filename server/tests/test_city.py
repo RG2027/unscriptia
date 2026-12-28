@@ -56,7 +56,7 @@ def test_all_stations_are_there():
         assert a["tickets"] and a["doors"][0] and a["doors"][1], a["name"]
         assert sum(h["area"] == a["id"] for h in layout.HOMES) >= 9
         west = [h for h in layout.HOMES if h["area"] == a["id"] and (h["x"] - a["platform"]["x"]) * math.sin(a["ang"]) + (h["z"] - a["platform"]["z"]) * math.cos(a["ang"]) > 0]
-        assert 0 < len(west) < sum(h["area"] == a["id"] for h in layout.HOMES) or a["id"] == "kharghar", f"{a['name']} has homes on both sides of the line"
+        assert 0 < len(west) < sum(h["area"] == a["id"] for h in layout.HOMES) or a["id"] in ("kharghar", "shematikhar"), f"{a['name']} has homes on both sides of the line"  # beyond Shematikhar stand 16 houses on one side and 742 on the other
 
 
 def test_people_can_study_and_pray_near_most_stations():
@@ -138,22 +138,44 @@ def test_trains_keep_their_distance_and_the_real_running_times():
 
 
 def test_the_service_follows_the_published_figures():
-    """A town hour has a sixth of the real trains of that hour, so that they come as often as in the real city. None run in the small hours."""
+    """A town hour has a sixth of the real trains of that hour, so that they come as often as in the real city; on the line to Uran, with 25 a day each way, four times as many (OFTENER). None run in the small hours."""
     for r in (r for r in layout.RAIL.rows if r.key in service.SERVICE):
         S, order = service.SERVICE[r.key], [s["area"] for s in r.stops]
         for a in set(S["trains"]) & set(order):
             i = r.at[a]
             n = sum(p <= i <= q for _, p, q, *_ in r.runs)
-            assert abs(n - S["trains"][a] / 6) <= max(7, S["trains"][a] / 6 * .35), (r.key, a, n, S["trains"][a] / 6)
+            want = S["trains"][a] / 6 * railway.OFTENER.get(r.corr, 1)
+            assert abs(n - want) <= max(7, want * .35), (r.key, a, n, want)
         opens = [((t + r.stops[i]["arr"]) / railway.HOUR + 8) % 24 for t, p, q, *_ in r.runs for i in range(p, q + 1)]
         by = [sum(int(h) == k for h in opens) for k in range(24)]
         assert by[2] < sum(by) * .01 and by[3] < sum(by) * .02 and min(by[7:21]) > max(by[1:4]), (r.key, by)
         busy, calm = max(range(24), key=lambda h: S["hours"][h]), min(range(6, 23), key=lambda h: S["hours"][h])
-        assert by[busy] > by[calm], (r.key, by)
+        assert by[busy] > by[calm] or r.corr == "U" and by[busy] == by[calm], (r.key, by)  # one train an hour goes to Uran, at every hour
         for _, p, q, line, _ in r.runs:
             assert order[p] in S["starts"] and line.name.rsplit(" ", 1)[0] in S["ends"][order[q]]
     names = {l.name for l in layout.RAIL.lines}
     assert {"Virar Fast", "Borivali Slow", "Churchgate Fast", "Kalyan Slow", "Kasara Fast", "Karjat Fast", "Panvel Local", "Goregaon Local"} <= names
+
+
+def test_trans_harbour_and_the_line_to_uran():
+    """Trains from Thane go to Vashi and to Nerul by turns; those to Vashi are the same ones that stood at Turbhe. The line to Uran begins at Nerul, and stations of two lines let one change without leaving them."""
+    R, rows = layout.RAIL, {r.key: r for r in layout.RAIL.rows}
+    T, V, U = (rows[k] for k in ("TDS", "VDS", "UDS"))
+    assert [s["area"] for s in T.stops] == "thane digha airoli rabale ghansoli koparkhairane turbhe juinagar nerul".split() and [s["area"] for s in V.stops] == ["turbhe", "sanpada", "vashi"]
+    assert [s["area"] for s in U.stops] == "nerul seawoods targhar bamandongri kharkopar gavan shematikhar nhavasheva dronagiri uran".split()
+    assert all([s["area"] for s in rows[k + "US"].stops] == [s["area"] for s in reversed(rows[k + "DS"].stops)] for k in "TVU")
+    assert 18 <= len(T.runs) <= 24 and 12 <= len(U.runs) <= 18 and abs(sum(b == 6 for _, _, b, _, _ in T.runs) - len(T.runs) / 2) < 2
+    ends = sorted((t + T.stops[6]["arr"]) % railway.DAY for t, _, b, _, _ in T.runs if b == 6)
+    assert len(ends) == len(V.runs) and all(any(20 < (t - e) % railway.DAY < 90 for e in ends) for t, *_ in V.runs)
+    for r in (T, U, rows["TUS"], rows["UUS"]):  # no two trains of one track come too close, and by day nobody waits for half a day
+        at = sorted(t % railway.DAY for t, *_ in r.runs)
+        assert min((b - a) % railway.DAY for a, b in zip(at, at[1:] + at[:1])) > 300
+    assert 20 < R.ride_time("thane", "vashi") / 60 < 35 and 24 < R.ride_time("nerul", "uran") / 60 < 45 and 50 < R.ride_time("thane", "uran") / 60 < 110
+    clock = (12 - Config().start_hour) % 24 * railway.HOUR
+    assert [x["to"] for x in R.way("airoli", "vashi", clock)] in (["vashi"], ["turbhe", "vashi"]) and R.way("uran", "panvel", clock)[-1]["to"] == "panvel"
+    for a in ("thane", "juinagar", "nerul", "sanpada", "vashi", "seawoods", "turbhe"):  # one gets from the street to the platform of every line that stops there
+        area = layout.AREA[a]
+        assert {k[0] for k in area["doors"] if isinstance(k, str)} & set("TVU") and all(len(v) >= 8 for v in area["doors"].values())
 
 
 def test_the_trains_to_badlapur_are_trains_that_come_through_kalyan():
@@ -212,7 +234,7 @@ def test_somebody_on_a_train_of_the_old_timetable_still_arrives(make):
 
 def test_trains_and_changes_join_every_pair_of_stations():
     r, order = random.Random(3), layout.RAIL.order
-    assert sorted(order) == sorted(layout.AREA) and len(order) == 87 and {"csmt", "asangaon", "panvel", "kurla", "thane"} <= set(order)
+    assert sorted(order) == sorted(layout.AREA) and len(order) == 101 and {"csmt", "asangaon", "panvel", "kurla", "thane"} <= set(order)
     most = 0
     for a in order:
         for b in order:
@@ -234,9 +256,11 @@ def test_trains_and_changes_join_every_pair_of_stations():
                     assert layout.doors(layout.AREA[here], l), "a train is left at a platform"
                 assert x["arrives"] > t
                 t = x["arrives"]
-            rides = sum("line" in x for x in way)
+            stays = lambda x, y: "line" in x and "line" in y and layout.RAIL.by_id[x["line"]].joined != layout.RAIL.by_id[y["line"]].joined and 0 <= y["leaves"] - x["arrives"] <= 2 * railway.LONG_DWELL + 1  # a train that goes on as one of the next line: one keeps one's seat
+            rides = sum("line" in x for x in way) - sum(stays(x, y) for x, y in zip(way, way[1:]))
             most = max(most, rides)
-            assert here == b and rides <= 4, (a, b, way)
+            young = {layout.AREA[a]["corr"], layout.AREA[b]["corr"]} & set("TU")  # from the Trans-Harbour line and that to Uran it takes one train more
+            assert here == b and rides <= 4 + bool(young), (a, b, way)
             assert 2 <= layout.RAIL.fare(a, b) <= 7 and layout.RAIL.fare(a, b) == layout.RAIL.fare(b, a)
     assert most >= 2
 

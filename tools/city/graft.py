@@ -5,7 +5,8 @@
 
   --only=<region.json>     takes only the tiles of that region, when the build holds more
   --towns="Badlapur:Belavali,Katrap;Ambernath:Ambernath"     the town of single areas, where the addresses name another one
-  --line=K                 a new line of corridors.py with its stations: their areas, the measures of the station where it leaves another line, its tracks, and the tiles that it runs through
+  --line=K                 a new line of corridors.py with its stations: their areas, the platforms of the stations where it meets another line, its tracks, and the tiles that it runs through; TVU takes three at once
+  --leave="-33_-41"       tiles that stay although the new line runs through them: at Seawoods the door of a police station would turn to another street
 
 The search index gets the areas, streets and places of the new tiles, all of which belong to `--town`; a street that goes on into them is drawn as far as it goes now.
 """
@@ -92,33 +93,105 @@ def join(old, new, fresh, town=""):
     return n
 
 
+def beside(a, s, k, mine):
+    """Station `s` of area `a`, which stands already, gets the trains of line k: at the platform beside each of its two tracks people wait, and one gets there over the footbridge."""
+    import numpy as np
+    from shapely.geometry import LineString, Polygon
+    co, si, r2 = math.cos(s["ang"]), math.sin(s["ang"]), lambda v: round(float(v), 2)
+    into = lambda x, z: ((x - s["x"]) * co - (z - s["z"]) * si, (x - s["x"]) * si + (z - s["z"]) * co)
+    out = lambda x, z: (r2(s["x"] + x * co + z * si), r2(s["z"] - x * si + z * co))
+    stop, plats, bridge, half, g = float(mine.where(s["x"], s["z"])[0]), [Polygon(p).buffer(0) for p in s["plats"]], s["bridge"], s["half"], a["graph"]
+    fx, turn = bridge["x"] - 14, mine.ang(stop) - s["ang"]
+
+    def band(p, x):
+        q = p.intersection(LineString([(x, -9e3), (x, 9e3)]))
+        return None if q.is_empty else (q.bounds[1], q.bounds[3])
+    p_, old, now, links = [tuple(g["n"][i:i + 2]) for i in range(0, len(g["n"]), 2)], g["road"], [], []
+    deck = {round(into(*q)[1], 1): i for i, q in enumerate(p_[:old]) if abs(into(*q)[0] - bridge["x"]) < .1}  # what stands on the footbridge
+
+    def add(q):
+        now.append(q)
+        return -len(now)  # its number comes when all are known
+
+    def walk(j):
+        """The middle of a platform that nobody walked on until now, its stairs, and its place on the footbridge."""
+        c = band(plats[j], fx) or band(plats[j], 0)
+        z = (c[0] + c[1]) / 2
+        if any(abs(z - f) < 1.5 for f in bridge["feet"]):
+            return
+        up, last = add(out(bridge["x"], z)), add(out(fx, z))
+        links.append((up, last))
+        for x in np.arange(fx - 14, -half, -14):
+            if c := band(plats[j], x):
+                n = add(out(x, (c[0] + c[1]) / 2))
+                links.append((last, n))
+                last = n
+        for z2 in (max((q for q in deck if q < z), default=None), min((q for q in deck if q > z), default=None)):
+            if z2 is None:
+                raise SystemExit(f"the footbridge of {a['id']} does not reach that platform")
+            links.append((up, deck[z2]))
+        deck[round(z, 1)] = up
+        bridge["feet"].append(r2(z))
+    for t in (0, 1):
+        at_ = sorted(into(*mine.at(v, mine.off(t, v))) for v in np.clip(np.arange(stop - 200, stop + 201, 12.5), 0, mine.end))
+        track = lambda x: float(np.interp(x, *zip(*at_)))
+        d, j, side = min((min(abs(b[0] - track(0)), abs(b[1] - track(0))), j, 1 if b[0] + b[1] > 2 * track(0) else -1) for j, p in enumerate(plats) if (b := band(p, 0)))
+        if d > 4:
+            raise SystemExit(f"no platform beside track {k}{t} at {a['id']}: {d:.1f} m")
+        walk(j)
+        row = []
+        for m in range(17, -18, -1):  # the doors of a train of twelve coaches that stops in the middle
+            x = 6.9 * (m + .5)
+            if -half + 2 < x < fx - 4 and (c := band(plats[j], x)) and min(abs(c[0] - track(x)), abs(c[1] - track(x))) < 4:
+                face = round(math.remainder(s["ang"] + (math.pi if side > 0 else 0.0), math.tau), 3)
+                row.append(dict(zip("xz", out(x, c[0] + .75 if side > 0 else c[1] - .75)), face=face, pose="stand"))
+        if len(row) < 8:
+            raise SystemExit(f"{a['id']}: a train of {k}{t} has only {len(row)} doors beside a platform")
+        a["doors"][f"{k}{t}"] = row[:16]
+    n, no = len(now), lambda i: old - i - 1 if i < 0 else i if i < old else i + len(now)  # the new ones stand behind those of the station, before the lanes
+    g["e"] = [v for i in range(0, len(g["e"]), 3) for v in (no(g["e"][i]), no(g["e"][i + 1]), g["e"][i + 2])] + [v for p, q in links for v in (no(p), no(q), 0)]
+    g["n"], g["road"], g["j"] = [v for q in p_[:old] + now + p_[old:] for v in q], old + n, [v if i % 2 else no(v) for i, v in enumerate(g["j"])]
+    a["s"][k] = round(stop, 1)
+    print("  ", a["id"], "at", a["s"][k], "new points", n, "doors", [len(a["doors"][f"{k}{t}"]) for t in (0, 1)], "turn", round(turn, 2))
+
+
 def rail(k, server, new, lines, fresh):
     """The new line k: its tracks, its stations in both files, and the squares near it."""
     import numpy as np
-    from corridors import BRANCH, Curve
+    from corridors import BRANCH, HUBS, Curve
     curve = lambda c: Curve(dict(c, o=np.array(c["o"]) / 10))
     lines["corridors"][k] = new["lines"]["corridors"][k]
-    mine, on = curve(lines["corridors"][k]), BRANCH[k][0]
+    mine = curve(lines["corridors"][k])
     have = {a["id"] for a in server["areas"]}
     more = [a for a in new["server"]["areas"] if a.get("corr") == k and a["id"] not in have]
     server["areas"] += more
-    base = curve(lines["corridors"][on])
-    a = min((a for a in server["areas"] if on in (a.get("s") or {})), key=lambda a: math.dist(base.at(a["s"][on]), BRANCH[k][1]))
-    x, z = base.at(a["s"][on])
-    a["s"][k] = round(float(mine.where(x, z)[0]), 1)
-    a["doors"].update({f"{k}{t}": v for t, v in list(a["doors"].items()) if t.isdigit()})  # the same trains on the same tracks
-    s = next(s for s in lines["stations"] if s["id"] == a["id"])
+    of = {a["id"]: a for a in server["areas"]}
     first = [q for q in lines["stations"] if "area" not in q]
-    lines["stations"] = first + [q for q in new["lines"]["stations"] if q.get("corr") == k and "area" not in q] + lines["stations"][len(first):] + [dict(
-        id=f"{a['id']}_{k.lower()}", area=a["id"], name=s["name"], x=round(float(x), 2), z=round(float(z), 2), corr=k, s=a["s"][k], ang=round(mine.ang(a["s"][k]), 4), half=s["half"], plats=[], booths=[])]
-    at = {q["id"]: i for i, q in enumerate(first + more)}
+    second = lines["stations"][len(first):]
+    first += [q for q in new["lines"]["stations"] if q.get("corr") == k and "area" not in q]
+    stands, also = {q["id"]: q for q in first}, []
+    if k in BRANCH:
+        on = BRANCH[k][0]
+        base = curve(lines["corridors"][on])
+        a = min((a for a in server["areas"] if on in (a.get("s") or {})), key=lambda a: math.dist(base.at(a["s"][on]), BRANCH[k][1]))
+        a["s"][k] = round(float(mine.where(*base.at(a["s"][on]))[0]), 1)
+        own = "" if a["corr"] == on else on
+        a["doors"].update({f"{k}{t}": v for t, v in list(a["doors"].items()) if t[:-1] == own})  # the same trains on the same tracks
+        also.append((a, base.at(a["s"][on])))
+    for sid in HUBS.get(k, ()):
+        beside(of[sid], stands[sid], k, mine)
+        also.append((of[sid], mine.at(of[sid]["s"][k])))
+    for a, (x, z) in also:
+        s = stands[a["id"]]
+        second.append(dict(id=f"{a['id']}_{k.lower()}", area=a["id"], name=s["name"], x=round(float(x), 2), z=round(float(z), 2), corr=k, s=a["s"][k], ang=round(mine.ang(a["s"][k]), 4), half=s["half"], plats=[], booths=[]))
+    lines["stations"] = first + second
+    at = {q["id"]: i for i, q in enumerate(first)}
     names = [q["id"] for q in new["server"]["areas"]]
     lines["buses"] += [dict(b, at=at[names[b["at"]]]) for b in new["lines"]["buses"] if names[b["at"]] in {a["id"] for a in more}]
     lines["sidings"] = [s for s in new["lines"]["sidings"] if fresh(*s[0]) or fresh(*s[-1]) or s in lines["sidings"] or mine.L.distance(shapely.Point(*s[0])) < 200]
     path = mine.L.buffer(160)
-    print(k, "stations", [q["id"] for q in more], "leaves", a["id"], "at", a["s"][k], "buses", len(lines["buses"]), "sidings", len(lines["sidings"]))
+    print(k, "stations", [q["id"] for q in more], "stops too at", {a["id"]: a["s"][k] for a, _ in also}, "buses", len(lines["buses"]), "sidings", len(lines["sidings"]))
     return {f"{i}_{j}" for i in range(int(path.bounds[0] // TILE), int(path.bounds[2] // TILE) + 1) for j in range(int(path.bounds[1] // TILE), int(path.bounds[3] // TILE) + 1) if path.intersects(shapely.box(i * TILE, j * TILE, i * TILE + TILE, j * TILE + TILE))}
-
 
 def main():
     server = json.loads(keep.SERVER.read_text(encoding="utf8"))
@@ -136,7 +209,7 @@ def main():
     before_ = json.dumps(lines)
     for k in option("line"):
         near = rail(k, server, dict(server=json.loads((src.parents[1] / "suburbs.json").read_text(encoding="utf8")), lines=load(src / "lines.json")), lines, fresh)
-        add |= {t: (src / f"{t}.bin").read_bytes() for t in near if t in have and (src / f"{t}.bin").exists()}
+        add |= {t: (src / f"{t}.bin").read_bytes() for t in near if t in have and t not in option("leave").split() and (src / f"{t}.bin").exists()}
     before = [len(find[k]) for k in ("areas", "roads", "items")]
     join(find, load(src / "find.json"), fresh, option("town"))
     for part in filter(None, option("towns").split(";")):  # areas whose addresses name the next big city

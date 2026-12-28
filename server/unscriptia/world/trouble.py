@@ -6,7 +6,7 @@ The places where the water stands are those that Mumbai knows from every monsoon
 from . import layout, state
 
 WATER = {"andheri": "Andheri subway", "santacruz": "Milan subway", "khar": "Khar subway", "malad": "Malad subway", "dahisar": "Dahisar subway", "parel": "Hindmata", "dadarc": "Dadar TT", "gtbnagar": "King's Circle", "sion": "Sion Road No. 24", "kurla": "LBS Road", "chunabhatti": "Chunabhatti"}
-LINES = {"W": "Western line", "C": "Central line", "H": "Harbour line"}
+LINES = {"W": "Western line", "C": "Central line", "H": "Harbour line", "T": "Trans-Harbour line", "U": "Uran line"}
 KINDS = dict(  # how often in a town day, how many town minutes it lasts, and between which hours it begins
     local=(.4, (40, 90), (8, 20)), power=(.3, (50, 150), (10, 23)), taps=(.25, (120, 300), (6, 10)), fire=(.12, (40, 80), (11, 21)))
 HEADS = dict(flood="Water in the streets at {name}. No rickshaw goes through, and people carry their shoes.", local="A signal has failed on the {name}. The trains are so full that people let one go.", power="The power has gone in {name}.",
