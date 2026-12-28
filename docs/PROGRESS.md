@@ -470,7 +470,7 @@ Three runs were red today, each for a reason of its own:
 
 - **A test that depended on luck.** It read the log of an agent while a thought of hers could still be on its way, and then found another thought than its own. Now it waits for that thought and lets no new one begin. With a slow answer from the model the old test failed 5 times out of 6, the new one passed every time.
 - **One line in a server script**, `NAME= command`, which the script check refuses. A test on any computer finds that now.
-- **The server did not answer for two minutes** when the files were to be sent. The first step now knocks six times with pauses; nothing has been changed at that point.
+- **The server did not answer for two minutes** when the files were to be sent. Some machines of GitHub find no way to the server for a quarter of an hour, while the city runs on for everybody else. The deploy now knocks for a minute and goes on from another machine, three in all; nothing has been changed at that point.
 
 The check itself took up to 15 minutes, twice for each release: once for the push, once for the deploy. Now there is one run per release. GitHub tests what protects the saved world, accounts, keys and the deploy (`deploy/core-tests.txt`); all other tests run before the push. The rehearsal on a throwaway machine runs only if the way to the server has changed. The trial start on a copy of the world and the way back to the old version stay as they were.
 

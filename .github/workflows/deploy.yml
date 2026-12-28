@@ -72,10 +72,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     # One deploy at a time; never cancel a running deploy
-    concurrency:
+    concurrency: &one
       group: unscriptia-deploy
       cancel-in-progress: false
-    steps:
+    outputs:
+      closed: ${{ steps.send.outputs.closed }}
+    steps: &deploy
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,9 +108,30 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
 
       - name: Deploy Backend and Frontend to VPS
+        id: send
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           SSHPASS: ${{ secrets.VPS_PASSWORD }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
-        run: bash deploy/send.sh "$GITHUB_SHA"
+        # 75: the server does not answer this machine, and nothing was changed. The next machine tries; the third one says that it failed.
+        run: |
+          bash deploy/send.sh "$GITHUB_SHA" || { code=$?; [ "$code" = 75 ] && [ "$GITHUB_JOB" != deploy-third-machine ] && echo "closed=yes" >>"$GITHUB_OUTPUT" || exit "$code"; }
+
+  deploy-second-machine:
+    needs: deploy
+    if: needs.deploy.outputs.closed == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    concurrency: *one
+    outputs:
+      closed: ${{ steps.send.outputs.closed }}
+    steps: *deploy
+
+  deploy-third-machine:
+    needs: deploy-second-machine
+    if: needs.deploy-second-machine.outputs.closed == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    concurrency: *one
+    steps: *deploy

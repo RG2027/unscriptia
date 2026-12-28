@@ -117,8 +117,8 @@ def test_no_empty_value_that_the_script_check_of_github_refuses():
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="needs bash")
-@pytest.mark.parametrize("closed, ends", [(2, 0), (9, 1)])
-def test_a_server_that_does_not_answer_is_asked_again_before_anything_is_sent(tmp_path, closed, ends):
+@pytest.mark.parametrize("closed, ends, calls", [(0, 0, ["ssh", "rsync", "rsync", "ssh"]), (9, 75, ["ssh"])])
+def test_a_machine_that_the_server_does_not_answer_says_so_and_sends_nothing(tmp_path, closed, ends, calls):
     bin_, repo = tmp_path / "bin", tmp_path / "repo"
     (repo / "deploy").mkdir(parents=True)
     (repo / "web" / "dist").mkdir(parents=True)
@@ -127,11 +127,13 @@ def test_a_server_that_does_not_answer_is_asked_again_before_anything_is_sent(tm
     bin_.mkdir()
     (bin_ / "sshpass").write_text(f'#!/bin/bash\necho "$2" >>{tmp_path}/calls\n[ "$2" = ssh ] && [ "$(wc -l <{tmp_path}/calls)" -le {closed} ] && exit 255\nexit 0\n')
     (bin_ / "sshpass").chmod(0o755)
-    env = dict(PATH=f"{bin_}:/usr/bin:/bin", VPS_HOST="nowhere.invalid", VPS_USER="x", SSHPASS="x", UN_PAUSE="0")
+    env = dict(PATH=f"{bin_}:/usr/bin:/bin", VPS_HOST="nowhere.invalid", VPS_USER="x", SSHPASS="x")
     r = subprocess.run(["bash", str(repo / "deploy" / "send.sh"), "a" * 40], env=env, capture_output=True, text=True)
     done = (tmp_path / "calls").read_text().split()
     assert r.returncode == ends, r.stdout + r.stderr
-    assert done == (["ssh"] * 3 + ["rsync", "rsync", "ssh"] if ends == 0 else ["ssh"] * 6)
+    assert done == calls
+    flow = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf8")
+    assert '"$code" = 75' in flow and "needs.deploy.outputs.closed == 'yes'" in flow and "deploy-third-machine:" in flow
 
 
 def test_linux_files_have_linux_line_ends():

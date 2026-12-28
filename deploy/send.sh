@@ -7,23 +7,20 @@ FRONT=/home/rahul/apps/unscriptia/frontend
 cd "$(dirname "$0")/.."
 [ -n "${VPS_HOST:-}" ] && [ -n "${VPS_USER:-}" ] && [ -n "${SSHPASS:-}" ] || { echo "::error::A secret is empty: VPS_HOST, VPS_USER or VPS_PASSWORD"; exit 1; }
 [ -f web/dist/index.html ] || { echo "::error::The web app is not built"; exit 1; }
-SSH="ssh -p ${VPS_PORT:-22} -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ConnectionAttempts=6 -o ServerAliveInterval=15 -o ServerAliveCountMax=8"
+SSH="ssh -p ${VPS_PORT:-22} -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=8"
 ID=$(date -u +%Y%m%d%H%M%S)
 echo "$1" >REVISION
 echo "$1" >web/dist/REVISION
 
-# The way to the server can be closed for some minutes. Then the first step waits and knocks again: nothing has happened yet, so nothing can happen twice.
-PAUSE=${UN_PAUSE:-45}
-for i in 1 2 3 4 5 6; do
-  code=0
-  # shellcheck disable=SC2086
-  sshpass -e $SSH "$VPS_USER@$VPS_HOST" \
-    "test -f /etc/unscriptia-deploy.conf || { echo 'Server is not set up yet: run deploy/setup_server.sh'; exit 1; }; mkdir -p $BASE/releases/$ID $FRONT/releases/$ID" || code=$?
-  [ "$code" = 255 ] || break  # 255: ssh itself found no way
-  echo "The server does not answer (try $i of 6)"
-  [ "$i" -lt 6 ] || { echo "::error::The server did not answer for about 15 minutes. Nothing was changed, the old version is still running."; exit 1; }
-  sleep "$PAUSE"
-done
+# Some machines of GitHub find no way to the server, whatever they try, while others do. So this one knocks for a minute and then says so with code 75.
+# Nothing has happened by then, and the workflow goes on with another machine.
+code=0
+# shellcheck disable=SC2086
+sshpass -e $SSH "$VPS_USER@$VPS_HOST" \
+  "test -f /etc/unscriptia-deploy.conf || { echo 'Server is not set up yet: run deploy/setup_server.sh'; exit 1; }; mkdir -p $BASE/releases/$ID $FRONT/releases/$ID" || code=$?
+if [ "$code" = 255 ]; then  # ssh itself failed
+  echo "::warning::The server does not answer this machine. Nothing was changed, the old version is still running."; exit 75
+fi
 [ "$code" = 0 ] || exit "$code"
 
 # The new version goes into its own folders; no file of the running version is touched.
