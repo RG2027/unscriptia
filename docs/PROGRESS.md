@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 47: cinemas, theatres, wedding halls, museums and markets (28 Dec)
+New: 1,461 more houses can be entered, those where the city goes out: 848 halls for weddings and meetings, 244 cinemas, 225 markets, 96 theatres and auditoriums, 48 museums and galleries. As before the name on the board is that of the real map, and which room lies where is our own design.
+
+- **Cinemas:** a foyer with tickets, popcorn and posters in lamps, up to four screens with rows of seats, curtains and a film that runs. Old high houses have a balcony over the last rows. Four shows a day, fullest in the evening.
+- **Theatres:** a stage of 90 cm with a frame, curtains, lamps, a painted scene, players in costume, and tabla and harmonium at its side; a green room where the house has a part for it.
+- **Halls:** round tables, the couple's stage, chandeliers, an arch of flowers at the door, a kitchen, a room for the bride and groom. Weddings in the evening, in one hall of five at noon.
+- **Museums and galleries:** one room leads into the next, each with its own theme: sculpture, coins, pots, ships, miniatures, shells, arms, paintings. Tanks with fish in an aquarium, the planets under the ceiling of a planetarium. Closed on Mondays.
+- **Markets:** rows of stalls with the sellers behind them: vegetables, fruit, flowers, spices, fish, cloth, bags and things for the house, each with its sign. A fish market sells fish, a flower market flowers.
+- **Put right in the houses of Level 46:** the judge sits higher, over a lower desk, and the law books are books; officers sit behind the desk of a police station and look at those who come; fire engines stand behind a red gate in an opening of the wall, inside and outside; the front of such a house keeps to the space between the shops beside it.
+
+`scene/venues.ts` says which houses these are and how full they are at which hour, `inside/venue.ts` lays out their rooms, `inside/venueware.ts` draws what stands in them. The server does not know them. `node server/tests/care.mjs 1 civic` walks through all of them too.
+
+Weak: no film, play, picture or statue in them is a real one, and the great museums look nothing like their real halls. Of a very large house only the wing behind the door is built. Multiplexes in malls keep the screens of the mall. Nobody of the city goes there yet.
+
 ## Level 46: police, courts, post offices, fire stations, ward offices and libraries (28 Dec)
 New: 807 houses of the city itself can be entered: 322 police stations and chowkis, 163 ward, municipal and other public offices, 155 post offices, 65 libraries, 64 fire stations and 38 courts. Until now most of them had homes inside. The name on the board is that of the real map; which room lies where is our own design.
 

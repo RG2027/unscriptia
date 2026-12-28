@@ -270,6 +270,8 @@ Tests: `test_city.py` (with `rides.mjs` for the browser's part), `test_busy.py` 
 
 **Police, courts, post, fire brigade, ward offices, libraries.** `scene/civics.ts` goes by the name on the board, with a list of names that only sound like it (quarters, colonies, roads, bus stops, flats called "... Court"). A house of more than 21 m with homes keeps them; only its first two floors are used.
 
+**Cinemas, theatres, halls, museums, markets.** `scene/venues.ts` goes by the name on the board in the same way; shops, classes, offices, roads and bus stops with such a word are left out, and so are shops whose name ends in "bazaar" or "super market", which are shops (Level 37). A house needs 70 to 170 m2 for it. In an office building with many tenants the others keep their floors.
+
 The ones that people of the city use are in `server/unscriptia/world/doors.json` with the letters H and O (`tools/city/rooms.mjs`, then `tools/city/eating.py`). After a new build of the city run both, then `node server/tests/care.mjs doors`: it names a hospital that has no bed on its ground floor, and that name goes into `BARE` in `eating.py`.
 
 **The malls.** They are open from eleven to ten: people buy, eat, sit and work there. The ways inside are lanes of the walking graph, so everybody finds the way as in the street; `test_inside.py` walks to every bed, chair and shelf and lets nobody through a wall or a table. The server knows all of Phoenix, and of each other mall that a lane reaches the ground floor with about ten shops (`slim()`). What only viewers see stands in `rooms.json` beside the plans: the upper floors, and the malls that no lane reaches.
