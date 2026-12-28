@@ -74,3 +74,27 @@ def test_only_a_public_address_asks_and_an_owner_can_switch_it_off(tmp_path):
     assert wire.source(c, "abc") is None
     s.ask = lambda: (200, {}, json.dumps(listed("Power cut in Mulund")).encode())
     assert asyncio.run(s.look()) and s.value[0]["area"] == "mulund" and not asyncio.run(s.look()), "not again before three hours"
+
+
+def test_a_restart_does_not_ask_again_before_it_is_time(tmp_path):
+    c, now, asked = Config(data=tmp_path), [1e9], []
+    c.origin = "https://city.example"
+
+    def start(note=None, answer=(429, {}, b"")):
+        s = wire.source(c, "abc", clock=lambda: now[0])
+        s.ask = lambda: asked.append(now[0]) or answer
+        s.recall(note)
+        asyncio.run(s.look())
+        return s
+    first = start()
+    assert first.why == "429" and len(asked) == 1
+    again = start(first.note())
+    assert len(asked) == 1 and again.why == "429" and again.fails == 1, "a release in between changes nothing"
+    now[0] += 3700
+    good = start(again.note(), (200, {}, json.dumps(listed("Power cut in Mulund")).encode()))
+    assert len(asked) == 2 and good.value[0]["area"] == "mulund" and not good.why
+    assert start(good.note()).value == good.value and len(asked) == 2
+    for nonsense in (None, "", "[]", "{}", '{"url": 1}', good.note().replace("mumbai", "pune")):
+        n = len(asked)
+        start(nonsense)
+        assert len(asked) == n + 1

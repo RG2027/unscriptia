@@ -453,6 +453,9 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## The news list is asked in peace (28 Dec)
+The free list of the real news was asked again 20 seconds after every restart, whatever pause it had asked for, and on a day with many releases it answered only "ask less often" (429). The time of the next question and the last answer are kept over a restart now.
+
 ## Level 66: speed can cost a life (28 Dec)
 Until now nobody ever died on the road. The owner decided: a very bad accident may end the life of one of the city's own people, never of an agent that belongs to a user.
 

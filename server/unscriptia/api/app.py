@@ -251,8 +251,13 @@ def create_app(config=None):
     async def watch_the_news():
         """What happens in the real Mumbai today, asked once for everybody and only every three hours."""
         await asyncio.sleep(20)
+        if listed:
+            listed.recall(store.meta("wire"))
         while listed:
+            before = listed.next
             await listed.look()
+            if listed.next != before:
+                store.set_meta("wire", listed.note())
             engine.wire, engine.wire_why = listed.value, listed.why
             await asyncio.sleep(60)
 

@@ -39,6 +39,19 @@ class Source:
     def value(self):
         return self.last if self.last is not None and self.clock() - self.at < self.keep else None
 
+    def note(self):
+        """What a restart must not forget: a new release is no reason to ask a free service again before it is time."""
+        return json.dumps(dict(url=self.url, at=self.at, next=self.next, fails=self.fails, why=self.why, last=self.last))
+
+    def recall(self, text):
+        """Goes on where the note ends. A note about another question, or one that cannot be read, counts for nothing."""
+        try:
+            n = json.loads(text)
+            if n["url"] == self.url and n["next"] < self.clock() + 8 * 86400:
+                self.at, self.next, self.fails, self.why, self.last = float(n["at"]), float(n["next"]), int(n["fails"]), str(n["why"]), n["last"]
+        except (ValueError, TypeError, KeyError):
+            pass
+
     async def look(self):
         """Asks if it is time to. True if something new came."""
         if self.busy or self.clock() < self.next:
