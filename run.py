@@ -43,7 +43,7 @@ def main():
     in_docker = os.environ.get("UNSCRIPTIA_DOCKER") == "1"
     if not in_docker:
         prepare()
-        if Path(sys.executable).resolve() != VENV.resolve() and Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
+        if Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
             raise SystemExit(subprocess.call([str(VENV), str(ROOT / "run.py"), *sys.argv[1:]]))
     sys.path.insert(0, str(ROOT / "server"))
     from unscriptia.config import Config
