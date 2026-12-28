@@ -21,7 +21,7 @@ IDEAS = {
     "bookseller": ["start a newspaper", "open a small school"], "clerk": ["form a union of workers", "put up a notice board"],
     "gardener": ["plant a garden on the Maidan", "plant flowers near the sea"], "fisher": ["put up a statue of a giant fish", "form a fishing club"],
     "sweeper": ["put up a lamp for dark evenings", "build a pavilion for rainy days"], "porter": ["form a union of porters", "build a pavilion for waiting travellers"],
-    "teacher": ["open a small school", "build a bench for tired people"], "doctor": ["build a pavilion for the clinic", "plant a garden on the Maidan"], "nurse": ["plant flowers near the sea", "build a bench for tired people"],
+    "teacher": ["open a small school", "build a bench for tired people"], "lawyer": ["put up a noticeboard about rights", "hold a talk about the law"], "judge": ["build a quiet bench", "plant a tree"], "doctor": ["build a pavilion for the clinic", "plant a garden on the Maidan"], "nurse": ["plant flowers near the sea", "build a bench for tired people"],
     "student": ["form a study club", "put up a lamp for dark evenings"], "programmer": ["form a club for night owls", "put up a sign that says Hello, Mumbai"], "writer": ["start a newspaper", "hold a story evening on the promenade"],
     "singer": ["build a stage for music", "hold a song evening on the promenade"], "tailor": ["open a shop called Straight Seams", "put up a sign that says Hems While You Wait"],
     "traffic police": ["put up a sign that says Not So Loud", "put up a lamp for dark evenings"], "watchman": ["put up a lamp for dark evenings", "form a club for night owls"],

@@ -50,7 +50,10 @@ JOBS = {  # job: place, animation, label, shop that pays and is restocked
     "tailor": ("market", "write", "sewing a shirt", "market"),
     "traffic police": ("churchgate_street", "wave", "directing the traffic", "hall"),
     "watchman": ("hotel", None, "watching the hotel gate", "hotel"),
+    "lawyer": ("court_highcourt", "write", "preparing a case in the bar room of the High Court", "hall"),
+    "judge": ("court_highcourt", "write", "reading files at the High Court", "hall"),
 }
+CHOSEN = ("judge",)  # nobody takes this up by themselves
 # The same trade elsewhere: place, label, shop that pays. People work nearest to their home.
 ALSO = {
     "cook": [("albatross", "serving at Café Albatross", "albatross"), ("kettle", "serving at the Blue Kettle", "kettle")],
@@ -290,8 +293,24 @@ def _add_door(k, q):
         FUN.setdefault(item, min(20, 9 + price))
 
 
+CIVIC = {}  # courts: what they hear, and whom they serve
+
+
+def _add_civic(k, q):
+    """A court: one stands at its door on the lane and is inside from there on (tools/city/civic.py)."""
+    PLACES[k], VISIT[k], WORK[k] = q["place"], q["visit"], q["work"]
+    CIVIC[k] = dict(hears=q["hears"], serves=q["serves"])
+    if "magistrate" in q["hears"] or "sessions" in q["hears"]:
+        ALSO.setdefault("lawyer", []).append((k, f"reading files in the bar room of the {q['place']['name']}", "hall"))
+        ALSO.setdefault("judge", []).append((k, f"reading files at the {q['place']['name']}", "hall"))
+
+
+_CIVIC = _load("civic.json")
+
+
 def _graph(a):
     g = _join(a["graph"], _EXTRA["lanes"][a["id"]]) if a["id"] in _EXTRA["lanes"] else a["graph"]
+    g = _join(g, _CIVIC["lanes"][a["id"]]) if a["id"] in _CIVIC["lanes"] else g
     ways = _ways(a["id"])
     return _open(g, ways) if ways else g
 
@@ -305,6 +324,8 @@ for _k, _q in _INSIDE["places"].items():
 TABLES = []  # where one sits down to a meal in the streets
 for _k, _q in _load("doors.json")["places"].items():
     _add_door(_k, _q)
+for _k, _q in _CIVIC["places"].items():
+    _add_civic(_k, _q)
 MAX_HOMES = len(HOMES)
 AT = {}  # the shops of each part of the city, without those upstairs
 for _k in SHOPS:

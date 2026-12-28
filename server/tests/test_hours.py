@@ -39,7 +39,7 @@ def test_who_helps_people_never_closes():
 def test_visitors_and_agents_have_the_same_hours():
     """A shop that is closed for the people of the city is closed for the viewer too."""
     places = [p for p in layout.PLACES.values() if p.get("trade") and p["trade"] not in "HO"]
-    for p, x in zip(places, ask([[shop(p["trade"]), 12, 2] for p in places])["rooms"]):
+    for p, x in zip(places, ask([[house("civic", civic="court") if p["trade"] == "J" else shop(p["trade"]), 12, 2] for p in places])["rooms"]):
         assert p["hours"] == pytest.approx(x["hours"][:2]), p["name"]
     mall = ask([[dict(kind="mall"), h / 2, 3] for h in range(48)])["rooms"]
     assert [x["open"] for x in mall] == [layout.is_open("phoenix", h / 2) for h in range(48)]

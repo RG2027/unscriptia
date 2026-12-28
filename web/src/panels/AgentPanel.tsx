@@ -79,6 +79,7 @@ function Life({ a, p, mine }: any) {
         {(v.certs.length > 0 || v.studying) && <><dt>Learned</dt><dd>{v.certs.join(', ')}{v.studying && `${v.certs.length ? '. ' : ''}Now: ${v.studying}`}</dd></>}</>}
       {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.level > 1 && <small> {x.level > 2 ? 'big' : 'grown'} business</small>}{x.item && <small> sells {x.item} for {x.price}, {x.stock} left</small>}</span>)}</dd></>}
       {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
+    {p?.case && <p className="case"><b>{p.case.role === 'judge' ? 'Judge in' : p.case.role === 'lawyer' ? 'Lawyer in' : 'In court:'}</b> {p.case.title}, about {p.case.what}. {p.case.court}, {clock(p.case.at, true)}.</p>}
     {p?.heart && <Heart h={p.heart} name={a.name.split(' ')[0]} />}{p?.body && <Body b={p.body} name={a.name.split(' ')[0]} />}
     <button className="soft storylink" onClick={() => { location.hash = '/life/' + a.id }}><Icon n="book" s={18} /> Read {a.name.split(' ')[0]}’s life story</button>
     {!!p?.bonds?.length && <><h3>People</h3><ul className="folk">{p.bonds.map((b: any) => <li key={b.id}><button className="name" onClick={() => select(b.id)}>{b.name}</button><em className={b.kind}>{b.kind === 'close' ? 'closest friend' : b.kind === 'friends' ? 'friend' : 'rival'}</em></li>)}</ul></>}

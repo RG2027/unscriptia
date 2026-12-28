@@ -33,6 +33,8 @@ TALK = {
     "street painter": ["The wall was grey. Now it is arguing.", "Rain is my strictest critic.", "I painted a door here once. People knock."],
     "film extra": ["I walked past the hero eleven times today.", "In this one I am third man at the tea stall.", "Keep your face to the light and look busy."],
     "teacher": ["Nobody did the homework. I did not do mine either, once.", "The smallest one asks the hardest questions.", "Under a tree, nobody falls asleep."],
+    "lawyer": ["Read what you sign. Then read it once more.", "The file is thicker than the case.", "Another date. It is always another date."],
+    "judge": ["I heard both sides, and then I had tea.", "People come angry and go home tired. That is something.", "The law is simple. Mornings are hard."],
     "doctor": ["Everyone says it is only a cough.", "Walk more, worry less. That will be nothing.", "I prescribe the sea. It works on most things."],
     "nurse": ["They thank the doctor. They remember me.", "Drink some water. Now, please.", "Twelve hours on my feet, and one good joke."],
     "student": ["I have read this page nine times.", "The exam is soon. Do not ask how soon.", "I study best next to snacks."],

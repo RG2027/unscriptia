@@ -81,6 +81,8 @@ class Law:
         if fine > paid:
             self.owe(a, fine - paid, "a fine")
         self.emit("memory", a["id"], dict(text=f"I was caught {WORDS[what]}. It cost me {fine} coins{' and I had to sit in the lock-up' if jail else ''}. Never again.", weight=6 if jail else 4))
+        if jail or what == "ticket" and not a["ai"] and self.r.random() < .4:
+            self.file_case(a, what, "", .82 if jail else .7, paid)
         self.mood(a, *(("sad", "sat in the lock-up", 45) if jail else ("worried", "had to pay a fine", 25)))
         self.mem(a["id"])["last"] = f"You were caught {WORDS[what]} and fined {fine} coins."
         if jail:

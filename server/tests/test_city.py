@@ -67,6 +67,7 @@ def test_people_can_study_and_pray_near_most_stations():
 
 
 def test_every_place_on_the_real_map_can_be_reached():
+    courts = {(s["x"], s["z"]) for k in layout.CIVIC for s in (*layout.VISIT[k], *layout.WORK[k])}
     for a in REAL:
         ways, sid = layout.STREETS[a["id"]], a["id"]
         start = (a["tickets"][0]["x"], a["tickets"][0]["z"])
@@ -75,7 +76,7 @@ def test_every_place_on_the_real_map_can_be_reached():
         for s in spots:
             path, _ = ways.path(start, s)
             assert path[-1] == pytest.approx(list(s), abs=.02) and (len(path) > 2 or math.dist(start, s) < 5), (sid, s)
-            assert layout.length(path) < 5200, (sid, s, layout.length(path))
+            assert layout.length(path) < (7000 if tuple(s) in courts else 5200), (sid, s, layout.length(path))  # the court of Vasai is the farthest
 
 
 def test_nobody_crosses_a_busy_road_away_from_a_crossing_or_on_red():

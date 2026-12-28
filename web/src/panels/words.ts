@@ -2,7 +2,7 @@ export const JOB: Record<string, string> = {
   chaiwala: 'Chaiwala', cook: 'Café cook', 'street cook': 'Vada pav cook', 'bhel seller': 'Bhel seller', 'fruit seller': 'Fruit seller', carpenter: 'Carpenter', 'hotel keeper': 'Hotel keeper', bookseller: 'Bookseller',
   clerk: 'Ward Office clerk', gardener: 'Gardener', fisher: 'Fisher', sweeper: 'Street sweeper', porter: 'Station porter', projectionist: 'Projectionist', 'taxi driver': 'Taxi driver',
   boatman: 'Boatman', dabbawala: 'Dabbawala', 'street painter': 'Street painter', 'film extra': 'Film extra',
-  teacher: 'Teacher', doctor: 'Doctor', nurse: 'Nurse', student: 'Student', programmer: 'Programmer', writer: 'Writer', singer: 'Singer', tailor: 'Tailor', 'traffic police': 'Traffic police', watchman: 'Watchman',
+  teacher: 'Teacher', doctor: 'Doctor', lawyer: 'Lawyer', judge: 'Judge', nurse: 'Nurse', student: 'Student', programmer: 'Programmer', writer: 'Writer', singer: 'Singer', tailor: 'Tailor', 'traffic police': 'Traffic police', watchman: 'Watchman',
 }
 
 const PLAIN = new Set('old young tall small short big shy proud quiet calm kind warm loud slow fast strong wise brave rude blunt gentle clever bitter eager former sober tender poor rich junior senior elder super minor strange sharp sweet mild cold hot bold great good bad best new very quite rather little retired famous secret female male local humble simple noble fierce serious nice cute sad'.split(' '))

@@ -16,7 +16,7 @@ MEMORIES, LINES, DIARY = 90, 40, 120
 def new_state(older=False):
     """An empty world. Older ones began with the shops of the old town as well."""
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
-                life=None, festival=None, land={}, gone={}, wards={}, race={},
+                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={},
                 weather="clear", air=None, paused=False,
                 shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
 
@@ -26,7 +26,7 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
-    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {})):
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {})):
         s.setdefault(k, v)
     for m in s["meetings"].values():
         _planned(m)
@@ -46,6 +46,7 @@ def _slow(a):
     a.setdefault("debt", 0)
     a.setdefault("homeless", False)
     a.setdefault("record", [])
+    a.setdefault("wins", 0)
     a.setdefault("ticket", None)
     a.setdefault("kitchen_t", None)
     a.setdefault("empty_since", None)
@@ -302,6 +303,31 @@ def _offence(s, a, d, t, ev):
     a["record"] = (a["record"] + [dict(t=t, what=d["what"], text=d["text"], fine=d["fine"], jail=d["jail"])])[-20:]
 
 
+def _case(s, a, d, t, ev):
+    """A case at a court, as it stands now. Without one: it is so old that the city forgets it."""
+    if d["case"]:
+        s["cases"][d["case"]["id"]] = d["case"]
+    else:
+        s["cases"].pop(d["id"], None)
+
+
+def _cleared(s, a, d, t, ev):
+    """The court found somebody not guilty: the entry stays, and says so."""
+    for r in reversed(a["record"]):
+        if r["what"] == d["what"] and "cleared" not in r:
+            r["cleared"] = True
+            r["text"] += ", but the court found them not guilty"
+            return
+
+
+def _fair(s, a, d, t, ev):
+    a["unpaid"] = 0
+
+
+def _bar(s, a, d, t, ev):
+    a["wins"] = d["wins"]
+
+
 def _stopped(s, a, d, t, ev):
     """The people who run the city stopped this agent, or let it go on."""
     a["stopped"] = d["stopped"]
@@ -551,7 +577,7 @@ def _paused(s, a, d, t, ev):
     s["paused"] = d["paused"]
 
 
-_WORLD = {"race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
+_WORLD = {"case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
 _HANDLERS = {n[1:]: f for n, f in list(globals().items())
              if n.startswith("_") and callable(f) and n not in ("_settle", "_slow", "_planned")}
 

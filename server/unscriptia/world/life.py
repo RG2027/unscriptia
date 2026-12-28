@@ -25,10 +25,11 @@ COURSES = {
     "nursing": ("Nursing", "college", 5, 6, ("nurse",)),
     "medicine": ("Medicine", "college", 9, 8, ("doctor",)),
     "arts": ("Art and stage", "college", 4, 5, ("street painter", "singer", "writer", "projectionist", "film extra")),
+    "law": ("Law", "college", 6, 6, ("lawyer", "judge")),
     "business": ("Business", "college", 4, 6, ()),
 }
 FOR_JOB = {j: c for c, x in COURSES.items() for j in x[4]}
-NEEDED = {"doctor": "medicine", "nurse": "nursing", "teacher": "teaching", "programmer": "computers", "taxi driver": "driving"}  # nobody may do this work untrained
+NEEDED = {"doctor": "medicine", "nurse": "nursing", "teacher": "teaching", "programmer": "computers", "taxi driver": "driving", "lawyer": "law", "judge": "law"}  # nobody may do this work untrained
 WAGE, SKILLED = 7, 10
 
 # --- property ---
@@ -72,7 +73,7 @@ def course_named(words):
     if w in COURSES:
         return w
     more = {"cooking": r"cook|chef|kitchen|bak", "tailoring": r"tailor|sew|stitch|fashion", "woodwork": r"wood|carpent|furniture", "gardening": r"garden|farm|plant", "driving": r"driv|licen[cs]e|taxi",
-            "computers": r"comput|program|cod(?:e|ing)|software|\bit\b|\bai\b|python|web", "accounts": r"account|commerce|clerk|financ", "teaching": r"teacher|teaching|b\.?ed", "nursing": r"nurs", "medicine": r"doctor|medic|mbbs",
+            "computers": r"comput|program|cod(?:e|ing)|software|\bit\b|\bai\b|python|web", "accounts": r"account|commerce|clerk|financ", "teaching": r"teacher|teaching|b\.?ed", "nursing": r"nurs", "law": r"\blaw\b|lawyer|advocate|ll\.?b", "medicine": r"doctor|medic|mbbs",
             "arts": r"\bart|paint|sing|music|act(?:ing|or)|stage|danc|writ|film", "business": r"business|management|mba|marketing|shopkeep", "service": r"service|guard|security|police"}
     return next((k for k, p in more.items() if re.search(p, w)), None)
 
@@ -429,7 +430,8 @@ class Life:
         return ""
 
     def part(self, a, o):
-        """Two people who cannot stand each other any more do not stay married."""
+        """Two people who cannot stand each other any more do not stay married. The Family Court settles the rest."""
+        self.file_case(a, "family", o["name"], .9, 0, against=o["id"])
         for p, q in ((a, o), (o, a)):
             self.emit("family", p["id"], dict(family=dict(p["family"], partner=None)))
             self.emit("memory", p["id"], dict(text=f"{q['name']} and I went separate ways.", weight=9))

@@ -19,7 +19,7 @@ const SURE = /police (station|stn|chowk[iy]|head ?quarters|hq)|post office|fire 
 export function civic(n: string, kind: number): Civic | null {
   if (kind > 9 && kind !== 16 || kind === 6 || kind === 2 && !/station|court/i.test(n)) return null; if ((SURE.test(n) ? YET : NOT).test(n) && !(/^(central|public|district|city|municipal).*library$/i.test(n))) return null
   if (/police (station|stn|chow[kd]?i|chowk[iy]|head ?quarters|hq|commissioner|cp office|office)|commiss?ioner of police|superintendent of police|traffic police|^police$|chowky?\b.*police|police.*chowk[iy]|police station/i.test(n)) return 'police'
-  if (/high court|sessions? court|session court|(magistrate|megistrate).*court|small causes?|family court|(civil|criminal)( panvel)? court|civil (court|&)|juvenile court|labour court|co-?operative court|district court|^(vasai|panvel|vikhroli|andheri|kurla|mulund|dindoshi|borivali|kalyan|mazgaon|esplanade|bandra|bhoiwda|sewri|thane|virar|bhiwandi) (cmm )?court|cmm court/i.test(n)) return 'court'
+  if (/high court|sessions? court|session court|(magistrate|megistrate).*court|metropolitan magistrate|railway court|small causes?|family court|(civil|criminal)( panvel)? court|civil (court|&)|juvenile court|labour court|co-?operative court|district court|^(vasai|panvel|vikhroli|andheri|kurla|mulund|dindoshi|borivali|kalyan|mazgaon|esplanade|bandra|bhoiwda|sewri|thane|virar|bhiwandi) (cmm )?court|cmm court/i.test(n)) return 'court'
   if (/post office|\bg\.?p\.?o\.?\b|head post|sub post/i.test(n)) return 'post'
   if (/fire (brigade|station)|agni ?shaman/i.test(n)) return 'fire'
   if (/library|granthalay|vachanalay|reading room/i.test(n)) return 'library'

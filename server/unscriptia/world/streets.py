@@ -95,6 +95,12 @@ class Streets:
         """Where to leave a vehicle: the last point of a way on foot that is on a street. The street closest to a platform may be on the wrong side of the tracks."""
         return next((p for p in reversed(path) if self.on_street(p, road)), None)
 
+    def room_for(self, path, seat=False):
+        """How wide the streets have to be for the vehicle on this way. A scooter goes anywhere. So does a rickshaw on a long way, when the wide streets do not join its two ends."""
+        if seat or sum(map(math.dist, path, path[1:])) > 1200 and (out := self.alight(path, CAR)) and not self.drive_length(path[0], out, CAR):
+            return True
+        return CAR
+
     def boarding(self, path, goal, road=True):
         """Which point of a way on foot is the first one on a street from where it is still worth to drive, or None."""
         for i, p in enumerate(path[:-1]):

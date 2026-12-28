@@ -91,7 +91,7 @@ export function Keys() {
 }
 export function PeopleList() {
   useStore(s => s.people); const me = useStore(s => s.me), all = [...world.agents.values()].sort((a, b) => Number(me?.agents.includes(b.id)) - Number(me?.agents.includes(a.id)) || a.name.localeCompare(b.name))
-  return <Sheet title={`${all.length} people in the city`}><p>These people are agents: they decide for themselves. The crowd, the cars and the trains around them are scenery.</p><div className="row"><button className="soft" onClick={() => set({ dialog: 'board' })}><Icon n="cup" s={17} /> Leaders and elections</button></div><ul className="list">{all.map(a => <li key={a.id}><button onClick={() => select(a.id)}><i style={{ background: a.look.topColor }} /><span><b>{a.name}{me?.agents.includes(a.id) && <em>yours</em>}</b><small>{a.act.label}</small></span></button></li>)}</ul></Sheet>
+  return <Sheet title={`${all.length} people in the city`}><p>These people are agents: they decide for themselves. The crowd, the cars and the trains around them are scenery.</p><div className="row"><button className="soft" onClick={() => set({ dialog: 'board' })}><Icon n="cup" s={17} /> Leaders, elections and courts</button></div><ul className="list">{all.map(a => <li key={a.id}><button onClick={() => select(a.id)}><i style={{ background: a.look.topColor }} /><span><b>{a.name}{me?.agents.includes(a.id) && <em>yours</em>}</b><small>{a.act.label}</small></span></button></li>)}</ul></Sheet>
 }
 export function Settings() {
   const { quality, level, sound, me } = useStore(), [talk, setTalk] = useState(lang)

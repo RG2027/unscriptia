@@ -237,7 +237,17 @@ You do not have to carry it alone, {other}. Sit, I will get tea. | ये सब
 Listen, {other}. I have news, and I have to tell somebody. | सुनो, {other}। एक ख़बर है, और किसी को तो बतानी ही है। | ऐक, {other}. एक बातमी आहे, आणि कुणाला तरी सांगायलाच हवी.
 I have not seen you here before, {other}. What brings you to this corner? | {other}, इस तरफ़ आज पहली बार देखा। इधर कैसे आना हुआ? | {other}, या बाजूला आज पहिल्यांदाच भेट. इकडे कसं येणं झालं?
 {other}, is it? I like to know who lives around me. | {other}, यही नाम है ना? आसपास कौन रहता है, ये जानना मुझे अच्छा लगता है। | {other}, हेच नाव ना? आजूबाजूला कोण राहतं हे जाणून घ्यायला मला आवडतं.
+Read what you sign. Then read it once more. | दस्तख़त से पहले पढ़ो। फिर एक बार और पढ़ो। | सही करण्याआधी वाच. मग पुन्हा एकदा वाच.
+The file is thicker than the case. | मामला छोटा है, फ़ाइल मोटी है। | प्रकरण छोटं, फाइल जाडी.
+Another date. It is always another date. | फिर अगली तारीख़। हर बार बस तारीख़। | पुन्हा पुढची तारीख. दर वेळी नुसती तारीख.
+I heard both sides, and then I had tea. | दोनों तरफ़ की बात सुनी, फिर चाय पी। | दोन्ही बाजू ऐकल्या, मग चहा घेतला.
+People come angry and go home tired. That is something. | लोग ग़ुस्से में आते हैं और थककर घर जाते हैं। ये भी कुछ कम नहीं। | लोक रागात येतात आणि थकून घरी जातात. हेही काही कमी नाही.
+The law is simple. Mornings are hard. | क़ानून आसान है। सुबह उठना मुश्किल। | कायदा सोपा आहे. सकाळी उठणं कठीण.
 # what somebody dreams of
+dream: win one case for somebody who cannot pay | किसी ऐसे का मुक़दमा जीतना जो पैसे नहीं दे सकता | ज्याच्याकडे पैसे नाहीत त्याचा एक खटला जिंकणं
+dream: write a law in words that everybody understands | ऐसा क़ानून लिखना जो सबको समझ आए | सगळ्यांना समजेल अशा शब्दांत कायदा लिहिणं
+dream: never be wrong about a person | किसी इंसान को पहचानने में कभी ग़लती न करना | माणूस ओळखण्यात कधीच चूक न करणं
+dream: grow roses, and speak to nobody for a day | गुलाब उगाना, और एक दिन किसी से बात न करना | गुलाब फुलवणं, आणि एक दिवस कुणाशी न बोलणं
 dream: row to the island and back before sunrise | सूरज निकलने से पहले नाव से टापू तक जाकर लौटना | सूर्योदयापूर्वी नावेने बेटापर्यंत जाऊन परत येणं
 dream: own a boat with a proper roof | ढंग की छत वाली अपनी एक नाव | नीट छप्पर असलेली स्वतःची एक नाव
 dream: never lose a single lunch box | एक भी डिब्बा कभी न खोना | एकही डबा कधीच न हरवणं

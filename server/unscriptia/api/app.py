@@ -25,7 +25,7 @@ from ..flights import Flights
 from ..models import llm, safenet
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
-from ..world import bank, body, characters, feasts, feelings, habits, heart, layout, life, outside, rules, social, state, tasks
+from ..world import bank, body, characters, courts, feasts, feelings, habits, heart, layout, life, outside, rules, social, state, tasks
 from ..world.engine import Engine
 from .guards import RateLimit, bad, clean
 
@@ -378,7 +378,7 @@ def create_app(config=None):
     async def city_board():
         """Leaders, councillors and elections. Worked out once in twenty seconds, however many ask."""
         if abs(engine.t - board["t"]) > 20:
-            board.update(t=engine.t, data=engine.board())
+            board.update(t=engine.t, data=dict(engine.board(), courts=engine.in_court()))
         return board["data"]
 
     @app.get("/api/me")
@@ -400,6 +400,8 @@ def create_app(config=None):
         if a["owner"] and not mine:
             out["life"]["loan"] = None  # what somebody owes the bank is their own business
         out["next"] = plans(a, mine)
+        if c := engine.case_of(a):
+            out["case"] = dict(title=courts.title(c), what=c["about"], court=layout.PLACES[c["court"]]["name"], at=c["at"], role=engine.role(a, c))
         if mine or not a["owner"]:
             out["heart"] = dict(feels=[dict(name=f, much=round(x), why=why) for f, x, why in feelings.levels(a, engine.t)[:5]], carries=[k["text"] for k in reversed(a["heart"]["keep"])], boss=a["boss"] if a["shift"] is not None and a["job"] not in heart.OWN else None, chief=heart.chief(a), begins=heart.begins(a))
             out["body"] = dict(fit=round(a["fit"]), stress=round(body.stress(a, engine.t)), short=a["short"], ill=body.ill_words(a, engine.t), seen=bool(a["ill"] and a["ill"]["seen"]), habits=[habits.HABITS[h][8] for h in a["habits"]])

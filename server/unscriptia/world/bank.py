@@ -140,6 +140,8 @@ class Bank:
         self.emit("news", a["id"], dict(text=f"The bank took back {theirs(loan['what'])} from {social.first(a)}."))
         self.emit("memory", a["id"], dict(text=f"The bank took back {loan['what']}. I will not borrow again so easily.", weight=8))
         self.touch(a, "sadness", 50, f"lost {loan['what']}")
+        if loan["kind"] in ("car", "shop", "flat") and self.r.random() < .4:
+            self.file_case(a, "bank", "the bank", .35, max(6, (loan["total"] - loan["left"]) // 2))
         self.touch(a, "shame", 24, "could not pay the bank")
 
     # --- a car, and the evenings it costs ---

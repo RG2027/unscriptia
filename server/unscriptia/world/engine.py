@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, shades, social, state, streets, tasks, wards
+from . import bank, body, characters, courts, feasts, films, heart, kit, layout, life, matches, move, referee, rules, shades, social, state, streets, tasks, wards
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -283,6 +283,7 @@ class Engine(heart.Heart, shades.Shades, body.Body, bank.Bank, wards.Wards, soci
         self.new_day()
         self.events_over()
         self.count_votes()
+        self.hearings()
         for aid in list(self.s["agents"]):
             a = self.s["agents"].get(aid)
             if a and aid not in self.talks and self.t >= a["act"]["until"] and not a["stopped"]:
@@ -332,6 +333,8 @@ class Engine(heart.Heart, shades.Shades, body.Body, bank.Bank, wards.Wards, soci
         slow = body.speed(a, self.t) * (.8 if state.needs_at(a, self.t)["rest"] < 15 else 1)
         if state.needs_at(a, self.t)["food"] < 8:
             slow *= .75
+        if self.mem(a["id"]).get("welcome"):  # nobody lets a newcomer stand alone for long
+            slow *= 1.9
         speed, start = round(a["gait"]["speed"] * slow, 3), (round(px, 2), round(pz, 2))
         path, waits = layout.path_between(start, (x, z), self.t, speed, area=here if here is there else None)
         if by == "ambulance":
@@ -348,7 +351,7 @@ class Engine(heart.Heart, shades.Shades, body.Body, bank.Bank, wards.Wards, soci
             self.emit("money", a["id"], {"from": a["id"], "to": f"{here['id']}_station", "amount": fare, "why": "a bus ticket"})
             # the bus comes to the stop, and people get in
             return self.set_off(a, way, [[0, 7.0], *halts], 5.5, f"in a bus to {end[0]}, {label}", rest, None, "bus", lead)
-        elif not law and here is there and (fare := (seat := self.pillion(a, layout.length(path))) or self.rickshaw(a, here, layout.length(path))) and (out := (lane := layout.STREETS[here["id"]]).alight(path, room := True if seat else streets.CAR)) and lane.drive_length(start, out, room) > 300:
+        elif not law and here is there and (fare := (seat := self.pillion(a, layout.length(path))) or self.rickshaw(a, here, layout.length(path))) and (room := (lane := layout.STREETS[here["id"]]).room_for(path, seat)) and (out := lane.alight(path, room)) and lane.drive_length(start, out, room) > 300:
             ride = "scooter" if seat else layout.cab(px, pz)
             if lane.nearest(start, room)[0] > 15:  # on a platform or deep in a yard no vehicle comes: walk the usual way and hire one at the first street
                 stop = lane.boarding(path, out, room)
@@ -725,6 +728,8 @@ class Engine(heart.Heart, shades.Shades, body.Body, bank.Bank, wards.Wards, soci
 
     def start_job(self, a, target, d):
         job = next((j for j in layout.JOBS if j == target.lower()), None)
+        if job in layout.CHOSEN:
+            return self.fail(a, f"Nobody becomes a {job} by asking. The city asks a lawyer who has won often.")
         if not job:
             return self.fail(a, "There is no such job here.")
         if (c := life.NEEDED.get(job)) and c not in a["certs"]:
@@ -1060,6 +1065,8 @@ class Engine(heart.Heart, shades.Shades, body.Body, bank.Bank, wards.Wards, soci
             offer = None  # a question about family waits for the next regular thought: other people's wishes cost an owner nothing
         if not a["command"] and not offer and (date := self.due(a)) and self.keep(a, date):
             return  # a promise comes before new ideas
+        if not a["command"] and not offer and self.by_hearing(a):
+            return  # a judge does not wait
         if not a["command"] and not offer and self.task_step(a):
             return  # what the owner asked for comes before what they would do by themselves
         if ai and (a["command"] or offer or self.t >= m["next"]):
@@ -1094,7 +1101,7 @@ class Engine(heart.Heart, shades.Shades, body.Body, bank.Bank, wards.Wards, soci
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
         own = not ai and not state.step_of(a)[0]  # what the owner asked for goes before habits and moods
-        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.by_habit(a) or self.duty(a) or self.wants_loan(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a)) or self.outing(a):
+        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.duty(a) or self.wants_loan(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time

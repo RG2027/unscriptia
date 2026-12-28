@@ -16,49 +16,51 @@ TILE = 500
 
 def read(folder):
     """Every tile of a build: {(ix, iz): dict(b=[(kind, height, [rings])], r=[(class, flags, width, points, heights)], g=[(kind, rings)], p=[(kind, value, x, z)], s=boards)}, in world metres."""
-    out = {}
-    for f in Path(folder).glob("*_*.bin"):
-        ix, iz = map(int, f.stem.split("_"))
-        d, o, X, Z = gzip.decompress(f.read_bytes()), 16, ix * TILE + TILE / 2, iz * TILE + TILE / 2
-        _, nb, nr, ng, np_, _ = struct.unpack_from("<4sHHHHI", d)
+    return {tuple(map(int, f.stem.split("_"))): read_tile(f) for f in Path(folder).glob("*_*.bin")}
 
-        def ring(n):
-            nonlocal o
-            v = struct.unpack_from(f"<{n * 2}h", d, o)
-            o += n * 4
-            return [(X + v[i] / 20, Z + v[i + 1] / 20) for i in range(0, n * 2, 2)]
-        T = out[ix, iz] = dict(b=[], r=[], g=[], p=[], s=[])
-        for _ in range(nb):
-            n, k, h, _ = d[o:o + 4]
-            o += 4
-            rings = [ring(n)]
-            for _ in range(k >> 4):
-                o += 1
-                rings.append(ring(d[o - 1]))
-            T["b"].append((k & 15, h if h <= 100 else 100 + (h - 100) * 2, rings))
-        for _ in range(nr):
-            c, fl, w, n = d[o:o + 4]
-            o += 4
-            p, y = ring(n), []
-            if fl & 2:
-                y = [v / 10 for v in d[o:o + n]]
-                o += n
-            T["r"].append((c, fl, w / 10, p, y))
-        for _ in range(ng):
-            k, n = d[o:o + 2]
+
+def read_tile(f):
+    ix, iz = map(int, f.stem.split("_"))
+    d, o, X, Z = gzip.decompress(f.read_bytes()), 16, ix * TILE + TILE / 2, iz * TILE + TILE / 2
+    _, nb, nr, ng, np_, _ = struct.unpack_from("<4sHHHHI", d)
+
+    def ring(n):
+        nonlocal o
+        v = struct.unpack_from(f"<{n * 2}h", d, o)
+        o += n * 4
+        return [(X + v[i] / 20, Z + v[i + 1] / 20) for i in range(0, n * 2, 2)]
+    T = dict(b=[], r=[], g=[], p=[], s=[])
+    for _ in range(nb):
+        n, k, h, _ = d[o:o + 4]
+        o += 4
+        rings = [ring(n)]
+        for _ in range(k >> 4):
+            o += 1
+            rings.append(ring(d[o - 1]))
+        T["b"].append((k & 15, h if h <= 100 else 100 + (h - 100) * 2, rings))
+    for _ in range(nr):
+        c, fl, w, n = d[o:o + 4]
+        o += 4
+        p, y = ring(n), []
+        if fl & 2:
+            y = [v / 10 for v in d[o:o + n]]
+            o += n
+        T["r"].append((c, fl, w / 10, p, y))
+    for _ in range(ng):
+        k, n = d[o:o + 2]
+        o += 2
+        rings = []
+        for _ in range(n):
+            m = struct.unpack_from("<H", d, o)[0]
             o += 2
-            rings = []
-            for _ in range(n):
-                m = struct.unpack_from("<H", d, o)[0]
-                o += 2
-                rings.append(ring(m))
-            T["g"].append((k, rings))
-        for _ in range(np_):
-            k, v, x, z = struct.unpack_from("<BBhh", d, o)
-            o += 6
-            T["p"].append((k, v, X + x / 20, Z + z / 20))
-        T["s"] = [[round(s[0] + X, 1), s[1], round(s[2] + Z, 1), *s[3:]] for s in json.loads(d[o:].decode())]
-    return out
+            rings.append(ring(m))
+        T["g"].append((k, rings))
+    for _ in range(np_):
+        k, v, x, z = struct.unpack_from("<BBhh", d, o)
+        o += 6
+        T["p"].append((k, v, X + x / 20, Z + z / 20))
+    T["s"] = [[round(s[0] + X, 1), s[1], round(s[2] + Z, 1), *s[3:]] for s in json.loads(d[o:].decode())]
+    return T
 
 
 def main():

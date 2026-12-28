@@ -453,6 +453,35 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 55: courts that work (28 Dec)
+New: a case goes its whole way, and the courts of Level 46 have a use.
+
+1. **A wrong.** Two shifts in a row without wages, a lost room, bad words from a rival, a car that the bank took back, a marriage that ends; and the small troubles of a big city, such as a leaking roof or a kitchen that was paid for and never finished. Not everybody goes to court: stubborn and honest people do, patient ones bear it. After the lock-up the city itself brings the case.
+2. **Filing.** They go to the filing counter, or fill in the form on the phone if the court is far. A lawyer costs 6 coins; who has less than 20 gets legal aid.
+3. **A date,** on a weekday between half past ten and four. They set out in time, before work and before their own ideas. One time in three the judge gives another date, and twice at most because somebody did not come.
+4. **The judgment** follows the proof, the lawyer and some luck, and it does something: wages are paid from the till of the shop, a fine comes back, a room is given back with half of the debt, coins are shared after a divorce.
+5. **An appeal** at the High Court, once, for whoever is stubborn or proud and has the coins.
+
+| Case | Court |
+|---|---|
+| theft, damage, cheating, bad words | the magistrate of that part of the city |
+| hurting somebody | Sessions Court: Fort, or Dindoshi for Bandra to Dahisar |
+| travelling without a ticket | Railway Court: CSMT, or Mumbai Central for the Western line |
+| a room and its rent | Small Causes: Dhobi Talao, or Bandra |
+| a divorce | Family Court, Bandra |
+| wages | Labour Court: Bandra, or Thane |
+| money: the bank, a contractor, a bill | City Civil Court: Fort, or Dindoshi |
+| all of these in Thane, Kalyan, Ulhasnagar, Vasai, Belapur and Panvel | the court of that town |
+| an appeal | Bombay High Court, Fort |
+
+**Were all courts there?** Checked against the list of the magistrates' courts themselves (cmmmumbai.dcourts.gov.in) and the pages of the City Civil and the Small Causes Court. Missing were Girgaon, Vile Parle, Shindewadi and the two railway courts: they are there now. One "Bombay High Court" stood in Goregaon by a mistake of the map, and is gone. `tools/city/civic.py` holds the list, says who serves whom, and finds the lanes to the door.
+
+**People of the law:** two people of the city begin to read law; after six lessons they work as lawyers and take cases. Whoever wins five and has two weeks at the bar is asked to be a judge. Nobody can just choose to be one. Until then, and at the High Court, the judges and lawyers have made-up names that no real person has.
+
+In the cup window there is a new list, Courts: what waits, what was decided and why. Whoever looks into the court room sees the judge on the platform, the lawyers at the table and the people of the case on the bench. No AI is asked, and no court takes away what somebody owns.
+
+Weak: which station belongs to which magistrate is our estimate by distance. For Shindewadi and the two railway courts the address is public, but the free maps do not say which house it is: we took the likeliest one. The court of Shahapur has no lane to a station on the map, so its people go to Kalyan. The juvenile and the cooperative court can be visited, but hear no cases. The chances and the sums are our own.
+
 ## Level 54: 27 feelings (28 Dec)
 New: besides joy, pride, love, hope, sadness, loneliness, anger, fear, shame and worry, people now know admiration, amusement, awe, awkwardness, boredom, calm, confusion, craving, curiosity, disgust, empathy, envy, excitement, nostalgia, relief, satisfaction and surprise: 27 in all. Each has a cause in the city, a strength, a reason, and a time in which it fades.
 
