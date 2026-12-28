@@ -7,7 +7,7 @@ FRONT=/home/rahul/apps/unscriptia/frontend
 cd "$(dirname "$0")/.."
 [ -n "${VPS_HOST:-}" ] && [ -n "${VPS_USER:-}" ] && [ -n "${SSHPASS:-}" ] || { echo "::error::A secret is empty: VPS_HOST, VPS_USER or VPS_PASSWORD"; exit 1; }
 [ -f web/dist/index.html ] || { echo "::error::The web app is not built"; exit 1; }
-SSH="ssh -p ${VPS_PORT:-22} -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=8"
+SSH="ssh -p ${VPS_PORT:-22} -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ConnectionAttempts=6 -o ServerAliveInterval=15 -o ServerAliveCountMax=8"
 ID=$(date -u +%Y%m%d%H%M%S)
 echo "$1" >REVISION
 echo "$1" >web/dist/REVISION
