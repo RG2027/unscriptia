@@ -11,19 +11,21 @@ type Case = { id: string; what: string; one: Side; other: Side; court: string; a
 type Story = { id: string; kind: string; stage: 'lead' | 'going' | 'desk' | 'out'; head: string; text: string; by: Side | null; editor: Side | null; place: string; x: number; z: number; at: number; real: boolean }
 type Saga = { id: string; title: string; who: Side[]; began: number; days: number; over: number | null; chapters: { t: number; text: string }[] }
 type Press = { sagas: Saga[]; wire: number | null; paper: string; tv: string; now: Story[]; out: Story[]; edition: { day: number; heads: string[]; sold: number; left: number; stands: number } | null; staff: { id: string; name: string; job: string }[] }
-type City = { press: Press; courts: { waits: Case[]; done: Case[] }; leaders: Record<'richest' | 'famous' | 'liked' | 'fittest', Row[]>; wards: Ward[]; days: number; today: boolean }
+type Film = { id: string; title: string; kind: string; stage: 'casting' | 'shooting' | 'cutting' | 'running' | 'done'; where: string; x: number; z: number; hue: number; director: Side; heard: number; seen: number; liked: number; verdict: string; days: number; cast: (Side & { role: string })[] }
+type City = { films: Film[]; press: Press; courts: { waits: Case[]; done: Case[] }; leaders: Record<'richest' | 'famous' | 'liked' | 'fittest', Row[]>; wards: Ward[]; days: number; today: boolean }
 const LISTS = [['richest', 'Richest', 'Coins, home, land, shop and car, without debts'], ['famous', 'Best known', 'Who is talked about, has friends, made things or holds a seat'], ['liked', 'Best liked', 'The good opinions that others have of them'], ['fittest', 'Fittest', 'Exercise pays off slowly']] as const
 const Who = ({ id, name }: { id: string; name: string }) => <button className="name" onClick={() => select(id)}>{name}</button>
 
 /** The news of the city, its lists, its elections and its courts. */
 export function Board() {
-  const [d, setD] = useState<City | null>(null), [bad, setBad] = useState(false), [tab, setTab] = useState<'news' | 'leaders' | 'wards' | 'courts'>('news'), [list, setList] = useState<typeof LISTS[number][0]>('richest'), me = useStore(s => s.me)
+  const [d, setD] = useState<City | null>(null), [bad, setBad] = useState(false), [tab, setTab] = useState<'news' | 'films' | 'leaders' | 'wards' | 'courts'>('news'), [list, setList] = useState<typeof LISTS[number][0]>('richest'), me = useStore(s => s.me)
   useEffect(() => { let on = true; const load = () => api('/board').then(x => on && (setD(x), setBad(false)), () => on && setBad(true)); load(); const i = setInterval(() => !document.hidden && load(), 25000); return () => { on = false; clearInterval(i) } }, [])
   const info = LISTS.find(l => l[0] === list)!
-  return <Sheet title="News, leaders, elections and courts">
-    <div className="modes four"><button aria-pressed={tab === 'news'} onClick={() => setTab('news')}><b>News</b></button><button aria-pressed={tab === 'leaders'} onClick={() => setTab('leaders')}><b>Leaders</b></button><button aria-pressed={tab === 'wards'} onClick={() => setTab('wards')}><b>Elections</b></button><button aria-pressed={tab === 'courts'} onClick={() => setTab('courts')}><b>Courts</b></button></div>
+  return <Sheet title="News, films, leaders, elections and courts">
+    <div className="modes five"><button aria-pressed={tab === 'news'} onClick={() => setTab('news')}><b>News</b></button><button aria-pressed={tab === 'films'} onClick={() => setTab('films')}><b>Films</b></button><button aria-pressed={tab === 'leaders'} onClick={() => setTab('leaders')}><b>Leaders</b></button><button aria-pressed={tab === 'wards'} onClick={() => setTab('wards')}><b>Elections</b></button><button aria-pressed={tab === 'courts'} onClick={() => setTab('courts')}><b>Courts</b></button></div>
     {!d && <p className="hint">{bad ? 'The city does not answer just now.' : 'Counting…'}</p>}
     {d && tab === 'news' && <News p={d.press} />}
+    {d && tab === 'films' && <Films list={d.films} />}
     {d && tab === 'leaders' && <><div className="modes four">{LISTS.map(([k, name]) => <button key={k} aria-pressed={list === k} onClick={() => setList(k)}><b>{name}</b></button>)}</div><p className="hint">{info[2]}.</p>
       <ol className="ranks">{d.leaders[list].map((r, i) => <li key={r.id}><i>{i + 1}</i><Who {...r} />{me?.agents.includes(r.id) && <em>yours</em>}<span>{r.n.toLocaleString('en')} {r.unit}</span></li>)}</ol></>}
     {d && tab === 'wards' && <><p>{d.today ? 'Today is election day. The schools are open for votes from 8 to 18.' : `The next election day is ${d.days === 0 ? 'over for today' : d.days === 1 ? 'tomorrow' : `in ${d.days} days of the city`}.`} A day of the city lasts four real hours.</p>
@@ -55,4 +57,14 @@ function News({ p }: { p: Press }) {
     <h3>Stories</h3>{p.out.length ? p.out.map(s => <section className="ward" key={s.id}><p><b>{s.head}</b></p><p>{s.text}</p>
       <p><small>{s.real && <b>Real Mumbai. </b>}{clock(s.at, true)}, {s.place}. {s.by && <>By <Name {...s.by} /></>}{s.editor && <>, checked by <Name {...s.editor} /></>}.</small></p></section>) : <p className="hint">Nothing yet. The first story is on its way as soon as something happens.</p>}
     {works('reporter').length > 0 && <p className="hint">Reporters: {names('reporter')}.{works('editor').length > 0 && <> Editor: {names('editor')}.</>}{works('paper seller').length > 0 && <> Paper seller: {names('paper seller')}.</>}</p>}</>
+}
+const NOW: Record<Film['stage'], (f: Film) => string> = {
+  casting: f => `Looking for actors. ${f.heard} came to the audition so far.`, shooting: f => `Shooting at ${f.where}, day ${f.days + 1}.`, cutting: () => 'The pictures are being cut.',
+  running: f => `In the cinemas. ${f.seen} saw it, ${f.liked} liked it.`, done: f => f.verdict === 'was never made' ? 'Nobody came to the audition, so it was never made.' : `Is over: ${f.verdict}. ${f.seen} saw it, ${f.liked} liked it.` }
+/** The films that the people of the city make themselves, each with a drawn poster. */
+function Films({ list }: { list: Film[] }) {
+  return <><p className="hint">The people of the city make these films themselves: auditions, shooting at real places, and then the cinema. The titles, the stories and the stars are made up. The acting schools stand where they stand in the real city.</p>
+    {list.length ? list.map(f => <section className="film" key={f.id}><div className="poster" style={{ '--h': f.hue } as React.CSSProperties} aria-hidden="true"><b>{f.title}</b><small>{f.cast[0]?.name ?? 'Who will it be?'}</small></div>
+      <div><h3>{f.title}</h3><p>{f.kind[0].toUpperCase() + f.kind.slice(1)} by <Name {...f.director} />. {NOW[f.stage](f)}</p>{f.cast.length > 0 && <p><small>{f.cast.map((c, i) => <span key={i}>{i > 0 && ', '}<Name id={c.id} name={c.name} /> ({c.role})</span>)}</small></p>}</div></section>)
+      : <p className="hint">No film yet. The city is looking for somebody who wants to direct one.</p>}</>
 }

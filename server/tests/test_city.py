@@ -67,7 +67,7 @@ def test_people_can_study_and_pray_near_most_stations():
 
 
 def test_every_place_on_the_real_map_can_be_reached():
-    courts = {(s["x"], s["z"]) for k in layout.CIVIC for s in (*layout.VISIT[k], *layout.WORK[k])}
+    courts = {(s["x"], s["z"]) for k in (*layout.CIVIC, *layout.SETS, *layout.ACTING) for s in (*layout.VISIT[k], *layout.WORK[k])}
     for a in REAL:
         ways, sid = layout.STREETS[a["id"]], a["id"]
         start = (a["tickets"][0]["x"], a["tickets"][0]["z"])
@@ -76,7 +76,7 @@ def test_every_place_on_the_real_map_can_be_reached():
         for s in spots:
             path, _ = ways.path(start, s)
             assert path[-1] == pytest.approx(list(s), abs=.02) and (len(path) > 2 or math.dist(start, s) < 5), (sid, s)
-            assert layout.length(path) < (7000 if tuple(s) in courts else 5200), (sid, s, layout.length(path))  # the court of Vasai is the farthest
+            assert layout.length(path) < (7000 if tuple(s) in courts else 5200), (sid, s, layout.length(path))  # the court of Vasai is the farthest; the Film City lies far from its station too
 
 
 def test_nobody_crosses_a_busy_road_away_from_a_crossing_or_on_red():
@@ -741,6 +741,7 @@ def test_the_owner_sees_the_log_and_nobody_else(site):
 
     def think():
         e.emit("model_reply", aid, dict(why="decide", model="m", cost=.0125, price_known=True))
+        e.mem(aid)["next"] = e.t + 1e6  # the world goes on while this test reads: no thought of her own in between
         e.emit("mind", aid, dict(thought="I want bread.", goal="bake", next="buy flour"))
         e.commit()
     c.portal.call(think)

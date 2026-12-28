@@ -86,6 +86,7 @@ def wear(sentence):
     return out
 
 
+RARE = {"judge", "reporter", "editor", "paper seller", "director", "actor"}  # the city asks for these, or one learns them first (layout.ASKED)
 DREAMS = {
     "boatman": ["row to the island and back before sunrise", "own a boat with a proper roof"],
     "dabbawala": ["never lose a single lunch box", "taste every lunch in the city once"],
@@ -107,6 +108,8 @@ DREAMS = {
     "projectionist": ["make a film about the people in this lane", "see their own name on the big screen"],
     "teacher": ["see one pupil become a teacher", "teach under a real roof one day"],
     "lawyer": ["win one case for somebody who cannot pay", "write a law in words that everybody understands"],
+    "actor": ["see my face on a poster at Dadar station", "play one role that nobody forgets"],
+    "director": ["make one film that ends without a wedding", "film the whole city in a single shot"],
     "reporter": ["write one story that changes a street", "be there before the fire engine, once"],
     "editor": ["print one day without a single mistake", "write a letter instead of a headline"],
     "paper seller": ["sell the last paper before the first train", "read the whole paper once, in peace"],
@@ -222,7 +225,7 @@ def make(name, sentence, salt=0):
     for _, change in sorted(found, key=lambda f: f[0]):
         for k, v in change.items():
             c.setdefault(k, v)
-    job = c.get("job") or r.choice(list(DREAMS))
+    job = c.get("job") or r.choice([j for j in DREAMS if j not in RARE])
     main, second, third = r.sample(CLOTH, 3)
     look = dict(
         height=round(c.get("height", r.uniform(.92, 1.08)), 3), build=round(c.get("build", r.uniform(.86, 1.18)), 3),

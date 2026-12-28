@@ -25,11 +25,12 @@ COURSES = {
     "nursing": ("Nursing", "college", 5, 6, ("nurse",)),
     "medicine": ("Medicine", "college", 9, 8, ("doctor",)),
     "arts": ("Art and stage", "college", 4, 5, ("street painter", "singer", "writer", "projectionist", "film extra", "reporter", "editor")),
+    "acting": ("Acting", "college", 4, 5, ("actor", "director")),
     "law": ("Law", "college", 6, 6, ("lawyer", "judge")),
     "business": ("Business", "college", 4, 6, ()),
 }
 FOR_JOB = {j: c for c, x in COURSES.items() for j in x[4]}
-NEEDED = {"doctor": "medicine", "nurse": "nursing", "teacher": "teaching", "programmer": "computers", "taxi driver": "driving", "lawyer": "law", "judge": "law"}  # nobody may do this work untrained
+NEEDED = {"actor": "acting", "doctor": "medicine", "nurse": "nursing", "teacher": "teaching", "programmer": "computers", "taxi driver": "driving", "lawyer": "law", "judge": "law"}  # nobody may do this work untrained
 WAGE, SKILLED = 7, 10
 
 # --- property ---
@@ -153,6 +154,8 @@ class Life:
     # --- courses ---
     def school_for(self, a, course):
         """The nearest place that teaches this, first in the same part of the city."""
+        if course == "acting":  # the real acting schools
+            return min(layout.ACTING, key=lambda k: self.travel_time(a, layout.PLACES[k]["x"], layout.PLACES[k]["z"]))
         kinds = ("college", "school") if COURSES[course][1] == "college" else ("school", "college")
         here = self.area(a)["id"]
         for k in kinds:

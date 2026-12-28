@@ -48,6 +48,8 @@ WISHES = {
     "student": [("table", "The Study Table", "", ""), ("lamp", "The Exam Lamp", "", "")],
     "programmer": [("sign", "Hello, Mumbai", "", ""), ("club", "The Midnight Club", "", "We fix things after dark")],
     "writer": [("newsstand", "The Evening Tide", "newspaper", "Small news, well told"), ("bench", "The Second Draft", "", "")],
+    "actor": [("stage", "The Second Take", "", "Everybody may try a scene here"), ("noticeboard", "Auditions This Week", "", "Come early, know your lines")],
+    "director": [("statue", "The Empty Chair", "", "For whoever says: once more, please"), ("stage", "The Short Film Corner", "", "Ten minutes, and then we talk")],
     "singer": [("stage", "The Small Stage", "", "One song, every sunset"), ("club", "The Humming Club", "", "Words not needed")],
     "tailor": [("shop", "Straight Seams", "", "Ready by Thursday, truly"), ("sign", "Hems While You Wait", "", "")],
     "traffic police": [("sign", "Please, Not So Loud", "", ""), ("lamp", "The Crossing Lamp", "", "")],
@@ -64,7 +66,7 @@ WHY_JOB = {"chaiwala": "is pouring chai", "boatman": "is taking people out on th
            "carpenter": "is working with wood", "hotel keeper": "is working at a hotel", "bookseller": "is selling old books", "clerk": "is working at the Ward Office", "gardener": "is looking after a park",
            "fisher": "is fishing for a living", "sweeper": "is sweeping Station Road", "porter": "is carrying bags at a station", "projectionist": "is showing films", "taxi driver": "is finding passengers for the taxis",
            "teacher": "is teaching children under a tree", "doctor": "is seeing patients at a free clinic", "nurse": "is helping at a free clinic", "student": "is studying for a big exam", "programmer": "is fixing the city's computers",
-           "writer": "is writing a book", "singer": "is singing for anyone who stops", "tailor": "is sewing clothes", "traffic police": "is directing the traffic", "watchman": "is guarding a gate",
+           "writer": "is writing a book", "singer": "is singing for anyone who stops", "actor": "is acting in films", "director": "is making films", "tailor": "is sewing clothes", "traffic police": "is directing the traffic", "watchman": "is guarding a gate",
            "lawyer": "is speaking for people in court", "judge": "is a judge", "reporter": "is writing for The Lamplight", "editor": "is reading what the reporters of The Lamplight write", "paper seller": "is selling the morning paper"}
 
 first = lambda a: a["name"].split()[0]
@@ -337,6 +339,7 @@ class Social:
         self.hire()
         self.review()
         self.tell_on()
+        self.film_day()
         self.asked = {k for k in self.asked if k[0] in self.s["meetings"]}
         self.calendar()
 

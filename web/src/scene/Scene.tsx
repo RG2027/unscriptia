@@ -9,6 +9,7 @@ import { areaAt, get, hour, phone, set, useStore, type Layout } from '../net'
 import { origin } from './bend'
 import { glowMat, gone, uDark, uLamps, uNight, uTime } from './geo'
 import { Effects } from './Effects'
+import { Shoot } from './Shoot'
 import { gate, wait } from './gate'
 import { Grade, PlainGrade } from './grade'
 import { stage } from './light'
@@ -87,7 +88,7 @@ export function Scene() {
     <Canvas shadows={{ type: level === 'high' ? THREE.BasicShadowMap : THREE.PCFShadowMap }} dpr={dpr} camera={{ fov: 38, near: .3, far: 900, position: [-6905, 34, 420] }}
       gl={{ stencil: true, antialias: smooth, powerPreference: 'high-performance', preserveDrawingBuffer: false }} aria-label="Live 3D view of the city">
       <Pace composer={composer} /><Tone post={post} />
-      <Frame><Where l={l} /><Sky /><Out><Things /><Birds /><Effects l={l} /><Way /></Out><People /><Rig /><Rooms /><RideView />{/* After the camera has moved: these leave out what it does not see. */}<Real l={l} /><Out><Cricket /></Out><Gate composer={composer} post={post} dots={setDpr} /></Frame>
+      <Frame><Where l={l} /><Sky /><Out><Things /><Shoot /><Birds /><Effects l={l} /><Way /></Out><People /><Rig /><Rooms /><RideView />{/* After the camera has moved: these leave out what it does not see. */}<Real l={l} /><Out><Cricket /></Out><Gate composer={composer} post={post} dots={setDpr} /></Frame>
       {post && <Finish key={level} level={level} composer={composer} />}
     </Canvas>
   )

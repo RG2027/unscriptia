@@ -17,7 +17,7 @@ NATURE = {"warm": dict(joy=1.2, love=1.3, loneliness=1.2), "witty": dict(joy=1.3
           "proud": dict(pride=1.4, shame=1.4, anger=1.3), "stubborn": dict(anger=1.3, shame=.6), "wary": dict(fear=1.6, worry=1.4), "restless": dict(anger=1.2, hope=1.2, loneliness=.8), "blunt": dict(anger=1.4, shame=.6), "dreamy": dict(hope=1.4, sadness=1.2)}
 LATE_FROM, GONE = 25, 150  # minutes after which the boss says something, and after which it is another shift
 LEAST, MOST = 10, 100  # the patience of a boss
-OWN = {"bhel seller", "boatman", "bookseller", "carpenter", "chaiwala", "fisher", "fruit seller", "singer", "street cook", "street painter", "tailor", "taxi driver", "writer", "lawyer", "judge"}  # nobody is their boss; only customers wait
+OWN = {"bhel seller", "boatman", "bookseller", "carpenter", "chaiwala", "fisher", "fruit seller", "singer", "street cook", "street painter", "tailor", "taxi driver", "writer", "lawyer", "judge", "actor", "director"}  # nobody is their boss; only customers wait
 LACK = dict(food="has not eaten for a long time", rest="needs sleep", company="has talked to nobody for a long time", purpose="has nothing to do")
 SAYS = ["I am sorry, {other}. I should have come. I thought about it all day.", "{other}, I let you down. That was not right of me.", "I owe you an apology, {other}. I forgot, and you waited."]
 SWEET = "{other}! I had such a good day. Buy yourself something sweet."

@@ -16,7 +16,7 @@ MEMORIES, LINES, DIARY = 90, 40, 120
 def new_state(older=False):
     """An empty world. Older ones began with the shops of the old town as well."""
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
-                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, press=dict(stories={}, edition=None), sagas={},
+                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, press=dict(stories={}, edition=None), sagas={}, films={},
                 weather="clear", air=None, paused=False,
                 shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
 
@@ -26,7 +26,7 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
-    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("press", dict(stories={}, edition=None)), ("sagas", {})):
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("press", dict(stories={}, edition=None)), ("sagas", {}), ("films", {})):
         s.setdefault(k, v)
     for m in s["meetings"].values():
         _planned(m)
@@ -65,6 +65,7 @@ def _slow(a):
     a.setdefault("rank", 0)  # how far up in their trade (career.py)
     a.setdefault("rank_t", 0.0)
     a.setdefault("title", "")
+    a["screen"] = {**dict(small=0, big=0, lead=0, fame=0), **a.get("screen", {})}  # the roles they have played, and how well known that made them (bolly.py)
     a["read"] = {**dict(paper=None, tv=None, seen=[], kind=None), **a.get("read", {})}  # which paper and which news they saw last, and what stayed (press.py)
     a.setdefault("why", "")
     a.setdefault("boss", 60)
@@ -405,6 +406,18 @@ def _rank(s, a, d, t, ev):
     a["rank"], a["rank_t"], a["title"] = d["rank"], t, d.get("title", "")
 
 
+def _screen(s, a, d, t, ev):
+    a["screen"], a["title"] = d["screen"], d["title"]
+
+
+def _movie(s, a, d, t, ev):
+    """A film of this city as it stands now, or none when it is too old to be kept."""
+    if d["film"]:
+        s["films"][d["film"]["id"]] = d["film"]
+    else:
+        s["films"].pop(d["id"], None)
+
+
 def _saga(s, a, d, t, ev):
     """A long story as it stands now, or none when it is too old to be kept."""
     if d["saga"]:
@@ -636,7 +649,7 @@ def _paused(s, a, d, t, ev):
     s["paused"] = d["paused"]
 
 
-_WORLD = {"saga", "story", "edition", "trouble", "trouble_over", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
+_WORLD = {"movie", "saga", "story", "edition", "trouble", "trouble_over", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
 _HANDLERS = {n[1:]: f for n, f in list(globals().items())
              if n.startswith("_") and callable(f) and n not in ("_settle", "_slow", "_planned")}
 
@@ -652,7 +665,7 @@ PUBLIC_EVENTS = {
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
     "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until"),
     "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "trouble": ("trouble",), "trouble_over": ("id",), "news": ("text",), "weather": ("weather", "much", "temp", "wind"),
-    "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"), "rank": ("rank", "title", "was"), "became": ("traits", "was", "now"),
+    "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"), "rank": ("rank", "title", "was"), "screen": ("title", "was"), "became": ("traits", "was", "now"),
 }
 
 

@@ -25,7 +25,8 @@ class Films:
         halls = screens(cinema)
         hall = self.r.choice(halls) if halls else cinema
         spot = self.free_spot([s for s in layout.VISIT[hall] if s["pose"] == "sit"], a) if halls else None
-        title, _, _ = showing(self.day(), halls.index(hall) if halls else 7)
+        title = self.programme(cinema, halls, hall)
+        self.cinema_pays(cinema, title)
         self.emit("item", a["id"], {"from": a["id"], "to": None, "item": "film ticket", "qty": 1})
         step = dict(do="film", title=title, place=hall, spot=spot)
         if spot:
@@ -36,7 +37,7 @@ class Films:
         self.act(a, "film", f"watching {q['title']} at {layout.PLACES[q['place']]['name']}", self.r.uniform(105, 160) * self.minute, [dict(do="saw", title=q["title"])], q["spot"], place=q["place"])
 
     def do_saw(self, a, q, rest):
-        said, mood = next(((x[1], x[2]) for x in FILMS if x[0] == q["title"]), ("It was a film", "content"))
+        said, mood = self.saw_new(a, q["title"]) or next(((x[1], x[2]) for x in FILMS if x[0] == q["title"]), ("It was a film", "content"))
         self.emit("memory", a["id"], dict(text=f"I saw the film {q['title']}. {said}.", weight=4))
         self.mood(a, mood, f"the film {q['title']}", 14)
         self.act(a, "look", f"talking about {q['title']}", 8)

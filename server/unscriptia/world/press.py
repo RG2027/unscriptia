@@ -11,7 +11,7 @@ PAPER, TV = "The Lamplight", "Lamplight TV"
 KEPT, OLD = 40, 10 * 60  # stories that the city remembers; after how many town minutes something is no news any more
 PRICE, FEE = 1, 3  # coins for the paper, and what a story brings the one who wrote it
 MOST = 6  # stories in one paper
-WEIGHT = dict(flood=9, fire=9, power=7, local=7, taps=6, vote=8, court=6, police=5, crash=7, wedding=6, match=5, feast=5, opening=4, promotion=4, portrait=2)
+WEIGHT = dict(flood=9, fire=9, power=7, local=7, taps=6, vote=8, court=6, police=5, crash=7, wedding=6, match=5, feast=5, film=5, opening=4, promotion=4, portrait=2)
 NIGHT_DESK = "the night desk"
 # What people say to a reporter. The first line is for somebody who has nothing to do with it.
 SAID = dict(
@@ -29,6 +29,7 @@ SAID = dict(
     opening=("We needed that here.", "I looked in twice, and the second time I bought something.", "Somebody simply did it. That is what I like."),
     promotion=("Always the first one here. It had to come.", "I hope they still say good morning to us.", "Now let us see who makes the tea."),
     crash=("I heard the brakes. Then it was very quiet.", "Everybody ran there at once. That is this city too.", "Always in a hurry, and for what? One gets there two minutes earlier."),
+    film=("I stood there for two hours and saw one step, eleven times. It was wonderful.", "My cousin says he is in it, on the left, behind the bus.", "They asked us to be quiet. In this city!"),
     portrait=("Everybody here knows that face.", "You can set your watch by it.", "The street would be a different one without them."))
 MORE = dict(flood="The Ward Office asks people to stay out of the low lanes until the water has gone down.", fire="Nobody was hurt.", power="Hospitals have light of their own.", local="The railway asks people to let the first train go.",
             taps="Whoever has water in a tank shares it.", vote="The whole city can now count the promises.", crash="The doctors ask everybody to look twice, and drivers to go slowly.", court="Whoever does not accept a judgment can go to the High Court.", police="The police ask people to call them early.")
@@ -295,6 +296,6 @@ class Press:
         row = lambda x: dict(id=x["id"], kind=x["kind"], stage=x["stage"], head=x["head"], text=x["text"], by=name(x["by"]), editor=name(x["editor"]), place=layout.PLACES[x["place"]]["name"] if x["place"] else layout.AREA[x["area"]]["name"],
                              x=x["x"], z=x["z"], at=x["at"], real=x.get("real", False))
         ed = self.s["press"]["edition"]
-        return dict(paper=PAPER, tv=TV, wire=None if self.wire is None else len(self.wire), now=[row(x) for x in sorted(self.stories("lead", "going", "desk"), key=lambda x: -x["at"])][:6], out=[row(x) for x in sorted(self.stories("out"), key=lambda x: -x["at"])][:14],
+        return dict(paper=PAPER, tv=TV, wire=None if self.wire is None else len(self.wire), wire_why=self.wire_why, now=[row(x) for x in sorted(self.stories("lead", "going", "desk"), key=lambda x: -x["at"])][:6], out=[row(x) for x in sorted(self.stories("out"), key=lambda x: -x["at"])][:14],
                     sagas=self.sagas(), edition=ed and dict(day=ed["day"], heads=[self.s["press"]["stories"][i]["head"] for i in ed["stories"] if i in self.s["press"]["stories"]], sold=ed["sold"], left=sum(ed["left"].values()), stands=len(ed["left"])),
                     staff=[dict(id=a["id"], name=a["name"], job=a["job"]) for j in ("reporter", "editor", "paper seller") for a in self.s["agents"].values() if a["job"] == j and not a.get("hidden")])

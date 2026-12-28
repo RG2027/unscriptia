@@ -65,6 +65,13 @@ COURTS = {
     "belapurcourt": ("Belapur Court", -15100.46, -21566.01, ALL, NAVI),
     "panvelcourt": ("Panvel Court", -13589.6, -29761.6, ALL, PANVEL),
 }
+# The film trade, where the map shows it: schools for actors, casting offices, and the gate of the Film City.
+FILM = {
+    "barryjohn": ("Barry John Acting Studio", -29280, -668, "school"), "roshantaneja": ("Roshan Taneja School of Acting", -29469, 322, "school"), "kishorenamit": ("Kishore Namit Kapoor Acting Institute", -29770, 707, "school"),
+    "kreating": ("Kreating Charakters", -29361, 696, "school"), "jeffgoldberg": ("Jeff Goldberg Studio", -21784, -726, "school"), "mumbaischool": ("Mumbai School of Drama", -25704, -1958, "school"),
+    "dramaschool": ("Drama School Mumbai", -9064, 653, "school"), "crafters": ("The Crafters Acting School", -28181, -636, "school"), "whistlingwoods": ("Whistling Woods International", -32308, -6319, "school"),
+    "filmcity": ("Dadasaheb Phalke Film City", -32380.6, -6341.6, "set"),
+}
 r2 = lambda v: round(float(v), 2)
 
 
@@ -122,8 +129,8 @@ def main():
         pts = [tuple(p) for p in zip(q["n"][::2], q["n"][1::2])]
         new[sid][0].update({p: p for p in pts})
         new[sid][1].update({(pts[a], pts[b]): w for a, b, w in zip(*[iter(q["e"])] * 3)})
-    for k, (name, x, z, hears, serves) in COURTS.items():
-        k = "court_" + k
+    todo = [("court_" + k, *q) for k, q in COURTS.items()] + [("film_" + k, *q, None) for k, q in FILM.items()]
+    for k, name, x, z, hears, serves in todo:
         if k in out:
             continue
         near = [a for a in sorted(server["areas"], key=lambda a: math.hypot(a["x"] - x, a["z"] - z))[:4] if math.hypot(a["x"] - x, a["z"] - z) < 7000]
@@ -180,7 +187,10 @@ def main():
                 links[points[p], points[q]] = round(G[p][q][1] * 10) + (1000 if G[p][q][2] <= 3 else 0)
         spots = [dict(x=r2(X), z=r2(Z), face=round(math.atan2(x - X, z - Z), 3), pose="stand") for _, X, Z, _, _ in got]
         full += [(s["x"], s["z"]) for s in spots]
-        out[k] = dict(place=dict(area=a["id"], name=name, x=x, z=z, w=6, d=8, face=0, style="shop", trade="J", hours=[9.5, 18]), visit=spots[3:], work=spots[:3], hears=hears.split(), serves=serves.split())
+        if serves is None:
+            out[k] = dict(place=dict(area=a["id"], name=name, x=x, z=z, w=6, d=8, face=0, style="shop", trade="F", hours=[8, 22]), visit=spots[3:], work=spots[:3], film=hears)
+        else:
+            out[k] = dict(place=dict(area=a["id"], name=name, x=x, z=z, w=6, d=8, face=0, style="shop", trade="J", hours=[9.5, 18]), visit=spots[3:], work=spots[:3], hears=hears.split(), serves=serves.split())
         print(f"{name:42} {a['id']:14} {length:6.0f} m, the door {got[0][0]:4.0f} m from the lane")
     save(out, new)
 
@@ -268,7 +278,7 @@ def venues(file):
     had = json.loads(OUT.read_text(encoding="utf8"))
     rooms = [r for r in json.loads(Path(file).read_text(encoding="utf8")) if r[1] in KINDS]
     doors, extra = (json.loads((OUT.parent / n).read_text(encoding="utf8")) for n in ("doors.json", "extra.json"))
-    out = {k: q for k, q in had["places"].items() if q["place"]["trade"] == "J"}
+    out = {k: q for k, q in had["places"].items() if q["place"]["trade"] in "JF"}
     full = [(s["x"], s["z"]) for q in (*doors["places"].values(), *extra["places"].values(), *out.values()) for s in (*q["visit"], *q["work"])]
     full += [(s["x"], s["z"]) for a in server["areas"] for k in ("visit", "work") for v in a[k].values() for s in v]
     spoken = [(w, a["x"], a["z"]) for a in server["areas"] for w in [re.sub(r"\W*(road|west|east|\d)$", "", a["name"].lower())]] + [("colaba", -4900, 0), ("worli", -13600, 700), ("juhu", -26500, 300)]

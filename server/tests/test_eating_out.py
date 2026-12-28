@@ -29,6 +29,9 @@ def test_each_place_has_its_door_its_goods_and_its_people():
             jobs = {j for j, q in layout.ALSO.items() for w in q if w[0] == k}
             assert k not in layout.SHOPS and k in layout.CIVIC and jobs <= {"judge", "lawyer"} and len(layout.VISIT[k]) >= 3 and len(layout.WORK[k]) == 3, k
             continue
+        if p["trade"] == "F":  # acting schools, mostly on an upper floor, and the gate of the Film City: test_bolly.py
+            assert k not in layout.SHOPS and (k in layout.ACTING) != (k in layout.SETS) and len(layout.VISIT[k]) >= 5 and len(layout.WORK[k]) == 3, k
+            continue
         if p["trade"] in "CMPUL":  # the cinemas, markets, police stations, museums and hotels have a test of their own
             assert k in layout.VENUES and len(layout.VISIT[k]) == 8 and len(layout.WORK[k]) == 2 and all(math.dist((s["x"], s["z"]), (p["x"], p["z"])) < 37 for s in (*layout.VISIT[k], *layout.WORK[k])), k
             continue
@@ -51,7 +54,7 @@ def test_behind_each_door_lies_its_room(tmp_path):
     assert r.returncode == 0, r.stderr[-1500:]
     rooms = {(round(x, 1), round(z, 1), name): k for name, k, x, z, *_ in json.loads((tmp_path / "rooms.json").read_text())}
     rooms |= {(round(x, 1), round(z, 1), k): k for _, k, x, z, *_ in json.loads((tmp_path / "rooms.json").read_text()) if k in "JCMPUL"}  # their boards say it in more words than people do
-    lost = [k for k, p in DOORS.items() if not any(rooms.get((round(p["x"] + a, 1), round(p["z"] + b, 1), p["trade"] if p["trade"] in "JCMPUL" else p["name"])) == p["trade"] for a in (0, .1, -.1) for b in (0, .1, -.1))]
+    lost = [k for k, p in DOORS.items() if p["trade"] != "F" and not any(rooms.get((round(p["x"] + a, 1), round(p["z"] + b, 1), p["trade"] if p["trade"] in "JCMPUL" else p["name"])) == p["trade"] for a in (0, .1, -.1) for b in (0, .1, -.1))]
     assert not lost, lost[:9]
 
 

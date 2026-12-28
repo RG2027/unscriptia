@@ -453,6 +453,23 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 64: Bollywood (28 Dec)
+New in `world/bolly.py`, and nine acting schools and the gate of the Film City in `world/civic.json` (`tools/city/civic.py`), at their places on the map.
+
+- **The director** is asked by the city, as the editor of the paper is. There is one film in the making at a time.
+- **Casting,** two days at the film studio in Vile Parle: actors, extras and singers go to every audition, others now and then. What counts is the school, the roles before, the nature, the nerves and luck.
+- **Roles:** two leads, a best friend, a villain and two small parts. A lead goes to somebody from a school or with two roles behind them, if there is one. Who is not on the list is sad or envious for a while.
+- **Shooting,** four days: at the place that all of them reach best, the Film City or in the open, for example Marine Drive, the Gateway or Juhu. Everybody has to be there at ten. A day pays 7 to 16 coins. In the picture the camera on rails, lamps, a reflector and the director's chair stand there (`web/src/scene/Shoot.tsx`, one draw call, only the nearest set).
+- **In the cinema,** eight days: people buy a ticket and like it or not; one coin of each ticket goes to the studio. After that it is a hit, did well enough, or a flop, and the names become better known or not.
+- **The way up:** acting school (four lessons, 5 coins each), newcomer, small roles, big roles, hero or heroine, film star. "Hero" and "heroine" are only written if somebody's own sentence or clothes say so, never from a name.
+- **The page:** Films, beside News, with a drawn poster for each.
+
+Tried in two towns over 18 days: three to four films each, 3 to 10 people at each audition, 5 to 24 tickets a film, hits and flops, nobody ran out of money.
+
+Weak: titles come from two lists of words, one does not see the film itself, and only people without an AI take part by themselves.
+
+The page of the news also gets the reason now when the list of the real news gives no answer (`wire_why`).
+
 ## Level 63: danger on the road (28 Dec)
 New in `world/danger.py`. People want to live, and they act on it.
 

@@ -33,7 +33,7 @@ class Source:
     def __init__(self, name, url, read, agent, every=1800, timeout=8, keep=12 * 3600, clock=time.time):
         """read: turns the parsed JSON into the value, and raises an error for nonsense. keep: seconds that a value is good for."""
         self.name, self.url, self.read, self.agent, self.every, self.timeout, self.keep, self.clock = name, url, read, agent, every, timeout, keep, clock
-        self.at, self.next, self.fails, self.changed, self.last, self.busy = 0.0, 0.0, 0, "", None, False
+        self.at, self.next, self.fails, self.changed, self.last, self.busy, self.why = 0.0, 0.0, 0, "", None, False, ""
 
     @property
     def value(self):
@@ -78,7 +78,7 @@ class Source:
         if head.get("Content-Encoding") == "gzip":
             with gzip.GzipFile(fileobj=io.BytesIO(body)) as f:
                 body = f.read(MOST * 4)
-        self.last = self.read(json.loads(body))
+        self.last, self.why = self.read(json.loads(body)), ""
         self.fails, self.at, self.changed = 0, self.clock(), head.get("Last-Modified") or ""
         self.later(head)
         if status == 203:
@@ -91,7 +91,7 @@ class Source:
 
     def wait(self, why, at_least=0):
         """10 minutes after a failure, then twice as long each time, up to 6 hours. A refusal means a whole day, being asked to slow down an hour or more."""
-        self.fails += 1
+        self.fails, self.why = self.fails + 1, str(why)  # shown on the page of the news, so that one can see what is wrong
         pause = 86400 if why in (401, 403, 404, 410) else max(3600 if why == 429 else 600, min(21600, 600 * 2 ** (self.fails - 1)))
         self.next = self.clock() + max(pause, min(at_least, 7 * 86400)) + random.uniform(0, 60)
         log.warning("%s gave no data (%s); the city goes on without it, next try in %d min", self.name, why, (self.next - self.clock()) // 60)

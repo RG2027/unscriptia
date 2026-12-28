@@ -65,6 +65,7 @@ def source(config, version, clock=outside.time.time):
 class Wire:
     """Mixed into the engine. `wire`: what the source last gave, or None."""
     wire = None
+    wire_why = ""  # why the last question got no answer: a number of the server, or the kind of the error
 
     def from_outside(self):
         """One thing at a time, while people are awake, and each thing once. True if something began."""

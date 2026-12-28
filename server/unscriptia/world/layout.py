@@ -51,13 +51,15 @@ JOBS = {  # job: place, animation, label, shop that pays and is restocked
     "traffic police": ("churchgate_street", "wave", "directing the traffic", "hall"),
     "watchman": ("hotel", None, "watching the hotel gate", "hotel"),
     "lawyer": ("court_highcourt", "write", "preparing a case in the bar room of the High Court", "hall"),
+    "actor": ("studio", "wave", "learning lines at Chandni Film Studio", "studio"),
+    "director": ("studio", "write", "drawing the next scene at Chandni Film Studio", "studio"),
     "judge": ("court_highcourt", "write", "reading files at the High Court", "hall"),
     "reporter": ("lowerparel_desk", "write", "writing at the news desk of The Lamplight", "hall"),
     "editor": ("lowerparel_desk", "write", "reading tomorrow's paper twice at The Lamplight", "hall"),
     "paper seller": ("churchgate_station", "serve", "selling the morning paper at Churchgate Station", "churchgate_station"),
 }
 CHOSEN = ("judge",)  # nobody takes this up by themselves
-ASKED = (*CHOSEN, "reporter", "editor", "paper seller")  # the city needs only a few of these, and asks for them when one is missing (press.py)
+ASKED = (*CHOSEN, "reporter", "editor", "paper seller", "director")  # the city needs only a few of these, and asks for them when one is missing (press.py, bolly.py)
 # The same trade elsewhere: place, label, shop that pays. People work nearest to their home.
 ALSO = {
     "cook": [("albatross", "serving at Café Albatross", "albatross"), ("kettle", "serving at the Blue Kettle", "kettle")],
@@ -297,18 +299,32 @@ def _add_door(k, q):
         FUN.setdefault(item, min(20, 9 + price))
 
 
+ACTING, SETS = [], []  # the acting schools, and the Film City
 CIVIC = {}  # courts: what they hear, and whom they serve
 
 
 def _add_civic(k, q):
     """A court: one stands at its door on the lane and is inside from there on (tools/city/civic.py)."""
     PLACES[k], VISIT[k], WORK[k] = q["place"], q["visit"], q["work"]
+    if q["place"]["trade"] == "F":
+        return _add_film(k, q)
     if q["place"]["trade"] != "J":
         return _add_venue(k, q["place"])
     CIVIC[k] = dict(hears=q["hears"], serves=q["serves"])
     if "magistrate" in q["hears"] or "sessions" in q["hears"]:
         ALSO.setdefault("lawyer", []).append((k, f"reading files in the bar room of the {q['place']['name']}", "hall"))
         ALSO.setdefault("judge", []).append((k, f"reading files at the {q['place']['name']}", "hall"))
+
+
+def _add_film(k, q):
+    """An acting school, or the gate of the Film City (bolly.py)."""
+    name = q["place"]["name"]
+    if q["film"] == "set":
+        ALSO.setdefault("film extra", []).append((k, f"waiting for the next scene in the {name}", "studio"))
+        return SETS.append(k)
+    ACTING.append(k)
+    ALSO.setdefault("teacher", []).append((k, f"teaching how to cry on time at {name}", "hall"))
+    ALSO.setdefault("actor", []).append((k, f"practising a scene at {name}", "studio"))
 
 
 def _add_venue(k, p):
