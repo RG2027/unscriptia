@@ -40,14 +40,14 @@ class Press:
     """Mixed into the engine."""
 
     # --- something happened ---
-    def tip(self, kind, head, area, place=None, at=None, who=(), fact="", ref=None):
+    def tip(self, kind, head, area, place=None, at=None, who=(), fact="", ref=None, real=False):
         """Somebody calls the paper. Whatever is told twice counts once."""
         place = place if place in layout.VISIT else f"{area}_station" if f"{area}_station" in layout.VISIT else None
         p = at or (layout.PLACES[place] if place else layout.AREA[area]["platform"])
         if any(x["head"] == head and self.t - x["t"] < OLD * self.minute for x in self.s["press"]["stories"].values()):
             return None
         return self.told(dict(id=self.new_id("n"), kind=kind, stage="lead", head=head, fact=fact, area=area, place=place, x=round(p["x"], 1), z=round(p["z"], 1), t=round(self.t, 1), at=round(self.t, 1),
-                              who=[i for i in who if i], ref=ref, by=None, editor=None, said=[], text="", back=False))
+                              who=[i for i in who if i], ref=ref, by=None, editor=None, said=[], text="", back=False, **(dict(real=True) if real else {})))
 
     def told(self, x, **new):
         self.emit("story", None, dict(story=(x := {**x, **new})))
@@ -284,8 +284,8 @@ class Press:
     def newsroom(self):
         name = lambda q: q and dict(id=q[0] if q[0] in self.s["agents"] else None, name=q[1])
         row = lambda x: dict(id=x["id"], kind=x["kind"], stage=x["stage"], head=x["head"], text=x["text"], by=name(x["by"]), editor=name(x["editor"]), place=layout.PLACES[x["place"]]["name"] if x["place"] else layout.AREA[x["area"]]["name"],
-                             x=x["x"], z=x["z"], at=x["at"])
+                             x=x["x"], z=x["z"], at=x["at"], real=x.get("real", False))
         ed = self.s["press"]["edition"]
-        return dict(paper=PAPER, tv=TV, now=[row(x) for x in sorted(self.stories("lead", "going", "desk"), key=lambda x: -x["at"])][:6], out=[row(x) for x in sorted(self.stories("out"), key=lambda x: -x["at"])][:14],
+        return dict(paper=PAPER, tv=TV, wire=None if self.wire is None else len(self.wire), now=[row(x) for x in sorted(self.stories("lead", "going", "desk"), key=lambda x: -x["at"])][:6], out=[row(x) for x in sorted(self.stories("out"), key=lambda x: -x["at"])][:14],
                     edition=ed and dict(day=ed["day"], heads=[self.s["press"]["stories"][i]["head"] for i in ed["stories"] if i in self.s["press"]["stories"]], sold=ed["sold"], left=sum(ed["left"].values()), stands=len(ed["left"])),
                     staff=[dict(id=a["id"], name=a["name"], job=a["job"]) for j in ("reporter", "editor", "paper seller") for a in self.s["agents"].values() if a["job"] == j and not a.get("hidden")])

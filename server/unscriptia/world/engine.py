@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, places, press, referee, rules, shades, social, state, streets, tasks, trouble, wards
+from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, places, press, referee, rules, shades, social, state, streets, tasks, trouble, wards, wire
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, trouble.Trouble, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, wire.Wire, trouble.Trouble, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)

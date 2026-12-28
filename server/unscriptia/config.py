@@ -38,6 +38,8 @@ class Config:
     flights_url: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_FLIGHTS_URL", "https://api.adsb.lol"))
     # The real weather of Mumbai from MET Norway, one request in half an hour. 0 turns it off. It needs the public address (origin), because the service wants to know who asks.
     real_weather: int = field(default_factory=lambda: _num("REAL_WEATHER", 1))
+    real_news: int = field(default_factory=lambda: _num("REAL_NEWS", 1))
+    news_url: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_NEWS_URL", ""))
     weather_url: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_WEATHER_URL", ""))
     port: int = field(default_factory=lambda: _num("PORT", 8000))
 

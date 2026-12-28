@@ -564,6 +564,8 @@ def _attempt(s, a, d, t, ev):
 
 def _trouble(s, a, d, t, ev):
     s["troubles"][d["trouble"]["id"]] = d["trouble"]
+    if key := d["trouble"].get("key"):  # so that one thing in the real Mumbai happens here once
+        s["press"]["real"] = [*s["press"].get("real", []), key][-60:]
 
 
 def _trouble_over(s, a, d, t, ev):

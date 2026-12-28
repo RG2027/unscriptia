@@ -43,6 +43,8 @@ class Trouble:
             area = self.r.choice(sorted(k for k in WATER if k in layout.AREA))
             self.goes_wrong("flood", area, WATER[area], self.r.uniform(70, 200))
             self.wet = 0
+        if self.from_outside():
+            return
         for kind, (often, (least, most), (start, end)) in KINDS.items():
             if kind in going or not start <= self.hour < end or self.r.random() > often / ((end - start) * 4):
                 continue
@@ -65,17 +67,25 @@ class Trouble:
                 name = layout.AREA[area]["name"]
             self.goes_wrong(kind, area, name, self.r.uniform(least, most))
 
-    def goes_wrong(self, kind, area, name, minutes, place=None, real=False):
+    def goes_wrong(self, kind, area, name, minutes, place=None, key=None):
+        """`key`: it happened in the real Mumbai today (wire.py)."""
         p = layout.PLACES.get(place or (f"market_{area}" if kind == "fire" else "")) or layout.AREA[area]["platform"]
-        x = dict(id=self.new_id("w"), kind=kind, area=area, line=layout.AREA[area]["corr"], name=name, x=round(p["x"], 1), z=round(p["z"], 1), at=round(self.t, 1), until=round(self.t + minutes * self.minute, 1), text=HEADS[kind].format(name=name), **(dict(real=True) if real else {}))
+        x = dict(id=self.new_id("w"), kind=kind, area=area, line=layout.AREA[area]["corr"], name=name, x=round(p["x"], 1), z=round(p["z"], 1), at=round(self.t, 1), until=round(self.t + minutes * self.minute, 1), text=HEADS[kind].format(name=name) + (" It is the same in the real Mumbai today." if key else ""), **(dict(key=key) if key else {}))
         self.emit("trouble", None, dict(trouble=x))
-        self.tip(kind, (HEADS.get(kind) or x["text"]).split(". ")[0].format(name=name).rstrip("."), area, place or (f"market_{area}" if kind == "fire" else None), fact=x["text"], ref=x["id"])
+        self.tip(kind, (HEADS.get(kind) or x["text"]).split(". ")[0].format(name=name).rstrip("."), area, place or (f"market_{area}" if kind == "fire" else None), fact=x["text"], ref=x["id"], real=bool(key))
         self.emit("news", None, dict(text=x["text"]))
         feel, much, why = WORRY[kind]
         for a in self.around(x):
             self.touch(a, feel, much, why.format(name=name))
             self.emit("memory", a["id"], dict(text=f"{x['text'].split('.')[0]}. I was there.", weight=3))
         return x
+
+    def spot_of(self, kind, area):
+        """How the place of a trouble is called: a subway, a line, a market, or the part of the city. None if there is nothing of the kind."""
+        a = layout.AREA[area]
+        if kind == "fire":
+            return layout.PLACES[f"market_{area}"]["name"] if f"market_{area}" in layout.VENUES else None
+        return WATER.get(area, a["name"]) if kind == "flood" else LINES.get(a["corr"]) if kind == "local" else a["name"]
 
     def around(self, x):
         """Who is in the middle of it. Whoever sleeps does not notice."""

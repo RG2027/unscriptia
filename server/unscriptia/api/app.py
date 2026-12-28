@@ -25,7 +25,7 @@ from ..flights import Flights
 from ..models import llm, safenet
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
-from ..world import bank, body, characters, courts, feasts, feelings, growth, habits, heart, layout, life, outside, rules, social, state, tasks
+from ..world import bank, body, characters, courts, feasts, feelings, growth, habits, heart, layout, life, outside, rules, social, state, tasks, wire
 from ..world.engine import Engine
 from .guards import RateLimit, bad, clean
 
@@ -204,7 +204,7 @@ def create_app(config=None):
     store = Store(c.data, secret)
     gateway = Gateway(store, c)
     engine = Engine(store, gateway, c)
-    source = outside.sky(c, VERSION)
+    source, listed = outside.sky(c, VERSION), wire.source(c, VERSION)
     hub, rate = Hub(engine), RateLimit()
     planes = Flights(c, hub, engine)
     hashing = asyncio.Semaphore(2)
@@ -245,10 +245,18 @@ def create_app(config=None):
             engine.outside = outside.weather_now(source)
             await asyncio.sleep(30)
 
+    async def watch_the_news():
+        """What happens in the real Mumbai today, asked once for everybody and only every three hours."""
+        await asyncio.sleep(20)
+        while listed:
+            await listed.look()
+            engine.wire = listed.value
+            await asyncio.sleep(60)
+
     @asynccontextmanager
     async def awake(app):
         engine.warm_up()
-        jobs = [asyncio.create_task(run_world()), asyncio.create_task(keep_backups()), asyncio.create_task(watch_the_sky()), asyncio.create_task(planes.run()), asyncio.create_task(asyncio.to_thread(llm.lib))]
+        jobs = [asyncio.create_task(run_world()), asyncio.create_task(keep_backups()), asyncio.create_task(watch_the_sky()), asyncio.create_task(watch_the_news()), asyncio.create_task(planes.run()), asyncio.create_task(asyncio.to_thread(llm.lib))]
         yield
         for j in jobs:
             j.cancel()

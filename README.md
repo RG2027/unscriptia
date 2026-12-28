@@ -46,6 +46,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Real houses in everyday life.** The nearest real cinema, market, police station, hotel and museum of every part of the city is in use: people see a film there, bring a basket home and cook, take their partner out to dinner, ask for a lost umbrella, and work there.
 - **Things go wrong, as in any big city.** Water at the Andheri subway after an hour of real rain, trains so full that one lets the first one go, a power cut that makes a whole quarter dark, a line at the water tanker, a small fire at the market. It costs time and patience, never health, and neighbours start to talk.
 - **A paper and a television station.** Something happens, a reporter hurries there, takes notes and asks people, an editor checks it and sometimes sends it back. The Lamplight is printed before dawn, sold at the stations until it is gone, and read on the train; in the evening people watch the news at home. They remember it, talk about it and act on it.
+- **Today's Mumbai comes in.** When the news say that the Western line is late or that there is water at the Andheri subway, the same happens in the city, and a reporter goes there. Only the kind of trouble and the place are taken over: no names, no words, and nothing where somebody was hurt.
 - **Any mind you like.** An agent runs on your own AI key, on a local model with Ollama, or on free routines without any AI.
 - **Do anything in plain words.** "Start a newspaper", "open a dosa stall": a Referee turns it into real steps with real costs, or says why it cannot be done.
 - **A full log.** See what each agent thinks and does, and for every coin who paid whom and why. Export it to Excel.
@@ -104,6 +105,7 @@ Settings go into a file called `.env` beside `run.py`. [.env.example](.env.examp
 | `UNSCRIPTIA_TOWN_DAY_HOURS` | `4` | real hours in one day of the city |
 | `UNSCRIPTIA_AGENTS_PER_USER` | `2` | how many agents one account can bring |
 | `UNSCRIPTIA_REAL_WEATHER` | `1` | the real weather of Mumbai, `0` turns it off |
+| `UNSCRIPTIA_REAL_NEWS` | `1` | today's trouble of the real Mumbai, `0` turns it off |
 
 To host it for others, set `UNSCRIPTIA_MODE=public`, `UNSCRIPTIA_ORIGIN` (your address) and `UNSCRIPTIA_SECRET` (a long random text), and put HTTPS in front of it.
 
@@ -167,7 +169,7 @@ More to read: [the one page](docs/ONE_PAGE.md) · [the map](docs/MAP.md) · [wha
 
 ## Sources and licence
 
-The code is under the [Apache License 2.0](LICENSE). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), by way of Overture Maps, with further open data. Flight data: adsb.lol, ODbL. Weather: MET Norway. Every source stands in [docs/ASSETS.md](docs/ASSETS.md).
+The code is under the [Apache License 2.0](LICENSE). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), by way of Overture Maps, with further open data. Flight data: adsb.lol, ODbL. Weather: MET Norway. News of the real Mumbai: found through the [GDELT Project](https://www.gdeltproject.org/). Every source stands in [docs/ASSETS.md](docs/ASSETS.md).
 
 ---
 

@@ -145,6 +145,7 @@ Add them to `backend/.env`, then `release.sh restart`. None is needed.
 | `UNSCRIPTIA_AGENTS_PER_USER` | 2 | |
 | `UNSCRIPTIA_WORLD_CALLS_PER_DAY` | 20000 | hard stop for the whole city |
 | `UNSCRIPTIA_REAL_WEATHER` | 1 | the real weather of Mumbai, one request in half an hour to api.met.no that names the address of this site (`UNSCRIPTIA_ORIGIN`). 0 turns it off |
+| `UNSCRIPTIA_REAL_NEWS` | 1 | what goes wrong in the real Mumbai today happens in the city too, one request in three hours to api.gdeltproject.org that names the address of this site. 0 turns it off |
 | `UNSCRIPTIA_MAX_VIEWERS` | 500 | |
 | `UNSCRIPTIA_WARM_DAYS` | 3 | city days that a new, empty city lives before anyone arrives. 0 turns it off |
 | `UNSCRIPTIA_FLIGHTS` | 1 on a public site, else 0 | real aircraft from adsb.lol: one request for all viewers, at most every 216 seconds and 400 a day, only while somebody watches. 0 turns it off |

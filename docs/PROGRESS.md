@@ -453,6 +453,16 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 60: today's real Mumbai (28 Dec)
+New in `world/wire.py`. The server asks the open news list of the GDELT Project once in three hours, for everybody together, as it asks for the weather. The terms allow any use without a fee if the project is named with a link; the page does that under News and in "About the map".
+
+- **What is taken over:** the kind of trouble (a late local, water in the streets, a power cut, dry taps, a fire) and the part of the city or the line. Then the same begins here at that place: people wait, walk or push cars, a reporter goes there, and the story says "Real Mumbai".
+- **What never comes in:** the words of a headline, a name, a link, a picture. A headline that tells of somebody hurt, of a crime, of a court or of politics is left out as a whole.
+- **When:** between seven in the morning and nine in the evening of the city's clock, one thing at a time, and each thing once.
+- **Without an answer** the city goes on with the trouble of its own (Level 58). `UNSCRIPTIA_REAL_NEWS=0` turns it off.
+
+Weak: a computer reads the headlines, so it can miss something or take a planned power cut for one of today. It knows the area, not the street. English headlines only.
+
 ## Level 59: reporters, a paper and a news station (28 Dec)
 New in `world/press.py`. The Lamplight and Lamplight TV are made up, and so is everybody who works for them. They write only about what really happened in this city, and no AI is asked.
 
