@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Parts, uNight } from './geo'
+import { Parts, uNight, uTime, uWind } from './geo'
 import { share } from './light'
 
 const GLASS = '#3f5560', CREAM = '#f3e8d2', DARK = '#26282e'
@@ -279,7 +279,7 @@ const list = (name: string, tones: string[]) => `const vec3 ${name}[${tones.leng
 const CLOSET = list('SHIRT', ['#e9e8e2', '#8fb0cf', '#6f2f35', '#3e5a76', '#c9b99a', '#55665a', '#a9b7be', '#d9a7a0', '#2f3a4e', '#b8683a', '#7d8f6a', '#5d4a6e', '#dcd3b8', '#3f7f86']) + list('OFFICE', ['#f0f0ec', '#b9cfe4', '#e4d3d6', '#d3d8dc', '#a8c0d8', '#ece4cf', '#cfd0e2']) + list('TEE', ['#24262c', '#2b3a5c', '#7a2a30', '#5d6a45', '#8b8f94', '#c9962f', '#e6e4de', '#1f6a70', '#b5452e', '#3c3f46', '#4f7fae']) + list('KURTA', ['#efece2', '#e6d9b8', '#b9cdd8', '#d8d5cc', '#7c2f38', '#d98a3a', '#4c5f7a', '#a9b38d'])
   + list('SLACK', ['#2b2f38', '#4b4a4c', '#6e5a45', '#34414f', '#8b7f6a', '#1f2126', '#5a5f52']) + list('JEAN', ['#33465f', '#1f2c40', '#4f6a86', '#2a2b30', '#3b4452']) + list('SAREE', ['#9c2f42', '#c9793f', '#2f6f6b', '#5f3f74', '#c99f42', '#a84a75', '#3d5f92', '#4d7a4c', '#dcc8ab', '#7a2c36', '#4c8a9c', '#b8604c', '#86925a', '#cf93a3']) + list('KAMEEZ', ['#c04a6a', '#2f7a78', '#e0b04a', '#4a4f8c', '#d8684a', '#7a9a5a', '#e9d9c9', '#8a3a5c', '#3a6a9c', '#b98a5a', '#2c2f3a', '#a7c4c0']) + list('SKIN', ['#d9a57c', '#c68e62', '#b37a4e', '#9c653f', '#825033', '#6a3f29']) + list('BAG', ['#17181d', '#23304a', '#5a2f1c', '#3b3e40', '#6b1f26', '#2d4a42']) + list('SHOE', ['#1a1716', '#2d1f18', '#4a3324', '#d8d6cf', '#23262e']) + list('TURBAN', ['#1d2f5e', '#e07a1f', '#ece8dc', '#7a1f2c', '#17181c', '#1f6f78', '#d9a92e', '#8fb4cf', '#5a2f5f', '#2f5a3a']) + list('KIT', ['#1f5fae', '#e07a1f', '#1f8a6b', '#d0a82a', '#a8324a', '#6a3f9c', '#e0628a', '#2f9ab0', '#f2efe4']) + list('HIJAB', ['#17181b', '#22304a', '#e6dfd2', '#6d6a68', '#7a3f46', '#c9b49a', '#4a5a4a', '#8d99a8'])
 /** Who somebody is follows from his number alone; aPose is (phase of the step, 0 standing to 1 walking, 0 standing, 1 sitting, 2 holding a strap, 3 leaning in a door, his number or nothing). */
-const WHO = `attribute vec4 body, aPose; attribute vec3 rest; varying vec3 vTone, vAlt, vRest; varying vec4 vBody, vLuck; varying vec2 vWho;
+const WHO = `uniform float uTime; uniform vec4 uWind; attribute vec4 body, aPose; attribute vec3 rest; varying vec3 vTone, vAlt, vRest; varying vec4 vBody, vLuck; varying vec2 vWho;
   void rx(inout vec3 p, inout vec3 n, float a, float y0, float z0) { float c = cos(a), q = sin(a); p.yz -= vec2(y0, z0); p.yz = vec2(c * p.y - q * p.z, q * p.y + c * p.z) + vec2(y0, z0); n.yz = vec2(c * n.y - q * n.z, q * n.y + c * n.z); }
   void ry(inout vec3 p, inout vec3 n, float a) { float c = cos(a), q = sin(a); p.xz = vec2(c * p.x + q * p.z, c * p.z - q * p.x); n.xz = vec2(c * n.x + q * n.z, c * n.z - q * n.x); }
   float side_(float l) { return l > 0. ? 1. : -1.; }
@@ -311,6 +311,10 @@ const WHO = `attribute vec4 body, aPose; attribute vec3 rest; varying vec3 vTone
     if (al > .5 && al < 1.5) { float a = -side * sw * TH - bend, kn = max(0., side * cos(aPose.x)) * w * (wrap ? .4 : .62) + 1.48 * sit + 2.92 * kneel + (idle * (1. - sit) * (1. - kneel) * step(0., side * (luck.x - .5)) * .12); if (part > 3.5) rx(P, N, -(a + kn) * .8, .07, 0.); rx(P, N, kn * smoothstep(.54, .42, y), .48, 0.); rx(P, N, a, .92, 0.); if (cross_ > .5) { P.x -= side * .085; ry(P, N, side * .8); P.x += side * .085; } }
     if (cloth) { if (kneel > .5) { rx(P, N, 2.9 * smoothstep(.56, .4, P.y), .48, 0.); rx(P, N, -bend * smoothstep(1., .88, y), .92, 0.); P.x *= 1. + cross_ * .9 * smoothstep(.05, .35, P.z); } else if (sit > .5) { rx(P, N, 1.48 * smoothstep(.54, .42, P.y), .48, 0.); rx(P, N, -bend * smoothstep(1., .88, y), .92, 0.); }
       else if (P.y < .92) { float d = .92 - P.y, f = d * sin(sw * TH), t = smoothstep(-.09, .09, P.x), s = mix(-f, f, t), sh = max(0., .48 - P.y) * w * .45, b = min(s, 0.) - sh * mix(max(0., -cos(aPose.x)), max(0., cos(aPose.x)), t); P.z += mix(b, max(s, 0.), smoothstep(-.05, .05, P.z)); P.x += sin(aPose.x * 2.) * w * d * .015; } }
+    if (uWind.w > .5 && al < .5 && part > .5 && part < 2.5 && sit + kneel + lies < .5) { // loose cloth: the end of a saree, a shawl, a skirt and a long shirt go with the wind and the step (LOOSE in geo.ts does it for those close by)
+      float tail = kit > 6.5 && kit < 8.5 ? smoothstep(1.2, .6, y) * smoothstep(-.03, -.12, rest.z) : 0., free_ = max(tail * .95, (wrap ? .2 : who == 4. || who > 6.5 ? .5 : 0.) * smoothstep(.9, .3, P.y));
+      if (free_ > .01) { vec3 at = instanceMatrix[3].xyz, push = vec3(uWind.x, 0., uWind.y) * mat3(instanceMatrix) * (1. - uWind.z + uWind.z * (.5 + .5 * sin(uTime * .8 + at.x * .07 + at.z * .05) + .3 * sin(uTime * 2.1 + at.x * .2))); push.z -= .09 * w + .02 * w * sin(aPose.x * 2.); float far_ = length(push); vec2 away = P.xz / max(length(P.xz), .02); push.xz -= away * min(0., dot(push.xz, away)) * .92;
+        P += push * free_; P.xz += away * free_ * (.004 + .07 * min(far_, .3)) * (1. + sin(uTime * 5.2 + id - y * 9. + rest.x * 7.)); P.y += far_ * far_ * free_ * .9; } }
     float tall = (kid ? .74 + .14 * luck.w : she > .5 ? .9 + .06 * luck.w : .96 + .07 * luck.w);
     if (al > 1.5) { float r = step(leg, 0.), up = hold * (luck.x < .5 ? r : 1. - r), out_ = lean * r, ph = phone * r, el = .16 + .22 * w + .9 * sit, sh = side * sw * .42 - .02 - .1 * sit; el = mix(mix(mix(el, .5, up), 1.38, out_), 1.75, ph); sh = mix(mix(mix(sh, -2.65, up), .12, out_), -.42, ph);
       if (look > 3.5 && look < 7.5) { sh = dance * (-1.75 + .75 * sin(aPose.x + side * 1.1)) + batting * (-.62) + clap * (-1.05) + cheer * (-2.7 + .16 * sin(aPose.x * 2. + side)); el = dance * (.6 + .35 * sin(aPose.x * 2. + side)) + batting * .4 + clap * .95 + cheer * .25; }
@@ -324,11 +328,11 @@ const WHO = `attribute vec4 body, aPose; attribute vec3 rest; varying vec3 vTone
   }\n`
 const LISTS = CLOSET
 /** For the shadows: the same walk, without the paint. */
-export function crowdShadow() { const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = s => { s.vertexShader = LISTS + WHO + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed, N_; person(transformed, N_);') }; return m }
+export function crowdShadow() { const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = s => { s.uniforms.uTime = uTime; s.uniforms.uWind = uWind; s.vertexShader = LISTS + WHO + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed, N_; person(transformed, N_);') }; return m }
 export function crowdMaterial() {
   const m = new THREE.MeshStandardMaterial({ roughness: .9, side: THREE.DoubleSide })
   m.onBeforeCompile = s => {
-    share(s); s.uniforms.uNight = uNight; s.vertexShader = LISTS + WHO + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal, P_; person(P_, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = P_;')
+    share(s); s.uniforms.uNight = uNight; s.uniforms.uTime = uTime; s.uniforms.uWind = uWind; s.vertexShader = LISTS + WHO + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal, P_; person(P_, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = P_;')
     s.fragmentShader = 'uniform float uNight;\n' + FACE + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= dress();').replace('#include <normal_fragment_maps>', FOLD).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vBody.x < .5 ? .58 : vBody.x > 2.5 && vBody.x < 4.5 ? (vBody.z > 13.5 ? .92 : .5) : vBody.x > 6.5 ? .2 : .92;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1., .85, .7) * uNight * .1, mix(vec3(.12), vec3(.62, .58, .5), uNight), vWho.y > 1.5 ? 1. : 0.) * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition)))); if (vBody.x > 6.5) totalEmissiveRadiance += vec3(.25, .32, .4) * step(vRest.z, .0465);')
   }

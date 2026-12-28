@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 67: clothes that move (28 Dec)
+Saree ends, dupattas, skirts, long shirts, coats and scarves swing now. The light way was asked for: no cloth simulation, only a small rule in the graphics program.
+
+- **What pushes them:** the wind as it is in Mumbai now, by day from the sea and at night softly from the land, in gusts; the air that meets who walks; and what is left of a turn.
+- **Agents close by:** one soft spring for each person, so the cloth comes a little late and swings out. How loose a spot is stands in the shape itself, from 0 at the waist or the shoulder to 1 at the free end. Small waves run down to the hem. Cloth never goes into the body, there it slides along.
+- **The crowd:** the same without the spring.
+- **In a room** there is hardly any wind, and on the setting Low nothing moves.
+
+Measured on the slow test drawer with 60 people of the crowd and 4 close by: 269 to 293 ms a picture before, 268 to 288 ms now, so no difference that can be measured. The server has nothing to do with it.
+
+Put right on the way: a skirt no longer comes through the apron over it, the end of a saree lies under the apron, and the front edge of a long coat goes along with the legs.
+
+Weak: the shadow on the ground of somebody close by does not swing along, and cloth does not touch chairs, bags or other people.
+
 ## The news list is asked in peace (28 Dec)
 The free list of the real news was asked again 20 seconds after every restart, whatever pause it had asked for, and on a day with many releases it answered only "ask less often" (429). The time of the next question and the last answer are kept over a restart now.
 

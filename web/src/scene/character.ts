@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Look } from '../net'
-import { personMat, type V3 } from './geo'
+import { personMat, uTime, uWind, type V3 } from './geo'
 
 // One skinned mesh per person: one draw call, with soft bends at elbows, knees and waist. All numbers are metres of a person of 1.70.
 const B = { hips: 0, spine: 1, head: 2, eyes: 3, mouth: 4, brows: 5, armL: 6, foreL: 7, armR: 8, foreR: 9, legL: 10, shinL: 11, legR: 12, shinR: 13 } as const
@@ -93,6 +93,10 @@ class Body {
   mat = 0
   /** The weave of cloth: 0 plain, 1 knitted, 2 silk, 3 denim. */
   weave = 0
+  /** While this is set, cloth hangs free: 0 where it is held, close to 1 at a loose end. */
+  loose: Field | null = null
+  /** The skirt, if there is one: what lies over it has to know. */
+  skirt: Field | null = null; free: Field | null = null
   /** Parts of the head are drawn in the old numbers. */
   face = false
   /** The outside of all clothes so far: straps, pockets and scarves lie on it. */
@@ -126,7 +130,7 @@ class Body {
     const col = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4)
     for (let i = 0; i < n; i++) {
       const y = pos.getY(i), k = 1 - shade * (1 - (y - min.y) / (max.y - min.y || 1))
-      if (tone) c.setRGB(tone.getX(i), tone.getY(i), tone.getZ(i)); col.set([c.r * k, c.g * k, c.b * k], i * 3); kind.set([mat, mat === 0 ? this.weave : strand ? strand.getX(i) : pos.getX(i) * .4 + pos.getZ(i) * .1], i * 2)
+      if (tone) c.setRGB(tone.getX(i), tone.getY(i), tone.getZ(i)); col.set([c.r * k, c.g * k, c.b * k], i * 3); kind.set([mat, mat === 0 ? this.weave + (this.loose ? clamp(this.loose(pos.getX(i), y, pos.getZ(i)), 0, .95) : 0) : strand ? strand.getX(i) : pos.getX(i) * .4 + pos.getZ(i) * .1], i * 2)
       if (typeof w === 'string') { si[i * 4] = B[w]; sw[i * 4] = 1 } else w(pos.getX(i), y, pos.getZ(i)).slice(0, 4).forEach(([a, t], k) => { si[i * 4 + k] = B[a]; sw[i * 4 + k] = t })
     }
     geo.deleteAttribute('tone'); geo.deleteAttribute('strand'); geo.setAttribute('kind', new THREE.BufferAttribute(kind, 2))
@@ -227,7 +231,7 @@ export function buildBody(L: Look, q = 1) {
   const long = saree ? .035 : T === 'dress' ? .4 : .36, R0 = saree ? .2 : T === 'dress' ? .27 : .25, K = mix(1, w, .8), W1 = b.body.radius(1, 0, 1.03), F1 = b.body.radius(0, 1, 1.03), F2 = b.body.radius(0, -1, 1.03)
   const bell = pipe((saree ? [[.02, R0, .165, .17], [.1, .196, .16, .165], [.3, .186, .15, .15], [.55, .187, .142, .145], [.75, .19, .134, .142], [.88, .186, .124, .138], [.97, .166, .115, .115]] : [[long, R0, .21, .22], [.55, .222, .18, .19], [.75, .196, .144, .154], [.88, .184, .122, .138], [.97, .164, .114, .114]]).map(r => [r[0], r[1] * K, r[2] * K, r[3] * K]).concat([[1.03, W1 + .006, F1 + .006, F2 + .006], [1.08, W1 + .006, F1 + .006, F2 + .006]]), -9, 1.05)
   const pleat: Field = (x, y, z) => { const a = Math.atan2(x, z), open = smooth(1, .6, y); return saree ? .0065 * Math.sin(a * 38) * smooth(.62, .3, Math.abs(a + .1)) * smooth(1, .9, y) + .003 * Math.sin(a * 9 + y * 4) * open : open * (.011 * Math.sin(a * 13 + .6 * Math.sin(y * 7)) + .003 * Math.sin(a * 29)) }
-  const flare: Field = (x, y, z) => bell.d(x, y, z) - pleat(x, y, z), low = gown ? flare : cut, lowC = saree || T === 'dress' ? top : L.bottomColor; b.outer = low
+  const flare: Field = (x, y, z) => bell.d(x, y, z) - pleat(x, y, z), low = gown ? (b.skirt = flare) : cut, lowC = saree || T === 'dress' ? top : L.bottomColor; b.outer = low
   const bare: Field = (x, y, z) => b.leg(x, y, z)
   for (const s of [-1, 1]) {
     const pants = (F: Field, y0: number, y1: number, nv: number, nu: number, c: string, R: (y: number) => number) => { const C = new THREE.Color(c), n = Math.max(5, Math.round(nv * q)) + 1; b.sheet(Math.max(7, Math.round(nu * q)), n, (u, v) => {
@@ -244,7 +248,7 @@ export function buildBody(L: Look, q = 1) {
       return { p: [s * (.088 + X + z * .09 + .004 * Math.sin(v * 3)), y + .001 + .006 * smooth(.85, 1, v), z], c: c < .12 ? S : foot ? Sk : C } }, unshod ? skin : L.shoes, shin, { wrap: true, fix: true, mid: [s * .095, .035, .06] }); if (unshod) [[-.027, .148, .0115], [-.009, .153, .0088], [.006, .148, .0082], [.02, .138, .0078], [.032, .124, .0072]].forEach(([X, z, r]) => b.ball(r, skin, shin, [s * (.088 + X + z * .09), r * .82 + .002, z], [1, .85, 1.7], undefined, 9)); b.mat = 0
   }
   if (gown) {
-    if (saree) b.weave = 2; b.tube(flare, bell, () => long, () => saree ? 1.035 : 1.045, lowC, { nu: saree ? 64 : 48, nv: saree ? 9 : 8, w: skirtW, bare: true, band: [saree ? .055 : .028, acc] }); b.weave = 0
+    if (saree) b.weave = 2; b.loose = b.free = (_x, y) => (saree ? .34 : .62) * smooth(.86, long, y); b.tube(flare, bell, () => long, () => saree ? 1.035 : 1.045, lowC, { nu: saree ? 64 : 48, nv: saree ? 9 : 8, w: skirtW, bare: true, band: [saree ? .055 : .028, acc] }); b.weave = 0; b.loose = null
   }
   // The upper body. Each cloth lies outside the one before it.
   const under = (F: Field, gap: number, to = 1.02): Field => (x, y, z) => { const d = F(x, y, z); return y > .72 && y < 1.1 ? melt(d, low(x, y, z) - gap + Math.max(0, y - to) * 1.2, .02) : d }
@@ -267,15 +271,15 @@ export function buildBody(L: Look, q = 1) {
     if (!short) belt()
   } else if (T === 'kurta') { // to the knee, open at the sides, with a hem and a standing collar
     const G = pipe([[.5, .208, .165, .18], [.62, .203, .155, .17], [.78, .196, .14, .154], [.9, .19, .13, .142], [1.0, .172, .124, .116]].map(r => [r[0], r[1] * K, r[2] * K, r[3] * K]), -9, 1), F0 = under(b.trunk(.013, .013), .018), F: Field = (x, y, z) => { const d = F0(x, y, z); return y < 1.12 ? Math.min(b.arm(x, y, z) - .013, melt(d + Math.max(0, .95 - y), G.d(x, y, z) - .0035 * Math.sin(Math.atan2(x, z) * 11 + y * 5) * smooth(1, .7, y), .03)) : d }, T_ = neckline(1.449, .035, .16), end = fem ? .5 : .53
-    const slit = (a: number) => end + .2 * smooth(.055, .0, Math.abs(Math.abs(a) - Math.PI / 2)); body(F, slit, T_, top, { nu: 48, nv: 18, w: (x, y, z) => y > .97 ? b.weigh(x, y, z) : skirtW(x, y, z), band: [.03, acc] }); b.outer = own(F); arms(F, cuff - .02, top, { wide: .013, band: [.028, acc] })
+    b.loose = (_x, y) => .55 * smooth(.9, end, y); const slit = (a: number) => end + .2 * smooth(.055, .0, Math.abs(Math.abs(a) - Math.PI / 2)); body(F, slit, T_, top, { nu: 48, nv: 18, w: (x, y, z) => y > .97 ? b.weigh(x, y, z) : skirtW(x, y, z), band: [.03, acc] }); b.loose = null; b.outer = own(F); arms(F, cuff - .02, top, { wide: .013, band: [.028, acc] })
     b.patch(2, 10, (u, v) => [(u - .5) * .036, 1.17 + v * .235], .0025, acc); for (const y of [1.21, 1.27, 1.33]) button(y, .0035); b.collar(acc, T_, .13, .03, 0)
   } else if (T === 'vest' || T === 'jacket' || T === 'coat') {
     const vest = T === 'vest', in_ = vest ? top : tint(acc, .04), F1_ = shirt(in_, .008, .01, 1, .16, .012, .2, [.045, tint(in_, .015)]), end = vest ? .9 : T === 'coat' ? .52 : .77, C = vest ? acc : top, y0 = vest ? 1.16 : 1.1
     const H = T === 'coat' ? pipe([[.5, .225, .185, .19], [.7, .21, .16, .17], [.9, .193, .138, .148], [1.0, .175, .13, .124]].map(r => [r[0], r[1] * K, r[2] * K, r[3] * K]), -9, 1) : null, base = vest ? (x: number, y: number, z: number) => b.body.d(x, y, z) - .015 - .013 * hill(y, 1.04, .07) : b.trunk(.022, .021), F0 = under(base, .018), F: Field = H ? (x, y, z) => { const d = F0(x, y, z); return y < 1.12 ? Math.min(b.arm(x, y, z) - .021, melt(d + Math.max(0, .95 - y), H.d(x, y, z), .03)) : d } : F0
     // The opening runs from the top button to the back of the neck.
     const edge = (y: number) => .008 + .075 * clamp((y - y0) / .3) ** .85, V = (a: number) => { const g = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (g > 1.25) return 1.446; let lo = y0, hi = 1.44; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2, r = b.body.radius(Math.sin(g), Math.cos(g), m) + .02; if (edge(m) < r * Math.sin(g)) lo = m; else hi = m } return lo }
-    body(F, a => end - (vest ? .035 * smooth(.5, .1, Math.abs(a)) : 0), V, C, { nu: 48, nv: T === 'coat' ? 19 : 16, w: H ? (x, y, z) => y > .97 ? b.weigh(x, y, z) : skirtW(x, y, z) : b.weigh, bare: vest }); if (!vest) arms(F, cuff + .012, C, { wide: .021 }); const inner = b.outer; b.outer = (x, y, z) => Math.min(F(x, y, z), inner(x, y, z))
-    b.patch(1, 12, (u, v) => [.012 + (u - .5) * .004, mix(end + .01, y0, v)], .0012, tint(C, -.14)); for (let i = 0; i < (vest ? 4 : 3); i++) button(y0 - .02 - i * .062, .002, vest || T === 'jacket' ? '#3a2c22' : '#cfc6b4', -.008)
+    if (H) b.loose = (_x, y) => .5 * smooth(.92, end, y); body(F, a => end - (vest ? .035 * smooth(.5, .1, Math.abs(a)) : 0), V, C, { nu: 48, nv: T === 'coat' ? 19 : 16, w: H ? (x, y, z) => y > .97 ? b.weigh(x, y, z) : skirtW(x, y, z) : b.weigh, bare: vest }); b.loose = null; if (!vest) arms(F, cuff + .012, C, { wide: .021 }); const inner = b.outer; b.outer = (x, y, z) => Math.min(F(x, y, z), inner(x, y, z))
+    if (H) b.loose = (_x, y) => .5 * smooth(.92, end, y); b.patch(1, 12, (u, v) => [.012 + (u - .5) * .004, mix(end + .01, y0, v)], .0012, tint(C, -.14), 1, H ? (x, y, z) => y > .97 ? b.weigh(x, y, z) : skirtW(x, y, z) : b.weigh); b.loose = null; for (let i = 0; i < (vest ? 4 : 3); i++) button(y0 - .02 - i * .062, .002, vest || T === 'jacket' ? '#3a2c22' : '#cfc6b4', -.008)
     if (!vest) { const F2_ = b.outer; b.outer = F; for (const s of [-1, 1]) b.lay(4, 14, (u, v) => { const y = mix(y0 - .005, 1.425, v), notch = v > .74 && v < .8 ? .35 : 1, wide = (.004 + .06 * Math.sin(Math.min(1, v * 1.15) * 2.1) ** .8) * notch * (1 - .85 * smooth(.84, 1, v)); return [[s * (edge(y) - .004 + u * wide), y, 0], [0, 0, 1]] }, .0045, tint(C, .025), {}); b.outer = F2_; b.collar(tint(C, .015), a => Math.max(V(a), 1.434), .62, .03, .35, .012)
       for (const s of [-1, 1]) b.patch(4, 1, (u, v) => [s * (.075 + u * .07), .9 + v * .02 + u * .006], .004, tint(C, -.03)) } void F1_
   } else if (T === 'sweater') {
@@ -293,7 +297,7 @@ export function buildBody(L: Look, q = 1) {
     }
     if (saree) { // the long end: from the right hip over the left shoulder and down the back
       const E0 = line([[0, 0, 1.07, 0, -1, 0, -.35], [.14, 0, 1.1, 0, -.8, 0, .6], [.3, -.03, 1.17, 0, 0, 0, 1], [.45, .035, 1.33, 0, 0, .12, 1], [.55, .062, 1.36, -.01, 0, 1, 0], [.65, .06, 1.33, 0, 0, .15, -1], [.8, .035, 1.1, 0, 0, 0, -1], [1, .015, .62, 0, 0, 0, -1]]), E1 = line([[0, 0, 1.0, 0, -1, 0, -.35], [.14, 0, .995, 0, -.8, 0, .6], [.3, .045, 1.0, 0, 0, 0, 1], [.45, .125, 1.19, 0, .25, 0, 1], [.55, .15, 1.335, -.01, .12, 1, 0], [.65, .15, 1.29, 0, .1, 0, -1], [.8, .15, 1.08, 0, 0, 0, -1], [1, .165, .6, 0, 0, 0, -1]])
-      const cl = new THREE.Color(top), ac = new THREE.Color(acc); b.weave = 2; b.lay(12, 30, (v, u_) => { const n = Math.round(30 * q), i = Math.round(u_ * n), u = i < n - 2 ? i / (n - 3) * .952 : .956 + (i - n + 2) / 2 * .044, p = E0(u), r = E1(u), m = p.map((k, i) => mix(k, r[i], v)); return [[m[0], m[1], m[2]], [m[3], m[4], m[5]]] }, (v, u) => .0075 + .004 * hill(u, .55, .14) + .0075 * (.5 + .5 * Math.sin(v * Math.PI * 9)) * hill(u, .55, .22) + .0025 * Math.sin(v * 12 + u * 9), top, { c: (v, u) => v < .07 || v > .93 || u > 1 - 2.5 / Math.round(30 * q) ? ac : cl, at: (p, v, u) => u > .7 ? [p[0], p[1], Math.min(p[2], -.128 * K - .006 * Math.sin(v * 16) - .012 * smooth(.8, 1, u))] : p, w: (x, y, z) => y < .97 ? skirtW(x, y, z) : b.weigh(x, y, z) }); b.weave = 0
+      const cl = new THREE.Color(top), ac = new THREE.Color(acc); b.weave = 2; b.loose = (_x, y, z) => z < -.05 ? .95 * smooth(1.2, .62, y) : 0; b.lay(12, 30, (v, u_) => { const n = Math.round(30 * q), i = Math.round(u_ * n), u = i < n - 2 ? i / (n - 3) * .952 : .956 + (i - n + 2) / 2 * .044, p = E0(u), r = E1(u), m = p.map((k, i) => mix(k, r[i], v)); return [[m[0], m[1], m[2]], [m[3], m[4], m[5]]] }, (v, u) => .0075 + .004 * hill(u, .55, .14) + .0075 * (.5 + .5 * Math.sin(v * Math.PI * 9)) * hill(u, .55, .22) + .0025 * Math.sin(v * 12 + u * 9), top, { c: (v, u) => v < .07 || v > .93 || u > 1 - 2.5 / Math.round(30 * q) ? ac : cl, at: (p, v, u) => u > .7 ? [p[0], p[1], Math.min(p[2], -.128 * K - .006 * Math.sin(v * 16) - .012 * smooth(.8, 1, u))] : p, w: (x, y, z) => y < .97 ? skirtW(x, y, z) : b.weigh(x, y, z) }); b.weave = 0; b.loose = null
       b.mat = 4; if (near) for (const s of [-1, 1]) for (const t of [.478, .488, .497]) { const [px, py, pz] = b.beside(s, t, 0, 0); b.add(new THREE.TorusGeometry(.0295 * b.thick + .002, .002, 4, 14), t === .488 ? acc : '#d9a83c', s > 0 ? 'foreL' : 'foreR', [px, py, pz], [Math.PI / 2, 0, 0]) } b.mat = 0
     }
   }
@@ -427,14 +431,15 @@ export function buildBody(L: Look, q = 1) {
   b.face = false
   // Extras lie on the clothes, whatever these are.
   if (x === 'apron') {
-    const c = '#efe2c8', wide = (y: number) => y > 1.04 ? mix(.115, .085, (y - 1.04) / .22) : mix(.21, .115, smooth(.96, 1.05, y)), F = b.outer, hang = (x_: number, y: number): V3 => { const Y = Math.max(y, .93), p = b.cast(F, [x_, Y, 0], [0, 0, 1], .009); return [x_ * (1 + .12 * smooth(.93, .5, y)), y, Math.max(p[2], .1) + .008 * hill(y, .84, .06) + .035 * smooth(.95, .5, y) + .004 * Math.sin(x_ * 40) * smooth(.95, .7, y)] }
-    b.lay(14, 22, (u, v) => { const y = mix(.52, 1.26, v); return [[(u * 2 - 1) * Math.min(wide(y), .15 * b.thick * 1.05), y, 0], [0, 0, 1]] }, .009, c, { w: (x, y, z) => y > .97 ? b.weigh(x, y, z) : skirtW(x, y, z), at: (p, u, v) => { const y = mix(.52, 1.26, v); return y < .97 ? hang((u * 2 - 1) * .155 * b.thick, y) : p } })
+    if (L.top === 'saree') { const G = b.outer; b.outer = (x, y, z) => G(x, y, z) - .018 } // over the cloth that crosses the chest
+    const c = '#efe2c8', wide = (y: number) => y > 1.04 ? mix(.115, .085, (y - 1.04) / .22) : mix(.21, .115, smooth(.96, 1.05, y)), F = b.outer, hang = (x_: number, y: number): V3 => { const Y = Math.max(y, .93), p = b.cast(F, [x_, Y, 0], [0, 0, 1], .009); const X = x_ * (1 + .12 * smooth(.93, .5, y)), Z = Math.max(p[2], .1) + .008 * hill(y, .84, .06) + .035 * smooth(.95, .5, y) + .004 * Math.sin(x_ * 40) * smooth(.95, .7, y); return [X, y, b.skirt && y < .97 ? Math.max(Z, b.cast(b.skirt, [X, y, 0], [0, 0, 1], .014 + .016 * smooth(.95, .6, y))[2]) : Z] }
+    b.loose = b.free ?? ((_x, y) => .75 * smooth(.88, .5, y)); b.lay(14, 22, (u, v) => { const y = mix(.52, 1.26, v); return [[(u * 2 - 1) * Math.min(wide(y), .15 * b.thick * 1.05), y, 0], [0, 0, 1]] }, .009, c, { w: (x, y, z) => y > .97 ? b.weigh(x, y, z) : skirtW(x, y, z), at: (p, u, v) => { const y = mix(.52, 1.26, v); return y < .97 ? hang((u * 2 - 1) * .155 * b.thick, y) : p } }); b.loose = null
     b.patch(6, 4, (u, v) => [(u - .5) * .13, 1.07 + v * .075], .014, tint(c, -.05)); b.lay(30, 1, (u, v) => { const a = u * Math.PI * 2; return [[0, 1.0 + v * .018, 0], [Math.sin(a), 0, Math.cos(a)]] }, .011, tint(c, -.05)); for (const s of [-1, 1]) b.strap([[0, s * .08, 1.25, 0, 0, 0, 1], [.35, s * .088, 1.34, 0, 0, .3, 1], [.55, s * .096, 1.35, -.01, 0, 1, 0], [.75, s * .08, 1.34, 0, 0, .4, -1], [1, 0, 1.385, 0, 0, .1, -1]], .016, .006, tint(c, -.05), 16)
   }
   if (x === 'scarf') {
     const C = new THREE.Color(extraC), D = C.clone().multiplyScalar(.6), nk = heavy ? .012 : 0
     b.weave = 1; b.sheet(34, 10, (u, v) => { const a = u * Math.PI * 2, e = v * Math.PI * 2, sx = Math.sin(a), cz = Math.cos(a), R = b.body.radius(sx, cz, 1.45) + .021 + nk, r = .021 + .004 * Math.sin(a * 5 + e * 2) + .003 * Math.sin(e * 5 + a), y = 1.452 - .022 * cz + .006 * Math.sin(a * 3 + 1); return { p: [sx * (R + Math.cos(e) * r), y + Math.sin(e) * r * 1.25, cz * (R + Math.cos(e) * r) - .004], c: C.clone().lerp(D, .5 * smooth(-.2, -1, Math.sin(e * 5 + a))) } }, extraC, 'spine', { wrap: true, mid: [0, 1.45, 0] })
-    for (const s of [-1, 1]) b.lay(5, 14, (u, v) => { const y = mix(1.44, s > 0 ? 1.08 : 1.15, v); return [[s * (.03 + .028 * v) + (u - .5) * (.045 + .035 * smooth(0, .4, v)), Math.min(y, 1.38), 0], [0, 0, 1]] }, (u, v) => .01 + .005 * Math.sin(u * 9 + v * 3) + .02 * smooth(.25, 0, v), s > 0 ? extraC : tint(extraC, -.02), { at: (p, _u, v) => [p[0], mix(1.44, s > 0 ? 1.08 : 1.15, v), p[2]], c: (_u, v) => v > .93 ? D : C }); b.weave = 0
+    b.loose = (_x, y) => .85 * smooth(1.38, 1.1, y); for (const s of [-1, 1]) b.lay(5, 14, (u, v) => { const y = mix(1.44, s > 0 ? 1.08 : 1.15, v); return [[s * (.03 + .028 * v) + (u - .5) * (.045 + .035 * smooth(0, .4, v)), Math.min(y, 1.38), 0], [0, 0, 1]] }, (u, v) => .01 + .005 * Math.sin(u * 9 + v * 3) + .02 * smooth(.25, 0, v), s > 0 ? extraC : tint(extraC, -.02), { at: (p, _u, v) => [p[0], mix(1.44, s > 0 ? 1.08 : 1.15, v), p[2]], c: (_u, v) => v > .93 ? D : C }); b.weave = 0; b.loose = null
   }
   if (x === 'satchel' || x === 'basket') { // the strap runs from the bag at the left hip over the right shoulder
     const X = b.sx, zb = .015, hx = b.cast(b.outer, [0, .9, 0], [1, 0, 0], 0)[0]; b.mat = 4
@@ -495,7 +500,7 @@ export class Figure {
   constructor(public look: Look, public gait: Record<string, number>, far = false) {
     this.own = look; const names = Object.keys(B) as BoneName[], J = this.J = joints((womanly(look) ? .15 : .172) * mix(1, look.build, .5))
     for (const n of names) { const b = new THREE.Bone(), p = PARENT[n], o = p ? J[p] : [0, 0, 0]; b.position.set(J[n][0] - o[0], J[n][1] - o[1], J[n][2] - o[2]); this.bone[n] = b; if (p) this.bone[p].add(b) }
-    this.bone.armL.rotation.z = WIDE; this.bone.armR.rotation.z = -WIDE; this.mesh = new THREE.SkinnedMesh(NOBODY, personMat); this.mesh.visible = false; this.mesh.add(this.bone.hips); this.mesh.bind(new THREE.Skeleton(names.map(n => this.bone[n])))
+    this.bone.armL.rotation.z = WIDE; this.bone.armR.rotation.z = -WIDE; this.mesh = new THREE.SkinnedMesh(NOBODY, personMat); this.mesh.visible = false; this.mesh.add(this.bone.hips, this.swing); this.mesh.bind(new THREE.Skeleton([...names.map(n => this.bone[n]), this.swing]))
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh)
     this.root.scale.set(look.height, look.height, look.height); if (!far) this.near(0)
   }
@@ -507,6 +512,15 @@ export class Figure {
   /** The way somebody goes into a house of worship: bare feet, and cloth on the head where that is the custom. null: his own clothes. The body he has stays until the other one is made. */
   dress(what: string | null) {
     const look = what ? attire(this.own, what) : this.own; if (look === this.look) return; this.look = look; this.turn++; for (const g of [this.fine, this.rough]) if (g) this.old.push(g); this.fine = this.rough = null; this.asked = { fine: false, rough: false }
+  }
+  /** Not a joint: where loose cloth hangs to, seen from its wearer. The shader reads it (LOOSE in geo.ts). */
+  private swing = new THREE.Bone(); private drift = new THREE.Vector3()
+  /** One soft spring for all the loose cloth of somebody: the wind, the air that meets who walks, and what is left of a turn. */
+  private cloth(o: Pose, walking: boolean) {
+    const p = this.swing.position, v = this.drift, W = uWind.value; if (!W.w) { p.set(0, 0, 0); v.set(0, 0, 0); return }
+    const e = this.mesh.matrixWorld.elements, k = 1 / (Math.hypot(e[0], e[2]) || 1), gust = 1 - W.z + W.z * (.5 + .5 * Math.sin(uTime.value * .8 + e[12] * .07 + e[14] * .05) + .3 * Math.sin(uTime.value * 2.1 + e[12] * .2)), still = o.pose === 'sit' ? .35 : 1
+    const tx = ((e[0] * W.x + e[2] * W.y) * gust * k - clamp(o.bend ?? 0, -3, 3) * .035) * still, tz = ((e[8] * W.x + e[10] * W.y) * gust * k - (walking ? Math.min(o.speed, 4) * .062 + .02 * Math.sin(o.walked * 8.7) : 0)) * still
+    for (let left = Math.min(o.dt, .1); left > 0; left -= .02) { const d = Math.min(left, .02); v.x += ((tx - p.x) * 42 - v.x * 4.6) * d; v.z += ((tz - p.z) * 42 - v.z * 4.6) * d; p.x += v.x * d; p.z += v.z * d }
   }
   private last = 0; private asked = { fine: false, rough: false }; private gone = false
   private want(k: 'fine' | 'rough') { if (this.asked[k]) return; this.asked[k] = true; const n = this.turn; void maker.body(this.look, k === 'fine' ? 1 : .5).then(g => { if (this.gone || n !== this.turn) g?.dispose(); else if (g) { this[k] = g; this.near(this.last) } }) }
@@ -568,6 +582,7 @@ export class Figure {
     B_.hips.position.y = this.base + this.go('hipY', hipY, dt, rate); B_.hips.position.x = this.go('hipX', hipZ, dt, rate); set(B_.hips, 'h', 0, hipYaw, hipRoll)
     set(B_.spine, 's', spX, spY, spZ); set(B_.head, 'n', hX, hY, hZ, 6); set(B_.armL, 'al', aLx, aLy, aLz); set(B_.armR, 'ar', aRx, aRy, aRz); set(B_.foreL, 'fl', fL, 0, 0); set(B_.foreR, 'fr', fR, 0, 0)
     set(B_.legL, 'll', lL, 0, 0); set(B_.legR, 'lr', lR, 0, 0); set(B_.shinL, 'kl', kL, 0, 0); set(B_.shinR, 'kr', kR, 0, 0)
+    this.cloth(o, walking)
     // Face
     if ((this.blink -= dt) < -.13) this.blink = 1.6 + Math.random() * 3.6
     B_.eyes.scale.y = this.blink < 0 ? .08 : low ? .8 : 1; const m = o.speaking ? .1 + 1.15 * Math.abs(sin(t * 11) * sin(t * 6.3)) : .04

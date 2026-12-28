@@ -143,6 +143,8 @@ export class Parts {
 
 /** Shared time for all shaders. */
 export const uTime = { value: 0 }
+/** The wind where people are: how far it pushes loose cloth, in metres along x and z of the city, how much of it comes in gusts, and 1 while cloth moves at all. */
+export const uWind = { value: new THREE.Vector4(0, 0, 0, 0) }
 
 export const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 })
 export const glowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, emissive: '#ffffff', emissiveIntensity: 0 })
@@ -244,11 +246,22 @@ const GLOW = `#include <lights_fragment_end>
   if (vKind.x > .5 && vKind.x < 1.5) { float d = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(.085, .026, .012) * smoothstep(-.4, .02, d) * (1. - smoothstep(.05, .5, d)); }
   #endif
   if (vKind.x < .5) { float rim = 1. - max(0., dot(normal, normalize(vViewPosition))); reflectedLight.indirectDiffuse *= 1. + .35 * rim * rim * rim; }`
+/** Cloth that hangs free swings with its wearer and in the wind. How loose a spot is stands behind the comma of its weave (Body.loose in character.ts); where the cloth wants to be is the place of the last bone (Figure.swing). No simulation: one push for everybody, and small waves that run down to the hem. */
+const LOOSE = `#include <begin_vertex>
+  vRest = position; vKind = vec2(kind.x, kind.x < .5 ? floor(kind.y + .001) : kind.y);
+  #ifdef USE_SKINNING
+  float free_ = kind.x < .5 ? fract(kind.y + .001) - .001 : 0.;
+  if (free_ > .01 && uWind.w > .5) {
+    vec3 push = (bindMatrixInverse * getBoneMatrix(14.) * vec4(0., 0., 0., 1.)).xyz; float far_ = length(push); vec2 away = position.xz / max(length(position.xz), .02); float wave = sin(uTime * 5.2 - position.y * 9. + position.x * 7. + position.z * 5.) + .5 * sin(uTime * 8.3 - position.y * 15. - position.x * 11.);
+    push.xz -= away * min(0., dot(push.xz, away)) * .92; // never into the body: there it slides along
+    transformed += push * free_; transformed.xz += away * (wave + 1.2) * free_ * (.003 + .06 * min(far_, .3)); transformed.y += far_ * far_ * free_ * .9;
+  }
+  #endif`
 /** People keep a soft warm light of their own after dark, as if the photographer brought a lamp. It costs no real light. */
 const lit = (k: number) => {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), uFill = { value: k }
   m.onBeforeCompile = s => {
-    share(s); s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.vertexShader = 'attribute vec2 kind; varying vec3 vRest; varying vec2 vKind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vKind = kind;')
+    share(s); s.uniforms.uNight = uNight; s.uniforms.uFill = uFill; s.uniforms.uTime = uTime; s.uniforms.uWind = uWind; s.vertexShader = 'attribute vec2 kind; varying vec3 vRest; varying vec2 vKind; uniform float uTime; uniform vec4 uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', LOOSE)
     s.fragmentShader = FUZZ + s.fragmentShader.replace('#include <color_fragment>', TONE).replace('#include <normal_fragment_maps>', FOLDS).replace('#include <lights_fragment_end>', GLOW)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vKind.x < .5 ? (vKind.y > 1.5 && vKind.y < 2.5 ? .55 : .92) : vKind.x < 1.5 ? .56 : vKind.x < 2.5 ? .5 : vKind.x < 3.5 ? .75 : .34;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vec3(1., .85, .7) * uNight * uFill * (.35 + .65 * max(0., dot(normal, normalize(vViewPosition))));')
