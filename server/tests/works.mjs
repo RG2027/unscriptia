@@ -1,4 +1,4 @@
-// The petrol pumps, checked where they stand on the map: node server/tests/works.mjs
+// The petrol pumps, water towers, tanks, chimneys, masts and high wires, checked where they stand on the map: node server/tests/works.mjs
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -8,8 +8,8 @@ import { gunzipSync } from 'node:zlib'
 const web = path.resolve(import.meta.dirname, '../../web'), need = createRequire(web + '/package.json'), { build } = await import(pathToFileURL(need.resolve('rolldown')).href), out = fs.mkdtempSync(path.join(os.tmpdir(), 'works-')); let bad = 0
 const ok = (name, yes, note = '') => { if (!yes) bad++; console.log(yes ? 'ok  ' : 'BAD ', name, note) }, mid = (a, k = .5) => [...a].sort((p, q) => p - q)[Math.floor(k * (a.length - 1))]
 try {
-  for (const [f, n] of [['forge.work', 'forge'], ['real/pumps', 'pumps'], ['real/landmarks', 'marks'], ['real/tile.worker', 'worker']]) await build({ input: `${web}/src/scene/${f}.ts`, output: { file: `${out}/${n}.mjs`, format: 'esm', codeSplitting: false }, logLevel: 'silent' })
-  const get = n => import(pathToFileURL(`${out}/${n}.mjs`).href), { work } = await get('forge'), { PUMPS, isles } = await get('pumps'), { cuts, taken } = await get('marks')
+  for (const [f, n] of [['forge.work', 'forge'], ['real/pumps', 'pumps'], ['real/round', 'round'], ['real/pylons', 'pylons'], ['real/powerdata', 'data'], ['real/landmarks', 'marks'], ['real/tile.worker', 'worker']]) await build({ input: `${web}/src/scene/${f}.ts`, output: { file: `${out}/${n}.mjs`, format: 'esm', codeSplitting: false }, logLevel: 'silent' })
+  const get = n => import(pathToFileURL(`${out}/${n}.mjs`).href), { work } = await get('forge'), { PUMPS, isles } = await get('pumps'), { GROUPS, ROUND } = await get('round'), { net, CLEAR, KINDS } = await get('pylons'), { LINES } = await get('data'), { cuts, taken } = await get('marks')
   const v = fs.readdirSync(web + '/public/city')[0], tiles = new Map(), T = 500
   let got = null; globalThis.self = { postMessage: m => { got = m } }; globalThis.fetch = async f => new Response(gunzipSync(fs.readFileSync(f))); await get('worker')
   /** The houses that the page draws in a tile: outlines in world metres. */
@@ -23,5 +23,13 @@ try {
     if (!taken(p.x, p.z)) rough++; const t = performance.now(), m = work({ mark: 'pump', seed: i, more: true, arg: i }); ms.push(performance.now() - t); const pos = m.solid.at.find(q => q[0] === 'position')[1]; tris.push(pos.length / 9); if (pos.some(q => !Number.isFinite(q))) rough++; if (m.signs.length < 1) rough++
   }
   ok('no house stands under a roof', under.length === 0, `${under.length}: ${under.slice(0, 6)}`); ok('or in an office', office.length === 0, office.slice(0, 6).join(', ')); ok('all are whole and nothing is parked in them', !rough, rough); ok('none is heavy', Math.max(...tris) < 90000, `middle ${mid(tris)}, most ${Math.max(...tris)}`); ok('each is ready soon', mid(ms, .9) < 120, `middle ${mid(ms).toFixed(0)} ms, most ${Math.max(...ms).toFixed(0)}`)
+  // --- what is tall and round ---
+  ok('there are water towers, tanks, chimneys and masts', [170, 650, 30, 0, 30].every((n, k) => ROUND.filter(q => q.kind === k).length >= n), [0, 1, 2, 3, 4].map(k => ROUND.filter(q => q.kind === k).length)); ok('with a height that can be', ROUND.every(q => q.h >= 3 && q.h <= 300 && q.r > .3 && q.r < 60 || q.kind === 2 && !q.r), JSON.stringify(ROUND.filter(q => !(q.h >= 3 && q.h <= 300 && q.r > .3 && q.r < 60 || q.kind === 2 && !q.r)).slice(0, 4))); let odd = 0; const big = []; for (const [i, g] of GROUPS.entries()) { const m = work({ mark: 'round', seed: i, more: true, arg: i }), pos = m.solid?.at.find(q => q[0] === 'position')[1]; if (!pos || pos.some(q => !Number.isFinite(q))) odd++; else { big.push(pos.length / 9); let top = 0; for (let q = 1; q < pos.length; q += 3) top = Math.max(top, pos[q]); if (top < Math.max(...g.all.map(q => q.h)) * .9) odd++ } }
+  ok('all are whole and as high as they should be', !odd, odd); ok('no group is heavy', Math.max(...big) < 160000, `middle ${mid(big)}, most ${Math.max(...big)}`)
+  let stuck = 0; for (const q of ROUND) if (q.kind === 1 && await at(q.x, q.z)) stuck++; ok('no house stands in a tank', stuck < 8, stuck)
+  // --- the lines ---
+  const L = net(LINES), low = [], loose = []; let n = 0; for (const s of L.spans) { const W = s.wires(); n += W.length; if (W.length !== (s.cables < 6 ? 3 : 6) * (Math.max(s.a.kind, s.b.kind) === 2 ? 2 : 1) + 1) loose.push(s); for (const [ax, ay, az, bx, by, bz, sag] of W) { let y = 1e9; for (let t = 0; t <= 1; t += .1) y = Math.min(y, ay + (by - ay) * t - sag * 4 * t * (1 - t)); if (y < CLEAR - 1) low.push(y); if (Math.hypot(ax - s.a.x, az - s.a.z) > 10 || Math.hypot(bx - s.b.x, bz - s.b.z) > 10 || !Number.isFinite(sag)) loose.push(s) } }
+  ok('there are masts and wires', L.masts.length > 3500 && L.spans.length > 3400, `${L.masts.length} masts, ${n} wires`); ok('every wire hangs clear of the ground', !low.length, `${low.length}, lowest ${Math.min(99, ...low)}`); ok('and ends at its mast', !loose.length, loose.length)
+  const cross = L.spans.filter(s => { const W = s.wires(), d = [Math.sin(s.a.turn), Math.cos(s.a.turn)], g = Math.hypot(s.b.x - s.a.x, s.b.z - s.a.z); return Math.abs(d[0] * (s.b.x - s.a.x) / g + d[1] * (s.b.z - s.a.z) / g) < .5 }); ok('the arms stand across the line', cross.length < L.spans.length * .04, `${cross.length} of ${L.spans.length} leave at a sharp angle`); ok('the masts are as high as their voltage asks for', KINDS[0].h < KINDS[1].h && KINDS[1].h < KINDS[2].h)
 } finally { fs.rmSync(out, { recursive: true, force: true }) }
 console.log(bad ? bad + ' BAD' : 'all good'); process.exit(bad ? 1 : 0)

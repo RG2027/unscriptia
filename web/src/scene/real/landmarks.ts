@@ -6,6 +6,7 @@ import { glowMat, leafMat, signTexture, solidMat } from '../geo'
 import type { SignAt } from './shapes'
 import { ARENAS } from './arenalist'
 import { PUMPS } from './pumps'
+import { GROUPS } from './round'
 
 // Famous places of the real city, each at its true position (OpenStreetMap or Overture outline, checked against public coordinates). The builders are in marks.ts; a worker puts them together (forge.ts).
 /** lat, lon: the middle. turn: where the front looks, 0 west, PI / 2 south, PI east. radius: how far it reaches. cut: circles [x, z, r] from the middle where the plain houses of the map are left out; without it one circle of `radius`. */
@@ -52,7 +53,8 @@ const LAT0 = 18.88, LON0 = 72.85, MY = 110690, MX = 111320 * Math.cos(19.28 * Ma
 /** From degrees to metres in the world: the same rule as in tools/city/regions.py. */
 export const spotOf = (lat: number, lon: number): [number, number] => [-1000 - (lat - LAT0) * MY, -2494.4 - (lon - LON0) * MX]
 const fuel = PUMPS.map((p, i) => ({ id: 'pump' + i, name: p.name, lat: 0, lon: 0, turn: p.turn, radius: Math.hypot(p.w, p.d) / 2 + 8, cut: p.cut.map(([x, z, r]): [number, number, number] => [x - p.x, z - p.z, r]), arg: i, more: true, x: p.x, z: p.z }))
-const placed: (Mark & { x: number; z: number })[] = [...MARKS.map(q => { const [x, z] = spotOf(q.lat, q.lon); return { ...q, x, z } }), ...fuel]
+const drums = GROUPS.map((g, i): Mark & { x: number; z: number } => ({ id: 'round' + i, name: '', lat: 0, lon: 0, turn: 0, radius: g.r + 3, cut: g.all.map(q => [q.x - g.x, q.z - g.z, Math.max(2, q.r * .8)] as [number, number, number]).concat(g.gone.map(q => [q[0] - g.x, q[1] - g.z, .6])), arg: i, more: true, x: g.x, z: g.z, seen: Math.max(...g.all.map(q => q.h > 200 ? 3600 : q.h > 30 && q.kind !== 1 ? 1300 : 0)) }))
+const placed: (Mark & { x: number; z: number })[] = [...MARKS.map(q => { const [x, z] = spotOf(q.lat, q.lon); return { ...q, x, z } }), ...fuel, ...drums]
 /** The pieces of Marine Drive, from south to north. */
 export const DRIVE = placed.filter(q => /^marinedrive/.test(q.id))
 /** The map has the footpath there a little too far out: who would walk among the stones in the sea walks on the town side of the wall instead. */

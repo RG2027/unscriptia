@@ -453,6 +453,17 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 73: power lines, water towers, tanks and chimneys (28 Dec)
+Where the high voltage lines of the city run there was only sky. Now 4,466 masts carry 31,287 wires over 1,199 km, from the power stations at Trombay and Uran to Vasai, Bhiwandi and Badlapur. Beside them stand 185 water towers, 791 tanks, 41 chimneys, 33 lattice masts for radio and television and 3 silos.
+
+- **How true:** each has its real place from OpenStreetMap, and so have the course of a line, its voltage and the number of its wires where the map gives them. Of 1,053 towers, tanks and chimneys 9 have a real height there; the television tower at Worli is 300 m high, the tallest chimney at Trombay 274 m.
+- **The wires** hang through as they do, hold clear of the ground, and end at the arms of their mast. The arms stand across the line.
+- 217 houses of the map that were really such a tank or tower made room. None of them belonged to somebody of the city.
+
+Masts and wires come after the houses, in a file of their own, and only near the viewer; far ones are thin lines. Tanks stand together in groups that are put up like landmarks. The server has nothing more to do.
+
+Weak: the shapes are our own design, and most heights follow from the kind, the width or the voltage. Which of the four chimneys at Trombay is the tallest, and how high the others are, is our guess. The low lines along the lanes are not drawn.
+
 ## Level 72: 252 petrol pumps (28 Dec)
 The map had names of petrol pumps, but under them stood ordinary houses or nothing. Now 252 pumps stand at their real place, from Colaba to Bhiwandi, Badlapur and Uran.
 
