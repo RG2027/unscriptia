@@ -462,7 +462,7 @@ On a phone the panel of an agent hid most of the city, its own heading left only
 - **Four layouts:** a phone held upright from 320 points on, a phone on its side, tablets, and windows of a computer from low to wide. The clock and the buttons, the station and "My people", the news and the buttons below, the events and the search no longer lie on each other.
 - **The camera** looks past the panel wherever a finger has left it, stays well below the roof of a station, and does not stop with its nose at one. When the view was moved away from somebody, one press follows them again.
 - **A sharper picture on phones:** half as many dots again in each direction, as far as the phone keeps up. A whole picture still has fewer than on a computer. Computers draw as many as before.
-- **Corrected on the way:** the bar of the way through the city had its speed button in the wrong place, and the map of the lines was wider than a phone.
+- **Corrected on the way:** the bar of the way through the city had its speed button in the wrong place, the map of the lines was wider than a phone, two notices at once lay on each other, and a dialog no longer opens the keyboard of a phone by itself.
 
 The server does nothing for it. Checked: `node server/tests/slide.mjs` pulls the sheets, and the panels were drawn at 320, 360 and 395 points, on three phones lying on their side, two tablets and four windows.
 

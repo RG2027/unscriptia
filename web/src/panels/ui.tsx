@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { set, toast } from '../net'
+import { phone, set, toast } from '../net'
 import { useDrop } from './slide'
 
 const PATHS: Record<string, string> = {
@@ -25,10 +25,10 @@ export const Icon = ({ n, s = 20 }: { n: string; s?: number }) => <svg width={s}
 
 export function Sheet({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
   const ref = useDrop(() => set({ dialog: null }))
-  useEffect(() => { const old = document.activeElement as HTMLElement; (ref.current?.querySelector('input,textarea,button:not(.x)') as HTMLElement)?.focus({ preventScroll: true }); return () => old?.focus?.() }, [])
+  useEffect(() => { const old = document.activeElement as HTMLElement; const first = ref.current?.querySelector('input,textarea,button:not(.x)') as HTMLElement | null; (phone && first && !/BUTTON/.test(first.tagName) ? ref.current : first)?.focus({ preventScroll: true }); return () => old?.focus?.() }, [])
   return (
     <div className="veil" onPointerDown={e => e.target === e.currentTarget && set({ dialog: null })}>
-      <div className={'sheet' + (wide ? ' wide' : '')} role="dialog" aria-modal aria-label={title} ref={ref}><i className="grip" aria-hidden /><header><h2>{title}</h2><button className="x" aria-label="Close" onClick={() => set({ dialog: null })}><Icon n="close" /></button></header><div className="body">{children}</div></div>
+      <div className={'sheet' + (wide ? ' wide' : '')} role="dialog" tabIndex={-1} aria-modal aria-label={title} ref={ref}><i className="grip" aria-hidden /><header><h2>{title}</h2><button className="x" aria-label="Close" onClick={() => set({ dialog: null })}><Icon n="close" /></button></header><div className="body">{children}</div></div>
     </div>
   )
 }

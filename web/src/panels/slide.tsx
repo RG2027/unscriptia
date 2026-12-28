@@ -22,7 +22,7 @@ type Moves = { /** How high it is now. */ high: () => number; move: (high: numbe
 export function grab(el: HTMLElement, m: Moves) {
   let s: { y: number; x: number; from: number; on: boolean; id: number; way: 0 | 1 | -1; body: HTMLElement | null; last: [number, number][] } | null = null
   const begin = (x: number, y: number, id: number, body: HTMLElement | null) => { s = { x, y, id, body, from: m.high(), on: false, way: 0, last: [[performance.now(), y]] } }
-  const go = (y: number) => { if (!s) return; if (!s.on) { s.on = true; s.y = y; s.from = m.high(); el.classList.add('held') } s.last.push([performance.now(), y]); if (s.last.length > 6) s.last.shift(); m.move(s.from + s.y - y, s.from) }
+  const go = (y: number) => { if (!s) return; if (!s.on) { s.on = true; s.y += Math.sign(y - s.y) * Math.min(6, Math.abs(y - s.y)); /* a quick pull may come in one step, and all of it counts */ s.from = m.high(); el.classList.add('held') } s.last.push([performance.now(), y]); if (s.last.length > 6) s.last.shift(); m.move(s.from + s.y - y, s.from) }
   const end = () => { const q = s; s = null; if (!q?.on) return false; el.classList.remove('held'); const [t0, y0] = q.last[0], [t1, y1] = q.last[q.last.length - 1], still = performance.now() - t1 > 90; m.drop(q.from + q.y - y1, q.from, still || t1 <= t0 ? 0 : (y0 - y1) / (t1 - t0)); return true }
   const down = (e: PointerEvent) => { const t = e.target as Element; if (!small() || s || e.button || !t.closest('.grip, header') || t.closest('input, textarea, .body')) return; begin(e.clientX, e.clientY, e.pointerId, null) }
   const move = (e: PointerEvent) => { if (!s || s.body || s.id !== e.pointerId) return; if (!s.on) { if (Math.abs(e.clientY - s.y) < 6) return; el.setPointerCapture?.(e.pointerId) } go(e.clientY) }
