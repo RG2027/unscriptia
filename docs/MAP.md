@@ -1,6 +1,6 @@
 # The real map
 
-Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar, Kalyan-Dombivli, Bhiwandi, Ulhasnagar, Ambernath and Badlapur, and the land along the lines to Asangaon and Panvel: 2,658 km2, 1,481,000 buildings, 10,633 tiles, 47 MB. 86 real stations on three lines and a branch:
+Mumbai with Thane, Navi Mumbai, Mira-Bhayandar, Vasai-Virar, Kalyan-Dombivli, Bhiwandi, Ulhasnagar, Ambernath and Badlapur, the land along the lines to Asangaon and Panvel, and Uran, Nhava Sheva and the villages south of Panvel as far as Khopoli Road and Karjat: 2,981 km2, 1,613,000 buildings, 11,925 tiles, 52 MB. 86 real stations on three lines and a branch:
 
 | Line | From, to | Stations | Tracks |
 |---|---|---|---|

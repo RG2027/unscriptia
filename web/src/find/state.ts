@@ -65,7 +65,7 @@ async function fromLink() {
   const m = location.hash.match(/^#\/place\/(-?[\d.]{1,9}),(-?[\d.]{1,9}),([^,]{0,240})$/); if (!m) return
   const l = get().layout; if (!l) { const un = setInterval(() => { if (get().layout) { clearInterval(un); fromLink() } }, 200); return }
   const x = +m[1], z = +m[2]; let name = ''; try { name = decodeURIComponent(m[3]) } catch { /* a broken link still has its point */ }
-  if (!Number.isFinite(x + z) || x > 300 || x < l.city.x1 || z < l.city.z0 || z > Math.max(l.city.z1, 100)) return toast('This place is not on the map.')
+  if (!Number.isFinite(x + z) || x > Math.max(300, l.city.x0) || x < l.city.x1 || z < l.city.z0 || z > Math.max(l.city.z1, 100)) return toast('This place is not on the map.')
   if (!before) before = { x, z }; set({ sel: null, follow: false, dialog: null, director: null }); flyPlace(x, z)
   try { const f = await loadFinder(), p = f.places.find(p => p.name === name && Math.hypot(p.x - x, p.z - z) < 8) ?? f.closest(x, z, 3)?.p ?? f.spot(x, z); openPlace({ ...p, x, z }, false) } catch (e) { toast((e as Error).message) }
 }

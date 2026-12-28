@@ -142,7 +142,7 @@ def main():
     for part in filter(None, option("towns").split(";")):  # areas whose addresses name the next big city
         town, _, names = part.partition(":")
         for a in find["areas"]:
-            if a[0] in names.split(",") and (fresh(a[1], a[2]) or a[0] == town):
+            if a[0] in names.split(",") and any(fresh(a[1] + i * TILE, a[2] + j * TILE) for i in range(-6, 7) for j in range(-6, 7)):
                 a[5] = town
     blobs = {f.stem: f.read_bytes() for f in folder.glob("*_*.bin")} | add
     index, extra = pack(find), (folder / "lines.json").read_bytes() if json.dumps(lines) == before_ else pack(lines)
@@ -158,6 +158,7 @@ def main():
         city["sea"] = " ".join(sorted(sea - set(add)))
     X, Z = zip(*(map(int, k.split("_")) for k in blobs))
     print("bounds before", {k: city[k] for k in ("x0", "x1", "z0", "z1")}, "tiles now", min(X) * TILE, max(X) * TILE + TILE, min(Z) * TILE, max(Z) * TILE + TILE)
+    city.update(x0=max(city["x0"], max(X) * TILE + TILE), x1=min(city["x1"], min(X) * TILE), z0=min(city["z0"], min(Z) * TILE), z1=max(city["z1"], max(Z) * TILE + TILE))  # x0 is the south
     keep.SERVER.write_text(json.dumps(server, separators=(",", ":"), ensure_ascii=False), encoding="utf8", newline="\n")
     print("new tiles", len(add), sum(map(len, add.values())) // 1024, "kB; areas, roads, items", before, "->", [len(find[k]) for k in ("areas", "roads", "items")], len(index) // 1024, "kB; version", version)
 

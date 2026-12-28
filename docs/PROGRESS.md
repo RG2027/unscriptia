@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 71: Uran and the south of Panvel (28 Dec)
+South of Ulwe and Panvel the map ended in the open. Now Uran, Dronagiri, Nhava Sheva with its port, Jasai, and the towns and villages along the roads to Goa, Pune and Karjat stand there: 131,445 houses on 323 km2, with 1,966 km of roads. 1,481,000 houses became 1,613,000.
+
+- **From where:** Overture Maps (OpenStreetMap, Microsoft, Google), Google Open Buildings, and the heights that were measured from above in 2023.
+- **How true:** of 5,622 houses of Overture Maps, drawn by lot, 99.6 in 100 stand on our map, half of them within 1 cm. Of 4,000 of our houses none stands on a road.
+- **Inside:** homes, shops, houses of worship, schools, hospitals and hotels are furnished by the same rules as in the rest of the city, and real ones have their names: Uran Police Station, Dake Hospital, KDS College.
+- **Addresses:** a place there says Uran, Panvel or Raigad, where many had written Navi Mumbai, Mumbai or Ulhasnagar.
+- **A link to a place** works as far south as the map goes; before, it ended at Colaba.
+
+The tiles that stood keep their bytes, but for 20 of the sea that have land now. The server has nothing more to do.
+
+Weak: only 1,215 places there have a name on the free maps; the other name boards, all fronts and what is inside are our own design. The ships and cranes of the port are missing, and so is the train to Uran, which is a part of its own. Nobody of the city lives there yet.
+
 ## Level 70: Ambernath and Badlapur, with trains (28 Dec)
 The Central line ended at Kalyan for everybody who lives further south. Now the trains go on to Vithalwadi, Ulhasnagar, Ambernath and Badlapur, and 76,167 houses stand there that were meadows before, on 381 km2 with 1,188 km of roads. 1,405,000 houses became 1,481,000, and 82 stations became 86.
 
