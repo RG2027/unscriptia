@@ -1,3 +1,4 @@
+import { grab } from '../files'
 import { get, type Layout } from '../net'
 import { deskFloor, nth } from './tall'
 import type { Order } from './inside/hall'
@@ -14,7 +15,7 @@ export const ordinal = (n: number) => n === 0 ? 'ground' : n + (n % 100 > 10 && 
 let of: Layout | null = null, list: Room[] = [], more: More[] = [], asked = ''
 const make = (id: string, name: string, kind: Room['kind'], area: string, p: { x: number; z: number; face: number; r?: number; outline?: number[]; doors?: Room['doors'] }, floor = 0, base = id): Room => { const o = p.outline!, xs = o.filter((_, i) => !(i % 2)), zs = o.filter((_, i) => i % 2); return { id, floor, base, name, kind, area, x: p.x, z: p.z, face: p.face, r: p.r!, outline: o, cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2, doors: p.doors! } }
 export function rooms(l = get().layout): Room[] {
-  if (l?.city?.inside && asked !== l.city.inside) { const v = asked = l.city.inside; fetch(`/inside/${v}/rooms.json`).then(r => { if (!r.ok) throw 0; return r.json() }).then((q: More[]) => { more = q; of = null }).catch(() => { setTimeout(() => { if (asked === v) asked = '' }, 20000) }) }
+  if (l?.city?.inside && asked !== l.city.inside) { const v = asked = l.city.inside; grab(`/inside/${v}/rooms.json`).then(r => { if (!r.ok) throw 0; return r.json() }).then((q: More[]) => { more = q; of = null }).catch(() => { setTimeout(() => { if (asked === v) asked = '' }, 20000) }) }
   if (!l || l === of) return list; of = l
   list = Object.entries(l.places).filter(([, p]) => p.outline).map(([id, p]) => make(id, p.name, p.style as Room['kind'], p.area, p, p.floor ?? 0, p.floor ? Object.keys(l.places).find(k => id.startsWith(k + '_') && l.places[k].style === 'mall' && !l.places[k].floor) ?? id : id))
   for (const q of more) { let g = list.find(r => r.id === q.id); if (!g) { if (!q.outline) continue; g = { ...make(q.id, q.name!, 'mall', '', q as Parameters<typeof make>[4]), town: q.town }; list.push(g) } for (const f of q.floors) list.push({ ...g, id: f.id, floor: f.floor, name: f.name, base: g.id, doors: [] }) }

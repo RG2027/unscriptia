@@ -1,3 +1,4 @@
+import { grab } from '../../files'
 import { heard, rolls, sparkAt } from '../heard'
 import { wet } from '../weather'
 import { aboard, aside, into } from '../aboard'
@@ -241,7 +242,7 @@ export class Traffic {
     const W = this.ways, C = BUS.cell, t = performance.now(), here = BUS_CELLS.size > 0
     if (here && t > this.askAt) {
       this.askAt = t + 700; for (const k of W.keys()) { const [a, b] = k.split('_').map(Number); if (Math.max(Math.abs((a + .5) * C - x), Math.abs((b + .5) * C - z)) > C / 2 + 1100) W.drop(k) }
-      for (let a = Math.floor((x - 650) / C); a <= Math.floor((x + 650) / C); a++) for (let b = Math.floor((z - 650) / C); b <= Math.floor((z + 650) / C); b++) { const k = a + '_' + b; if (!BUS_CELLS.has(k) || W.has(k) || this.asked.has(k)) continue; this.asked.add(k); fetch(`/bus/${BUS.v}/${k}.json`).then(r => { if (!r.ok) throw 0; return r.json() }).then(c => { this.asked.delete(k); if (!this.gone) W.put(k, c) }).catch(() => setTimeout(() => this.asked.delete(k), 8000)) }
+      for (let a = Math.floor((x - 650) / C); a <= Math.floor((x + 650) / C); a++) for (let b = Math.floor((z - 650) / C); b <= Math.floor((z + 650) / C); b++) { const k = a + '_' + b; if (!BUS_CELLS.has(k) || W.has(k) || this.asked.has(k)) continue; this.asked.add(k); grab(`/bus/${BUS.v}/${k}.json`).then(r => { if (!r.ok) throw 0; return r.json() }).then(c => { this.asked.delete(k); if (!this.gone) W.put(k, c) }).catch(() => setTimeout(() => this.asked.delete(k), 8000)) }
     }
     lanes.buses(W.all.values(), W.version); if (this.passes && W.version === this.passed.v && Math.hypot(this.passed.x - x, this.passed.z - z) < 40) return this.passes; this.passed = { x, z, v: W.version }
     // Our own older lines drive only where the timetables know no bus.

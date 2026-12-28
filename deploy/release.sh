@@ -84,7 +84,7 @@ activate() {
     || die "The new code cannot be loaded: $(tail -n1 "$log" | cut -c1-200). The old version is still running. Log: $log"
   rm -rf "$CHECK"; mkdir -m 700 "$CHECK"
   world "$rel" for-check "$UNSCRIPTIA_DATA" "$CHECK" >>"$log" 2>&1 || die "The world could not be copied. The old version is still running. Log: $log"
-  UNSCRIPTIA_DATA=$CHECK UNSCRIPTIA_REAL_WEATHER=0 UNSCRIPTIA_REAL_NEWS=0 UNSCRIPTIA_DECIDE_KEY='' nice -n 10 .venv/bin/python -m uvicorn unscriptia.api.app:create_app --factory --app-dir server --env-file .env \
+  UNSCRIPTIA_DATA=$CHECK UNSCRIPTIA_REAL_WEATHER=0 UNSCRIPTIA_REAL_NEWS=0 UNSCRIPTIA_DECIDE_KEY='' UNSCRIPTIA_R2_ACCOUNT_ID='' UNSCRIPTIA_R2_ACCESS_KEY_ID='' UNSCRIPTIA_R2_SECRET_ACCESS_KEY='' UNSCRIPTIA_R2_BUCKET='' UNSCRIPTIA_R2_PUBLIC_URL='' nice -n 10 .venv/bin/python -m uvicorn unscriptia.api.app:create_app --factory --app-dir server --env-file .env \
     --host 127.0.0.1 --port $port --no-access-log --timeout-graceful-shutdown 5 >>"$log" 2>&1 9>&- & pid=$!
   # shellcheck disable=SC2064
   trap "kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true; rm -rf '$CHECK'" EXIT

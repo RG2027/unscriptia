@@ -1,3 +1,4 @@
+import { either } from '../../files'
 import { COURTS } from './courtdata'
 import { court, covers, ground, type Court } from './courts'
 import { Earcut } from 'three/src/extras/Earcut.js'
@@ -195,10 +196,10 @@ function build(buf: ArrayBuffer, cut: number[] = [], holy: [string, number, numb
 }
 export type Shape = ReturnType<typeof pack>
 export type Built = ReturnType<typeof build>
-self.onmessage = async (e: MessageEvent<{ key: string; url: string; cut?: number[]; holy?: [string, number, number][]; keep?: number[]; hub?: number[]; metro?: Metro }>) => {
-  const { key, url, cut, holy, keep, hub, metro } = e.data
+self.onmessage = async (e: MessageEvent<{ key: string; url: string; /** The same file in the bucket. */ away?: string; cut?: number[]; holy?: [string, number, number][]; keep?: number[]; hub?: number[]; metro?: Metro }>) => {
+  const { key, url, away, cut, holy, keep, hub, metro } = e.data
   try {
-    const r = await fetch(url); if (!r.ok) throw new Error(String(r.status))
+    const r = await either(away ?? '', url); if (!r.ok) throw new Error(String(r.status))
     const t = build(await r.arrayBuffer(), cut, holy, +key.split('_')[0] * 500 + 250, +key.split('_')[1] * 500 + 250, keep, hub, metro), move: ArrayBuffer[] = []
     for (const s of [...t.walls, t.walk, t.tar, t.deck, t.extra, t.land, t.water, t.raw, t.yards]) for (const a of Object.values(s)) move.push(a.buffer as ArrayBuffer)
     for (const a of [t.along, t.solid, t.sorts, t.edges, t.tanks, t.rooms, t.posts, ...t.points]) move.push(a.buffer as ArrayBuffer)

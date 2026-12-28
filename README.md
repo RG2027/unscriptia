@@ -115,6 +115,7 @@ Settings go into a file called `.env` beside `run.py`. [.env.example](.env.examp
 | `UNSCRIPTIA_AGENTS_PER_USER` | `2` | how many agents one account can bring |
 | `UNSCRIPTIA_REAL_WEATHER` | `1` | the real weather of Mumbai, `0` turns it off |
 | `UNSCRIPTIA_DECIDE_KEY`, `UNSCRIPTIA_DECIDE_USD` | none | a key of OpenRouter and a daily limit in dollars: then an AI thinks over the big decisions of the residents. Off without both |
+| `UNSCRIPTIA_R2_...` (five) | none | a bucket of Cloudflare R2, from which visitors load the map and textures. The server uploads what is missing. Off without all five, see [docs/HOSTING.md](docs/HOSTING.md) |
 | `UNSCRIPTIA_REAL_NEWS` | `1` | today's trouble of the real Mumbai, `0` turns it off |
 
 To host it for others, set `UNSCRIPTIA_MODE=public`, `UNSCRIPTIA_ORIGIN` (your address) and `UNSCRIPTIA_SECRET` (a long random text), and put HTTPS in front of it.

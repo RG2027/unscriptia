@@ -1,3 +1,4 @@
+import { away, grab } from '../files'
 import { create } from 'zustand'
 import { stop as stopTour } from '../camera/director'
 import { aim, flyAbove, flyPlace } from '../camera/Rig'
@@ -36,7 +37,7 @@ const ISLAND: [string, Place['kind'], number, number][] = [['Elephanta Island', 
 export function loadFinder() {
   return asked ??= (async () => {
     const l = get().layout; if (!l) throw new Error('The city is still loading. Try again in a moment.')
-    const [r] = await Promise.all([fetch(`/city/${l.city.v}/find.json`), loadLines(l)]); if (!r.ok) throw new Error('The address book did not load. Try again.')
+    const [r] = await Promise.all([grab(`/city/${l.city.v}/find.json`), loadLines(l)]); if (!r.ok) throw new Error('The address book did not load. Try again.')
     const d = await r.json() as Index
     finder = await Finder.open(d, l.areas.map(a => a.name), PINS, sideOf, own(l)); net = network(l, { stations: lines!.stations, frame: frameOf, corridors, lines: LINE, halts: metroHalts, metro: metroLineOf, ride: metroRide, rest: METRO_REST, every: METRO_EVERY }); put({ ready: true, error: '' }); return finder
   })().catch(e => { asked = null; put({ error: (e as Error).message }); throw e })
@@ -76,7 +77,7 @@ let worker: Worker | null = null, n = 0; const waiting = new Map<number, (r: { w
 function street(from: [number, number], to: [number, number], mode: 'walk' | 'ride'): Promise<Way | null> {
   const l = get().layout!; 
   if (!worker) { worker = new Worker(new URL('./route.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = e => { waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id) }; worker.onerror = () => { waiting.forEach(f => f({ error: 'The way could not be found. Try again.' })); waiting.clear(); worker = null } }
-  const ask: Ask = { id: ++n, base: `${location.origin}/city/${l.city.v}`, has: l.city.has, from, to, mode, bridges: (lines?.stations ?? []).map(s => { const f = frameOf(s), b = s.bridge, at = (x: number, z: number, y: number): [number, number, number] => [...f.out(x, z), y]; return { p: [...(b.walk ? [at(b.walk[0], b.walk[1], 0)] : []), at(b.x - STAIR, b.z[0], 0), at(b.x, b.z[0], DECK + f.y), at(b.x, b.z[1], DECK + f.y), at(b.x - STAIR, b.z[1], 0)] } }) }
+  const ask: Ask = { id: ++n, base: `${location.origin}/city/${l.city.v}`, away: away(`/city/${l.city.v}/`), has: l.city.has, from, to, mode, bridges: (lines?.stations ?? []).map(s => { const f = frameOf(s), b = s.bridge, at = (x: number, z: number, y: number): [number, number, number] => [...f.out(x, z), y]; return { p: [...(b.walk ? [at(b.walk[0], b.walk[1], 0)] : []), at(b.x - STAIR, b.z[0], 0), at(b.x, b.z[0], DECK + f.y), at(b.x, b.z[1], DECK + f.y), at(b.x - STAIR, b.z[1], 0)] } }) }
   return new Promise((done, fail) => { waiting.set(ask.id, r => r.error ? fail(new Error(r.error)) : done(r.way ?? null)); worker!.postMessage(ask) })
 }
 const near = (x: number, z: number) => finder!.closest(x, z, 32, p => !/flats|building|other/.test(p.kind))?.p.name ?? ''

@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import { aim, flight } from '../camera/Rig'
+import { grab } from '../files'
 import { get, set, toast, useStore, world } from '../net'
 import { heard } from './heard'
 import { behind, visits } from './doors'
@@ -14,7 +15,7 @@ import type { Inside } from './inside/room'
 
 // The door between the city and a room. The code and the plan of a room come when somebody looks in, and go when nobody does. As long as a room is open the city outside is neither drawn nor moved, so a room is lighter than any street.
 type Code = { merge?: typeof import('./inside/hallshell').mergeHall; Inside: typeof Inside; uCut: { value: number }; plan: import('./inside/shell').Plan }
-const code = (r: Room, v: string): Promise<Code> => r.hall ? Promise.all([import('./inside/room'), import('./inside/hallshell'), import('./inside/make')]).then(([m, s, h]) => ({ Inside: m.Inside, uCut: m.uCut, plan: h.make(r.hall!, r.floor), merge: s.mergeHall })) : Promise.all([import('./inside/room'), fetch(`/inside/${v}/${r.id}.json`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })]).then(([m, plan]) => ({ Inside: m.Inside, uCut: m.uCut, plan }))
+const code = (r: Room, v: string): Promise<Code> => r.hall ? Promise.all([import('./inside/room'), import('./inside/hallshell'), import('./inside/make')]).then(([m, s, h]) => ({ Inside: m.Inside, uCut: m.uCut, plan: h.make(r.hall!, r.floor), merge: s.mergeHall })) : Promise.all([import('./inside/room'), grab(`/inside/${v}/${r.id}.json`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })]).then(([m, plan]) => ({ Inside: m.Inside, uCut: m.uCut, plan }))
 /** How high the walls stay when one looks from above: in a home as a doll's house, in a mall up to the boards over the shops. */
 const CUT = { home: 1.32, mall: 2.95, hall: 1.9 }
 export function Rooms() {

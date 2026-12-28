@@ -173,6 +173,31 @@ UNSCRIPTIA_DECIDE_USD=0.10
 
 OpenRouter gives 50 free answers a day, and 1,000 to an account that has ever bought 10 credits. What a question can cost at most is held back from the limit before it is sent. Questions hold only what the city made up; an agent that belongs to a user is never in them.
 
+### The heavy files in R2
+
+The map, the textures, the pictures from above, the plans of the malls and the bus routes are about 12,500 files and 70 MB. They can come from a bucket of Cloudflare R2, so that every new visitor takes nothing from this server but the page itself. Without these settings everything goes on as before.
+
+1. In Cloudflare, R2: make a new bucket, only for this.
+2. The bucket, Settings, public access: connect a domain of yours that is on Cloudflare, such as `files.example.com`. The `r2.dev` address works too, but Cloudflare limits how fast it answers and means it for trying out.
+3. The bucket, Settings, CORS policy: paste this, with the address of your site.
+```
+[{"AllowedOrigins": ["https://unscriptia.com"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 86400}]
+```
+4. R2, API tokens: make one with "Object Read & Write" for this one bucket. It shows an access key ID and a secret access key. (A token for all buckets could set step 3 by itself, but it could also reach your other buckets.)
+5. On the server, add five lines to `~/apps/unscriptia/backend/.env`:
+```
+UNSCRIPTIA_R2_ACCOUNT_ID=the account ID, 32 letters and digits, on the R2 page
+UNSCRIPTIA_R2_ACCESS_KEY_ID=from step 4
+UNSCRIPTIA_R2_SECRET_ACCESS_KEY=from step 4
+UNSCRIPTIA_R2_BUCKET=the name of the bucket
+UNSCRIPTIA_R2_PUBLIC_URL=the address from step 2, with https://
+```
+6. Restart: `bash ~/apps/unscriptia/backend/current/deploy/release.sh restart`.
+
+The server then looks into the bucket and uploads what is missing, in a process of its own with low priority. What is there already is not sent again. Then it fetches a file of each kind the way a visitor's browser would. Only when that works does the page load them from R2. The admin page says where the files come from, and in plain words what is wrong when they still come from this server; it is tried again every half hour and at every restart. A release with a new map uploads the new files by itself. If the bucket ever fails, a visitor's browser takes the file from this server instead.
+
+Nothing in the bucket is ever deleted from here, so old maps stay in it, about 70 MB each. R2 gives 10 GB for free. `UNSCRIPTIA_R2_ENDPOINT` is only needed for a bucket with a jurisdiction, such as the EU.
+
 The files `deploy/Dockerfile`, `compose.yml` and `Caddyfile` are from an earlier plan. They are not used here and were never run.
 
 ## Packed files

@@ -1,3 +1,4 @@
+import { grab } from '../../files'
 import * as THREE from 'three'
 import { get, now } from '../../net'
 import { open_, type Civic } from '../civics'
@@ -39,7 +40,7 @@ export class Fronts {
           float n = max(2., floor(vS.x / .9 + .5)), lw = vS.x / n, lx = (fract((px + vS.x * .5) / lw) - .5) * lw; vec2 q = abs(vec2(lx, vQ.y - 1.72)) - vec2(lw * .26, .34), r = abs(vec2(lx, vQ.y - .7)) - vec2(lw * .32, .5); float pane = 1. - smoothstep(-fw, fw, max(q.x, q.y)), seam = smoothstep(lw * .5 - .03 - fw, lw * .5 - .015, abs(lx)), rim = BAR(max(r.x, r.y), 0., .012, fw), top_ = smoothstep(vS.y - .16, vS.y - .16 + fh, vQ.y), foot = 1. - smoothstep(.0, .22, vQ.y);
           vec3 red = vec3(.4, .018, .014) * (1. - .35 * foot); diffuseColor.rgb = mix(mix(red, red * .35, max(seam, rim * .8)), vec3(.02, .028, .034), pane); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .6, .56), top_); gFront = vec3(1., .8, .5) * pane * (1. - top_) * uNight * .55; }`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gFront;') }
     this.mesh = new THREE.InstancedMesh(g, m, most); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'fronts'
-    fetch('/tex/fronts1.webp').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob() }).then(b => createImageBitmap(b)).then(b => { if (this.gone) return b.close(); map.image = b; map.needsUpdate = true; this.wait = false }).catch(() => { /* the painted fronts of the walls stay */ })
+    grab('/tex/fronts1.webp').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob() }).then(b => createImageBitmap(b)).then(b => { if (this.gone) return b.close(); map.image = b; map.needsUpdate = true; this.wait = false }).catch(() => { /* the painted fronts of the walls stay */ })
   }
   update(x: number, z: number) {
     if (this.wait) return; const moved = Math.hypot(x - this.at.x, z - this.at.z) > 20 || this.seen !== state.version, t = performance.now(); if (!moved && t - this.beat < 2500) return

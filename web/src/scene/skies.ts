@@ -1,3 +1,4 @@
+import { grab } from '../files'
 import * as THREE from 'three'
 import { uNight } from './geo'
 
@@ -21,7 +22,7 @@ export class Skies {
   }
   private load(k: Name) {
     if (this.have.has(k)) return; this.have.set(k, null)
-    fetch(`/tex/sky${k}.webp`).then(r => { if (!r.ok) throw new Error('' + r.status); return r.blob() }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(p => {
+    grab(`/tex/sky${k}.webp`).then(r => { if (!r.ok) throw new Error('' + r.status); return r.blob() }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(p => {
       if (this.gone) return p.close(); const t = new THREE.Texture(p as unknown as HTMLImageElement); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; this.have.set(k, t)
     }).catch(() => { setTimeout(() => this.have.delete(k), 30000) })
   }

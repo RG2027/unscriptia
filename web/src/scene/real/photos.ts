@@ -1,3 +1,4 @@
+import { grab } from '../../files'
 import * as THREE from 'three'
 import { get } from '../../net'
 
@@ -22,7 +23,7 @@ async function load(r: THREE.WebGLRenderer, q: Slot, set: Set, bump: boolean, bi
     bind(); gl.texStorage3D(A, Math.log2(size) + 1, bump && !full ? gl.RG8 : gl.RGBA8, size, size, n)
     const cv = document.createElement('canvas'); cv.width = wide; cv.height = size; const g = cv.getContext('2d', { willReadFrequently: bump })!
     for (let i = 0; i < n; i += 4) {
-      const file = async (kind: string, what = '') => { const a = await fetch(`/tex/${what}${set}${'abcdefgh'[i / 4]}${kind}.webp`); if (!a.ok) throw new Error('' + a.status); return createImageBitmap(await a.blob()) }
+      const file = async (kind: string, what = '') => { const a = await grab(`/tex/${what}${set}${'abcdefgh'[i / 4]}${kind}.webp`); if (!a.ok) throw new Error('' + a.status); return createImageBitmap(await a.blob()) }
       const pic = await file(bump ? '-n' : big > 1 ? '' : '-s'), more = full ? await file('', 'rough') : null
       for (let k = 0; k < 4; k++) {
         await rest(16); g.drawImage(pic, 0, -k * size); bind()

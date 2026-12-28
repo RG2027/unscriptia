@@ -1,3 +1,4 @@
+import { grab } from '../../files'
 import * as THREE from 'three'
 import { air } from '../air'
 import { PICTURES, SHEETS } from './abovelist'
@@ -19,7 +20,7 @@ export class Above {
   private add(k: string) {
     this.geo ??= new THREE.PlaneGeometry(SIDE, SIDE, 8, 8).rotateX(-Math.PI / 2); const [a, b] = k.split('_').map(Number), m = distant.make(SIDE), o = new THREE.Mesh(this.geo, m), s: Sheet = { o, m, map: null }; o.position.set((a + .5) * SIDE, -.02, (b + .5) * SIDE); o.renderOrder = -9.5; this.group.add(o); this.up.set(k, s)
     if (!have.has(k)) { if (!this.sea) { this.sea = new THREE.DataTexture(new Uint8Array([74, 108, 112, 255]), 1, 1); this.sea.colorSpace = THREE.SRGBColorSpace; this.sea.needsUpdate = true } m.map = this.sea; return }
-    o.visible = false; this.busy++; fetch(`${PICTURES}/${k}.webp`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob() }).then(q => createImageBitmap(q)).then(q => {
+    o.visible = false; this.busy++; grab(`${PICTURES}/${k}.webp`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob() }).then(q => createImageBitmap(q)).then(q => {
       if (this.up.get(k) !== s) { q.close(); return } const t = new THREE.Texture(q); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { q.close(); t.onUpdate = null }; s.map = t; m.map = t; m.needsUpdate = true; o.visible = true
     }).catch(() => { /* the plain ground shows there */ }).finally(() => { this.busy-- })
   }

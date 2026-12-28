@@ -1,3 +1,4 @@
+import { grab } from '../files'
 import type { Layout } from '../net'
 
 // The tiles of the real map, drawn flat. Each one is read once, painted to a small canvas of its own, and thrown away when others are needed.
@@ -76,7 +77,7 @@ export function visible(l: Layout, x0: number, x1: number, z0: number, z1: numbe
   }
   if (calm) for (const [, key] of want.sort((p, q) => p[0] - q[0])) {
     if (asked.size >= AT_ONCE) break; asked.add(key); state.asked++; state.most = Math.max(state.most, asked.size)
-    fetch(`/city/${l.city.v}/${key}.bin`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then(b => {
+    grab(`/city/${l.city.v}/${key}.bin`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then(b => {
       const [a, c] = key.split('_').map(Number), t: Tile = { key, x: a * SIZE, z: c * SIZE, shapes: read(b, a, c), stale: false, cv: null, px: 0, dark, used: turn, queued: false }; tiles.set(key, t); for (const k of t.shapes.spill) { const n = tiles.get(k); if (n) n.stale = true } room(); paint(t, px, dark)
     }).catch(() => { failed.set(key, performance.now() + 8000) }).finally(() => { asked.delete(key); state.version++ })
   }

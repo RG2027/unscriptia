@@ -25,6 +25,7 @@ from ..flights import Flights
 from ..models import llm, safenet
 from ..models.council import Council
 from ..models.gateway import Gateway, today
+from ..store.bucket import Files
 from ..store.db import Store, check_password, hash_password
 from ..world import bank, body, characters, courts, feasts, feelings, growth, habits, heart, layout, life, outside, rules, social, state, tasks, wire
 from ..world.engine import Engine
@@ -261,10 +262,13 @@ def create_app(config=None):
             engine.wire, engine.wire_why = listed.value, listed.why
             await asyncio.sleep(60)
 
+    web = next((d for d in (ROOT / "web" / "public", ROOT / "web" / "dist") if (d / "city").exists()), ROOT / "web" / "dist")
+    files = Files(web, layout.CITY["v"], c.origin, lambda: map_of_city.cache_clear())  # the heavy files in a bucket of R2, when the owner has one
+
     @asynccontextmanager
     async def awake(app):
         engine.warm_up()
-        jobs = [asyncio.create_task(run_world()), asyncio.create_task(keep_backups()), asyncio.create_task(watch_the_sky()), asyncio.create_task(watch_the_news()), asyncio.create_task(planes.run()), asyncio.create_task(asyncio.to_thread(llm.lib))]
+        jobs = [asyncio.create_task(run_world()), asyncio.create_task(keep_backups()), asyncio.create_task(watch_the_sky()), asyncio.create_task(watch_the_news()), asyncio.create_task(planes.run()), asyncio.create_task(files.run()), asyncio.create_task(asyncio.to_thread(llm.lib))]
         yield
         for j in jobs:
             j.cancel()
@@ -278,7 +282,7 @@ def create_app(config=None):
         store.close()
 
     app = FastAPI(title="Unscriptia", lifespan=awake, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.engine, app.state.hub, app.state.store, app.state.gateway = engine, hub, store, gateway
+    app.state.engine, app.state.hub, app.state.store, app.state.gateway, app.state.files = engine, hub, store, gateway, files
     own_host = urlsplit(c.origin).netloc
 
     def same_site(headers):
@@ -305,10 +309,12 @@ def create_app(config=None):
         ws = own_host and f" wss://{own_host}" or " ws:"
         r.headers.update({
             "Content-Security-Policy": f"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
-                                       f"connect-src 'self'{ws}; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+                                       f"connect-src 'self'{ws}{' ' + files.host if files.host else ''}; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
             "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(), geolocation=()"})
         if request.url.path.startswith("/api/"):
             r.headers["Cache-Control"], r.headers["X-Robots-Tag"] = "no-store", "noindex"
+        if "worker-" in request.url.path:  # a worker lives by the rules it came with, so a browser has to ask whether they are still the same
+            r.headers["Cache-Control"] = "no-cache"
         if not c.local:
             r.headers["Strict-Transport-Security"] = "max-age=31536000"
         return r
@@ -370,10 +376,10 @@ def create_app(config=None):
     async def health():
         return dict(ok=True, version=VERSION, seq=engine.s["seq"], viewers=hub.count(), agents=len(engine.s["agents"]))
 
-    # The map of the city never changes while the server runs: it is written and packed once, not for every visitor.
+    # The map of the city never changes while the server runs: it is written and packed once, not for every visitor, and once more when the heavy files are in the bucket (store/bucket.py).
     @functools.cache
     def map_of_city():
-        raw = json.dumps(dict(layout.for_browser(), minute=engine.minute, startHour=c.start_hour, local=c.local, rules=rules.RULES), ensure_ascii=False, separators=(",", ":")).encode()
+        raw = json.dumps(dict(layout.for_browser(), **(dict(files=files.at) if files.at else {}), minute=engine.minute, startHour=c.start_hour, local=c.local, rules=rules.RULES), ensure_ascii=False, separators=(",", ":")).encode()
         return raw, gzip.compress(raw, 9, mtime=0)
 
     @app.get("/api/layout")
@@ -935,7 +941,7 @@ def create_app(config=None):
         for a in engine.s["agents"].values():
             if a["owner"]:
                 per[a["owner"]] = per.get(a["owner"], 0) + 1
-        return dict(paused=engine.s["paused"], viewers=hub.count(), reports=reports, world=store.used(today(), "world"), council=council.status(), now=engine.t,
+        return dict(paused=engine.s["paused"], viewers=hub.count(), reports=reports, world=store.used(today(), "world"), council=council.status(), files=files.say(), now=engine.t,
                     agents=[dict(card(a), resident=a["resident"], maker=who.get(a["owner"], {}).get("name", "") if a["owner"] else "", owner=a["owner"]) for a in engine.s["agents"].values()],
                     users=[dict(id=x["id"], name=x["name"], banned=bool(x["banned"]), created=x["created"], agents=per.get(x["id"], 0), usd=round(store.used(today(), "user:" + x["id"])["usd"], 6)) for x in who.values()],
                     things=[dict(id=x["id"], name=x["name"], maker=x["maker"]) for x in engine.s["things"].values()],

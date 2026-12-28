@@ -453,6 +453,15 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 77: the heavy files can come from R2 (28 Dec)
+Ready and switched off until the five settings of a bucket are in `.env` ([HOSTING.md](HOSTING.md), "The heavy files in R2").
+
+- **It does the rest itself.** At its start the server looks into the bucket and uploads what is missing: map, textures, pictures from above, plans, bus routes. What is there stays as it is, and nothing is sent twice. A new map goes up after its release in the same way.
+- **Nobody notices when something is wrong.** The page gets the address of the bucket only after the server has fetched a file of each kind there as a visitor's browser would. A browser that gets no answer from the bucket takes the file from this server. The admin page says in plain words what is missing.
+- **Checked** against a small copy of the R2 interface: all 12,521 files (67 MB) went up in 15 seconds, the second start sent none, and the city looked the same from the bucket, and with the bucket gone.
+
+Weak: not tried with a real bucket yet, since there is none.
+
 ## Level 76: 547 gyms, dojos and studios one can walk into (28 Dec)
 Mumbai trains, and now one can see it: 350 gyms, 94 dance studios, 57 sports halls, 21 yoga studios, 20 dojos and boxing clubs and 5 billiard halls are open.
 

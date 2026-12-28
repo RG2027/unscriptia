@@ -1,3 +1,4 @@
+import { filesFrom, grab } from './files'
 import { spoken } from './lingo'
 import type { Shot } from './camera/director'
 import type { Seat } from './scene/aboard'
@@ -52,6 +53,7 @@ export type Layout = {
   areas: Area[]; seats: [number, number, number][]; rules: [string, string][]
   trains: { period: number; lines: Line[]; rows?: Row[]; changes?: [string, string, number][] }
   /** The real map: its version, and which tiles there are. */
+  /** Where the heavy files lie in the bucket of the owner, if there is one (files.ts). */ files?: Record<string, string>
   city: { v: string; tile: number; x0: number; x1: number; z0: number; z1: number; has: string; /** The version of the rooms that one can go into. */ inside?: string; /** Open grounds for events: x, z, free metres round it. */ grounds?: [number, number, number][] }
   minute: number; startHour: number; local: boolean
 }
@@ -209,7 +211,7 @@ export function connect() {
   }
 }
 export async function begin() {
-  try { const [layout] = await Promise.all([api<Layout>('/layout'), loadMe()]); fetch(`/city/${layout.city.v}/lines.json`).catch(() => {}) /* on its way while the scene is made */; set({ layout: unpack(layout) }); connect() }
+  try { const [layout] = await Promise.all([api<Layout>('/layout'), loadMe()]); filesFrom(layout.files); grab(`/city/${layout.city.v}/lines.json`).catch(() => {}) /* on its way while the scene is made */; set({ layout: unpack(layout) }); connect() }
   catch { set({ status: 'lost' }); setTimeout(begin, 3000) }
 }
 
