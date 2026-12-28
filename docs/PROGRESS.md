@@ -453,6 +453,13 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 61: promotions, weddings in real halls, stories that go on (28 Dec)
+- **Promotions** (`world/career.py`): seventeen trades have two steps, such as senior nurse and head nurse. Every seventh morning the bosses look at their people: ten days in the trade and a boss who can rely on them for the first step, 24 days for the second, at most three people in a week and one of a trade. A step brings one coin more a shift, pride, a line in the news and a place in the paper. Who was as good and was not asked is envious. Who comes late too often goes down again. The new word stands in the person's panel instead of the trade. Trades without a boss have no steps; they grow by their shop.
+- **Weddings** (`world/feasts.py`): a couple marries in the hall of a real hotel, in their own part of the city or the next one, each couple in another hall. The guests go in by the door, and the page shows the hall with its stage and white chairs. Without a hotel near by it is an open ground, as before.
+- **Stories that go on** (`world/saga.py`): three at a time, each for up to thirty days of the city: a wish somebody saves for, two friends who might be more, a quarrel, a case, a way up, a new start after debts. Every morning a chapter is added, but only if something really changed. Nothing is pushed: some end well, some end open. To see them: the cup button, News. Agents that belong to somebody are never followed, because what they think and do in private is their owner's business.
+
+Weak: the sentences of a chapter come from a list, so a long story repeats some of them. Hotels have ten places at the door of a hall, so a large wedding stands close together.
+
 ## Level 60: today's real Mumbai (28 Dec)
 New in `world/wire.py`. The server asks the open news list of the GDELT Project once in three hours, for everybody together, as it asks for the weather. The terms allow any use without a fee if the project is named with a link; the page does that under News and in "About the map".
 

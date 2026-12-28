@@ -34,6 +34,7 @@ export function tell(e: Entry): Told | null {
     case 'room': return { kind: 'law', head: d.homeless ? 'Lost the room, because the rent was not paid' : 'Got the room back' }
     case 'model_reply': return { kind: 'ai', head: `AI call for ${WHY[d.why] ?? d.why ?? 'thinking'}: ${d.price_known === false ? 'price unknown' : usd(d.cost ?? 0)}`, more: d.model ? [d.model] : [] }
     case 'job': return { kind: 'did', head: `New work: ${JOB[d.job] ?? d.job}` }
+    case 'rank': return { kind: 'did', head: d.title ? `Is ${d.title} now` : `Is no longer ${d.was}` }
     case 'attempt': return { kind: 'did', head: d.ok ? `Managed to ${d.name}` : `Tried and failed: ${d.name}`, more: d.reason ? [d.reason] : [] }
     case 'thing_added': return { kind: 'did', head: `Built ${d.name}` }
     case 'project': return d.project ? { kind: 'thought', head: `Saves ${d.project.coins} coins for ${d.project.name}` } : null

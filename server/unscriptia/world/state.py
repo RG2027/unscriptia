@@ -16,7 +16,7 @@ MEMORIES, LINES, DIARY = 90, 40, 120
 def new_state(older=False):
     """An empty world. Older ones began with the shops of the old town as well."""
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
-                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, press=dict(stories={}, edition=None),
+                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, press=dict(stories={}, edition=None), sagas={},
                 weather="clear", air=None, paused=False,
                 shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
 
@@ -26,7 +26,7 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
-    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("press", dict(stories={}, edition=None))):
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("press", dict(stories={}, edition=None)), ("sagas", {})):
         s.setdefault(k, v)
     for m in s["meetings"].values():
         _planned(m)
@@ -62,6 +62,9 @@ def _slow(a):
     a.setdefault("tasks", [])
     a.setdefault("heart", dict(v={}, keep=[]))  # what they feel (heart.py): strength, since when, why; and the hurts they carry
     a["inner"] = {**feelings.inner(), **a.get("inner", {})}
+    a.setdefault("rank", 0)  # how far up in their trade (career.py)
+    a.setdefault("rank_t", 0.0)
+    a.setdefault("title", "")
     a["read"] = {**dict(paper=None, tv=None, seen=[], kind=None), **a.get("read", {})}  # which paper and which news they saw last, and what stayed (press.py)
     a.setdefault("why", "")
     a.setdefault("boss", 60)
@@ -395,6 +398,19 @@ def _project(s, a, d, t, ev):
 
 def _job(s, a, d, t, ev):
     a["job"], a["unpaid"], a["job_t"] = d["job"], 0, t
+    a["rank"], a["title"] = 0, ""
+
+
+def _rank(s, a, d, t, ev):
+    a["rank"], a["rank_t"], a["title"] = d["rank"], t, d.get("title", "")
+
+
+def _saga(s, a, d, t, ev):
+    """A long story as it stands now, or none when it is too old to be kept."""
+    if d["saga"]:
+        s["sagas"][d["saga"]["id"]] = d["saga"]
+    else:
+        s["sagas"].pop(d["id"], None)
 
 
 def _unpaid(s, a, d, t, ev):
@@ -620,13 +636,13 @@ def _paused(s, a, d, t, ev):
     s["paused"] = d["paused"]
 
 
-_WORLD = {"story", "edition", "trouble", "trouble_over", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
+_WORLD = {"saga", "story", "edition", "trouble", "trouble_over", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
 _HANDLERS = {n[1:]: f for n, f in list(globals().items())
              if n.startswith("_") and callable(f) and n not in ("_settle", "_slow", "_planned")}
 
 # What strangers may see. Anything not listed here is private.
 PUBLIC_AGENT = ("id", "name", "sentence", "look", "gait", "house", "home", "job", "dream", "backstory", "traits",
-                "mood", "why", "ill", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
+                "title", "mood", "why", "ill", "act", "born", "resident", "ai", "skills", "homeless", "stopped", "certs", "family", "flat")
 PUBLIC_EVENTS = {
     "agent_added": ("agent",), "agent_removed": (), "walk": ("path", "speed", "until", "label", "place", "waits", "by", "lead", "next"),
     "act": ("kind", "x", "z", "face", "pose", "anim", "until", "label", "place", "with", "thing", "ride", "up", "next"),
@@ -636,7 +652,7 @@ PUBLIC_EVENTS = {
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
     "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until"),
     "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "trouble": ("trouble",), "trouble_over": ("id",), "news": ("text",), "weather": ("weather", "much", "temp", "wind"),
-    "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"), "became": ("traits", "was", "now"),
+    "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"), "rank": ("rank", "title", "was"), "became": ("traits", "was", "now"),
 }
 
 

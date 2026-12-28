@@ -9,7 +9,8 @@ type Ward = { ward: string; name: string; people: number; member: { id: string; 
 type Side = { id: string | null; name: string }
 type Case = { id: string; what: string; one: Side; other: Side; court: string; at: number; law: Side; judge: Side; put_off: number; higher: boolean; over: { t: number; won: boolean; text: string } | null }
 type Story = { id: string; kind: string; stage: 'lead' | 'going' | 'desk' | 'out'; head: string; text: string; by: Side | null; editor: Side | null; place: string; x: number; z: number; at: number; real: boolean }
-type Press = { wire: number | null; paper: string; tv: string; now: Story[]; out: Story[]; edition: { day: number; heads: string[]; sold: number; left: number; stands: number } | null; staff: { id: string; name: string; job: string }[] }
+type Saga = { id: string; title: string; who: Side[]; began: number; days: number; over: number | null; chapters: { t: number; text: string }[] }
+type Press = { sagas: Saga[]; wire: number | null; paper: string; tv: string; now: Story[]; out: Story[]; edition: { day: number; heads: string[]; sold: number; left: number; stands: number } | null; staff: { id: string; name: string; job: string }[] }
 type City = { press: Press; courts: { waits: Case[]; done: Case[] }; leaders: Record<'richest' | 'famous' | 'liked' | 'fittest', Row[]>; wards: Ward[]; days: number; today: boolean }
 const LISTS = [['richest', 'Richest', 'Coins, home, land, shop and car, without debts'], ['famous', 'Best known', 'Who is talked about, has friends, made things or holds a seat'], ['liked', 'Best liked', 'The good opinions that others have of them'], ['fittest', 'Fittest', 'Exercise pays off slowly']] as const
 const Who = ({ id, name }: { id: string; name: string }) => <button className="name" onClick={() => select(id)}>{name}</button>
@@ -47,6 +48,9 @@ function News({ p }: { p: Press }) {
   return <><p className="hint">{p.paper} and {p.tv} are made up, and so is everybody who works there. They write only about what really happened in this city.{p.wire !== null && <> What is marked “real Mumbai” follows what the news say about Mumbai today, found through the <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer">GDELT Project</a>; names and people are never taken over.</>}</p>
     {p.edition && <section className="ward"><h3>This morning{'\u2019'}s paper</h3>{p.edition.heads.length ? <ul className="runs">{p.edition.heads.map(h => <li key={h}>{h}</li>)}</ul> : <p>A quiet day. The front page shows the sea.</p>}
       <p><small>{p.edition.sold} sold, {p.edition.left} left at {p.edition.stands} stations.</small></p></section>}
+    {p.sagas.length > 0 && <><h3>Stories that go on</h3><p className="hint">What becomes of a few people, day by day. Nobody knows how it ends, not even the city.</p>{p.sagas.map(q => <section className="ward" key={q.id}><p><b>{q.title}</b> <small>{q.over ? 'told to the end' : `day ${q.days}`}</small></p>
+      <p>{q.chapters[0].text}</p><p><small>{q.who.map((w, i) => <span key={i}>{i > 0 && ', '}<Name {...w} /></span>)}</small></p>
+      {q.chapters.length > 1 && <details><summary>From the beginning</summary><ol className="tale">{[...q.chapters].reverse().map(c => <li key={c.t}>{c.text}</li>)}</ol></details>}</section>)}</>}
     {p.now.length > 0 && <><h3>In work</h3><ul className="runs">{p.now.map(s => <li key={s.id}>{s.head}: {STAGE[s.stage]}{s.by && s.stage === 'going' && <>, by <Name {...s.by} /></>}.</li>)}</ul></>}
     <h3>Stories</h3>{p.out.length ? p.out.map(s => <section className="ward" key={s.id}><p><b>{s.head}</b></p><p>{s.text}</p>
       <p><small>{s.real && <b>Real Mumbai. </b>}{clock(s.at, true)}, {s.place}. {s.by && <>By <Name {...s.by} /></>}{s.editor && <>, checked by <Name {...s.editor} /></>}.</small></p></section>) : <p className="hint">Nothing yet. The first story is on its way as soon as something happens.</p>}

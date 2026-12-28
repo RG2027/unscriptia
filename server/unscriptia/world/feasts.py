@@ -99,7 +99,7 @@ class Feasts:
 
     def announce(self, ground, kind, name, text, at, minutes, price=0, by=None, extra=None, news=True):
         mid = self.new_id("m")
-        self.emit("meeting", by, dict(id=mid, kind=kind, name=name[:48], text=text[:120], at=round(at, 1), until=round(at + minutes * self.minute, 1), price=price, place=place_of(ground), where=called(ground), x=ground["x"], z=ground["z"], **(extra or {})))
+        self.emit("meeting", by, dict(id=mid, kind=kind, name=name[:48], text=text[:120], at=round(at, 1), until=round(at + minutes * self.minute, 1), price=price, place=ground.get("hall") or place_of(ground), where=called(ground), x=ground["x"], z=ground["z"], **(extra or {})))
         if news:
             self.emit("news", by, dict(text=f"{name}: {called(ground)}, {self.time_of(at)}{f', entry {price} coins' if price else ''}."))
         return mid
@@ -170,14 +170,25 @@ class Feasts:
         name = name or (f"{social.first(host)}'s party" if host else "Open-air party")
         self.announce(ground, "party", name, f"{name}. Music till late", self.ahead(20), 240, price, host and host["id"])
 
+    def hall_near(self, door, area):
+        """The hall of a real hotel in the couple's part of the city or the next one, if no other wedding is there."""
+        at, used = layout.AREA[area]["platform"], {m["place"] for m in self.s["meetings"].values() if m.get("hall")}
+        far = lambda k: math.dist((layout.PLACES[k]["x"], layout.PLACES[k]["z"]), (at["x"], at["z"]))
+        k = min((k for k, v in layout.VENUES.items() if v == "hotel" and k not in used and far(k) < 6000), key=lambda k: (layout.PLACES[k]["area"] != area, far(k)), default=None)
+        if not k:
+            return None
+        spot, p = layout.VISIT[k][0], layout.PLACES[k]
+        return dict(name=f"the hall of {p['name']}", area=p["area"], x=spot["x"], z=spot["z"], hall=k)
+
     def plan_wedding(self, a, o):
         area = layout.HOMES[a["home"]]["area"]
-        ground = self.free_ground([area, *self.lively()])
+        ground = self.hall_near(layout.HOMES[a["home"]]["door"], area) or self.free_ground([area, *self.lively()])
         if not ground:
             return
         hour = 18.5
         at = self.ahead(hour, 1 if (hour - self.hour) % 24 < 3 else 0)
-        self.announce(ground, "wedding", f"{social.first(a)} & {social.first(o)}'s wedding", f"{a['name']} and {o['name']} are getting married. All friends are welcome", at, 210, by=a["id"], extra=dict(couple=[a["id"], o["id"]]))
+        self.announce(ground, "wedding", f"{social.first(a)} & {social.first(o)}'s wedding", f"{a['name']} and {o['name']} are getting married. All friends are welcome", at, 210, by=a["id"], extra=dict(couple=[a["id"], o["id"]], hall="hall" in ground))
+        return called(ground)
 
     # --- the stadiums ---
     def fixtures(self):
@@ -323,6 +334,8 @@ class Feasts:
     def place_in(self, a, m):
         """A free spot in the circle."""
         taken = [(o["act"]["x"], o["act"]["z"]) if o["act"]["kind"] != "walk" else tuple(o["act"]["path"][-1]) for o in self.s["agents"].values() if o["id"] != a["id"]]
+        if m.get("hall") and (spot := self.free_spot([*layout.VISIT[m["place"]], *layout.WORK[m["place"]]], a)):  # through the door, into the hall
+            return spot["x"], spot["z"]
         for dx, dz in layout.CIRCLE:
             p = (round(m["x"] + dx, 2), round(m["z"] + dz, 2))
             if all(abs(p[0] - q[0]) + abs(p[1] - q[1]) > .7 for q in taken):

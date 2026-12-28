@@ -15,6 +15,7 @@ export function told(e: any, name: string) {
     case 'attempt': return [`${me} tried to ${d.name.toLowerCase()}`, `It failed. ${d.reason}`, 'failed']
     case 'skill_added': return [`${me} worked out how to ${d.skill.name.toLowerCase()}`, 'Others can learn it now.', 'made']
     case 'bond': return d.kind === 'friends' ? [`${me} and ${d.name} became friends`, '', 'warm'] : d.kind === 'close' ? [`${d.name} became one of the closest people in ${me}’s life`, '', 'warm'] : d.kind === 'rivals' ? [`${me} and ${d.name} fell out`, '', 'failed'] : d.was === 'rivals' ? [`${me} and ${d.name} made peace`, '', 'warm'] : [`${me} and ${d.name} drifted apart`, '', '']
+    case 'rank': return d.title ? [`${me} was asked to lead`, `From today: ${d.title}.`, ''] : [`${me} came late too often`, `No longer ${d.was}.`, '']
     case 'job': return [`${me} gave up being a ${d.was}`, `New work: ${(JOB[d.job] ?? d.job).toLowerCase()}.`, '']
     case 'meeting': return [d.kind === 'wedding' ? `${d.name}` : `${me} called people together`, `“${d.text}”`, 'made']
     case 'became': return [`${me} has slowly changed: less ${d.was}, more ${d.now}`, 'It came out of many days, one by one.', 'made']

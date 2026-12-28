@@ -47,6 +47,9 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Things go wrong, as in any big city.** Water at the Andheri subway after an hour of real rain, trains so full that one lets the first one go, a power cut that makes a whole quarter dark, a line at the water tanker, a small fire at the market. It costs time and patience, never health, and neighbours start to talk.
 - **A paper and a television station.** Something happens, a reporter hurries there, takes notes and asks people, an editor checks it and sometimes sends it back. The Lamplight is printed before dawn, sold at the stations until it is gone, and read on the train; in the evening people watch the news at home. They remember it, talk about it and act on it.
 - **Today's Mumbai comes in.** When the news say that the Western line is late or that there is water at the Andheri subway, the same happens in the city, and a reporter goes there. Only the kind of trouble and the place are taken over: no names, no words, and nothing where somebody was hurt.
+- **Work goes up, and down again.** Who comes in time for long enough is asked to lead the others: first cook, then head cook, for a coin or two more. Somebody just as good was not asked, and feels it.
+- **Weddings in real halls.** Couples marry in the hall of a real hotel near their home, and friends come.
+- **Stories that go on.** Three people at a time are followed day by day: a wish, a love, a quarrel, a case at court. Every chapter comes from what really changed, and nobody knows the end.
 - **Any mind you like.** An agent runs on your own AI key, on a local model with Ollama, or on free routines without any AI.
 - **Do anything in plain words.** "Start a newspaper", "open a dosa stall": a Referee turns it into real steps with real costs, or says why it cannot be done.
 - **A full log.** See what each agent thinks and does, and for every coin who paid whom and why. Export it to Excel.

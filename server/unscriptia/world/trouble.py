@@ -39,10 +39,11 @@ class Trouble:
         going = {x["kind"] for x in self.s["troubles"].values()}
         rain = self.s["weather"] == "rain" and (self.s["air"] or {}).get("much", .6)
         self.wet = min(6, getattr(self, "wet", 0) + (rain if rain and rain >= .45 else -.5)) if rain else max(0, getattr(self, "wet", 0) - .5)
-        if self.wet >= 3 and "flood" not in going and self.r.random() < .12:  # an hour of heavy rain, or longer
+        if self.wet >= 3 and "flood" not in going and getattr(self, "floods", ()) != (self.day(), 2) and self.r.random() < .12:  # an hour of heavy rain, or longer
             area = self.r.choice(sorted(k for k in WATER if k in layout.AREA))
             self.goes_wrong("flood", area, WATER[area], self.r.uniform(70, 200))
-            self.wet = 0
+            self.wet, day = 0, self.day()
+            self.floods = (day, 2 if getattr(self, "floods", ()) == (day, 1) else 1)  # two in one day are enough
         if self.from_outside():
             return
         for kind, (often, (least, most), (start, end)) in KINDS.items():

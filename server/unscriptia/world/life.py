@@ -204,7 +204,7 @@ class Life:
 
     def wage_of(self, a, anywhere=False):
         """Those who learned their trade earn more in it. A day's help elsewhere pays the plain wage."""
-        return SKILLED if training(a) and not anywhere else WAGE
+        return (SKILLED if training(a) else WAGE) + a["rank"] if not anywhere else WAGE
 
     # --- a home of one's own ---
     def start_home(self, a, target, d=None):
@@ -394,8 +394,8 @@ class Life:
         keep, come = (o, a) if o["flat"] and not a["flat"] else (a, o)
         self.emit("home", come["id"], dict(home=keep["home"]))
         self.emit("news", a["id"], dict(text=f"{a['name']} and {o['name']} are getting married."))
-        self.tip("wedding", f"{a['name']} and {o['name']} are getting married", layout.HOMES[a["home"]]["area"], who=[a["id"], o["id"]], fact=f"{a['name']}, {a['job']}, and {o['name']}, {o['job']}, are getting married. The whole house is invited.")
-        self.plan_wedding(a, o)
+        where = self.plan_wedding(a, o)
+        self.tip("wedding", f"{a['name']} and {o['name']} are getting married", layout.HOMES[a["home"]]["area"], who=[a["id"], o["id"]], fact=f"{a['name']}, {a['job']}, and {o['name']}, {o['job']}, are getting married{f' in {where}' if where else ''}. All friends are invited.")
 
     def child(self, a, o):
         kids = (a["family"] or {}).get("kids", [])

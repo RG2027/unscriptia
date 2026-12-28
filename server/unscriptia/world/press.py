@@ -11,7 +11,7 @@ PAPER, TV = "The Lamplight", "Lamplight TV"
 KEPT, OLD = 40, 10 * 60  # stories that the city remembers; after how many town minutes something is no news any more
 PRICE, FEE = 1, 3  # coins for the paper, and what a story brings the one who wrote it
 MOST = 6  # stories in one paper
-WEIGHT = dict(flood=9, fire=9, power=7, local=7, taps=6, vote=8, court=6, police=5, wedding=6, match=5, feast=5, opening=4, portrait=2)
+WEIGHT = dict(flood=9, fire=9, power=7, local=7, taps=6, vote=8, court=6, police=5, wedding=6, match=5, feast=5, opening=4, promotion=4, portrait=2)
 NIGHT_DESK = "the night desk"
 # What people say to a reporter. The first line is for somebody who has nothing to do with it.
 SAID = dict(
@@ -27,6 +27,7 @@ SAID = dict(
     match=("My voice is gone, and it was worth it.", "They played as if it were the last match of the world.", "I said it before the first ball. Nobody listened."),
     feast=("For one evening nobody asks where you come from.", "My feet hurt, and I am not going home.", "The best place is always next to the food."),
     opening=("We needed that here.", "I looked in twice, and the second time I bought something.", "Somebody simply did it. That is what I like."),
+    promotion=("Always the first one here. It had to come.", "I hope they still say good morning to us.", "Now let us see who makes the tea."),
     portrait=("Everybody here knows that face.", "You can set your watch by it.", "The street would be a different one without them."))
 MORE = dict(flood="The Ward Office asks people to stay out of the low lanes until the water has gone down.", fire="Nobody was hurt.", power="Hospitals have light of their own.", local="The railway asks people to let the first train go.",
             taps="Whoever has water in a tank shares it.", vote="The whole city can now count the promises.", court="Whoever does not accept a judgment can go to the High Court.", police="The police ask people to call them early.")
@@ -202,7 +203,7 @@ class Press:
     def print_paper(self):
         """Before dawn: the stories since the last paper, the heaviest first. A van brings the bundles to the stations where people live."""
         last = (self.s["press"]["edition"] or {}).get("t", self.t - 1440 * self.minute)
-        new = sorted((x for x in self.stories("out") if x["at"] >= last), key=lambda x: (-WEIGHT[x["kind"]], x["at"]))[:MOST]
+        new = sorted({x["head"]: x for x in self.stories("out") if x["at"] >= last}.values(), key=lambda x: (-WEIGHT[x["kind"]], x["at"]))[:MOST]
         homes = {}
         for a in self.s["agents"].values():
             homes[k] = homes.get(k := layout.HOMES[a["home"]]["area"], 0) + 1
@@ -287,5 +288,5 @@ class Press:
                              x=x["x"], z=x["z"], at=x["at"], real=x.get("real", False))
         ed = self.s["press"]["edition"]
         return dict(paper=PAPER, tv=TV, wire=None if self.wire is None else len(self.wire), now=[row(x) for x in sorted(self.stories("lead", "going", "desk"), key=lambda x: -x["at"])][:6], out=[row(x) for x in sorted(self.stories("out"), key=lambda x: -x["at"])][:14],
-                    edition=ed and dict(day=ed["day"], heads=[self.s["press"]["stories"][i]["head"] for i in ed["stories"] if i in self.s["press"]["stories"]], sold=ed["sold"], left=sum(ed["left"].values()), stands=len(ed["left"])),
+                    sagas=self.sagas(), edition=ed and dict(day=ed["day"], heads=[self.s["press"]["stories"][i]["head"] for i in ed["stories"] if i in self.s["press"]["stories"]], sold=ed["sold"], left=sum(ed["left"].values()), stands=len(ed["left"])),
                     staff=[dict(id=a["id"], name=a["name"], job=a["job"]) for j in ("reporter", "editor", "paper seller") for a in self.s["agents"].values() if a["job"] == j and not a.get("hidden")])

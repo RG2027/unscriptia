@@ -335,6 +335,8 @@ class Social:
         self.city_hall()
         self.bar_council()
         self.hire()
+        self.review()
+        self.tell_on()
         self.asked = {k for k in self.asked if k[0] in self.s["meetings"]}
         self.calendar()
 

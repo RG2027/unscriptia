@@ -268,7 +268,9 @@ def test_a_family_from_the_question_to_grown_children(make):
     assert o["family"]["kids"] == [kid] and len(e.s["agents"]) == people, "a child is no agent and thinks nothing"
     e.t = kid["born"] + 18 * 14400 + 1
     lead = min((a, o), key=lambda p: p["id"])
+    chance, e.r.random = e.r.random, lambda: .99  # no other child on the same evening
     e.family_night(lead)
+    e.r.random = chance
     assert not a["family"]["kids"] and not o["family"]["kids"] and len(e.s["agents"]) == people + 1
     grown = next(x for x in e.s["agents"].values() if x["name"].startswith(kid["name"]))
     assert life.adult(grown) and grown["owner"] is None and not grown["ai"]
