@@ -163,7 +163,7 @@ def test_limits_stop_calls_and_life_goes_on(make, limits):
     uid = add_user(e, **limits)
     aid = add_ai(e, uid, "Pip Marsh", "A quiet sweeper who counts pigeons.")
     asyncio.run(live(e, 900))
-    for _ in range(5):  # somebody on a long train ride thinks less often
+    for _ in range(14):  # somebody on a long way with two trains thinks less often
         if e.s["agents"][aid]["ai"]:
             asyncio.run(live(e, 600))
     used = e.store.used(today(), "user:" + uid)

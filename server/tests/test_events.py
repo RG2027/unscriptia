@@ -168,7 +168,7 @@ def test_who_has_too_few_coins_works_for_them_first(make):
     a, m = mine(e, money=1), event(e, "party", "Big night", at=600, minutes=240, price=6)
     how, why = e.send(a["id"], m["id"])
     assert how == "earn" and "will work first" in why
-    assert run(e, 7000, 1.0, lambda: a["id"] in m["guests"]), a["act"]
+    assert run(e, 8390, 1.0, lambda: a["id"] in m["guests"]), a["act"]  # before the party is over
 
 
 def test_sending_twice_gives_one_task_and_a_lost_event_is_told(make):

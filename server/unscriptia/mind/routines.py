@@ -208,7 +208,7 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
     can = lambda area: away or area == here["id"]
     meetings = [m for m in s["meetings"].values() if m["at"] <= t < m["until"] and not m["price"] and a["id"] not in m["guests"] and can(layout.PLACES[m["place"]]["area"])] if t is not None else []
     tables = [k for k in food_places if k in layout.TABLES]  # lunch or dinner out, before one is really hungry
-    odds = [("work", (5 if working else .6) * (1.5 if a.get("project") else 1)), ("walk", 2.4), ("rest", 1.6), ("talk", (1.2 + (100 - needs["company"]) / 25) if free_people else 0),
+    odds = [("work", (5 if working else .6) * (1.5 if a.get("project") else 1)), ("walk", 2.4), ("rest", 1.6), ("talk", (1.8 + (100 - needs["company"]) / 16) if free_people else 0),
             ("outing", .5 if away and a["money"] > 30 else 0), ("mall", 1.3 if away and hour >= 9 and a["money"] > 40 else 0), ("visit", 1.5 if s["things"] else 0), ("meeting", 1.2 if meetings else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0),
             ("dine", 1.6 if tables and needs["food"] < 78 and a["money"] > 20 and (12 <= hour < 15 or 19 <= hour < 23) else 0)]
     things = [k for k, x in s["things"].items() if can(x["area"])]

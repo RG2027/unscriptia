@@ -65,6 +65,8 @@ def _slow(a):
     a.setdefault("shift", None)
     a.setdefault("ill", None)  # what they have (body.py), since when, until when, and if a doctor has seen it
     a.setdefault("fit", 45.0)
+    a.setdefault("loan", None)  # from the bank (bank.py)
+    a.setdefault("car", None)
     a.setdefault("short", 0)  # short nights in a row
     if "habits" not in a:
         a["habits"] = habits.born_with(a)
@@ -180,6 +182,14 @@ def _body(s, a, d, t, ev):
 
 def _ill(s, a, d, t, ev):
     a["ill"] = d["ill"]
+
+
+def _loan(s, a, d, t, ev):
+    a["loan"] = d["loan"]
+
+
+def _car(s, a, d, t, ev):
+    a["car"] = d["car"]
 
 
 def _habits(s, a, d, t, ev):

@@ -211,6 +211,8 @@ class Heart:
             self.touch(a, "joy", 16, f"talked with {social.first(o)}", o["id"])
             if self.r.random() < .4:
                 self.feel(o, a, 1, "called me, just like that")
+            if not o["ai"] and not o["ill"] and self.area(a) is self.area(o) and (plan := self.invite(a, o)):  # and out of a call comes a plan
+                self.promise(a, o, dict(plan, called=True))
         self.mood_now(a)
         self.decide(a)
 

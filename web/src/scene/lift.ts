@@ -11,7 +11,7 @@ function along(P: number[][], d: number): [number, number] {
 export const WAIT = 7
 const coming = (gone: number) => gone < 4.6 ? 32 * (1 - gone / 4.6) ** 2 : 0
 /** What he has hired: a rickshaw in the suburbs, a taxi in the old city, or the back seat of a scooter. */
-export const hired = (a: Agent): 'auto' | 'taxi' | 'scooter' => a.act.by === 'bike' ? 'scooter' : a.act.path && onlyTaxis(a.act.path[0][0], a.act.path[0][1]) ? 'taxi' : 'auto'
+export const hired = (a: Agent): 'auto' | 'taxi' | 'scooter' => a.act.by === 'bike' ? 'scooter' : a.act.by === 'car' || a.act.path && onlyTaxis(a.act.path[0][0], a.act.path[0][1]) ? 'taxi' : 'auto'
 /** Where it is at a time, for a vehicle with its axles `half` metres before and behind the middle. rest: seconds until it leaves. in: he sits in it. left: seconds to the end of the ride. */
 export function lift(a: Agent, t: number, half: number, stops = false) {
   const act = a.act, W = act.path; if (act.kind !== 'walk' || !act.by || !W || W.length < 2) return null; const lead = stops ? act.lead ?? [] : [], P = lead.length ? [...lead, ...W] : W, off = lead.reduce((s, p, i) => s + Math.hypot(P[i + 1][0] - p[0], P[i + 1][1] - p[1]), 0); const gone = Math.max(0, t - act.t0); whereIs(a, t, at); const d = off + at.walked - (stops ? coming(gone) : 0), p = along(P, d - half), q = along(P, d + half), m = along(P, d), turn = Math.atan2(q[0] - p[0], q[1] - p[1])

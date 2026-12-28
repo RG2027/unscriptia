@@ -22,7 +22,7 @@ const coin = (d: any) => d.why.startsWith('customers of ') && !d.out ? `Got ${d.
 export function tell(e: Entry): Told | null {
   const d = e.data
   switch (e.type) {
-    case 'walk': return { kind: 'did', head: (d.by === 'bus' ? 'By bus: ' : d.by === 'auto' || d.by === 'bike' ? 'By road: ' : d.by === 'ambulance' ? 'In an ambulance: ' : '') + (d.label || 'walking'), more: next(d.next) }
+    case 'walk': return { kind: 'did', head: (d.by === 'bus' ? 'By bus: ' : d.by === 'auto' || d.by === 'bike' || d.by === 'car' ? 'By road: ' : d.by === 'ambulance' ? 'In an ambulance: ' : '') + (d.label || 'walking'), more: next(d.next) }
     case 'act': return d.label && d.kind !== 'stopped' ? { kind: 'did', head: d.label, more: next(d.next) } : null
     case 'mind': return { kind: 'thought', head: d.thought ? `“${d.thought}”` : 'Thought about what to do', more: [...(d.goal ? [`Wants: ${d.goal}`] : []), ...next(d.next)] }
     case 'say': return { kind: 'did', head: `Said to ${d.to}: “${d.text}”` }

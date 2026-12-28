@@ -146,6 +146,7 @@ class Law:
                 self.emit("room", a["id"], dict(homeless=True))
                 self.emit("news", a["id"], dict(text=f"{a['name']} could not pay the rent and lost the room."))
                 self.emit("memory", a["id"], dict(text=f"I lost my room. I owe {a['debt']} coins. Tonight I sleep on a station bench.", weight=8))
+        self.instalment(a)
         tax = max(0, a["money"] - 45 - self.saving(a)) // 4
         if tax:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": tax, "why": "city tax"})

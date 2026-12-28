@@ -4,7 +4,7 @@ Everything is paid with coins that somebody earned, and everything that matters 
 """
 import re
 
-from . import layout, social, state
+from . import bank, layout, social, state
 
 # --- health ---
 FAINT, NIGHT, ROUGH = 34, 12, 8  # what a faint costs, what a night at home gives back, and what a night on a bench takes
@@ -489,6 +489,8 @@ class Life:
             out += [("expand", f"a bigger {biz[0]['name']}", 40, biz[0]["id"])] * 2
         if a["flat"] and not any(x["owner"] == a["id"] for x in self.s["land"].values()):  # first a home, then land
             out.append(("land", "a piece of land", land_price(area), area))
+        if not a["car"] and not a["homeless"] and 7 * sum(bool(o["car"]) or (o["project"] or {}).get("kind") == "car" for o in self.s["agents"].values()) < len(self.s["agents"]) and {"restless", "proud", "dreamy", "stubborn"} & set(a["traits"]):
+            out.append(("car", "a car of my own", bank.CAR, "car"))
         return out
 
     def pursue_wish(self, a, p):
@@ -497,8 +499,20 @@ class Life:
         if kind == "course" and p["target"] in a["certs"]:
             self.emit("project", a["id"], dict(project=None))
             return False
+        if kind == "car" and a["car"]:
+            self.emit("project", a["id"], dict(project=None))
+            return False
+        if kind == "car" and "driving" not in a["certs"]:  # first the licence
+            if a["money"] < COURSES["driving"][3] + 12 or not 7 <= self.hour < 20 or self.mem(a["id"]).get("lesson_day") == self.day():
+                return False
+            self.mem(a["id"])["lesson_day"] = self.day()
+            self.start_study(a, "driving")
+            return True
         if a["money"] < p["coins"] + 8 or not 7 <= self.hour < 20:
             return False
+        if kind == "car":
+            self.buy_car(a)
+            return True
         if kind == "course":
             place = self.school_for(a, p["target"])
             if layout.PLACES[place]["area"] != self.area(a)["id"] and a["money"] < 40:

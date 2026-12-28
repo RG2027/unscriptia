@@ -145,7 +145,7 @@ class Social:
 
     def invite(self, a, o):
         """A place and time to suggest, or None."""
-        if self.date_of(a["id"]) or self.date_of(o["id"]) or min(score(a, o), score(o, a)) < 2 or self.r.random() > .4:
+        if self.date_of(a["id"]) or self.date_of(o["id"]) or min(score(a, o), score(o, a)) < 2 or self.r.random() > (.75 if min(score(a, o), score(o, a)) >= 4 else .5):
             return None
         ahead = [(((h - self.hour) % 24) * 60, words) for h, words in SLOTS]
         minutes, words = self.r.choice(sorted(x for x in ahead if x[0] > 90)[:3])
@@ -256,7 +256,7 @@ class Social:
     def pursue(self, a):
         """Start building when the money is there. True if it began."""
         p = a.get("project")
-        if p and p["kind"] in ("course", "flat", "expand", "land"):
+        if p and p["kind"] in ("course", "flat", "expand", "land", "car"):
             return self.pursue_wish(a, p)
         if not p or a["money"] < p["coins"] + 8 or not 7 <= self.hour < 20:
             return False

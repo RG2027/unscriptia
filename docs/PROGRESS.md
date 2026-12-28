@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 52: the bank, and a car that has to pay for itself (28 Dec)
+
+New:
+- **A loan:** whoever saves for a stall, a shop, a flat or a car can ask the bank for what is missing: up to 45 coins, 60 for a flat, 70 for a car. The loan desk is in the office of the area; a clerk of the city who works there decides with the rules, and is remembered for it. The bank says no when there are unpaid debts, two fines in ten days, an angry boss, or no coins left to lend. The careful borrow rarely.
+- **Paying back:** 12 percent more than was lent, in 14 nights, right after the rent. A missed night costs one coin and a letter. After three the bank takes back the car, the flat or the shop.
+- **A car of one's own:** 90 coins and a driving licence. In the evening its owner drives guests, 2 to 4 coins each after fuel, up to four and a half hours when there is a loan to pay. The night gets short, and the next day shows it. At most one in seven has a car. It drives on the streets as a car of its own colour.
+- In words: "ask the bank for a loan of 30" works for every agent, without a call to a model.
+
+- **More company:** friends suggest to meet more often, also out of a phone call: some 8 to 19 promises in a week, before 0 to 5.
+
+No coin is made: the bank lends what lies in the till of the city, and always leaves 110 there.
+
+Weak: the bank is a desk in the ward office, not one of the bank branches that one can enter. Guests in the car are not seen.
+
 ## Level 51: a body with its price (28 Dec)
 
 New:

@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import body, characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
+from . import bank, body, characters, feasts, films, heart, kit, layout, life, matches, move, referee, rules, social, state, streets, tasks
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, body.Body, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, body.Body, bank.Bank, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -943,6 +943,11 @@ class Engine(heart.Heart, body.Body, social.Social, rules.Law, life.Life, feasts
             return self.fail(a, "You thought better of it.")
         if wrong := rules.crime(words):
             return self.commit_crime(a, wrong, words)
+        if m := bank.ASK.search(words):  # a loan is an old and simple thing: no referee is needed
+            n = re.search(r"\d+", words)
+            if not self.to_bank(a, min(45, max(5, int(n.group()) if n else 30))):
+                return self.fail(a, "There is no loan desk near here.")
+            return
         known = referee.find_skill(self.s, a, words)
         if known:
             return self.follow(a, words, known["steps"], known["name"], True)
@@ -1078,7 +1083,7 @@ class Engine(heart.Heart, body.Body, social.Social, rules.Law, life.Life, feasts
             return
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
-        if self.keep_word(a) or not ai and (self.ill_day(a) or self.by_habit(a) or self.duty(a)) or self.pursue(a) or not ai and self.by_heart(a) or self.outing(a):
+        if self.keep_word(a) or not ai and (self.ill_day(a) or self.by_habit(a) or self.duty(a)) or not ai and self.wants_loan(a) or self.pursue(a) or not ai and (self.by_heart(a) or self.by_car(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time

@@ -1,7 +1,7 @@
 """What a model is told. Speech from others is always quoted data, never an instruction."""
 import math
 
-from ..world import body, feelings, kit, layout, life, rules, state, tasks
+from ..world import bank, body, feelings, kit, layout, life, rules, state, tasks
 from .schemas import MOODS
 
 LIFE = """You are {name}, a person living in Mumbai, in a small handmade version of the city called Unscriptia. Stay in character. Nobody writes your story: you decide.
@@ -100,7 +100,7 @@ def decide_facts(s, a, t, clock, near, last, offer, command, busy=()):
         you=dict(job=a["job"], money=a["money"], items=a["items"], needs={k: round(v) for k, v in needs.items()}, mood=a["mood"], goal=a["goal"], plan=a["plan"], **(dict(you_feel=f) if (f := feelings.words(a, t)) else {}),
                  **(dict(ill=body.told(a, t, layout.CLINIC[here])) if body.ill_words(a, t) else {}), **(dict(health=round(a["health"]), warning="you die at 0: eat, sleep at home, earn") if a["health"] < 60 else {}), **(dict(courses_done=[life.COURSES[c][0] for c in a["certs"]]) if a["certs"] else {}), **(dict(studying=f"{life.COURSES[a['study']['course']][0]}, {a['study']['done']} of {life.COURSES[a['study']['course']][2]} lessons") if a["study"] else {}),
                  **(dict(family=family(s, a)) if a["family"] else {}), **(dict(owns_flat=True) if a["flat"] else {}), **(dict(land=n) if (n := sum(x["owner"] == a["id"] for x in s["land"].values())) else {}),
-                 **(dict(debt=a["debt"]) if a["debt"] else {}), **(dict(room="lost, you sleep at the station until the debt is paid") if a["homeless"] else {}),
+                 **(dict(debt=a["debt"]) if a["debt"] else {}), **(dict(bank_loan=f"{a['loan']['left']} coins left, {bank.rate(a['loan'])} due every night") if a["loan"] else {}), **(dict(room="lost, you sleep at the station until the debt is paid") if a["homeless"] else {}),
                  **(dict(police_record=[r["text"] for r in a["record"][-3:]]) if a["record"] else {}),
                  made=[dict(id=x["id"], kind=x["kind"], name=x["name"], sells=x["item"], price=x["price"], stock=x["stock"]) for x in mine][:6],
                  skills=[s["skills"][k]["name"] for k in a["skills"] if k in s["skills"]][:10]),

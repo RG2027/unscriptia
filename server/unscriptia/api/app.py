@@ -25,7 +25,7 @@ from ..flights import Flights
 from ..models import llm, safenet
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
-from ..world import body, characters, feasts, feelings, habits, heart, layout, life, outside, rules, social, state, tasks
+from ..world import bank, body, characters, feasts, feelings, habits, heart, layout, life, outside, rules, social, state, tasks
 from ..world.engine import Engine
 from .guards import RateLimit, bad, clean
 
@@ -388,6 +388,8 @@ def create_app(config=None):
                    made=[x for x in engine.s["things"].values() if x["owner"] == aid], skillNames=[engine.s["skills"][k]["name"] for k in a["skills"] if k in engine.s["skills"]], bonds=social.bonds_of(engine.s, aid))
         out["record"] = a["record"]
         out["life"] = life_of(a)
+        if a["owner"] and not mine:
+            out["life"]["loan"] = None  # what somebody owes the bank is their own business
         out["next"] = plans(a, mine)
         if mine or not a["owner"]:
             out["heart"] = dict(feels=[dict(name=f, much=round(x), why=why) for f, x, why in feelings.levels(a, engine.t)[:5]], carries=[k["text"] for k in reversed(a["heart"]["keep"])], boss=a["boss"] if a["shift"] is not None and a["job"] not in heart.OWN else None, chief=heart.chief(a), begins=heart.begins(a))
@@ -408,7 +410,8 @@ def create_app(config=None):
     def life_of(a):
         """Family, home, land and diplomas in plain words. Everybody may see them."""
         mate, area = engine.partner(a), lambda i: layout.AREA[i]["name"]
-        return dict(partner=dict(id=mate["id"], name=mate["name"]) if mate else None, kids=[dict(name=k["name"], age=min(17, 3 + int((engine.t - k["born"]) / 1440 / engine.minute))) for k in (a["family"] or {}).get("kids", [])],
+        return dict(car=a["car"], loan=dict(what=bank.theirs(a["loan"]["what"]), left=a["loan"]["left"], total=a["loan"]["total"], rate=bank.rate(a["loan"]), missed=a["loan"]["missed"]) if a["loan"] else None,
+                    partner=dict(id=mate["id"], name=mate["name"]) if mate else None, kids=[dict(name=k["name"], age=min(17, 3 + int((engine.t - k["born"]) / 1440 / engine.minute))) for k in (a["family"] or {}).get("kids", [])],
                     flat=area(layout.HOMES[a["home"]]["area"]) if a["flat"] else "", land=[area(layout.PLOTS[int(i)]["area"]) for i, x in engine.s["land"].items() if x["owner"] == a["id"]],
                     certs=[life.COURSES[c][0] for c in a["certs"] if c in life.COURSES], studying=f"{life.COURSES[a['study']['course']][0]}, lesson {a['study']['done'] + 1} of {life.COURSES[a['study']['course']][2]}" if a["study"] else "")
 
