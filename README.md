@@ -60,7 +60,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 
 ### A real city, not a backdrop
 - **About 1.27 million buildings** from open map data, from Colaba to Virar and out to Kalyan and Navi Mumbai, with streets, name boards and address search.
-- **You can go in:** homes, 45 malls, about 40,000 shops, restaurants and banks, 5,900 houses of worship, 5,600 schools and colleges, 2,600 hospitals, offices, hotels, police stations, cinemas, museums and markets. Closed doors say when they open.
+- **You can go in:** homes, 45 large malls, 526 smaller malls, shopping centres and big stores on all their floors, about 40,000 shops, restaurants and banks, 5,900 houses of worship, 5,600 schools and colleges, 2,600 hospitals, offices, hotels, police stations, cinemas, museums and markets. Closed doors say when they open.
 - **Everything moves:** local trains and metro as often as the timetables say, buses on their real routes, rickshaws, taxis, scooters, ferries and planes. You can ride all of them.
 - **Mumbai's own days:** the real weather, festivals from Ganpati to Diwali, cricket, weddings and street markets.
 - **Your way to look:** fly, follow somebody, walk on your own feet, or let the Director show you around.

@@ -78,5 +78,11 @@ export class Site {
   }
   plan(name: string, x: number, z: number, hall: Omit<Hall, 'signs' | 'seats' | 'domes' | 'tints' | 'floors'>): Plan { return { name, kind: 'hall', x, z, h: round(this.H), outline: this.ring, floors: [], walls: this.walls, items: this.items, shops: [], ways: this.ways, halls: [], hall: { ...hall, domes: [], signs: this.signs, seats: this.seats.sort((a, b) => a[5] - b[5]).slice(0, 420), tints: this.tints, floors: this.floors } } }
 }
+/** The house turned so that the door is always in the wall at v0: of the four ways the one whose front lies at (x, z), which looks towards `face`. With the largest field in it, and the others. */
+export function facing(ring: number[], long: number, x: number, z: number, face: number, H: number, seed: number): { s: Site; main: Box; fields: Box[]; turn: number } {
+  let s: Site | null = null, fields: Box[] = [], best = 1e9, turn = long
+  for (let i = 0; i < 4; i++) { const t = long + i * Math.PI / 2, o = new Site(ring, t, H, seed); let f = o.fields(24, 5, 3); if (!f.length) f = o.fields(6, 2, 1.8); if (!f.length) f = o.fields(1.5, 1, .9); if (!f.length) continue; const [bu, bv] = o.from(x, z), a = Math.abs(bv - f[0][1]) + Math.max(0, f[0][0] - bu, bu - f[0][2]) + 3 * (1 - Math.cos(face - t - Math.PI)); if (a < best - .01) { best = a; s = o; fields = f; turn = t } }
+  if (!s) { s = new Site(ring, long, H, seed); fields = [[-2, -2, 2, 2]] } return { s, main: [...fields[0]] as Box, fields, turn }
+}
 /** An outline of the city, seen from its own middle. */
 export function middle(r: number[]) { const world = clean(r), xs = world.filter((_, i) => !(i % 2)), zs = world.filter((_, i) => i % 2), X = round((Math.min(...xs) + Math.max(...xs)) / 2, 10), Z = round((Math.min(...zs) + Math.max(...zs)) / 2, 10); return { X, Z, ring: world.map((v, i) => round(v - (i % 2 ? Z : X))) } }

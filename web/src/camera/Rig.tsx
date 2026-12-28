@@ -95,7 +95,7 @@ export const lens = { far: 160 }
 function roomView(r: Room, eye: boolean, tall: number): [number, number, number, number, number, number] {
   const [X, Z, F] = r.at ?? [r.x, r.z, r.face], sx = Math.sin(F), sz = Math.cos(F), at = (d: number): [number, number] => [X + sx * d, Z + sz * d]
   if (r.kind === 'home') { if (eye) { const [x, z] = at(-2.5), [cx, cz] = at(-1.15); return [x, 1.52, z, cx, 1.62, cz] } const d = (r.r * 1.3 + 3.6) * tall; return [r.cx + sx * .3, .5, r.cz + sz * .3, r.cx + sx * d * .62, d * .86, r.cz + sz * d * .62] }
-  if (r.kind === 'hall') { if (eye && r.eye) { const [x, z, a] = r.eye; return [x + Math.sin(a) * 1.4, 1.55, z + Math.cos(a) * 1.4, x, 1.62, z] } if (eye) { const h = r.look ?? [r.cx, r.cz], [cx, cz] = at(-1.5), L = Math.hypot(h[0] - cx, h[1] - cz) || 1; return [cx + (h[0] - cx) / L * 1.4, 1.6, cz + (h[1] - cz) / L * 1.4, cx, 1.62, cz] } const d = (Math.min(r.r, 46) * 1.25 + 5) * tall; return [r.cx, .5, r.cz, r.cx + sx * d * .6, d * .95, r.cz + sz * d * .6] }
+  if (r.kind === 'hall') { if (eye && r.eye) { const [x, z, a] = r.eye; return [x + Math.sin(a) * 1.4, 1.55, z + Math.cos(a) * 1.4, x, 1.62, z] } if (eye) { const h = r.look ?? [r.cx, r.cz], [cx, cz] = at(-1.5), L = Math.hypot(h[0] - cx, h[1] - cz) || 1; return [cx + (h[0] - cx) / L * 1.4, 1.6, cz + (h[1] - cz) / L * 1.4, cx, 1.62, cz] } const [mx, mz, mr] = r.mid ?? [r.cx, r.cz, r.r], d = (Math.min(mr, 46) * 1.25 + 5) * tall; return [mx, .5, mz, mx + sx * d * .6, d * .95, mz + sz * d * .6] }
   const [x, z] = at(eye ? -10.4 : -30), [cx, cz] = at(eye ? -9 : 16); return eye ? [x, 1.72, z, cx, 1.68, cz] : [x, 0, z, cx, 50 * Math.min(1.5, tall), cz]
 }
 /** How far a view turns for each point that a finger or the mouse goes. */

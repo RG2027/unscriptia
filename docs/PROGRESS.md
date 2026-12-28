@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 68: shopping centres, small malls and big stores (28 Dec)
+The arcades, plazas and small malls that Mumbai shops in were houses with a name board. 526 of them are open now, on 1,265 floors, besides the 45 large malls.
+
+- **Which ones.** 860 boards of the map read like a shopping centre or a big store. A second source has to agree: shops whose own address names the house, a landmark in somebody's address ("opposite ..."), or OpenStreetMap. 544 are confirmed, and 526 of those have a house of their own on our map; the others stay closed.
+- **Shops that are really there.** Nearly 2,000 shops whose address names the house stand in it with their real name, on their floor where the address says it, nearest to the door.
+- **Three kinds of insides.** Old arcades have narrow passages with a shop beside the other. Small malls have wide ones with kiosks, plants and round sofas. Big stores are one floor with shelves in rows, tills and signs over the parts: food, clothes, electronics, sport or furniture. Up to 32 shops on a floor are furnished like those of the streets, and no two houses are alike.
+- **Upstairs:** the floors above have more salons, classes, clinics and tailors; the top of a mall has food.
+- They are open from ten to ten.
+
+A floor has 26,000 triangles in the middle and 99,000 at most, and is ready in 43 ms in the middle and 110 ms at most, on the viewer's computer only when somebody looks in. The list weighs 29 kB. The server has nothing to do with it.
+
+Weak: which shop is where, how the inside looks, and all shops beyond the real ones are our own design, with invented names. The number of floors of an arcade is an estimate where no address tells it. Agents do not shop there yet.
+
 ## Level 67: clothes that move (28 Dec)
 Saree ends, dupattas, skirts, long shirts, coats and scarves swing now. The light way was asked for: no cloth simulation, only a small rule in the graphics program.
 

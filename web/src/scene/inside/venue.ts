@@ -2,14 +2,14 @@ import type { Order } from './hall'
 import { cook, feast } from './inn'
 import type { Cell } from './school'
 import type { Plan } from './shell'
-import { along, middle, Site, type Box, type Edge, type Tint } from './wing'
+import { along, facing, middle, type Site, type Box, type Edge, type Tint } from './wing'
 import { goodsOf, modern, type Venue } from '../venues'
 
 // Where the city goes out, from inside: a cinema with its foyer and screens, a theatre with a stage, halls for a wedding, a museum or a gallery, a covered market. All of them are one or a few large rooms behind one door, so they are laid out here and not along a corridor (school.ts). The map knows the house, its name and its door; which room lies where is our own design, and no film, play, picture or statue in it is a real one.
 const FOLK = 3, STAFF = 2, FEST = 11, F = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const
 const T = (wall: string, dado: string, floor: string, floorF = 8): Tint => ({ wall, dado, floor, floorF })
 /** Rooms of a kind: the foyer or the hall, what is dark or special, what is tiled; and the colour of the rim. */
-const LOOK: Record<Venue, [Tint, Tint, Tint, string][]> = {
+const LOOK: Record<Exclude<Venue, 'centre'>, [Tint, Tint, Tint, string][]> = {
   cinema: [[T('#f0dcc0', '#7a2a34', '#a9493f', 9), T('#4a3338', '#33232a', '#3f3438', 9), T('#e6e2d8', '#8f9a9a', '#b7b4aa'), '#3a1c20'], [T('#e9e2d4', '#3f5470', '#4f5f78', 9), T('#38415a', '#262d42', '#363a48', 9), T('#e4e4de', '#8f9a9a', '#b7b4aa'), '#1f2a3f'], [T('#f3e6cc', '#a8743a', '#6a3a34', 9), T('#4f3a30', '#382820', '#4a3630', 9), T('#e6e2d8', '#9a9080', '#b7b4aa'), '#4a2c1c']],
   stage: [[T('#f3ead8', '#9a4a3a', '#b98a5a', 1), T('#d9c4a4', '#7a3a34', '#6a3a34', 9), T('#e9e4d8', '#a9a090', '#bdb6a6'), '#5a2a20'], [T('#eee6d6', '#5f6f5a', '#a9764a', 1), T('#cfc4ae', '#4a5a4c', '#4f4a44', 9), T('#e9e4d8', '#a9a090', '#bdb6a6'), '#33402f']],
   feast: [[T('#f7efe0', '#e2cfa8', '#d8cbb4', 2), T('#f4e6e2', '#d9a9a4', '#c9a08a', 1), T('#eef0ec', '#b9c4bf', '#bfc0b8'), '#a9814a'], [T('#f4f0ea', '#cdb9cf', '#cfc6bc', 2), T('#f2e9f0', '#b99ab9', '#b98a6a', 1), T('#eef0ec', '#b9c4bf', '#bfc0b8'), '#7a5a7a'], [T('#f6f2e2', '#c9d2b0', '#d4cdb8', 8), T('#eef0e0', '#a9b98a', '#b08a5a', 1), T('#eef0ec', '#b9c4bf', '#bfc0b8'), '#6f7a4a']],
@@ -70,11 +70,9 @@ function sell({ s, b, rnd, seed }: Room, kind: number, part: number) {
 }
 
 export function makeVenue(q: Order, k = 0): Plan {
-  const what = q.civic as Venue, { X, Z, ring } = middle(q.ring), long = along(ring); let seed = Math.abs(Math.round(X * 7.3 + Z * 13.1)) + 1; for (const c of q.name) seed = (seed * 31 + c.charCodeAt(0)) % 1e9
+  const what = q.civic as Exclude<Venue, 'centre'>, { X, Z, ring } = middle(q.ring); let seed = Math.abs(Math.round(X * 7.3 + Z * 13.1)) + 1; for (const c of q.name) seed = (seed * 31 + c.charCodeAt(0)) % 1e9
   const tall = what === 'cinema' || what === 'stage' ? 6.6 : what === 'market' || what === 'museum' ? 4.5 : 4.4, H = k ? 3.6 : clamp(q.h - .35, 3.1, tall)
-  // The door is always in the wall at v0: of the four ways to turn the house, the one whose front lies at the board.
-  let s!: Site, fields: Box[] = [], best = 1e9, turn = long; for (let i = 0; i < 4; i++) { const t = long + i * Math.PI / 2, o = new Site(ring, t, H, seed + k * 977); let f = o.fields(24, 5, 3); if (!f.length) f = o.fields(6, 2, 1.8); if (!f.length) f = o.fields(1.5, 1, .9); if (!f.length) continue; const [bu, bv] = o.from(q.x - X, q.z - Z), a = Math.abs(bv - f[0][1]) + Math.max(0, f[0][0] - bu, bu - f[0][2]) + 3 * (1 - Math.cos(q.face - t - Math.PI)); if (a < best - .01) { best = a; s = o; fields = f; turn = t } }
-  if (!s) { s = new Site(ring, long, H, seed); fields = [[-2, -2, 2, 2]] } const rnd = s.rnd, main = [...fields[0]] as Box, [bu] = s.from(q.x - X, q.z - Z), [mw, md] = what === 'market' ? [50, 34] : what === 'feast' ? [38, 26] : what === 'museum' ? [42, 34] : [62, 38]
+  const { s, main, fields, turn } = facing(ring, along(ring), q.x - X, q.z - Z, q.face, H, seed + k * 977), rnd = s.rnd, [bu] = s.from(q.x - X, q.z - Z), [mw, md] = what === 'market' ? [50, 34] : what === 'feast' ? [38, 26] : what === 'museum' ? [42, 34] : [62, 38]
   if (main[2] - main[0] > mw) { main[0] = clamp(bu - mw / 2, main[0], main[2] - mw); main[2] = main[0] + mw } if (main[3] - main[1] > md) main[3] = main[1] + md
   const [u0, v0, u1, v1] = main, W = u1 - u0, D = v1 - v0, look = LOOK[what][seed % LOOK[what].length], [tint, second, third, trim] = look; s.tints = [tint, second, third, tint]
   const up = Math.abs(bu - u1 + 1.3) < 2.6 ? u0 + 1.3 : u1 - 1.3, dw = Math.min(W - .5, clamp(W * .12, 1.2, 3)), least = u0 + dw / 2 + .25, most = u1 - dw / 2 - .25, inner_ = what === 'museum' ? Array.from({ length: clamp(Math.round(W / 9), 1, 5) - 1 }, (_, i, L = W / clamp(Math.round(W / 9), 1, 5)) => u0 + (i + 1) * L) : what === 'feast' ? ((s_ = W > 13 && D > 8 ? 4 : 0, right = bu < (u0 + u1) / 2, a = right ? u0 : u0 + s_, b = right ? u1 - s_ : u1) => clamp(Math.round((b - a) / 20), 1, 2) > 1 ? [(a + b) / 2, right ? b : a] : s_ ? [right ? b : a] : [])() : [], near = inner_.find(v => Math.abs(v - bu) < dw / 2 + .5)
