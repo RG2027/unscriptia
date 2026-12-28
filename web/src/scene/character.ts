@@ -1,3 +1,4 @@
+import { carry, holds, manner, type Joints, type Manner } from './manner'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -460,9 +461,15 @@ prop('water', () => [[new THREE.CylinderGeometry(.085, .1, .19, 12), '#4c8a80', 
 prop('fish', () => [[new THREE.CylinderGeometry(.007, .017, 2.1, 7), '#8a5f3c', [0, .5, .75], [1, 0, 0]], [new THREE.CylinderGeometry(.003, .003, 1.9, 4), '#f5efe0', [0, .1, 1.63]], [new THREE.SphereGeometry(.045, 8, 6), '#c8442f', [0, -.85, 1.63]]])
 prop('write', () => [[new THREE.BoxGeometry(.2, .015, .27), '#fff7e6', [.12, .03, .12], [.3, 0, 0]], [new THREE.CylinderGeometry(.007, .007, .14, 6), '#33506b', [0, .06, .06], [.4, 0, .3]]])
 prop('eat', () => [[new THREE.CylinderGeometry(.075, .045, .06, 12), '#f3e6cd', [.05, .01, .07]], [new THREE.CylinderGeometry(.062, .062, .01, 12), '#c8743a', [.05, .04, .07]]])
+prop('phone', () => [[new THREE.BoxGeometry(.074, .012, .15), '#1c1f28', [.01, -.02, .05], [.35, 0, 0]], [new THREE.BoxGeometry(.066, .004, .136), '#a9c7dd', [.01, -.013, .052], [.35, 0, 0]]])
+prop('ear', () => [[new THREE.BoxGeometry(.012, .15, .07), '#1c1f28', [-.03, -.03, .02]]])
+prop('paper', () => [[new THREE.BoxGeometry(.24, .008, .34), '#ece6d6', [.1, .02, .16], [-.55, 0, .16]], [new THREE.BoxGeometry(.24, .008, .34), '#e4ddca', [.335, .02, .16], [-.55, 0, -.16]]])
+prop('camera', () => [[new THREE.BoxGeometry(.13, .085, .06), '#22242b', [.07, .01, .06]], [new THREE.CylinderGeometry(.034, .038, .08, 12), '#15171c', [.07, -.045, .06]]])
+const UP = 2.42, rise = (d: number): V3 => [0, Math.cos(UP) * d, Math.sin(UP) * d] // straight up, seen from the hand that holds an umbrella
+prop('rain', () => [[new THREE.CylinderGeometry(.008, .008, .86, 6), '#3a3d45', rise(.3), [UP, 0, 0]], [new THREE.ConeGeometry(.58, .24, 10, 1, true), '#2b2f45', rise(.7), [UP, 0, 0]], [new THREE.ConeGeometry(.575, .235, 10, 1, true).scale(1, 1, -1), '#20232f', rise(.695), [UP, 0, 0]]])
 prop('serve', () => [[new THREE.CylinderGeometry(.045, .036, .09, 12), '#fbf5e8', [0, .03, .06]]])
 
-export type Pose = { kind: string; pose?: string | null; anim?: string | null; speaking: boolean; mood: string; walked: number; speed: number; t: number; dt: number; phase: number }
+export type Pose = Manner & { walked: number; speed: number; dt: number }
 const SAD = new Set(['sad', 'worried', 'lonely', 'tired', 'ill', 'uneasy', 'bored', 'confused', 'disgusted', 'moved', 'envious', 'wistful']), GLAD = new Set(['happy', 'amused', 'hopeful', 'proud', 'content', 'impressed', 'amazed', 'calm', 'excited', 'relieved', 'satisfied'])
 
 /** Nobody has a body before somebody looks at him. It has the same sorts of numbers as a body, so that the shader for it is made with all the others at the start. */
@@ -513,14 +520,14 @@ export class Figure {
     const { t, dt } = o, g = this.gait, B_ = this.bone, sin = Math.sin, cos = Math.cos, walking = o.kind === 'walk' && o.speed > .05
     // Targets: x swings forward (negative) and back, z opens outward.
     let hipY = 0, hipZ = 0, hipYaw = 0, hipRoll = 0, spX = g.lean, spY = 0, spZ = 0, hX = 0, hY = 0, hZ = 0
-    let aLx = 0, aLz = .1, fL = -.22, aRx = 0, aRz = -.1, fR = -.22, lL = 0, lR = 0, kL = .03, kR = .03, rate = 9
-    const br = sin(t * 1.7 + o.phase)
+    let aLx = 0, aLy = 0, aLz = .1, fL = -.22, aRx = 0, aRy = 0, aRz = -.1, fR = -.22, lL = 0, lR = 0, kL = .03, kR = .03, rate = 9
+    const br = sin(t * 1.7 + o.phase), C = carry(o.mood, o.label), prop = holds(o.label, o.anim, o.rain)
     if (walking) {
       const tight = this.look.top === 'saree' ? .7 : 1, stride = 1.44 * g.stride * this.look.height * tight, ph = (o.walked / stride) * Math.PI * 2, A = .43 * g.stride * tight, knee = tight < 1 ? .6 : .98, held = this.look.top === 'poncho' ? .35 : 1, s = sin(ph), c = cos(ph); rate = 26
       lL = -A * s; lR = A * s; const swingL = Math.max(0, c), swingR = Math.max(0, -c)
       kL = .1 + knee * Math.pow(swingL, 1.4) + .1 * Math.max(0, -s) * (1 - swingL); kR = .1 + knee * Math.pow(swingR, 1.4) + .1 * Math.max(0, s) * (1 - swingR)
-      hipY = (-.034 * s * s + .012) * g.bounce; hipRoll = .035 * c * g.sway; hipYaw = .1 * s * g.sway; hipZ = .012 * c * g.sway; spY = -.17 * s * g.arms; spZ = -.03 * c * g.sway; spX = g.lean + .045 + .012 * cos(ph * 2)
-      aLx = .5 * s * g.arms * held + .03; aRx = -.5 * s * g.arms * held + .03; fL = (-.3 - .24 * Math.max(0, -s)) * held; fR = (-.3 - .24 * Math.max(0, s)) * held; hY = .08 * s; hX = -.03 - .02 * cos(ph * 2)
+      hipY = (-.034 * s * s + .012) * g.bounce * C.bounce; hipRoll = .035 * c * g.sway; hipYaw = .1 * s * g.sway; hipZ = .012 * c * g.sway; spY = -.17 * s * g.arms * C.arms; spZ = -.03 * c * g.sway; spX = g.lean + C.lean + .045 + .012 * cos(ph * 2)
+      aLx = .5 * s * g.arms * C.arms * held + .03; aRx = -.5 * s * g.arms * C.arms * held + .03; fL = (-.3 - .24 * Math.max(0, -s)) * held; fR = (-.3 - .24 * Math.max(0, s)) * held; hY = .08 * s; hX = C.chin - .03 - .02 * cos(ph * 2)
     } else {
       spX += br * .012; aLz += br * .012; aRz -= br * .012; hY = sin(t * .43 + o.phase) * .3 * (sin(t * .19 + o.phase) > 0 ? 1 : .2); hX = sin(t * .6 + o.phase) * .04
       hipZ = sin(t * .35 + o.phase) * .018; hipRoll = -hipZ * 1.4; lL = hipZ; lR = -hipZ
@@ -544,11 +551,18 @@ export class Figure {
         case 'cheer': { const k = Math.abs(sin(t * 5)); aLx = aRx = -2.6 - .2 * k; fL = fR = -.3; aLz = .32; aRz = -.32; hipY = .05 * k; hX = -.15; break }
       }
     }
+    switch (prop) {
+      case 'phone': if (/scroll|typing|filing/.test(o.label ?? '')) { aRx = -.5; aRy = .5; fR = -1.6; aRz = 0; hX = .34; hY *= .2 } else { aRx = -.95; aRy = .28; fR = -2.42; aRz = -.16; hZ = -.1; hX = .03 } break
+      case 'paper': aLx = aRx = -.62; fL = fR = -1.22; aLz = .02; aRz = -.02; hX = .2 + .03 * sin(t * .4); hY = .16 * sin(t * .23 + o.phase); break
+      case 'camera': aLx = -1.05; aRx = -1.05; aLy = -.42; aRy = .3; fL = -1.86; fR = -1.9; aLz = 0; aRz = 0; hX = .02; hY = 0; spY = .3 * sin(t * .5 + o.phase); break
+      case 'rain': aRx = -.92 + (walking ? .03 * sin(o.walked * 4) : 0); fR = -1.5; aRz = .1; break
+    }
+    const J: Joints = { hipY, hipRoll, spX, spY, spZ, hX, hY, hZ, aLx, aLy, aLz, fL, aRx, aRy, aRz, fR, lL, lR, kL, kR }; manner(J, o, walking, !prop); ({ hipY, hipRoll, spX, spY, spZ, hX, hY, hZ, aLx, aLy, aLz, fL, aRx, aRy, aRz, fR, lL, lR, kL, kR } = J)
     const low = SAD.has(o.mood); if (low && !o.speaking) { hX += .12; spX += .05 }
-    this.hold(o.anim && !walking && PROPS[o.anim] ? o.anim : '')
+    this.hold(prop === 'phone' && !/scroll|typing|filing/.test(o.label ?? '') ? 'ear' : prop && PROPS[prop] && (!walking || prop === 'rain' || prop === 'phone') ? prop : '')
     const set = (b: THREE.Bone, k: string, x: number, y: number, z: number, r = rate) => b.rotation.set(this.go(k + 'x', x, dt, r), this.go(k + 'y', y, dt, r), this.go(k + 'z', z, dt, r))
     B_.hips.position.y = this.base + this.go('hipY', hipY, dt, rate); B_.hips.position.x = this.go('hipX', hipZ, dt, rate); set(B_.hips, 'h', 0, hipYaw, hipRoll)
-    set(B_.spine, 's', spX, spY, spZ); set(B_.head, 'n', hX, hY, hZ, 6); set(B_.armL, 'al', aLx, 0, aLz); set(B_.armR, 'ar', aRx, 0, aRz); set(B_.foreL, 'fl', fL, 0, 0); set(B_.foreR, 'fr', fR, 0, 0)
+    set(B_.spine, 's', spX, spY, spZ); set(B_.head, 'n', hX, hY, hZ, 6); set(B_.armL, 'al', aLx, aLy, aLz); set(B_.armR, 'ar', aRx, aRy, aRz); set(B_.foreL, 'fl', fL, 0, 0); set(B_.foreR, 'fr', fR, 0, 0)
     set(B_.legL, 'll', lL, 0, 0); set(B_.legR, 'lr', lR, 0, 0); set(B_.shinL, 'kl', kL, 0, 0); set(B_.shinR, 'kr', kR, 0, 0)
     // Face
     if ((this.blink -= dt) < -.13) this.blink = 1.6 + Math.random() * 3.6

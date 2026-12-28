@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 62: people who move like people (28 Dec)
+New in `web/src/scene/manner.ts`, all of it in the browser and only for people near the camera. The server is asked for nothing new.
+
+- **The walk** follows the mood: bent and slow arms for the sad and the tired, a straight back for the proud, hard steps for the angry, a lean forward for whoever is late. The head goes first into a turn, and the body leans into it.
+- **Standing and waiting:** the weight rests on one leg, and every few seconds somebody looks at the watch, folds the arms, puts a hand on the hip, rubs the neck, wipes the forehead, stretches or looks round. Worried people look at the watch, tired ones stretch.
+- **Sitting:** legs crossed, leaning back, arms folded, or bent forward with a heavy heart.
+- **Eyes:** whoever comes near is looked at, and in passing three pairs out of five greet each other with a nod and a hand.
+- **Things in the hand:** a phone at the ear or before the eyes, an open newspaper, a reporter's camera, and an umbrella when it rains.
+
+Measured: 0.6 millionths of a second for one person and one picture. The test (`server/tests/manner.mjs`) looks at every joint through four minutes for fifteen moods and persons: none leaves its reach, and nothing jumps.
+
+Weak: this is for the people of the city who live and decide. The crowd around them still walks as before. Fingers do not close round what a hand holds.
+
 ## Level 61: promotions, weddings in real halls, stories that go on (28 Dec)
 - **Promotions** (`world/career.py`): seventeen trades have two steps, such as senior nurse and head nurse. Every seventh morning the bosses look at their people: ten days in the trade and a boss who can rely on them for the first step, 24 days for the second, at most three people in a week and one of a trade. A step brings one coin more a shift, pride, a line in the news and a place in the paper. Who was as good and was not asked is envious. Who comes late too often goes down again. The new word stands in the person's panel instead of the trade. Trades without a boss have no steps; they grow by their shop.
 - **Weddings** (`world/feasts.py`): a couple marries in the hall of a real hotel, in their own part of the city or the next one, each couple in another hall. The guests go in by the door, and the page shows the hall with its stage and white chairs. Without a hotel near by it is an open ground, as before.

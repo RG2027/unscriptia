@@ -22,6 +22,8 @@ def hired(e, a, job):
 def test_the_city_asks_for_two_reporters_an_editor_and_a_seller(make):
     e, people = paper(make)
     e.t += 6 * 14400
+    e.hire()
+    assert {a["job"] for a in e.s["agents"].values()} >= {"reporter", "editor", "paper seller"}, "nothing stays without anybody on the first morning"
     for _ in range(6):
         e.hire()
     jobs = [a["job"] for a in e.s["agents"].values()]

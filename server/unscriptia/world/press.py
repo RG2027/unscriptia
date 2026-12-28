@@ -69,16 +69,19 @@ class Press:
         return [a for a in self.s["agents"].values() if a["job"] == job and not a["ai"] and not a.get("hidden") and not a["stopped"]]
 
     def hire(self):
-        """Every morning. The city wants two reporters, an editor and somebody who sells the paper; one is asked a day."""
+        """Every morning. The city wants two reporters, an editor and somebody who sells the paper. One is asked a day, but nothing stays without anybody."""
+        asked = 0
         for job, n, likes in (("reporter", 2, {"curious", "restless", "blunt", "witty", "stubborn"}), ("paper seller", 1, {"warm", "witty", "patient", "gentle"}), ("editor", 1, {"honest", "wary", "patient", "stubborn", "blunt"})):
-            if sum(a["job"] == job for a in self.s["agents"].values()) >= n:
+            have = sum(a["job"] == job for a in self.s["agents"].values())
+            if have >= n or have and asked:
                 continue
             crowd = [a["job"] for a in self.s["agents"].values()]
             folk = [a for a in self.s["agents"].values() if not a.get("hidden") and not a["owner"] and not a["ai"] and life.adult(a) and not a["ill"] and not a["homeless"] and not a["study"] and a["job"] not in life.NEEDED
                     and a["job"] not in ("reporter", "editor", "paper seller", "singer") and self.t - a["job_t"] > 4 * 1440 * self.minute]
             if folk:
                 a = max(folk, key=lambda a: (2 * (a["job"] in ("writer", "clerk", "bookseller")) * (job != "paper seller") + 2 * len(likes & set(a["traits"])) + .5 * crowd.count(a["job"]), a["id"]))
-                return self.change_job(a, job)
+                self.change_job(a, job)
+                asked += 1
 
     def press(self):
         """Called often, looks once in a while: what waits on the desk, what is too old, and whether the paper is printed."""

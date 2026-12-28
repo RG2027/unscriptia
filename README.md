@@ -50,6 +50,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Work goes up, and down again.** Who comes in time for long enough is asked to lead the others: first cook, then head cook, for a coin or two more. Somebody just as good was not asked, and feels it.
 - **Weddings in real halls.** Couples marry in the hall of a real hotel near their home, and friends come.
 - **Stories that go on.** Three people at a time are followed day by day: a wish, a love, a quarrel, a case at court. Every chapter comes from what really changed, and nobody knows the end.
+- **They move like people.** Someone sad walks with a bent head, someone proud does not. While they wait they look at the watch, fold their arms, stretch. Eyes follow whoever comes near, friends greet each other in passing, and in the rain the umbrellas go up.
 - **Any mind you like.** An agent runs on your own AI key, on a local model with Ollama, or on free routines without any AI.
 - **Do anything in plain words.** "Start a newspaper", "open a dosa stall": a Referee turns it into real steps with real costs, or says why it cannot be done.
 - **A full log.** See what each agent thinks and does, and for every coin who paid whom and why. Export it to Excel.
