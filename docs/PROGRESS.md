@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 65: an AI for the big decisions, switched off until the owner wants it (28 Dec)
+New: `models/council.py` (the calls and the limits) and `world/weigh.py` (the questions). For the people of the city who belong to nobody and have no AI of their own.
+
+- **Twelve moments:** a judge's verdict, a doctor's diagnosis, a friend's advice, facing an angry boss, forgiving, the answer to a proposal, a loan, what to save for, going to the films, who gets a lead, whom to vote for, going to the High Court. Everything else stays with the rules.
+- **Nobody waits for it.** The question is asked while something else goes on, on the way to the doctor, in court, in the queue before the vote. An answer that is late, broken or not one of the options does not count, and the rule decides as always.
+- **Off by default.** It needs a key of OpenRouter AND a daily limit in `.env`; without both nothing is asked. Free models first, then one cheap one. What a question can cost at most is held back from the limit before it is sent, a free question is sent with a highest price of zero, and a paid one with the highest price that the owner accepts.
+- **The key** is in `.env` only: never in the log, the events, the page or the repository. Questions hold only what the city made up, and never an agent of a user.
+- **To see it:** the log of a person says "Thought it over with AI" with the choice and the reason, and the admin page shows questions, cost and limit of the day.
+
+Counted in two towns over 12 days with an invented model: about 13 questions a day of the city, that is about 80 in a real day.
+
+Not tried with a real model yet: this needs the key of the owner.
+
 ## Level 64: Bollywood (28 Dec)
 New in `world/bolly.py`, and nine acting schools and the gate of the Film City in `world/civic.json` (`tools/city/civic.py`), at their places on the map.
 

@@ -251,9 +251,17 @@ class Social:
         if a.get("project") or self.r.random() > .3:
             return
         if self.r.random() < .5 and (wish := self.wishes(a)):
-            kind, name, coins, target = self.r.choice(wish)
-            self.emit("project", a["id"], dict(project=dict(kind=kind, name=name, item="", text="", coins=life.COURSES[target][3] if kind == "course" else coins, target=target, since=self.t)))
-            return self.emit("memory", a["id"], dict(text=f"I decided to save for {name}.", weight=3))
+            def save(i, why=""):
+                if a.get("project") or a["id"] not in self.s["agents"]:
+                    return
+                kind, name, coins, target = wish[i]
+                self.emit("project", a["id"], dict(project=dict(kind=kind, name=name, item="", text="", coins=life.COURSES[target][3] if kind == "course" else coins, target=target, since=self.t)))
+                self.emit("memory", a["id"], dict(text=f"I decided to save for {name}." + (f" {why}" if why else ""), weight=3))
+            each = {w[1]: str(i) for i, w in enumerate(wish)}
+            if len(each) < 2 or not self.think_over("save", a, "You want to save for something bigger. For what?", {i: f"{n}, {wish[int(i)][2]} coins" for n, i in each.items()}, dict(you=self.about_them(a)),
+                                                    lambda choice, why: save(int(choice) if choice else self.r.randrange(len(wish)), why)):
+                save(self.r.randrange(len(wish)))
+            return
         if self.owns(a) >= 2:
             return
         used = {}

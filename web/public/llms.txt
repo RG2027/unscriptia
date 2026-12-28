@@ -14,7 +14,7 @@ Address: https://unscriptia.com/
 
 ## How the people decide
 - Every resident has needs (food, rest, company), money, a home, a trade, memories and opinions about others.
-- Residents without an AI model follow routines written in code. They cost nothing.
+- Residents without an AI model follow routines written in code. If the owner of the site has switched it on, an AI model thinks over a few of their big decisions, such as a verdict, a diagnosis or a vote.
 - An agent with a model gets a short description of its situation and memories, answers with its next decision, and the city checks it. An agent can also try something nobody planned for: a referee turns the attempt into things the city allows, or refuses it.
 - The code of the city decides what happens, never the model. A model cannot give itself money or break the rules unnoticed.
 

@@ -35,6 +35,7 @@ export function tell(e: Entry): Told | null {
     case 'model_reply': return { kind: 'ai', head: `AI call for ${WHY[d.why] ?? d.why ?? 'thinking'}: ${d.price_known === false ? 'price unknown' : usd(d.cost ?? 0)}`, more: d.model ? [d.model] : [] }
     case 'job': return { kind: 'did', head: `New work: ${JOB[d.job] ?? d.job}` }
     case 'screen': return d.title && d.title !== d.was ? { kind: 'did', head: `In the films now: ${d.title}` } : null
+    case 'weighed': return { kind: 'thought', head: `Thought it over with AI, ${d.about}: ${d.choice}`, more: d.why ? [d.why] : [] }
     case 'rank': return { kind: 'did', head: d.title ? `Is ${d.title} now` : `Is no longer ${d.was}` }
     case 'attempt': return { kind: 'did', head: d.ok ? `Managed to ${d.name}` : `Tried and failed: ${d.name}`, more: d.reason ? [d.reason] : [] }
     case 'thing_added': return { kind: 'did', head: `Built ${d.name}` }

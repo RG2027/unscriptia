@@ -50,6 +50,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Work goes up, and down again.** Who comes in time for long enough is asked to lead the others: first cook, then head cook, for a coin or two more. Somebody just as good was not asked, and feels it.
 - **Weddings in real halls.** Couples marry in the hall of a real hotel near their home, and friends come.
 - **Stories that go on.** Three people at a time are followed day by day: a wish, a love, a quarrel, a case at court. Every chapter comes from what really changed, and nobody knows the end.
+- **An AI for the big decisions, if you want it.** People without an AI live by rules. With a key of OpenRouter and a daily limit in `.env`, a model thinks over the moments that matter: a verdict, a diagnosis, a marriage, a vote, a loan, forgiving somebody. Free models are asked first, then one cheap one, never for more than your limit. It is off by default.
 - **Bollywood.** A director has an idea, everybody who dreams of it stands in line at the audition, and the best get the roles. The set with camera and lamps stands at a real place, and then the film runs in the cinemas, where people pay for it and say what they think. From the acting school to small roles, bigger ones and the lead: some become stars, some films flop. Nine real acting schools and the Film City are where they are in Mumbai; films and stars are made up. To see it: the cup button, then Films.
 - **Danger on the road.** People fear for their life and look twice before they cross. Somebody who is late may tell the driver to hurry, and driving fast can end in a fright, a bruise, or a night in hospital with an arm in plaster, a fine and a dent. The next weeks they go slowly. An accident alone never ends a life here.
 - **They move like people.** Someone sad walks with a bent head, someone proud does not. While they wait they look at the watch, fold their arms, stretch. Eyes follow whoever comes near, friends greet each other in passing, and in the rain the umbrellas go up.
@@ -111,6 +112,7 @@ Settings go into a file called `.env` beside `run.py`. [.env.example](.env.examp
 | `UNSCRIPTIA_TOWN_DAY_HOURS` | `4` | real hours in one day of the city |
 | `UNSCRIPTIA_AGENTS_PER_USER` | `2` | how many agents one account can bring |
 | `UNSCRIPTIA_REAL_WEATHER` | `1` | the real weather of Mumbai, `0` turns it off |
+| `UNSCRIPTIA_DECIDE_KEY`, `UNSCRIPTIA_DECIDE_USD` | none | a key of OpenRouter and a daily limit in dollars: then an AI thinks over the big decisions of the residents. Off without both |
 | `UNSCRIPTIA_REAL_NEWS` | `1` | today's trouble of the real Mumbai, `0` turns it off |
 
 To host it for others, set `UNSCRIPTIA_MODE=public`, `UNSCRIPTIA_ORIGIN` (your address) and `UNSCRIPTIA_SECRET` (a long random text), and put HTTPS in front of it.

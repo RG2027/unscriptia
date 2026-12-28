@@ -32,6 +32,7 @@ function line(h: any) {
     case 'bond': return d.kind ? <><b>{d.kind === 'rivals' ? 'Fell out' : d.kind === 'close' ? 'Grew very close' : 'Became friends'}</b> with {d.name}</> : <><b>{d.was === 'rivals' ? 'Made peace' : 'Drifted apart'}</b> with {d.name}</>
     case 'job': return <><b>New work:</b> {JOB[d.job]}</>
     case 'screen': return d.title && d.title !== d.was ? <><b>In the films now:</b> {d.title}</> : null
+    case 'weighed': return <><b>Thought it over with AI,</b> {d.about}: {d.choice}{d.why && <>. “{d.why}”</>}</>
     case 'rank': return d.title ? <><b>Asked to lead:</b> {d.title}</> : <><b>No longer</b> {d.was}</>
     default: return null
   }

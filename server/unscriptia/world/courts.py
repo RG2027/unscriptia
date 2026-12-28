@@ -167,6 +167,8 @@ class Courts:
     def hearings(self):
         """Called often, looks at the clock: cases whose hour has passed are heard."""
         for c in docket(self.s):
+            if self.t >= c["at"]:
+                self.ask_judge(c)
             if self.t >= c["at"] + SITTING * self.minute:
                 self.hear(c)
         for c in sorted(docket(self.s, False), key=lambda c: c["over"]["t"])[:-KEPT]:
@@ -197,7 +199,10 @@ class Courts:
         skill = lambda i: .5 if not i or i not in s else min(.9, .4 + .06 * s[i].get("wins", 0) + .1 * ("honest" in s[i]["traits"]) + .1 * ("witty" in s[i]["traits"]))
         good = (skill(c["law"][0]) - .5) * .5 * (-1 if c["kind"] in POLICE else 1)  # in a police case the lawyer speaks for the one who is accused
         won = self.r.random() < max(.06, min(.94, c["proof"] + good + (.15 if c["b"] in missing else 0)))
-        self.decide_case(c, won, "the proof was clear" if won else "there was not enough proof")
+        said, why = self.thought(("case", c["id"], c["put_off"]))
+        if said:  # the judge has thought about it
+            won = said == "yes"
+        self.decide_case(c, won, why.rstrip(".") if why else "the proof was clear" if won else "there was not enough proof")
 
     # --- the judgment ---
     def decide_case(self, c, won, why):
@@ -229,8 +234,10 @@ class Courts:
         if judge:
             self.emit("memory", judge["id"], dict(text=f"I decided the case {title(c)}: {text}.", weight=4))
         # Who lost and does not accept it goes to the High Court, once.
-        if not happy and not c["higher"] and kind != "family" and me["money"] >= 20 and {"stubborn", "proud", "honest"} & set(me["traits"]) and self.r.random() < .4:
-            self.appeal(c, me, won)
+        if not happy and not c["higher"] and kind != "family" and me["money"] >= 20 and {"stubborn", "proud", "honest"} & set(me["traits"]):
+            if not self.think_over("appeal", me, f"You lost the case {title(c)}. Do you take it to the High Court? That costs {FEE} coins.", dict(yes="go to the High Court", no="let it be"),
+                                   dict(you=self.about_them(me), case=c["about"], judge_said=text, because=why), lambda choice, _: choice == "yes" and me["money"] >= FEE and me["id"] in s and self.appeal(c, me, won), others=(b if me is a else a,)) and self.r.random() < .4:
+                self.appeal(c, me, won)
 
     def appeal(self, c, me, won):
         court = SERVES["appeal", layout.HOMES[me["home"]]["area"]]

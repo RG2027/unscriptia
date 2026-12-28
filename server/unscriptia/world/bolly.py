@@ -103,9 +103,17 @@ class Bollywood:
         if folk:
             pull = lambda a: 4 * (a["job"] in ("film extra", "singer")) + 2 * bool(re.search(r"film|stage|star|sing|act", a["dream"], re.I)) + len({"restless", "witty", "curious", "dreamy"} & set(a["traits"])) + level(a["heart"], "boredom", self.t) / 25
             a = max(folk, key=lambda a: (pull(a) + self.r.random() * 2, a["id"]))
-            self.emit("project", a["id"], dict(project=dict(kind="course", name="a course at an acting school", item="", text="", coins=life.COURSES["acting"][3], target="acting", since=self.t)))
-            self.emit("memory", a["id"], dict(text="I have not told anybody yet: I want to be in the films. First the school, then the auditions, and then we will see.", weight=7))
-            self.shade(a, "excitement", 30, "I will try it with the films", odds=1)
+            if not self.think_over("film", a, "You have a secret wish: to be in the films. Do you go to an acting school and give up your work later, or stay with what you have?",
+                                   dict(yes="go to the acting school", no="stay with the work I have"), dict(you=self.about_them(a), school="four lessons, 5 coins each", chances="most stay in small roles"),
+                                   lambda choice, _: choice != "no" and self.dares(a)):
+                self.dares(a)
+
+    def dares(self, a):
+        if a["id"] not in self.s["agents"] or a["project"]:
+            return
+        self.emit("project", a["id"], dict(project=dict(kind="course", name="a course at an acting school", item="", text="", coins=life.COURSES["acting"][3], target="acting", since=self.t)))
+        self.emit("memory", a["id"], dict(text="I have not told anybody yet: I want to be in the films. First the school, then the auditions, and then we will see.", weight=7))
+        self.shade(a, "excitement", 30, "I will try it with the films", odds=1)
 
     def new_film(self, boss):
         kind = self.r.choice(sorted(TWO))
@@ -117,13 +125,20 @@ class Bollywood:
         self.emit("news", boss["id"], dict(text=f"{boss['name']} looks for actors for {title}, {kind}. Auditions are at {layout.PLACES[WINDOW]['name']}, nine to six."))
         self.tip("film", f"Actors wanted for {title}", layout.PLACES[WINDOW]["area"], place=WINDOW, who=[boss["id"]], fact=f"{boss['name']} will make {title}, {kind}. Everybody may come to the audition.")
 
-    def give_roles(self, f):
+    def give_roles(self, f, lead=None):
         """The names on the door. Nobody plays a lead who has never stood before a camera or in a school, if there is anybody else."""
         folk = {i: s for i, s in f["heard"].items() if i in self.s["agents"]}
         if len(folk) < 3 and self.day() - f["day"] < CAST + 3:  # too few came: the office stays open
             return
         if not folk:
             return self.movie(f, stage="done", day=self.day(), verdict="was never made")
+        s = self.s["agents"]
+        fit = sorted((i for i in folk if "acting" in s[i]["certs"] or s[i]["screen"]["small"] + s[i]["screen"]["big"] >= 2), key=lambda i: (-folk[i], i)) or sorted(folk, key=lambda i: (-folk[i], i))
+        boss, best = s.get(f["director"][0]), fit[:3]
+        if lead is None and len(best) > 1 and boss and self.think_over("role", boss, f"You direct {f['title']}, {f['kind']}. Who gets the lead?", {i: f"{s[i]['name']}, {s[i]['title'] or s[i]['job']}" for i in best},
+                                                                       dict(auditions={s[i]["name"]: dict(points=folk[i], nature=s[i]["traits"], famous=s[i]["screen"]["fame"], learnt="acting" in s[i]["certs"]) for i in best}),
+                                                                       lambda choice, _: (q := self.s["films"].get(f["id"])) and q["stage"] == "casting" and self.give_roles(q, choice or ""), others=[s[i] for i in best]):
+            return
         cast, left = [], dict(folk)
         for size, role in ROLES:
             if not left:
@@ -131,7 +146,7 @@ class Bollywood:
             able = lambda i: self.s["agents"][i]
             fit = [i for i in left if size != "lead" or "acting" in able(i)["certs"] or able(i)["screen"]["small"] + able(i)["screen"]["big"] >= 2] or list(left)
             weight = lambda i: left[i] + (.35 * able(i)["screen"]["fame"] if size == "lead" else 0)
-            i = max(fit, key=lambda i: (weight(i), i))
+            i = lead if lead in left and not cast else max(fit, key=lambda i: (weight(i), i))
             left.pop(i)
             cast.append([i, able(i)["name"], size, lead_word(able(i)) if role == "lead" else role])
         f = self.movie(f, stage="shooting", day=self.day(), cast=cast, **self.set_for(f, cast))

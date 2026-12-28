@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, bolly, career, characters, courts, danger, feasts, films, growth, heart, kit, layout, life, matches, move, places, press, referee, rules, saga, shades, social, state, streets, tasks, trouble, wards, wire
+from . import bank, body, bolly, career, characters, courts, danger, feasts, films, growth, heart, kit, layout, life, matches, move, places, press, referee, rules, saga, shades, social, state, streets, tasks, trouble, wards, weigh, wire
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, danger.Danger, bolly.Bollywood, career.Career, saga.Sagas, wire.Wire, trouble.Trouble, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, danger.Danger, bolly.Bollywood, career.Career, saga.Sagas, wire.Wire, trouble.Trouble, weigh.Weigh, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -1079,8 +1079,12 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
             pose = a["act"] if a["act"]["kind"] == "sit" else None
             self.act(a, "sit" if pose else "think", "thinking", 60, spot=pose)
             return self.background(self.think(a, offer, a["command"]), lambda: self.free(aid, ""))
+        if offer and offer.get("kind") == "marry" and self.council and self.ask_marry(a, self.s["agents"][offer["from"]], offer):
+            return self.act(a, "think", "holding a hand and thinking about the biggest question of a life", 26)
         if offer:
             yes = a["opinions"].get(offer["from"], {}).get("score", 0) + self.r.randint(-2, 4) > (4 if offer.get("kind") else 0)
+            if said := self.thought(("marry", offer["id"]))[0]:
+                yes = said == "yes"
             self.answer(a, offer, yes)
         if a["command"]:
             people = [(o["id"], o["name"]) for o in self.s["agents"].values() if o["id"] != aid and self.approachable(o)]

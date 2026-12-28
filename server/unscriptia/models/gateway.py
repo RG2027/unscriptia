@@ -1,6 +1,6 @@
 """Every model call goes through here: the owner's key, the owner's limits, checked answers.
 
-There is no other way to call a model, so the host can never pay for one by accident.
+The only other way to a model is council.py, for the residents of the city: it is off until the host gives it a key and a daily limit. So the host can never pay for one by accident.
 """
 import asyncio
 import json

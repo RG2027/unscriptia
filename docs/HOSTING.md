@@ -146,10 +146,30 @@ Add them to `backend/.env`, then `release.sh restart`. None is needed.
 | `UNSCRIPTIA_WORLD_CALLS_PER_DAY` | 20000 | hard stop for the whole city |
 | `UNSCRIPTIA_REAL_WEATHER` | 1 | the real weather of Mumbai, one request in half an hour to api.met.no that names the address of this site (`UNSCRIPTIA_ORIGIN`). 0 turns it off |
 | `UNSCRIPTIA_REAL_NEWS` | 1 | what goes wrong in the real Mumbai today happens in the city too, one request in three hours to api.gdeltproject.org that names the address of this site. 0 turns it off |
+| `UNSCRIPTIA_DECIDE_KEY` | none | a key of OpenRouter for the AI of the house, see below. Without it the rules decide |
+| `UNSCRIPTIA_DECIDE_USD` | none | its daily limit in dollars. Without it nothing is asked. `0`: only free models |
+| `UNSCRIPTIA_DECIDE_FREE` | `z-ai/glm-5.3:free,google/gemma-4-26b-a4b-it:free,openrouter/free` | free models, in this order |
+| `UNSCRIPTIA_DECIDE_PAID` | `deepseek/deepseek-v4.1-flash` | one cheap model, asked when no free one answers. Empty: none |
+| `UNSCRIPTIA_DECIDE_PRICE` | `0.10,0.50` | the highest price for it, in dollars for a million tokens in and out |
+| `UNSCRIPTIA_DECIDE_CALLS` | 300 | most questions a day |
 | `UNSCRIPTIA_MAX_VIEWERS` | 500 | |
 | `UNSCRIPTIA_WARM_DAYS` | 3 | city days that a new, empty city lives before anyone arrives. 0 turns it off |
 | `UNSCRIPTIA_FLIGHTS` | 1 on a public site, else 0 | real aircraft from adsb.lol: one request for all viewers, at most every 216 seconds and 400 a day, only while somebody watches. 0 turns it off |
 | `UNSCRIPTIA_SIGNUPS_PER_IP_DAY` | 3 | new accounts per address and day |
+
+### The AI of the house
+
+It thinks over the big decisions of the people who have no AI of their own: a judge's verdict, a doctor's diagnosis, a friend's advice, facing an angry boss, forgiving, a marriage, a loan, what to save for, going to the films, who gets a lead, a vote, going to the High Court. About 80 questions a day. Everything else in the city stays with the rules, and the rules also decide when nobody answers.
+
+1. Make a key at openrouter.ai, and give the key itself a credit limit there.
+2. On the server, add two lines to `~/apps/unscriptia/backend/.env`:
+```
+UNSCRIPTIA_DECIDE_KEY=your key
+UNSCRIPTIA_DECIDE_USD=0.10
+```
+3. Restart: `bash ~/apps/unscriptia/backend/current/deploy/release.sh restart`. The admin page then says "AI of the house: on", how many questions it had today and what they cost.
+
+OpenRouter gives 50 free answers a day, and 1,000 to an account that has ever bought 10 credits. What a question can cost at most is held back from the limit before it is sent. Questions hold only what the city made up; an agent that belongs to a user is never in them.
 
 The files `deploy/Dockerfile`, `compose.yml` and `Caddyfile` are from an earlier plan. They are not used here and were never run.
 

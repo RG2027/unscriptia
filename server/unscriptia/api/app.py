@@ -23,6 +23,7 @@ from starlette.websockets import WebSocketDisconnect
 from ..config import ROOT, VERSION, Config
 from ..flights import Flights
 from ..models import llm, safenet
+from ..models.council import Council
 from ..models.gateway import Gateway, today
 from ..store.db import Store, check_password, hash_password
 from ..world import bank, body, characters, courts, feasts, feelings, growth, habits, heart, layout, life, outside, rules, social, state, tasks, wire
@@ -203,7 +204,9 @@ def create_app(config=None):
     secret = secret_for(c)
     store = Store(c.data, secret)
     gateway = Gateway(store, c)
+    council = Council(store, c)
     engine = Engine(store, gateway, c)
+    engine.council = council
     source, listed = outside.sky(c, VERSION), wire.source(c, VERSION)
     hub, rate = Hub(engine), RateLimit()
     planes = Flights(c, hub, engine)
@@ -927,7 +930,7 @@ def create_app(config=None):
         for a in engine.s["agents"].values():
             if a["owner"]:
                 per[a["owner"]] = per.get(a["owner"], 0) + 1
-        return dict(paused=engine.s["paused"], viewers=hub.count(), reports=reports, world=store.used(today(), "world"), now=engine.t,
+        return dict(paused=engine.s["paused"], viewers=hub.count(), reports=reports, world=store.used(today(), "world"), council=council.status(), now=engine.t,
                     agents=[dict(card(a), resident=a["resident"], maker=who.get(a["owner"], {}).get("name", "") if a["owner"] else "", owner=a["owner"]) for a in engine.s["agents"].values()],
                     users=[dict(id=x["id"], name=x["name"], banned=bool(x["banned"]), created=x["created"], agents=per.get(x["id"], 0), usd=round(store.used(today(), "user:" + x["id"])["usd"], 6)) for x in who.values()],
                     things=[dict(id=x["id"], name=x["name"], maker=x["maker"]) for x in engine.s["things"].values()],

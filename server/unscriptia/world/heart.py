@@ -128,7 +128,8 @@ class Heart:
             return go()
         way = self.r.choices(("sorry", "explain", "lie", "argue"), self.answers(a))[0]
         self.touch(a, "shame", 18, "came late to work")
-        self.act(a, "look", f"being told off for coming {late} minutes late", 14, [dict(do="told_off", late=late, way=way, why=why, place=place), *rest], spot=q["spot"], place=q["place"])
+        asked = self.ask_boss(a, late, why, chief(a))
+        self.act(a, "look", f"being told off for coming {late} minutes late", 24 if asked else 14, [dict(do="told_off", late=late, way=way, why=why, place=place), *rest], spot=q["spot"], place=q["place"])
 
     def answers(self, a):
         """How somebody answers an angry boss: says sorry, explains it, tells a small lie, or argues."""
@@ -136,7 +137,7 @@ class Heart:
         return (3 + 2 * len(t & {"gentle", "warm", "patient", "wary"}), 1.6 + 2 * ("honest" in t), 0 if "honest" in t else 1 + 1.2 * len(t & {"witty", "dreamy"}), .3 + 1.6 * len(t & {"blunt", "proud", "stubborn"}) + angry)
 
     def do_told_off(self, a, q, rest):
-        late, way, place, who = q["late"], q["way"], q["place"], chief(a)
+        late, way, place, who = q["late"], self.thought(("boss", a["id"]))[0] or q["way"], q["place"], chief(a)
         found = way == "lie" and self.r.random() < .35
         if found:
             self.caught_lying(a)
@@ -187,6 +188,7 @@ class Heart:
         done = None
         if regret and self.r.random() < .6:
             o = self.s["agents"][regret["who"]]
+            self.ask_forgive(a, o)
             done = self.approach(a, o, dict(do="sorry", to=o["id"], words=self.r.choice(SAYS).format(other=social.first(o)))) or True
         elif (needs["company"] < 24 or strong("loneliness", 40)) and self.r.random() < .6:
             done = self.ring(a)
@@ -268,8 +270,8 @@ class Heart:
         o = self.s["agents"].get(q["to"])
         if not o or not self.approachable(o) or not self.close(a, o):
             return self.fail(a, "They had already moved on.")
-        t = set(o["traits"])
-        if forgiven := self.r.random() < .7 + .12 * len(t & {"gentle", "warm", "patient"}) - .2 * len(t & {"proud", "stubborn"}):
+        t, said = set(o["traits"]), self.thought(("forgive", a["id"], o["id"]))[0]
+        if forgiven := said == "yes" if said else self.r.random() < .7 + .12 * len(t & {"gentle", "warm", "patient"}) - .2 * len(t & {"proud", "stubborn"}):
             self.feel(o, a, 2, "said sorry, and meant it")
             self.trusts(o, a["id"], 1.5)
             self.emit("heart", o["id"], dict(feel="hope", by=14, why=f"{social.first(a)} said sorry", who=a["id"], drop="hurt"))

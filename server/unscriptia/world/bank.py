@@ -42,6 +42,9 @@ class Bank:
         if not p or a["loan"] or a["debt"] or a["homeless"] or a["ill"] or not 9 <= self.hour < 17 or day % 7 == 0 or m.get("bank_day") == day:
             return False
         kind, gap = p["kind"], self.gap(a)
+        if m.pop("bank_go", None) == day and 10 <= gap <= MOST.get(kind, 45):
+            m["bank_day"] = day
+            return self.to_bank(a, math.ceil(gap / 5) * 5)
         if not (kind in SELLS and p.get("item") or kind in ("flat", "expand", "car")) or not 10 <= gap <= MOST.get(kind, 45) or a["money"] < max(14, p["coins"] * .2):
             return False
         if kind == "car" and "driving" not in a["certs"]:
@@ -49,6 +52,9 @@ class Bank:
         m["bank_day"] = day
         t = set(a["traits"])
         if self.r.random() > .12 + .12 * len(t & {"proud", "restless", "dreamy", "stubborn"}) - .1 * len(t & {"wary", "patient"}):
+            return False
+        if self.think_over("loan", a, f"You want {p['name']} and {gap} coins are missing. Do you ask the bank for a loan?", dict(yes="ask the bank, and pay back every week", no="go on saving"),
+                           dict(you=self.about_them(a), missing=gap, interest="twelve in a hundred, back in 14 days"), lambda choice, _: choice == "yes" and m.update(bank_go=day, bank_day=None)):
             return False
         return self.to_bank(a, math.ceil(gap / 5) * 5)
 

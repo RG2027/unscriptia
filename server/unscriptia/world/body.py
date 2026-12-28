@@ -5,6 +5,7 @@ Everything here is worked out by rules, no model is asked. An illness always pas
 import math
 
 from . import layout, social, state, wards
+from .weigh import CURE
 from .feelings import HOUR, level
 from .habits import BAD, HABITS, HEAVY, ILLS, SPORT
 
@@ -184,6 +185,7 @@ class Body:
 
     # --- the doctor ---
     def to_doctor(self, a, place):
+        self.ask_doctor(a)
         self.go(a, place, "going to see a doctor", lambda spot: [dict(do="act", kind="sit" if spot["pose"] == "sit" else "wait", label=f"waiting for the doctor at {layout.PLACES[place]['name']}", seconds=self.r.uniform(15, 45) * self.minute, spot=spot, place=place),
                                                                 dict(do="examined", spot=spot, place=place)])
 
@@ -202,9 +204,11 @@ class Body:
         name, by = ILLS[ill["what"]][0], self.doctor_at(q["place"], a)
         if fee:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": fee, "why": f"a doctor and medicine for {name}"})
-        self.emit("ill", a["id"], dict(ill=dict(ill, seen=True, until=round(self.t + max(0, ill["until"] - self.t) * .5, 1))))
+        said, why = self.thought(("doctor", a["id"]))
+        left = .5 if said is None else .4 if said == CURE.get(ill["what"]) else .65  # a doctor who thinks about it can be better than one who does not, and can be wrong
+        self.emit("ill", a["id"], dict(ill=dict(ill, seen=True, until=round(self.t + max(0, ill["until"] - self.t) * left, 1))))
         who = by["name"] if by else "The doctor"
-        self.emit("memory", a["id"], dict(text=f"{who} looked at me and gave me medicine for {name}. I should rest.", weight=3))
+        self.emit("memory", a["id"], dict(text=f"{who} looked at me: {name}. \u201c{why}\u201d" if why else f"{who} looked at me and gave me medicine for {name}. I should rest.", weight=3))
         self.touch(a, "hope", 18, "has seen a doctor")
         if by:
             self.thanked(by, a, name)

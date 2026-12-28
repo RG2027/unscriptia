@@ -12,6 +12,27 @@ def _num(name, default):
     return type(default)(os.environ.get("UNSCRIPTIA_" + name, default))
 
 
+def _list(name, default):
+    return [x.strip() for x in os.environ.get("UNSCRIPTIA_" + name, default).split(",") if x.strip()]
+
+
+def _dollars(name):
+    """A limit in dollars, or None when there is none. Whatever is no number counts as none."""
+    try:
+        x = float(os.environ.get("UNSCRIPTIA_" + name, "").strip().lstrip("$"))
+        return x if 0 <= x <= 1000 else None
+    except ValueError:
+        return None
+
+
+def _price():
+    try:
+        a, b = (float(x) for x in _list("DECIDE_PRICE", ".10,.50"))
+        return (a, b) if a > 0 and b > 0 else (.1, .5)
+    except ValueError:
+        return .1, .5
+
+
 @dataclass
 class Config:
     # "local": only this computer; allows Ollama and private addresses.
@@ -41,6 +62,13 @@ class Config:
     real_news: int = field(default_factory=lambda: _num("REAL_NEWS", 1))
     news_url: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_NEWS_URL", ""))
     weather_url: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_WEATHER_URL", ""))
+    # The AI of the house (models/council.py), for the big decisions of people who have no AI of their own. Off until there is a key of OpenRouter and a daily limit in dollars.
+    decide_key: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_DECIDE_KEY", "").strip(), repr=False)
+    decide_usd: float | None = field(default_factory=lambda: _dollars("DECIDE_USD"))
+    decide_free: list = field(default_factory=lambda: _list("DECIDE_FREE", "z-ai/glm-5.3:free,google/gemma-4-26b-a4b-it:free,openrouter/free"))
+    decide_paid: str = field(default_factory=lambda: os.environ.get("UNSCRIPTIA_DECIDE_PAID", "deepseek/deepseek-v4.1-flash").strip())
+    decide_price: tuple = field(default_factory=_price)  # dollars for a million tokens in and out: nobody dearer is asked
+    decide_calls: int = field(default_factory=lambda: _num("DECIDE_CALLS", 300))  # most questions a day, free ones too
     port: int = field(default_factory=lambda: _num("PORT", 8000))
 
     @property

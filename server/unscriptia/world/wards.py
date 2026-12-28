@@ -131,6 +131,7 @@ class Wards:
         m["vote_day"] = self.day()
         if self.r.random() < .12:
             return False  # some never do
+        self.ask_vote(a, [r for r in race["runs"] if r["who"] in self.s["agents"]])
         self.go(a, place, "going to vote", lambda spot: [dict(do="act", kind="wait", label=f"in the queue to vote at {layout.PLACES[place]['name']}", seconds=self.r.uniform(10, 40) * self.minute, spot=spot, place=place), dict(do="vote", ward=ward)])
         return True
 
@@ -139,7 +140,8 @@ class Wards:
         runs = [r for r in race["runs"] if r["who"] in self.s["agents"]] if race and self.t < race["at"] else []
         if not runs or a["id"] in race["votes"]:
             return self.decide(a)
-        pick = self.choice(a, runs)
+        said = self.thought(("vote", a["id"], self.day()))[0]
+        pick = next((r for r in runs if r["who"] == said), None) or self.choice(a, runs)
         self.emit("vote", a["id"], {"ward": q["ward"], "for": pick["who"]})
         self.emit("memory", a["id"], dict(text="I voted for myself. Who else?" if pick["who"] == a["id"] else f"I voted for {pick['name']}.", weight=2))
         self.act(a, "look", "with ink on the finger, after voting", 10)

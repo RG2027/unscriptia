@@ -208,6 +208,7 @@ class Shades:
         """They go there, or call if it is far."""
         if not o or o.get("hidden") or o["act"]["kind"] in ("sleep", "hospital", "jail", "talk"):
             return False
+        self.ask_friend(a, o, why)
         if self.approachable(o) and self.travel_time(a, *self.pos(o)[:2]) < 150 and not o["ai"]:
             self.approach(a, o, dict(do="comfort", to=o["id"], words=self.r.choice(COMFORT).format(other=social.first(o))))
         else:
@@ -222,7 +223,10 @@ class Shades:
             self.touch(o, "sadness", -.4 * x)
         self.touch(o, "love", 18, f"{social.first(a)} was there for them", a["id"])
         self.feel(o, a, 2, "was there when things were hard")
-        self.emit("memory", o["id"], dict(text=f"{a['name']} was there for me when things were hard.", weight=4))
+        said, why = self.thought(("advice", a["id"], o["id"]))
+        self.emit("memory", o["id"], dict(text=f"{a['name']} was there for me when things were hard." + (f" They said: \u201c{why}\u201d" if why else ""), weight=4))
+        if said in ("rest", "talk", "work"):  # good advice helps a little
+            self.emit("boost", o["id"], dict(need=dict(rest="rest", talk="company", work="purpose")[said], value=14))
         if o["money"] < 8 and a["money"] > 34:
             self.emit("money", a["id"], {"from": a["id"], "to": o["id"], "amount": 5, "why": "help in a hard time"})
         if q.get("words"):
