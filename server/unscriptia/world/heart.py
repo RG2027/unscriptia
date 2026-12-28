@@ -171,7 +171,7 @@ class Heart:
             self.emit("news", a["id"], dict(text=f"{name} {'had a fight with the boss and walked out of' if way == 'argue' else 'came late once too often and lost the work at'} {place}."))
             self.emit("memory", a["id"], dict(text=f"I lost my work at {place}. I will find something else.", weight=7))
             shops, crowd = self.s["shops"], [o["job"] for o in self.s["agents"].values()]
-            self.change_job(a, max((j for j in layout.JOBS if j != a["job"] and j not in layout.CHOSEN and life.NEEDED.get(j) in (None, *a["certs"])), key=lambda j: shops[layout.JOBS[j][3]]["till"] / (1 + crowd.count(j)) + self.r.random() * 12))
+            self.change_job(a, max((j for j in layout.JOBS if j != a["job"] and j not in layout.ASKED and life.NEEDED.get(j) in (None, *a["certs"])), key=lambda j: shops[layout.JOBS[j][3]]["till"] / (1 + crowd.count(j)) + self.r.random() * 12))
         self.start_rest(a, "home" if self.r.random() < .5 else "", {})
         return True
 

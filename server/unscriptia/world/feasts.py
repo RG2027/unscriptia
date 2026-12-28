@@ -123,6 +123,8 @@ class Feasts:
             start, end = round(self.t, 1), round(self.ahead(4) if self.hour < 3.9 else self.t + 1430 * self.minute, 1)
             self.emit("festival", None, {"id": fest, "name": NAMES[fest], "from": start, "until": end})
             self.emit("news", None, dict(text=f"Today is {NAMES[fest]}. The whole city is on its feet."))
+            if areas := self.lively():
+                self.tip("feast", f"{NAMES[fest]}: the whole city is on its feet", areas[0], fact=f"Today is {NAMES[fest]}. In {layout.AREA[areas[0]]['name']} the lanes are full since the morning.")
             hours, at = (300, 20.0) if fest == "newyear" else (420, 11.0) if fest in ("holi", "republic", "independence", "sankranti", "janmashtami", "eid") else (330, 17.5)
             for area in areas[:3]:
                 if fest != "newyear" and (ground := self.free_ground([area])):
@@ -217,6 +219,7 @@ class Feasts:
                 self.emit("news", None, dict(text=f"{', '.join(social.first(a) for a in side[:3])}{' and others' if len(side) > 3 else ''} won {m['name']}."))
             if m.get("match") and m["price"] > 3:
                 self.emit("news", None, dict(text=f"{m['where']}: {matches.story(x := self.match_of(m), x['until'])}."))
+                self.tip("match", f"{m['where']}: {matches.story(x, x['until'])}", layout.area_at(m["x"], m["z"])["id"], fact=f"{matches.story(x, x['until'])}. The people went home singing, at least half of them.")
             self.emit("meeting_over", None, dict(id=m["id"]))
 
     # --- going there ---

@@ -8,18 +8,21 @@ type Run = { id: string; name: string; promise: string }
 type Ward = { ward: string; name: string; people: number; member: { id: string; name: string; promise: string; kept: boolean; tally: { name: string; n: number }[]; of: number } | null; race: { runs: Run[]; voted: number } | null }
 type Side = { id: string | null; name: string }
 type Case = { id: string; what: string; one: Side; other: Side; court: string; at: number; law: Side; judge: Side; put_off: number; higher: boolean; over: { t: number; won: boolean; text: string } | null }
-type City = { courts: { waits: Case[]; done: Case[] }; leaders: Record<'richest' | 'famous' | 'liked' | 'fittest', Row[]>; wards: Ward[]; days: number; today: boolean }
+type Story = { id: string; kind: string; stage: 'lead' | 'going' | 'desk' | 'out'; head: string; text: string; by: Side | null; editor: Side | null; place: string; x: number; z: number; at: number }
+type Press = { paper: string; tv: string; now: Story[]; out: Story[]; edition: { day: number; heads: string[]; sold: number; left: number; stands: number } | null; staff: { id: string; name: string; job: string }[] }
+type City = { press: Press; courts: { waits: Case[]; done: Case[] }; leaders: Record<'richest' | 'famous' | 'liked' | 'fittest', Row[]>; wards: Ward[]; days: number; today: boolean }
 const LISTS = [['richest', 'Richest', 'Coins, home, land, shop and car, without debts'], ['famous', 'Best known', 'Who is talked about, has friends, made things or holds a seat'], ['liked', 'Best liked', 'The good opinions that others have of them'], ['fittest', 'Fittest', 'Exercise pays off slowly']] as const
 const Who = ({ id, name }: { id: string; name: string }) => <button className="name" onClick={() => select(id)}>{name}</button>
 
-/** The lists of the city, and its elections. */
+/** The news of the city, its lists, its elections and its courts. */
 export function Board() {
-  const [d, setD] = useState<City | null>(null), [bad, setBad] = useState(false), [tab, setTab] = useState<'leaders' | 'wards' | 'courts'>('leaders'), [list, setList] = useState<typeof LISTS[number][0]>('richest'), me = useStore(s => s.me)
+  const [d, setD] = useState<City | null>(null), [bad, setBad] = useState(false), [tab, setTab] = useState<'news' | 'leaders' | 'wards' | 'courts'>('news'), [list, setList] = useState<typeof LISTS[number][0]>('richest'), me = useStore(s => s.me)
   useEffect(() => { let on = true; const load = () => api('/board').then(x => on && (setD(x), setBad(false)), () => on && setBad(true)); load(); const i = setInterval(() => !document.hidden && load(), 25000); return () => { on = false; clearInterval(i) } }, [])
   const info = LISTS.find(l => l[0] === list)!
-  return <Sheet title="Leaders, elections and courts">
-    <div className="modes three"><button aria-pressed={tab === 'leaders'} onClick={() => setTab('leaders')}><b>Leaders</b></button><button aria-pressed={tab === 'wards'} onClick={() => setTab('wards')}><b>Elections</b></button><button aria-pressed={tab === 'courts'} onClick={() => setTab('courts')}><b>Courts</b></button></div>
+  return <Sheet title="News, leaders, elections and courts">
+    <div className="modes four"><button aria-pressed={tab === 'news'} onClick={() => setTab('news')}><b>News</b></button><button aria-pressed={tab === 'leaders'} onClick={() => setTab('leaders')}><b>Leaders</b></button><button aria-pressed={tab === 'wards'} onClick={() => setTab('wards')}><b>Elections</b></button><button aria-pressed={tab === 'courts'} onClick={() => setTab('courts')}><b>Courts</b></button></div>
     {!d && <p className="hint">{bad ? 'The city does not answer just now.' : 'Counting…'}</p>}
+    {d && tab === 'news' && <News p={d.press} />}
     {d && tab === 'leaders' && <><div className="modes four">{LISTS.map(([k, name]) => <button key={k} aria-pressed={list === k} onClick={() => setList(k)}><b>{name}</b></button>)}</div><p className="hint">{info[2]}.</p>
       <ol className="ranks">{d.leaders[list].map((r, i) => <li key={r.id}><i>{i + 1}</i><Who {...r} />{me?.agents.includes(r.id) && <em>yours</em>}<span>{r.n.toLocaleString('en')} {r.unit}</span></li>)}</ol></>}
     {d && tab === 'wards' && <><p>{d.today ? 'Today is election day. The schools are open for votes from 8 to 18.' : `The next election day is ${d.days === 0 ? 'over for today' : d.days === 1 ? 'tomorrow' : `in ${d.days} days of the city`}.`} A day of the city lasts four real hours.</p>
@@ -36,4 +39,16 @@ const Name = ({ id, name }: Side) => id ? <Who id={id} name={name} /> : <>{name}
 function Hearing({ c }: { c: Case }) {
   return <section className="ward"><p><b><Name {...c.one} /> against <Name {...c.other} /></b>, about {c.what}</p>
     <p>{c.court}{c.higher && ', after an appeal'}. {c.over ? <>{c.judge.name} decided: {c.over.text}.</> : <>Next hearing: {clock(c.at, true)}{c.put_off > 0 && `, put off ${c.put_off === 1 ? 'once' : 'twice'}`}.</>} <small>Before {c.judge.name}, with <Name {...c.law} />.</small></p></section>
+}
+const STAGE = { lead: 'waits for a reporter', going: 'is being looked into', desk: 'lies on the editor\u2019s desk', out: '' }
+/** What the made-up paper and its television wrote about what really happened in this city, and how it comes to people. */
+function News({ p }: { p: Press }) {
+  const works = (job: string) => p.staff.filter(s => s.job === job), names = (job: string) => works(job).map((s, i) => <span key={s.id}>{i > 0 && ' and '}<Who {...s} /></span>)
+  return <><p className="hint">{p.paper} and {p.tv} are made up, and so is everybody who works there. They write only about what really happened in this city.</p>
+    {p.edition && <section className="ward"><h3>This morning{'\u2019'}s paper</h3>{p.edition.heads.length ? <ul className="runs">{p.edition.heads.map(h => <li key={h}>{h}</li>)}</ul> : <p>A quiet day. The front page shows the sea.</p>}
+      <p><small>{p.edition.sold} sold, {p.edition.left} left at {p.edition.stands} stations.</small></p></section>}
+    {p.now.length > 0 && <><h3>In work</h3><ul className="runs">{p.now.map(s => <li key={s.id}>{s.head}: {STAGE[s.stage]}{s.by && s.stage === 'going' && <>, by <Name {...s.by} /></>}.</li>)}</ul></>}
+    <h3>Stories</h3>{p.out.length ? p.out.map(s => <section className="ward" key={s.id}><p><b>{s.head}</b></p><p>{s.text}</p>
+      <p><small>{clock(s.at, true)}, {s.place}. {s.by && <>By <Name {...s.by} /></>}{s.editor && <>, checked by <Name {...s.editor} /></>}.</small></p></section>) : <p className="hint">Nothing yet. The first story is on its way as soon as something happens.</p>}
+    {works('reporter').length > 0 && <p className="hint">Reporters: {names('reporter')}.{works('editor').length > 0 && <> Editor: {names('editor')}.</>}{works('paper seller').length > 0 && <> Paper seller: {names('paper seller')}.</>}</p>}</>
 }

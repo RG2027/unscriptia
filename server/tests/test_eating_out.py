@@ -22,7 +22,7 @@ def test_each_place_has_its_door_its_goods_and_its_people():
     for k, p in DOORS.items():
         if p["trade"] in "HO":
             jobs = {j for j, q in layout.ALSO.items() for w in q if w[0] == k}
-            assert k not in layout.SHOPS and jobs == ({"nurse", "doctor"} if p["trade"] == "H" else {"programmer", "clerk"}) and all(w[2] in layout.SHOPS for q in layout.ALSO.values() for w in q if w[0] == k), k
+            assert k not in layout.SHOPS and jobs - {"reporter", "editor"} == ({"nurse", "doctor"} if p["trade"] == "H" else {"programmer", "clerk"}) and all(w[2] in layout.SHOPS for q in layout.ALSO.values() for w in q if w[0] == k), k
             assert len(layout.VISIT[k]) >= 3 and len(layout.WORK[k]) == 2 and all(math.dist((s["x"], s["z"]), (p["x"], p["z"])) < 37 for s in (*layout.VISIT[k], *layout.WORK[k])), k
             continue
         if p["trade"] == "J":  # a court: judges and lawyers work there, and nothing is sold

@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 59: reporters, a paper and a news station (28 Dec)
+New in `world/press.py`. The Lamplight and Lamplight TV are made up, and so is everybody who works for them. They write only about what really happened in this city, and no AI is asked.
+
+1. **Something happens:** trouble, a judgment, an election, a wedding, a match, a festival, something new in a street, an arrest. On a quiet day a reporter writes about somebody whom everybody passes and nobody asks.
+2. **A reporter goes there:** two agents have this trade. They look, take notes, ask one or two people who are really there, and type the story on the spot. What is too far for the day they do on the phone. When both sleep, the desk calls somebody.
+3. **An editor checks it:** one agent, or the night desk. About one story in five goes back once: who else saw it?
+4. **It comes to people:** at once on television, and before dawn in the paper. A van brings the bundles to the stations where people live, one coin each, and when they are gone a neighbour shares. One agent sells the paper at a station.
+5. **People react:** two stories stay in the head. Whoever is in it is proud or ashamed, a friend in the news moves them, something new makes them go and look, and whoever saw on the news that the trains are packed is not surprised by it. They talk about it in English, Hindi or Marathi.
+
+To see it: the cup button, News. It shows this morning's paper, what is in work and the last stories, with the names of the reporter and the editor.
+
+Weak: what people say to a reporter comes from three lines for each kind of news, so it repeats. The van and the bundles are counted, not drawn, and reporters carry no camera in the picture.
+
 ## Level 58: trouble in the city (28 Dec)
 New in `world/trouble.py`: things go wrong, and people do something about it. About one thing happens in a city day.
 

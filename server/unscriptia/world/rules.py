@@ -87,6 +87,7 @@ class Law:
         self.mem(a["id"])["last"] = f"You were caught {WORDS[what]} and fined {fine} coins."
         if jail:
             self.emit("news", a["id"], dict(text=f"The police caught {a['name']} {WORDS[what]}."))
+            self.tip("police", f"The police caught somebody {WORDS[what]} in {self.area(a)['name']}", self.area(a)["id"], who=[a["id"]])
             for o in self.s["agents"].values():  # who saw it trusts them less
                 if o["id"] != a["id"] and self.close(a, o, 16):
                     self.feel(o, a, -2, f"was caught {WORDS[what]}")
@@ -296,6 +297,7 @@ class Law:
         self.walk(a, spot["x"], spot["z"], f"going to catch the train to {there['platform']['name']}", [dict(do="board", to=there["id"], track=track, spot=spot, then=then, dodge=dodge)])
 
     def do_board(self, a, q, rest):
+        self.at_stand(a)
         here, there = self.area(a), layout.AREA[q["to"]]
         train = here is not there and layout.RAIL.catch(here["id"], there["id"], self.t)
         if not train or "walk" in train or "metro" in train or layout.track_of(here, layout.RAIL.by_id[train["line"]]) != q.get("track"):  # another platform now

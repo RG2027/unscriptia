@@ -355,3 +355,27 @@ time: at half past eight | सुबह साढ़े आठ बजे | स�
 time: at one | दोपहर एक बजे | दुपारी एक वाजता
 time: at sunset | सूरज ढलते समय | सूर्यास्ताच्या वेळी
 time: at eight tonight | आज रात आठ बजे | आज रात्री आठ वाजता
+First I look, then I ask, then I write. In that order. | पहले देखना, फिर पूछना, फिर लिखना। इसी क्रम में। | आधी बघायचं, मग विचारायचं, मग लिहायचं. याच क्रमानं.
+Everybody saw it, and everybody saw something else. | सबने देखा, और सबने कुछ अलग देखा। | सगळ्यांनी पाहिलं, आणि प्रत्येकानं वेगळंच पाहिलं.
+The story is short, the way back is long. | ख़बर छोटी है, लौटने का रास्ता लंबा। | बातमी छोटी, परतीचा रस्ता लांब.
+Who says so? That is my whole job, one question. | किसने कहा? मेरा पूरा काम यही एक सवाल है। | कोण म्हणतं? माझं सगळं काम म्हणजे हा एक प्रश्न.
+I took out half of it. Now it is good. | आधा काट दिया। अब ठीक है। | अर्धं काढून टाकलं. आता बरं झालं.
+A mistake in print lives longer than I do. | छपी हुई ग़लती मुझसे ज़्यादा जीती है। | छापलेली चूक माझ्यापेक्षा जास्त जगते.
+The first bundle is still warm when it comes. | पहला बंडल आता है तो अभी गरम होता है। | पहिला गठ्ठा येतो तेव्हा अजून गरम असतो.
+People read the headline and pay for the rest. | लोग सुर्ख़ी पढ़ते हैं और बाक़ी के पैसे देते हैं। | लोक मथळा वाचतात आणि उरलेल्याचे पैसे देतात.
+By ten the news is old, and so am I. | दस बजे तक ख़बर पुरानी हो जाती है, और मैं भी। | दहापर्यंत बातमी जुनी होते, आणि मीही.
+Did you see the news yesterday? | कल की ख़बरें देखीं? | काल बातम्या पाहिल्या का?
+It was in the paper, so now everybody was there. | अख़बार में छप गया, तो अब सब वहीं थे। | पेपरात छापून आलं, म्हणून आता सगळेच तिथं होते.
+I only read the front page. The rest I hear from the neighbours. | मेरे लिए पहला पन्ना काफ़ी है। बाक़ी पड़ोसियों से सुनाई दे जाता है। | माझ्यासाठी पहिलं पान पुरे. बाकीचं शेजाऱ्यांकडून कळतं.
+I saw it on television, so I took another way. | टीवी पर देखा, इसलिए दूसरा रास्ता लिया। | टीव्हीवर पाहिलं, म्हणून दुसरा रस्ता घेतला.
+They showed our street on the news. It looks smaller there. | ख़बरों में हमारी गली दिखाई। वहाँ छोटी लगती है। | बातम्यांत आपली गल्ली दाखवली. तिथं ती लहान दिसते.
+The paper says how the judge decided. I had thought it would go the other way. | अख़बार में जज का फ़ैसला छपा है। मुझे तो उल्टा लगा था। | पेपरात न्यायाधीशांचा निकाल आलाय. मला उलटंच वाटलं होतं.
+You read about that case? Patience, that is what it takes. | उस मुक़दमे के बारे में पढ़ा? सब्र, बस यही चाहिए। | त्या खटल्याबद्दल वाचलं? धीर, तोच लागतो.
+There was a story about somebody I pass every day. I never knew. | किसी ऐसे के बारे में छपा था जो मुझे रोज़ रास्ते में मिलता है। मुझे पता ही नहीं था। | मला रोज वाटेत भेटणाऱ्या कुणाबद्दल तरी छापून आलं होतं. मला माहीतच नव्हतं.
+Good news in the paper, for once. | चलो, कभी तो अख़बार में अच्छी ख़बर। | चला, कधीतरी पेपरात चांगली बातमी.
+dream: write one story that changes a street | एक ऐसी ख़बर लिखना जो एक गली बदल दे | एक गल्ली बदलून टाकणारी एक बातमी लिहिणं
+dream: be there before the fire engine, once | एक बार दमकल से पहले पहुँचना | एकदा तरी अग्निशमनच्या गाडीआधी पोहोचणं
+dream: print one day without a single mistake | एक दिन बिना एक भी ग़लती के अख़बार छापना | एक दिवस एकही चूक न करता पेपर छापणं
+dream: write a letter instead of a headline | सुर्ख़ी की जगह एक चिट्ठी लिखना | मथळ्याऐवजी एक पत्र लिहिणं
+dream: sell the last paper before the first train | पहली ट्रेन से पहले आख़िरी अख़बार बेचना | पहिल्या ट्रेनआधी शेवटचा पेपर विकणं
+dream: read the whole paper once, in peace | एक बार पूरा अख़बार चैन से पढ़ना | एकदा तरी पूर्ण पेपर निवांत वाचणं

@@ -18,10 +18,10 @@ EXTRAS = ["none", "satchel", "scarf", "basket", "backpack", "flower", "none", "n
 # words in the sentence: what they change
 CLUES = [
     (r"teach|professor|tutor|headmaster|headmistress", dict(job="teacher", glasses=True, top="kurta", extra="satchel")),
-    (r"lawyer|advocate|barrister|attorney|\bjudge\b", dict(job="lawyer", top="coat", top_color="#22222a", extra="satchel")),
+    (r"reporter|journalis|newspaper|news anchor", dict(job="reporter", top="shirt", extra="satchel")), (r"lawyer|advocate|barrister|attorney|\bjudge\b", dict(job="lawyer", top="coat", top_color="#22222a", extra="satchel")),
     (r"doctor|surgeon|dentist|physician|medic", dict(job="doctor", top="coat", top_color="#f3e8d2", extra="satchel")), (r"nurse|midwife", dict(job="nurse", top_color="#f3e8d2")),
     (r"student|college|exam", dict(job="student", young=True, extra="satchel")), (r"program|software|coder|coding|developer|computer|hacker|startup", dict(job="programmer", glasses=True, top="shirt")),
-    (r"poet|poem|poetry|write|writing|writes|novel|author|journalis", dict(job="writer", extra="satchel")), (r"sing|musician|music\b|guitar|sitar|tabla|flute", dict(job="singer", top="kurta")),
+    (r"poet|poem|poetry|write|writing|writes|novel|author", dict(job="writer", extra="satchel")), (r"sing|musician|music\b|guitar|sitar|tabla|flute", dict(job="singer", top="kurta")),
     (r"tailor|sew|seamstress|cloth|fashion", dict(job="tailor", top="vest")), (r"police|constable|traffic", dict(job="traffic police", top="shirt", top_color="#f3e8d2", hat="flatcap")),
     (r"(?:night )?watchman|(?:night )?guard|security", dict(job="watchman", top="shirt", hat="flatcap")),
     (r"dabba|tiffin|lunch|deliver", dict(job="dabbawala", hat="topi", top="kurta")), (r"boatman|ferry|rower|island", dict(job="boatman", hat="straw", top="vest")),
@@ -107,6 +107,9 @@ DREAMS = {
     "projectionist": ["make a film about the people in this lane", "see their own name on the big screen"],
     "teacher": ["see one pupil become a teacher", "teach under a real roof one day"],
     "lawyer": ["win one case for somebody who cannot pay", "write a law in words that everybody understands"],
+    "reporter": ["write one story that changes a street", "be there before the fire engine, once"],
+    "editor": ["print one day without a single mistake", "write a letter instead of a headline"],
+    "paper seller": ["sell the last paper before the first train", "read the whole paper once, in peace"],
     "judge": ["never be wrong about a person", "grow roses, and speak to nobody for a day"],
     "doctor": ["open a clinic that never sends a bill", "sleep eight hours, just once"],
     "nurse": ["see an empty waiting room", "dance at the wedding of someone they once nursed"],

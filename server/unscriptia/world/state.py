@@ -16,7 +16,7 @@ MEMORIES, LINES, DIARY = 90, 40, 120
 def new_state(older=False):
     """An empty world. Older ones began with the shops of the old town as well."""
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
-                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={},
+                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, press=dict(stories={}, edition=None),
                 weather="clear", air=None, paused=False,
                 shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
 
@@ -26,7 +26,7 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
-    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {})):
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("press", dict(stories={}, edition=None))):
         s.setdefault(k, v)
     for m in s["meetings"].values():
         _planned(m)
@@ -62,6 +62,7 @@ def _slow(a):
     a.setdefault("tasks", [])
     a.setdefault("heart", dict(v={}, keep=[]))  # what they feel (heart.py): strength, since when, why; and the hurts they carry
     a["inner"] = {**feelings.inner(), **a.get("inner", {})}
+    a["read"] = {**dict(paper=None, tv=None, seen=[], kind=None), **a.get("read", {})}  # which paper and which news they saw last, and what stayed (press.py)
     a.setdefault("why", "")
     a.setdefault("boss", 60)
     a.setdefault("shift", None)
@@ -569,6 +570,27 @@ def _trouble_over(s, a, d, t, ev):
     s["troubles"].pop(d["id"], None)
 
 
+def _story(s, a, d, t, ev):
+    """A story as it stands now: on its way, on the desk or out. Without one: it is so old that nobody looks for it."""
+    if d["story"]:
+        s["press"]["stories"][d["story"]["id"]] = d["story"]
+    else:
+        s["press"]["stories"].pop(d["id"], None)
+
+
+def _edition(s, a, d, t, ev):
+    s["press"]["edition"] = d["edition"]
+
+
+def _read(s, a, d, t, ev):
+    """Somebody read the paper or saw the news. With an area: it was the paper of that stand."""
+    r, ed = a["read"], s["press"]["edition"]
+    r.update({d["how"]: d["day"]}, seen=[*r["seen"], *d["seen"]][-30:], kind=d["kind"] or r["kind"])
+    if d.get("area") and ed and ed["left"].get(d["area"]):
+        ed["left"][d["area"]] -= 1
+        ed["sold"] += 1
+
+
 def _news(s, a, d, t, ev):
     s["news"] = (s["news"] + [dict(t=t, text=d["text"], agent=ev.get("agent"))])[-30:]
 
@@ -596,7 +618,7 @@ def _paused(s, a, d, t, ev):
     s["paused"] = d["paused"]
 
 
-_WORLD = {"trouble", "trouble_over", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
+_WORLD = {"story", "edition", "trouble", "trouble_over", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
 _HANDLERS = {n[1:]: f for n, f in list(globals().items())
              if n.startswith("_") and callable(f) and n not in ("_settle", "_slow", "_planned")}
 

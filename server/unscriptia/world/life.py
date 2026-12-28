@@ -20,11 +20,11 @@ COURSES = {
     "driving": ("Driving licence", "school", 3, 5, ("taxi driver", "boatman")),
     "service": ("Public service", "school", 3, 4, ("sweeper", "porter", "watchman", "traffic police", "dabbawala", "fisher")),
     "computers": ("Computer course", "college", 5, 6, ("programmer",)),
-    "accounts": ("Accounts", "college", 4, 5, ("clerk", "bookseller")),
+    "accounts": ("Accounts", "college", 4, 5, ("clerk", "bookseller", "paper seller")),
     "teaching": ("Teacher training", "college", 5, 5, ("teacher", "student")),
     "nursing": ("Nursing", "college", 5, 6, ("nurse",)),
     "medicine": ("Medicine", "college", 9, 8, ("doctor",)),
-    "arts": ("Art and stage", "college", 4, 5, ("street painter", "singer", "writer", "projectionist", "film extra")),
+    "arts": ("Art and stage", "college", 4, 5, ("street painter", "singer", "writer", "projectionist", "film extra", "reporter", "editor")),
     "law": ("Law", "college", 6, 6, ("lawyer", "judge")),
     "business": ("Business", "college", 4, 6, ()),
 }
@@ -394,6 +394,7 @@ class Life:
         keep, come = (o, a) if o["flat"] and not a["flat"] else (a, o)
         self.emit("home", come["id"], dict(home=keep["home"]))
         self.emit("news", a["id"], dict(text=f"{a['name']} and {o['name']} are getting married."))
+        self.tip("wedding", f"{a['name']} and {o['name']} are getting married", layout.HOMES[a["home"]]["area"], who=[a["id"], o["id"]], fact=f"{a['name']}, {a['job']}, and {o['name']}, {o['job']}, are getting married. The whole house is invited.")
         self.plan_wedding(a, o)
 
     def child(self, a, o):

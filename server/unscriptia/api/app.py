@@ -378,7 +378,7 @@ def create_app(config=None):
     async def city_board():
         """Leaders, councillors and elections. Worked out once in twenty seconds, however many ask."""
         if abs(engine.t - board["t"]) > 20:
-            board.update(t=engine.t, data=dict(engine.board(), courts=engine.in_court()))
+            board.update(t=engine.t, data=dict(engine.board(), courts=engine.in_court(), press=engine.newsroom()))
         return board["data"]
 
     @app.get("/api/me")

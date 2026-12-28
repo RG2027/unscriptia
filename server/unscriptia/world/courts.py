@@ -20,6 +20,7 @@ TROUBLE = [("room", "the landlord", "a roof that has leaked since June", .6, 8),
            ("deal", "the power company", "a bill for three flats instead of one", .66, 9), ("deal", "the removal men", "a cupboard that arrived in four pieces", .55, 7), ("deal", "a phone shop", "a phone that stopped working on the second day", .6, 9),
            ("deal", "the builder", "a lift that was promised and is a staircase", .5, 10), ("room", "the landlord", "a rent that went up in the middle of the year", .58, 6)]
 POLICE = ("theft", "damage", "fraud", "violence", "ticket")  # here the city itself goes to court
+WEIGHTY = dict.fromkeys(HEARS, True) | dict(ticket=False)  # nobody writes about a missing ticket
 FEE, SITTING, LATE = 6, 25, 2  # a lawyer's fee; how many town minutes a case takes once it is called; how often a case is put off because somebody did not come
 KEPT = 40  # decided cases that the city remembers
 WINS, YEARS = 5, 14  # what makes a judge of a lawyer: cases won, and days at the bar
@@ -208,6 +209,8 @@ class Courts:
         me = b if kind in POLICE else a
         happy = won != (kind in POLICE)
         self.emit("news", me["id"], dict(text=f"{where}: {title(c)}. {c['judge'][1]} decided: {text}, because {why}."))
+        if WEIGHTY[kind] or c["higher"]:
+            self.tip("court", f"{title(c)}: {text}", layout.PLACES[c["court"]]["area"], c["court"], who=[c["a"], c["b"]], fact=f"The case {title(c)}, about {c['about']}, is over. {c['judge'][1]} at the {where} decided: {text}, because {why}.", ref=c["id"])
         for p, glad in ((me, happy), (b if me is a else None, not won)):
             if not p:
                 continue
@@ -277,7 +280,7 @@ class Courts:
             return "they are divorced" + (f", and {social.first(rich)} pays {social.first(poor)} {n} coins" if n else ", and each keeps what they have")
         if kind == "deal":
             n = self.pay_out("hall", a["id"], c["claim"], f"from {c['other']}, by order of the court") if won else 0
-            return f"{c['other']} pays {n} coins" if won else f"{c['other']} owes nothing"
+            return f"{c['other']} must pay {n} coins" if won else "nothing has to be paid"
         if kind == "bank":
             n = self.pay_out("hall", a["id"], c["claim"], "a part back, by order of the court") if won else 0
             return f"the bank gives {n} coins back" if n else "the bank was right"

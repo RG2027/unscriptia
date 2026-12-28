@@ -158,6 +158,7 @@ class Wards:
             name, a = WARDS[ward][0], self.s["agents"][win["who"]]
             self.emit("elected", None, dict(ward=ward, who=win["who"], name=win["name"], promise=win["promise"], day=self.day(), tally=[dict(name=q["name"], who=q["who"], promise=q["promise"], n=tally[q["who"]]) for q in runs], of=len(self.voters(ward))))
             self.emit("news", a["id"], dict(text=f"{win['name']} is the new councillor of {name}, with {tally[win['who']]} of {sum(tally.values())} votes, and promises {PROMISES[win['promise']]}."))
+            self.tip("vote", f"{win['name']} is the new councillor of {name}", layout.HOMES[a["home"]]["area"], who=[a["id"]], fact=f"{win['name']} won in {name} with {tally[win['who']]} of {sum(tally.values())} votes and promises {PROMISES[win['promise']]}.", ref=ward)
             self.emit("memory", a["id"], dict(text=f"I was elected councillor of {name}. I promised {PROMISES[win['promise']]}.", weight=9))
             self.mood(a, "proud", f"was elected in {name}", 70)
             for q in runs:

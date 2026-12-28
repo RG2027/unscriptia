@@ -42,6 +42,7 @@ class Trouble:
         if self.wet >= 3 and "flood" not in going and self.r.random() < .12:  # an hour of heavy rain, or longer
             area = self.r.choice(sorted(k for k in WATER if k in layout.AREA))
             self.goes_wrong("flood", area, WATER[area], self.r.uniform(70, 200))
+            self.wet = 0
         for kind, (often, (least, most), (start, end)) in KINDS.items():
             if kind in going or not start <= self.hour < end or self.r.random() > often / ((end - start) * 4):
                 continue
@@ -68,6 +69,7 @@ class Trouble:
         p = layout.PLACES.get(place or (f"market_{area}" if kind == "fire" else "")) or layout.AREA[area]["platform"]
         x = dict(id=self.new_id("w"), kind=kind, area=area, line=layout.AREA[area]["corr"], name=name, x=round(p["x"], 1), z=round(p["z"], 1), at=round(self.t, 1), until=round(self.t + minutes * self.minute, 1), text=HEADS[kind].format(name=name), **(dict(real=True) if real else {}))
         self.emit("trouble", None, dict(trouble=x))
+        self.tip(kind, (HEADS.get(kind) or x["text"]).split(". ")[0].format(name=name).rstrip("."), area, place or (f"market_{area}" if kind == "fire" else None), fact=x["text"], ref=x["id"])
         self.emit("news", None, dict(text=x["text"]))
         feel, much, why = WORRY[kind]
         for a in self.around(x):
@@ -91,6 +93,9 @@ class Trouble:
         """The train comes, and nobody else gets in: they let one go. Then they squeeze in like everybody. True if they wait."""
         x = self.trouble(self.area(a)["id"], "local")
         m = self.mem(a["id"])
+        if x and m.get("knows") == x["id"] != m.get("let_go"):  # it was on the news: they left earlier, and stand at the right door
+            m["let_go"] = x["id"]
+            self.shade(a, "relief", 18, "I knew it from the news")
         if not x or m.get("let_go") == x["id"] or self.r.random() > .75:
             return False
         m["let_go"], m["why_late"] = x["id"], "The local was so full that I had to let one go"

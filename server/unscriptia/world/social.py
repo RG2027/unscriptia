@@ -54,6 +54,9 @@ WISHES = {
     "watchman": [("lamp", "The Two O'Clock Lamp", "", ""), ("bench", "The Night Chair", "", "")],
     "lawyer": [("noticeboard", "Your Rights, On One Page", "", "Free to read"), ("bench", "The Long Bench", "", "")],
     "judge": [("bench", "The Quiet Bench", "", ""), ("tree", "The Witness", "", "")],
+    "reporter": [("noticeboard", "What Nobody Printed", "", "True, and too small for the paper"), ("lamp", "The Late Edition", "", "")],
+    "editor": [("bench", "The Second Reading", "", ""), ("noticeboard", "Corrections", "", "We were wrong, and here it says so")],
+    "paper seller": [("newsstand", "The First Bundle", "newspaper", "Warm from the van"), ("lamp", "The Five O'Clock Lamp", "", "")],
     "taxi driver": [("stall", "Meter Down Snacks", "samosa", "No tip needed"), ("sign", "Left At The Sea", "", "")],
 }
 WHY_JOB = {"chaiwala": "is pouring chai", "boatman": "is taking people out on the water", "dabbawala": "is carrying lunch boxes", "street painter": "is painting walls", "film extra": "is walking past heroes in films",
@@ -62,7 +65,7 @@ WHY_JOB = {"chaiwala": "is pouring chai", "boatman": "is taking people out on th
            "fisher": "is fishing for a living", "sweeper": "is sweeping Station Road", "porter": "is carrying bags at a station", "projectionist": "is showing films", "taxi driver": "is finding passengers for the taxis",
            "teacher": "is teaching children under a tree", "doctor": "is seeing patients at a free clinic", "nurse": "is helping at a free clinic", "student": "is studying for a big exam", "programmer": "is fixing the city's computers",
            "writer": "is writing a book", "singer": "is singing for anyone who stops", "tailor": "is sewing clothes", "traffic police": "is directing the traffic", "watchman": "is guarding a gate",
-           "lawyer": "is speaking for people in court", "judge": "is a judge"}
+           "lawyer": "is speaking for people in court", "judge": "is a judge", "reporter": "is writing for The Lamplight", "editor": "is reading what the reporters of The Lamplight write", "paper seller": "is selling the morning paper"}
 
 first = lambda a: a["name"].split()[0]
 pair = lambda a, b: "|".join(sorted((a, b)))
@@ -290,7 +293,7 @@ class Social:
         if a["unpaid"] < shifts or self.t - a["job_t"] < days * 1440 * self.minute or self.gateway.can_think(a["id"]):
             return
         shops, crowd = self.s["shops"], [o["job"] for o in self.s["agents"].values()]
-        best = max((j for j in layout.JOBS if j != a["job"] and j not in layout.CHOSEN and life.NEEDED.get(j) in (None, *a["certs"])), key=lambda j: shops[layout.JOBS[j][3]]["till"] / (1 + crowd.count(j)) + self.r.random() * 12)
+        best = max((j for j in layout.JOBS if j != a["job"] and j not in layout.ASKED and life.NEEDED.get(j) in (None, *a["certs"])), key=lambda j: shops[layout.JOBS[j][3]]["till"] / (1 + crowd.count(j)) + self.r.random() * 12)
         self.change_job(a, best)
 
     def change_job(self, a, job):
@@ -331,6 +334,7 @@ class Social:
         self.customers()
         self.city_hall()
         self.bar_council()
+        self.hire()
         self.asked = {k for k in self.asked if k[0] in self.s["meetings"]}
         self.calendar()
 

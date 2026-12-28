@@ -306,6 +306,8 @@ class Body:
 
     def do_habit(self, a, q, rest):
         _, _, _, fit, sleep, food, eases, _, _ = HABITS[q["habit"]]
+        if q["habit"] == "paper":
+            self.buy_paper(a)
         if fit:
             self.emit("body", a["id"], dict(fit=round(state.clamp(a["fit"] + fit, 8, 100), 1)))
         for need, n in (("rest", sleep), ("food", food)):

@@ -52,8 +52,12 @@ JOBS = {  # job: place, animation, label, shop that pays and is restocked
     "watchman": ("hotel", None, "watching the hotel gate", "hotel"),
     "lawyer": ("court_highcourt", "write", "preparing a case in the bar room of the High Court", "hall"),
     "judge": ("court_highcourt", "write", "reading files at the High Court", "hall"),
+    "reporter": ("lowerparel_desk", "write", "writing at the news desk of The Lamplight", "hall"),
+    "editor": ("lowerparel_desk", "write", "reading tomorrow's paper twice at The Lamplight", "hall"),
+    "paper seller": ("churchgate_station", "serve", "selling the morning paper at Churchgate Station", "churchgate_station"),
 }
 CHOSEN = ("judge",)  # nobody takes this up by themselves
+ASKED = (*CHOSEN, "reporter", "editor", "paper seller")  # the city needs only a few of these, and asks for them when one is missing (press.py)
 # The same trade elsewhere: place, label, shop that pays. People work nearest to their home.
 ALSO = {
     "cook": [("albatross", "serving at Café Albatross", "albatross"), ("kettle", "serving at the Blue Kettle", "kettle")],
@@ -373,6 +377,12 @@ GROUNDS = {k: [dict(g, area=k) for g in v] for k, v in _load("grounds.json").ite
 for _k in ("juhu", "beach", "park", "maidan"):
     _s = min((s for s in VISIT[_k] if s["pose"] == "stand"), key=lambda s: math.dist((s["x"], s["z"]), (PLACES[_k]["x"], PLACES[_k]["z"])))
     GROUNDS[PLACES[_k]["area"]].insert(0, dict(name=PLACES[_k]["name"], x=_s["x"], z=_s["z"], r=26, kind="open", area=PLACES[_k]["area"]))
+# The Lamplight (press.py) has rooms in office houses of a few parts of the city, and a stand at every station where a porter works.
+for _k, _n in (("csmt_desk", "Fort"), ("andheri_desk", "Andheri"), ("borivali2_desk", "Borivali"), ("virar_desk", "Virar"), ("ghatkopar_desk", "Ghatkopar"), ("thane_desk", "Thane"), ("vashi_desk", "Vashi")):
+    if _k in WORK:
+        ALSO.setdefault("reporter", []).append((_k, f"writing at the {_n} office of The Lamplight", "hall"))
+        ALSO.setdefault("editor", []).append((_k, f"reading tomorrow's paper twice at the {_n} office of The Lamplight", "hall"))
+ALSO["paper seller"] = [(k, words.replace("helping travellers", "selling the morning paper"), shop) for k, words, shop in ALSO["porter"] if k.endswith("_station")]
 CIRCLE = [(round(math.sin(k * math.tau / n + n) * r, 2), round(math.cos(k * math.tau / n + n) * r, 2)) for r, n in ((1.5, 5), (3.0, 11)) for k in range(n)]  # where the people stand who come
 
 # --- which part of the city a point belongs to ---

@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, places, referee, rules, shades, social, state, streets, tasks, trouble, wards
+from . import bank, body, characters, courts, feasts, films, growth, heart, kit, layout, life, matches, move, places, press, referee, rules, shades, social, state, streets, tasks, trouble, wards
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, trouble.Trouble, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, trouble.Trouble, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -285,6 +285,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, trouble.T
         self.count_votes()
         self.hearings()
         self.troubles()
+        self.press()
         for aid in list(self.s["agents"]):
             a = self.s["agents"].get(aid)
             if a and aid not in self.talks and self.t >= a["act"]["until"] and not a["stopped"]:
@@ -1051,6 +1052,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, trouble.T
         self.mood(a, "proud", "made something", 45)
         if thing := next((ev[2]["thing"] for ev in events if ev[0] == "thing_added"), None):
             self.new_here(a, f"{social.first(a)} built {made}", thing["id"])
+            self.tip("opening", f"New in {self.area(a)['name']}: {made}", self.area(a)["id"], at=dict(x=thing["x"], z=thing["z"]), who=[a["id"]], fact=f"{a['name']} built {made} in {self.area(a)['name']} with own hands and own coins.", ref=thing["id"])
         self.act(a, "look", "admiring the result", 12, anim="cheer")
 
     # --- deciding ---
@@ -1102,7 +1104,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, trouble.T
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
         own = not ai and not state.step_of(a)[0]  # what the owner asked for goes before habits and moods
-        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.duty(a) or self.wants_loan(a) or self.by_trouble(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
+        if self.keep_word(a) or own and (self.ill_day(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.by_press(a) or self.duty(a) or self.wants_loan(a) or self.by_trouble(a) or self.by_news(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time

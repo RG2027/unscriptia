@@ -39,6 +39,13 @@ TALK = {
     "film extra": ["I walked past the hero eleven times today.", "In this one I am third man at the tea stall.", "Keep your face to the light and look busy."],
     "teacher": ["Nobody did the homework. I did not do mine either, once.", "The smallest one asks the hardest questions.", "Under a tree, nobody falls asleep."],
     "lawyer": ["Read what you sign. Then read it once more.", "The file is thicker than the case.", "Another date. It is always another date."],
+    "reporter": ["First I look, then I ask, then I write. In that order.", "Everybody saw it, and everybody saw something else.", "The story is short, the way back is long."],
+    "editor": ["Who says so? That is my whole job, one question.", "I took out half of it. Now it is good.", "A mistake in print lives longer than I do."],
+    "paper seller": ["The first bundle is still warm when it comes.", "People read the headline and pay for the rest.", "By ten the news is old, and so am I."],
+    "news": ["Did you see the news yesterday?", "It was in the paper, so now everybody was there.", "I only read the front page. The rest I hear from the neighbours."],
+    "news_trouble": ["I saw it on television, so I took another way.", "They showed our street on the news. It looks smaller there."],
+    "news_court": ["The paper says how the judge decided. I had thought it would go the other way.", "You read about that case? Patience, that is what it takes."],
+    "news_people": ["There was a story about somebody I pass every day. I never knew.", "Good news in the paper, for once."],
     "judge": ["I heard both sides, and then I had tea.", "People come angry and go home tired. That is something.", "The law is simple. Mornings are hard."],
     "doctor": ["Everyone says it is only a cough.", "Walk more, worry less. That will be nothing.", "I prescribe the sea. It works on most things."],
     "nurse": ["They thank the doctor. They remember me.", "Drink some water. Now, please.", "Twelve hours on my feet, and one good joke."],
@@ -137,6 +144,8 @@ def line(r, s, a, other, turn, last, hour, needs, bond=""):
         return r.choice(ANSWER)
     keys = [s["weather"], a["job"], a["job"]]
     keys += [x["kind"] for x in s["troubles"].values() if x["area"] == layout.area_at(*layout.act_at(a["act"]))["id"] or x["kind"] == "local"] * 3
+    if kind := a["read"]["kind"]:
+        keys += ["news", "news_trouble" if kind in ("flood", "fire", "power", "local", "taps", "road") else "news_court" if kind in ("court", "police", "vote") else "news_people"]
     keys += ["tired"] if needs["rest"] < 35 else []
     keys += ["hungry"] if needs["food"] < 35 else []
     keys += ["poor"] if a["money"] < 8 else []
