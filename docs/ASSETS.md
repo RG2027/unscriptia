@@ -9,6 +9,7 @@
 | Outlines of buildings that nobody has drawn yet | Google Open Buildings and Microsoft Global ML Building Footprints, by way of Overture Maps | Open Database License (ODbL) 1.0 |
 | Shops, offices and their PIN codes | Overture Maps places (Meta, Microsoft, Foursquare, AllThePlaces and others) | CDLA-Permissive-2.0; Foursquare part Apache-2.0; AllThePlaces CC0 |
 | Petrol pumps: place, outline of the roof, company | OpenStreetMap, © OpenStreetMap contributors, and Overture Maps places (AllThePlaces, Meta, Microsoft, Foursquare) | ODbL 1.0; places as above |
+| Gyms, sports halls, dojos, yoga and dance studios, billiard halls: name, kind, place | Overture Maps places, and OpenStreetMap, © OpenStreetMap contributors | places as above; ODbL 1.0 |
 | Courts, pitches, swimming pools, playgrounds and open-air gyms: place, outline, sport | OpenStreetMap, © OpenStreetMap contributors | ODbL 1.0 |
 | Factories and workshops: name, place; and the proof that something is made there (industrial buildings, industrial ground, names) | Overture Maps places, and OpenStreetMap, © OpenStreetMap contributors | places as above; ODbL 1.0 |
 | Power lines, masts, water towers, tanks, chimneys, silos | OpenStreetMap, © OpenStreetMap contributors | ODbL 1.0 |

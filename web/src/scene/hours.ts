@@ -5,7 +5,7 @@ import { TRADE } from './units'
 // When a place is open, for whoever wants to go in: the trades keep the hours that their people keep too (units.ts, and `is_open` in the server's layout.py). Hospitals, police, fire stations, hotels, cash machines and homes never close.
 type Hours = [from: number, to: number, /** Days on which it stays closed; 0 is Sunday. */ off?: string]
 const FAITH: Record<string, Hours> = { temple: [5, 22.5], jain: [5, 21.5], vihar: [6, 21], church: [6, 21], mosque: [4.5, 23], gurudwara: [3, 23], synagogue: [8, 19], agiary: [6, 21] }
-const CITY: Record<string, Hours> = { court: [9.5, 18, '06'], post: [9, 17.5, '0'], ward: [9.5, 18.2, '0'], library: [8, 21], cinema: [10, 24.6], stage: [10, 23.2], feast: [7, 24], museum: [10, 18.2, '1'], market: [5, 22], centre: [10, 22], works: [8, 20, '0'] }
+const CITY: Record<string, Hours> = { court: [9.5, 18, '06'], post: [9, 17.5, '0'], ward: [9.5, 18.2, '0'], library: [8, 21], cinema: [10, 24.6], stage: [10, 23.2], feast: [7, 24], museum: [10, 18.2, '1'], market: [5, 22], centre: [10, 22], works: [8, 20, '0'], club: [5.6, 22.4] }
 const REST: Record<string, Hours> = { school: [6.5, 18.5, '0'], college: [7, 20, '0'], office: [8, 21, '0'] }
 export function hoursOf(r: Room): Hours | null {
   const H = r.hall; if (!H) return r.kind === 'mall' ? [11, 22] : null

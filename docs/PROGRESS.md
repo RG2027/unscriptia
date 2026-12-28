@@ -453,6 +453,16 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 76: 547 gyms, dojos and studios one can walk into (28 Dec)
+Mumbai trains, and now one can see it: 350 gyms, 94 dance studios, 57 sports halls, 21 yoga studios, 20 dojos and boxing clubs and 5 billiard halls are open.
+
+- **Inside:** a desk by the door, cups in a cabinet, changing rooms for women and men with lockers, a long mirror, and the floor on which one trains. A gym has treadmills in front, then cable towers, benches, bicycles, racks with barbells and shelves of weights. A dojo has its red and blue mats and everybody in white, and where one boxes a ring and heavy bags. A sports hall that is large and high enough has whole badminton courts, the others tables for table tennis.
+- **The people** wear sports clothes and use the machines: they run, ride, lie under the bar, stretch and dance. On the mats nobody wears shoes. It is full early in the morning and after work, and open from half past five to half past ten.
+- **How true:** name, kind and place come from Overture Maps. A place needs a second proof: OpenStreetMap, a second source, or an entry that the map itself holds for sure and that has an address and a telephone or a page. 756 names without it stay out, and so do personal trainers and shops for sports goods.
+- **Checked:** in all 547 one comes from the door to nearly everybody, and nobody stands in a machine. The middle one has 6,900 triangles and is ready in 25 ms, all of it on the own computer.
+
+Weak: only 43 of them are in OpenStreetMap as well. What stands inside is our own design, and all are on the ground floor, where the map does not say the floor. People on the treadmill stand.
+
 ## Level 75: 639 courts and pitches, 382 swimming pools, 375 playgrounds (28 Dec)
 The playing fields of the city were brown or green patches. Now they are what they are in reality.
 

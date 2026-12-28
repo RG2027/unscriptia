@@ -61,12 +61,12 @@ def osm(folder):
     return names, grounds
 
 
-def said(names):
+def said(names, what="works"):
     """What the browser reads in each of these names."""
     with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf8") as f:
         json.dump(sorted({n for n in names if n.isascii()}), f)
         f.flush()
-        return json.loads(subprocess.run(["node", str(Path(__file__).with_name("crafts.mjs")), "names", f.name], capture_output=True, text=True, check=True).stdout)
+        return json.loads(subprocess.run(["node", str(Path(__file__).with_name("crafts.mjs")), "names", f.name], capture_output=True, text=True, check=True, env={**os.environ, "LIST": what}).stdout)
 
 
 def label(n):
@@ -89,8 +89,8 @@ def tile(i, j):
     return tiles[i, j]
 
 
-def stand(q, grounds):
-    """The house of a place that the map shows without a board: the one it lies in, or a shed close by; and the wall that looks to the road."""
+def stand(q, grounds, homes=False):
+    """The house of a place that the map shows without a board: the one it lies in, or a shed close by; and the wall that looks to the road. homes: a house with homes will do as well, where the place lies in it."""
     from shapely.geometry import LineString, Point, Polygon
     x, z, S = q["x"], q["z"], keep.TILE
     keyed = [(f"{i}_{j}", T) for i in range(math.floor((x - 60) / S), math.floor((x + 60) / S) + 1) for j in range(math.floor((z - 60) / S), math.floor((z + 60) / S) + 1) if (T := tile(i, j))]
@@ -103,7 +103,7 @@ def stand(q, grounds):
     best = None
     for g, k, h, r, name in houses:
         d, land = g.distance(p), len(grounds.query(g.centroid.buffer(6), "intersects")) > 0
-        if g.is_empty or g.area < 75 or d > (0 if k in (1, 2) else 18 if k == 4 or land else 4) or k in (0, 1, 2) and not land:
+        if g.is_empty or g.area < 75 or (d > (0 if k in (0, 1, 2) else 5) if homes else d > (0 if k in (1, 2) else 18 if k == 4 or land else 4) or k in (0, 1, 2) and not land):
             continue
         s = d + (0 if k == 4 else 3)
         if best is None or s < best[0]:
@@ -112,7 +112,7 @@ def stand(q, grounds):
         return None
     _, g, k, h, r, name = best
     boards = [b for T in around for b in T["s"] if g.distance(Point(b[0], b[2])) < 1]
-    if any(re.search(r"hospital|clinic|school|college|temple|mandir|masjid|church|hotel|bank|police|society|\bchs\b|apartment", b[-1] if isinstance(b[-1], str) else str(b), re.I) for b in boards):
+    if not homes and any(re.search(r"hospital|clinic|school|college|temple|mandir|masjid|church|hotel|bank|police|society|\bchs\b|apartment", b[-1] if isinstance(b[-1], str) else str(b), re.I) for b in boards):
         return None
     roads = [LineString(q_[3]) for T in around for q_ in T["r"] if len(q_[3]) > 1 and not q_[1] & 2]
     front, m = None, len(r)
