@@ -453,6 +453,12 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 48: a log that explains itself, and models to choose from
+New: every line about coins in the Log of an agent stands on its own: how much, from whom or to whom, and what for. Wages name the work and the place, goods the shop or the stall. The Money list adds what the agent thought and wanted at that moment, or what it was doing, and the coins left after it. Coins that somebody else gave or took are in it too (a gift, a customer of the own stall). A ticket is one line. The owner can save the whole log as a table for Excel; the page writes the file itself. When a key is added, several models of the provider are in a list, and any other one can be typed.
+How: nothing new is written down. The server puts together what the events hold already, so old lines have the details too. No AI is called for it. The page asks every four seconds only for what is new, and before it asked for the last 60 lines each time.
+Checked: over a simulated month the lines of 24 agents add up to the coins they have, to the last one. Names of models from the providers' own lists on December 28.
+Weak: people on free routines have no thoughts written down, so their lines say what they were doing instead. A thought older than three hours of the city is left out. The list of models has to be looked after by hand.
+
 ## Level 47: cinemas, theatres, wedding halls, museums and markets (28 Dec)
 New: 1,461 more houses can be entered, those where the city goes out: 848 halls for weddings and meetings, 244 cinemas, 225 markets, 96 theatres and auditoriums, 48 museums and galleries. As before the name on the board is that of the real map, and which room lies where is our own design.
 

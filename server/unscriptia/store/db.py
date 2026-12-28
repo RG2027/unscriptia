@@ -17,6 +17,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, t REAL NOT NULL, ts REAL NOT NULL, type TEXT NOT NULL,
   agent TEXT, private INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_agent ON events(agent, seq);
+CREATE INDEX IF NOT EXISTS coins_from ON events(json_extract(data,'$.from'), seq) WHERE type='money';
+CREATE INDEX IF NOT EXISTS coins_to ON events(json_extract(data,'$.to'), seq) WHERE type='money';
+CREATE INDEX IF NOT EXISTS events_debt ON events(agent, seq) WHERE type='debt';
 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'the event log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events WHEN NEW.data<>'{"erased":true}' OR NEW.seq<>OLD.seq OR NEW.type<>OLD.type
   BEGIN SELECT RAISE(ABORT,'the event log is append-only'); END;
@@ -115,11 +118,25 @@ class Store:
 
     LOG = ("walk", "act", "mind", "say", "money", "ticket", "offence", "ate", "debt", "room", "model_reply", "job", "attempt", "thing_added", "project", "diary", "date", "stopped", "bond", "health", "task", "cert", "study", "flat", "land", "family", "guest")
 
-    def log(self, agent, before=None, limit=60):
-        """What an agent did and thought, newest first. For its owner and the people who run the city only."""
-        marks = ",".join("?" * len(self.LOG))
-        rows = self.all(f"SELECT seq,t,ts,type,data FROM events WHERE agent=? AND seq<? AND type IN({marks}) ORDER BY seq DESC LIMIT ?", agent, before or 1 << 60, *self.LOG, limit)
+    def log(self, agent, before=None, limit=60, after=0, money=False):
+        """What an agent did and thought, newest first. For its owner and the people who run the city only. Coins that others paid to them or took from them belong to it too, also when it was the other one who acted.
+        `after`: only what is newer. `money`: only what has to do with coins."""
+        span, picks, args = (before or 1 << 60, after, limit), [], []
+        for where, *key in ([("agent=? AND type='debt'", agent)] if money else [(f"agent=? AND type IN({','.join('?' * len(self.LOG))})", agent, *self.LOG)]) + [(f"type='money' AND json_extract(data,'$.{side}')=?", agent) for side in ("from", "to")]:
+            picks.append(f"SELECT * FROM (SELECT seq FROM events WHERE {where} AND seq<? AND seq>? ORDER BY seq DESC LIMIT ?)")
+            args += [*key, *span]
+        rows = self.all(f"SELECT seq,t,ts,type,agent,data FROM events WHERE seq IN({' UNION '.join(picks)}) ORDER BY seq DESC LIMIT ?", *args, limit)
         return [dict(r, data=json.loads(r["data"])) for r in rows]
+
+    def around(self, agent, first, last):
+        """What an agent did and thought between two events, oldest first: only the words, not the ways."""
+        return self.all("SELECT seq,t,type,json_extract(data,'$.label') label,json_extract(data,'$.kind') kind,json_extract(data,'$.place') place,json_extract(data,'$.thought') thought,json_extract(data,'$.goal') goal FROM events "
+                        "WHERE agent=? AND seq>=? AND seq<? AND type IN('walk','act','mind') ORDER BY seq", agent, first, last)
+
+    def right_after(self, agent, seq, kind, field):
+        """One word of the event that followed at once: whose goods were paid for, or where a ticket on credit goes."""
+        r = self.one("SELECT json_extract(data,?) AS v FROM events WHERE seq=? AND agent=? AND type=?", f"$.{field}", seq + 1, agent, kind)
+        return r["v"] if r else None
 
     def spending(self, agent):
         """Real dollars and calls of one agent, by what they were for."""

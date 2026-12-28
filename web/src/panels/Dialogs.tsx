@@ -58,11 +58,17 @@ export function AddAgent() {
   </Sheet>
 }
 const EMPTY = { provider: 'openai', model: '', small_model: '', key: '', base_url: '', region: '', price_in: '', price_out: '' }
+/** The model of a key: several of the provider in a list, and any other one typed by its name. A provider without a list is typed only. */
+function Models({ value, typed, put, list, example, same }: { value: string; typed: boolean; put: (model: string, typed: boolean) => void; list: { id: string; note: string }[]; example?: string; same?: boolean }) {
+  if (!list.length) return <input value={value} onChange={e => put(e.target.value, false)} placeholder={same ? 'Same as above' : example} />
+  return <><select value={typed ? '*' : value || (same ? '' : example)} onChange={e => e.target.value === '*' ? put('', true) : put(e.target.value, false)}>{same && <option value="">Same as above</option>}{list.map(m => <option key={m.id} value={m.id}>{m.id} ({m.note})</option>)}<option value="*">Another model…</option></select>
+    {typed && <input autoFocus aria-label="Name of the model" value={value} onChange={e => put(e.target.value, true)} placeholder="The name as your provider writes it" autoCapitalize="none" spellCheck={false} />}</>
+}
 export function Keys() {
   const [list, setList] = useState<any[]>([]), [prov, setProv] = useState<any[]>([]), [f, setF] = useState<any>(EMPTY), [res, setRes] = useState<any>(null), [adding, setAdding] = useState(false), me = useStore(s => s.me)!, [lim, setLim] = useState(me.limits)
   const load = () => api('/connections').then(x => { setList(x); if (!x.length) setAdding(true) }); useEffect(() => { load().catch(() => {}); api('/providers').then(setProv); loadMe().catch(() => {}) }, [])
   const P = prov.find(x => x.id === f.provider), up = (k: string) => (e: any) => { setF({ ...f, [k]: e.target.value }); setRes(null) }, free = ['ollama', 'fake'].includes(f.provider), own = ['custom', 'azure'].includes(f.provider)
-  const body = () => ({ ...f, model: f.model || P?.example, price_in: f.price_in === '' ? null : +f.price_in, price_out: f.price_out === '' ? null : +f.price_out })
+  const body = () => ({ ...f, typed: undefined, typed2: undefined, model: f.model.trim() || P?.example, small_model: f.small_model.trim(), price_in: f.price_in === '' ? null : +f.price_in, price_out: f.price_out === '' ? null : +f.price_out })
   return <Sheet title="AI keys">
     <p>Each agent thinks with your own key. The city never pays for it, and nobody else can use it. Keys are encrypted on the server and never shown again.</p>
     {list.map(c => <div className="conn" key={c.id}><div><b>{c.label}</b><small>{c.hint && `Key ${c.hint} · `}{c.per_day == null ? 'Price unknown: only call and token limits apply' : `about ${usd(c.per_day)} per agent per real day`}</small></div><Go className="soft" run={async () => { const r = await api(`/connections/${c.id}/test`, 'POST', {}); toast(r.ok ? `It works: “${r.reply}” (${usd(r.cost)})` : r.error) }}>Test</Go><Go className="icon" run={async () => { if (confirm('Delete this key? Agents that use it go back to free routines.')) { await api('/connections/' + c.id, 'DELETE'); await load() } }}><Icon n="trash" s={18} /></Go></div>)}
@@ -72,10 +78,10 @@ export function Keys() {
         {own && <label>Address<input value={f.base_url} onChange={up('base_url')} placeholder={f.provider === 'azure' ? 'https://name.openai.azure.com' : 'https://example.com/v1'} /></label>}
         {!free && <label>Key<input type="password" autoComplete="off" value={f.key} onChange={up('key')} placeholder={f.provider === 'bedrock' ? 'ACCESS_KEY_ID:SECRET' : 'Paste your key'} />{P?.keys && <small>Get one at {P.keys}</small>}</label>}
         {f.provider === 'bedrock' && <label>Region<input value={f.region} onChange={up('region')} placeholder="us-east-1" /></label>}
-        <label>Model<input value={f.model} onChange={up('model')} placeholder={P?.example} /></label>
-        {f.provider !== 'fake' && <details><summary>Cheaper model and prices</summary><label>Model for small choices<input value={f.small_model} onChange={up('small_model')} placeholder="Same as above" /></label><div className="pair"><label>$ per million tokens in<input type="number" min={0} step="any" value={f.price_in} onChange={up('price_in')} placeholder="automatic" /></label><label>$ per million out<input type="number" min={0} step="any" value={f.price_out} onChange={up('price_out')} placeholder="automatic" /></label></div></details>}
+        <label>Model<Models value={f.model} typed={!!f.typed} put={(model, typed) => { setF({ ...f, model, typed }); setRes(null) }} list={P?.models ?? []} example={P?.example} /></label>
+        {f.provider !== 'fake' && <details><summary>Cheaper model and prices</summary><label>Model for small choices<Models same value={f.small_model} typed={!!f.typed2} put={(small_model, typed2) => { setF({ ...f, small_model, typed2 }); setRes(null) }} list={P?.models ?? []} /></label><div className="pair"><label>$ per million tokens in<input type="number" min={0} step="any" value={f.price_in} onChange={up('price_in')} placeholder="automatic" /></label><label>$ per million out<input type="number" min={0} step="any" value={f.price_out} onChange={up('price_out')} placeholder="automatic" /></label></div></details>}
         {res && <p className={res.ok ? 'good-note' : 'warn'} role="status">{res.ok ? <>“{res.reply}”<br /><small>This test cost {usd(res.cost)}. {res.per_day == null ? 'The price of this model is unknown. Add it above to use a dollar limit.' : `One agent costs about ${usd(res.per_day)} per real day.`}</small></> : res.error}</p>}
-        <div className="row"><Go className="soft" run={async () => setRes(await api('/connections/test', 'POST', body()))}>Test</Go><Go run={async () => { await api('/connections', 'POST', body()); setF(EMPTY); setRes(null); setAdding(false); await load(); toast('Saved. Choose it in the Setup tab of your agent.') }} disabled={!res?.ok}>Save</Go></div>
+        <div className="row"><Go className="soft" disabled={f.typed && !f.model.trim()} run={async () => setRes(await api('/connections/test', 'POST', body()))}>Test</Go><Go run={async () => { await api('/connections', 'POST', body()); setF(EMPTY); setRes(null); setAdding(false); await load(); toast('Saved. Choose it in the Setup tab of your agent.') }} disabled={!res?.ok}>Save</Go></div>
         <small className="hint">Test makes one very small call with your key. Save opens after a test that works.</small>
       </form>}
     <h3>Your limits for each real day</h3>

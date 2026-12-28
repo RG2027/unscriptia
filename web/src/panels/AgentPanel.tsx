@@ -59,7 +59,7 @@ export function AgentPanel({ id }: { id: string }) {
         {tab === 'life' && <Life a={a} p={p} mine={mine} />}
         {tab === 'past' && <Past p={p} id={id} />}
         {tab === 'talk' && mine && <Talk p={p} id={id} load={load} />}
-        {tab === 'log' && mine && <Log path={`/agents/${id}/log`} />}
+        {tab === 'log' && mine && <Log path={`/agents/${id}/log`} save={a.name} />}
         {tab === 'mind' && mine && <Mind p={p} />}
         {tab === 'setup' && mine && <Setup p={p} id={id} load={load} />}
         {!mine && tab === 'life' && <p className="hint">{a.resident ? 'Lives here by free routines, written in code.' : me ? 'Private thoughts are visible only to the owner.' : 'Private thoughts are visible only to the owner. Sign in to add an agent of your own.'}</p>}

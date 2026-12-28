@@ -20,10 +20,26 @@ PROVIDERS = {
     "mistral": ("Mistral", "mistral", "mistral-small-latest", "console.mistral.ai"),
     "deepseek": ("DeepSeek", "deepseek", "deepseek-flash", "platform.deepseek.com"),
     "azure": ("Azure OpenAI", "azure", "your-deployment-name", "portal.azure.com"),
-    "bedrock": ("AWS Bedrock", "bedrock", "anthropic.claude-haiku-5-5", "aws.amazon.com/bedrock"),
+    "bedrock": ("AWS Bedrock", "bedrock", "global.anthropic.claude-haiku-5-5", "aws.amazon.com/bedrock"),
     "custom": ("Any OpenAI-compatible address", "openai", "model-name", ""),
     "ollama": ("Ollama on this computer", "ollama_chat", "qwen3-vl:4b", ""),
 }
+# Several models of each provider for the list in the page, the usual one first, each with a word on what it is good for. Taken from the providers' own lists on December 28, 2026. Any other name can still be typed.
+MODELS = {
+    "openai": (("gpt-6-luna", "cheapest"), ("gpt-6.1-terra", "stronger"), ("gpt-6.2-sol", "strong"), ("gpt-6.3-astra", "strongest, costs most")),
+    "anthropic": (("claude-haiku-5-5", "cheapest"), ("claude-sonnet-5-6", "strong"), ("claude-opus-5-6", "stronger"), ("claude-fable-5-2", "strongest, costs most")),
+    "gemini": (("gemini-3.5-flash-lite", "cheapest"), ("gemini-3.8-flash", "stronger"), ("gemini-4-argon", "strongest, costs most")),
+    "openrouter": (("openai/gpt-6-luna", "cheap"), ("anthropic/claude-haiku-5.5", "cheap"), ("deepseek/deepseek-v4.1-flash", "cheap"), ("mistralai/mistral-5-flash", "cheap"), ("z-ai/glm-5.3-flash", "cheap"), ("google/gemini-3.5-flash-lite", "cheap"),
+                   ("google/gemini-3.8-flash", "stronger"), ("anthropic/claude-sonnet-5.6", "strong"), ("openai/gpt-6.2-sol", "strong"), ("anthropic/claude-opus-5.6", "strongest, costs most")),
+    "groq": (("openai/gpt-oss-20b", "cheapest"), ("openai/gpt-oss-120b", "stronger"), ("qwen/qwen3.8-27b", "a preview, costs most")),
+    "mistral": (("mistral-small-latest", "cheap"), ("mistral-5-nano", "cheapest"), ("mistral-5-flash", "stronger"), ("mistral-large-latest", "strongest")),
+    "deepseek": (("deepseek-flash", "cheapest"), ("deepseek-v4-pro", "stronger")),
+    "bedrock": (("global.anthropic.claude-haiku-5-5", "cheapest"), ("global.openai.gpt-6-luna", "cheapest"), ("global.amazon.nova-2-lite-v1:0", "cheap"), ("global.anthropic.claude-sonnet-5-6", "strong"), ("global.anthropic.claude-opus-5-6", "strongest, costs most")),
+}
+# Dollars for a million tokens in and out, from the providers' own pages, for models that are newer than the price list of LiteLLM.
+PRICES = {("openai", "gpt-6.3-astra"): (8, 40), ("anthropic", "claude-opus-5-6"): (4, 20), ("anthropic", "claude-sonnet-5-6"): (2, 10), ("bedrock", "global.anthropic.claude-opus-5-6"): (4, 20), ("bedrock", "global.anthropic.claude-sonnet-5-6"): (2, 10),
+          ("mistral", "mistral-5-nano"): (.105, .3), ("mistral", "mistral-5-flash"): (.21, .6)}
+THINKS = re.compile(r"^claude-(?:sonnet|opus|fable)-5(?:-|$)")  # these always think first: a little is enough for the small choices of a day
 AZURE_HOSTS = (".openai.azure.com", ".cognitiveservices.azure.com", ".services.ai.azure.com")
 MODEL_NAME = re.compile(r"^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$")
 _lib = None
@@ -79,9 +95,12 @@ def price(c, model):
         return None
     try:
         info = lib().get_model_info(model=model, custom_llm_provider=prefix(c["provider"]))
-        return (info["input_cost_per_token"], info["output_cost_per_token"]) if info.get("output_cost_per_token") else None
+        if info.get("output_cost_per_token"):
+            return info["input_cost_per_token"], info["output_cost_per_token"]
     except Exception:
-        return None
+        pass
+    own = PRICES.get((c["provider"], model))
+    return (own[0] / 1e6, own[1] / 1e6) if own else None
 
 
 def _supports(c, model):
@@ -109,7 +128,7 @@ async def complete(c, model, messages, schema, max_tokens, timeout, local, plain
         args["response_format"] = dict(type="json_schema", json_schema=dict(name=schema["title"], schema=schema, strict=True))
     elif schema and not plain and fmt == "json":
         args["response_format"] = dict(type="json_object")
-    if effort and p in ("openai", "gemini", "ollama"):
+    if effort and (p in ("openai", "gemini", "ollama") or p == "anthropic" and THINKS.match(model)):
         args["reasoning_effort"] = "none" if p == "ollama" else "low"
     http = None
     try:

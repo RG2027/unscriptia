@@ -35,5 +35,5 @@ export function Go({ children, run, className = 'main', disabled }: { children: 
   const [busy, setBusy] = useState(false), alive = useRef(true); useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   return <button type="button" className={className} disabled={busy || disabled} onClick={async () => { setBusy(true); try { await run() } catch (e) { toast((e as Error).message) } if (alive.current) setBusy(false) }}>{busy ? 'One moment…' : children}</button>
 }
-export const usd = (n: number) => (n === 0 ? '$0' : n < .01 ? '$' + n.toFixed(4) : '$' + n.toFixed(2))
+export { usd } from './logwords'
 export const ago = (seconds: number) => (seconds < 60 ? 'just now' : seconds < 3600 ? `${Math.floor(seconds / 60)} min ago` : seconds < 86400 ? `${Math.floor(seconds / 3600)} h ago` : `${Math.floor(seconds / 86400)} days ago`)

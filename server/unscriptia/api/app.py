@@ -1,5 +1,6 @@
 """HTTP and WebSocket. Watching is open to everyone; everything else needs an account."""
 import asyncio
+import bisect
 import functools
 import gzip
 import hashlib
@@ -479,13 +480,48 @@ def create_app(config=None):
         engine.snapshot()
         return dict(ok=True)
 
-    def log_of(a, before, private):
-        out = []
-        for e in store.log(a["id"], before):
+    def called(k, by=""):
+        """How a till, a person or a thing is called in the log."""
+        if k == "hall":
+            return "the city"
+        x = engine.s["agents"].get(k) or engine.s["gone"].get(k) or engine.s["things"].get(k) or layout.PLACES.get(k)
+        return (x or {}).get("name") or by
+
+    def back(past, e, minutes):
+        """What came before an event, the latest first, as far as so many minutes of the city back."""
+        for i in range(bisect.bisect_left(past, e["seq"], key=lambda x: x["seq"]) - 1, -1, -1):
+            if e["t"] - past[i]["t"] > minutes * engine.minute:
+                return
+            yield past[i]
+
+    def coins(a, e, past):
+        """One payment in full: who the other one was, and for which work or at which stall. All of it was written down when it happened; where nothing was, nothing is said."""
+        d = e["data"]
+        side = d["to"] if d["from"] == a["id"] else d["from"]
+        out = dict(amount=d["amount"], why=d["why"], out=d["from"] == a["id"], who=called(side, "someone"))
+        if d["why"].startswith("bought ") and (side == "hall" or side in engine.s["agents"] or side in engine.s["gone"]):  # at a stall that somebody built
+            out["at"] = called(store.right_after(e["agent"], e["seq"], "item", "from"))
+        if d["why"] == "wages":
+            act = next((x for x in back(past if e["agent"] == a["id"] else store.around(e["agent"], max(0, e["seq"] - 4000), e["seq"]), e, 240) if x["type"] == "act" and x["kind"] == "work"), None)
+            if act:
+                out.update(work=act["label"], at=called(act["place"]) if act["place"] else "")
+        return out
+
+    def meant(e, past):
+        """What was on somebody's mind when coins changed hands, and what they were doing."""
+        mind = next((x for x in back(past, e, 180) if x["type"] == "mind" and (x["thought"] or x["goal"])), None)
+        did = next((x["label"] for x in back(past, e, 180) if x["type"] != "mind" and x["label"]), "")
+        return dict(did=did, **(dict(thought=mind["thought"] or "", goal=mind["goal"] or "", then=mind["t"]) if mind else {}))
+
+    def log_of(a, before, private, after=0, only="", size=60):
+        out, rows = [], store.log(a["id"], before, size, after, only == "money")
+        paid = [e["seq"] for e in rows if e["type"] in ("money", "debt")]
+        past = store.around(a["id"], store.seq_at(next(e["t"] for e in reversed(rows) if e["seq"] == paid[-1]) - 240 * engine.minute), paid[0]) if paid else []
+        for e in rows:
             d, k = e["data"], e["type"]
             if d.get("erased"):
                 continue
-            keep = {"walk": ("label", "next", "by"), "act": ("label", "next", "kind"), "mind": ("thought", "goal", "next"), "money": ("from", "to", "amount", "why"), "model_reply": ("cost", "why", "model", "price_known"),
+            keep = {"walk": ("label", "next", "by"), "act": ("label", "next", "kind"), "mind": ("thought", "goal", "next"), "model_reply": ("cost", "why", "model", "price_known"),
                     "thing_added": ("thing",), "task": ("task",), "land": ("owner",), "diary": ("text", "plan"), "project": ("project",)}.get(k)
             d = {x: d[x] for x in keep if x in d} if keep else d
             if k == "thing_added":
@@ -501,15 +537,19 @@ def create_app(config=None):
                 other = engine.s["agents"].get(d.get("to") or d.get("with"))
                 d = dict(text=d.get("text", ""), kind=d.get("kind"), to=other["name"] if other else "someone")
             if k == "money":
-                d = dict(amount=d["amount"], why=d["why"], out=d["from"] == a["id"])
+                d = coins(a, e, past)
+            if k == "debt" and d["why"] == "a ticket on credit":
+                d = dict(d, to=store.right_after(a["id"], e["seq"], "ticket", "name"))
+            if k in ("money", "debt"):
+                d = dict(d, **meant(e, past))
             out.append(dict(seq=e["seq"], t=e["t"], ts=e["ts"], type=k, data=d))
         return dict(agent=card(a), now=engine.t, log=out, more=len(out) > 0 and out[-1]["seq"] or None, spending=store.spending(a["id"]))
 
     @app.get("/api/agents/{aid}/log")
-    async def agent_log(before: int | None = None, a=Depends(owned), u=Depends(user)):
-        """What my agent does, thinks and plans, newest first, and what it cost in real dollars."""
+    async def agent_log(before: int | None = None, after: int = 0, only: str = "", size: int = 60, a=Depends(owned), u=Depends(user)):
+        """What my agent does, thinks and plans, newest first, and what it cost in real dollars. The page asks only for what is new, and in bigger pieces when the owner saves the whole log to a file."""
         limit("log" + u["id"], 120, 60)
-        return log_of(a, before, True)
+        return log_of(a, before, True, after, only, max(1, min(400, size)))
 
     def promise(aid):
         d = engine.date_of(aid)
@@ -695,8 +735,8 @@ def create_app(config=None):
 
     @app.get("/api/providers")
     async def providers():
-        out = [dict(id=k, name=n, example=m, keys=s) for k, (n, _, m, s) in llm.PROVIDERS.items() if c.local or k != "ollama"]
-        return out + ([dict(id="fake", name="Practice model (free, not a real AI)", example="demo", keys="")] if c.local else [])
+        out = [dict(id=k, name=n, example=m, keys=s, models=[dict(id=x, note=w) for x, w in llm.MODELS.get(k, ())]) for k, (n, _, m, s) in llm.PROVIDERS.items() if c.local or k != "ollama"]
+        return out + ([dict(id="fake", name="Practice model (free, not a real AI)", example="demo", keys="", models=[])] if c.local else [])
 
     @app.get("/api/connections")
     async def list_connections(u=Depends(user)):
@@ -868,7 +908,7 @@ def create_app(config=None):
                     audit=store.all("SELECT ts,user,action,target FROM audit ORDER BY id DESC LIMIT 40"))
 
     @app.get("/api/admin/agents/{aid}")
-    async def admin_agent(aid: str, before: int | None = None, u=Depends(admin)):
+    async def admin_agent(aid: str, before: int | None = None, after: int = 0, only: str = "", u=Depends(admin)):
         """Everything about one agent except two things: the owner's AI key, and the private messages between the owner and the agent."""
         a = engine.s["agents"].get(aid)
         if not a:
@@ -876,7 +916,7 @@ def create_app(config=None):
         m = store.mind(aid) or dict(connections=[], ai_on=0, max_calls=0, max_usd=0)
         models = [x for x in (store.connection(i, a["owner"]) for i in m["connections"]) if x] if a["owner"] else []
         owner = makers().get(a["owner"])
-        return dict(log_of(a, before, False), sentence=a["sentence"], backstory=a["backstory"], dream=a["dream"], traits=a["traits"], items=a["items"], plan=a["plan"], project=a["project"], promise=promise(aid), diary=a["diary"][-5:],
+        return dict(log_of(a, before, False, after, only), sentence=a["sentence"], backstory=a["backstory"], dream=a["dream"], traits=a["traits"], items=a["items"], plan=a["plan"], project=a["project"], promise=promise(aid), diary=a["diary"][-5:],
                     home=layout.AREA[layout.HOMES[a["home"]]["area"]]["name"], record=a["record"], memories=[x["text"] for x in reversed(a["memories"]) if not x.get("guide")][:20], bonds=social.bonds_of(engine.s, aid),
                     maker=dict(id=owner["id"], name=owner["name"], banned=bool(owner["banned"]), created=owner["created"]) if owner else None, models=[dict(provider=x["provider"], model=x["model"]) for x in models],
                     limits=dict(ai_on=bool(m["ai_on"]), max_calls=m["max_calls"], max_usd=m["max_usd"]), made=[x["name"] for x in engine.s["things"].values() if x["owner"] == aid], said=[dict(t=x["t"], text=x["text"]) for x in a["lines"][-12:]])
