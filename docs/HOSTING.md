@@ -3,7 +3,7 @@
 Same setup as the Dynavids backend, next to it on the same server. No Docker. Address: `https://unscriptia.com`; `www.unscriptia.com` leads to it.
 
 ```
-push to main > GitHub checks, builds, rehearses > AUTO_DEPLOY=true or "Run workflow"? > rsync to releases/<id>
+full tests on your PC > push to main > "Run workflow" > GitHub: short check, build > rsync to releases/<id>
   > tried on port 18870 with a copy of the world > world saved > backend + frontend switched > healthy? yes: done
                                                                                                no: old version back
 ```
@@ -66,7 +66,7 @@ If you do not have the `VPS_KNOWN_HOSTS` value any more, this prints it (on your
 ssh-keyscan -p 22 SERVER
 ```
 
-**5. Send the first version**: push to main and wait until `check` is green. Then Actions > Unscriptia CI/CD > **Run workflow**. The first time takes some minutes longer, because the Python packages are installed.
+**5. Send the first version**: push to main, then Actions > Unscriptia CI/CD > **Run workflow**. It checks and deploys in one go. The first time takes some minutes longer, because the Python packages are installed.
 
 **6. The admin page.** Choose a key of 16 characters or more. On the server, add this line to `~/apps/unscriptia/backend/.env`:
 ```
@@ -78,7 +78,9 @@ bash ~/apps/unscriptia/backend/current/deploy/release.sh restart
 ```
 On your own PC the same line goes into `.env` in the project folder. Never into the code or the repository.
 
-**7. Automatic deploys**, when you are happy: Settings > Secrets and variables > Actions > **Variables** > `AUTO_DEPLOY` = `true`. Delete it to turn them off. While it is off, a push is only checked.
+**7. Every release after that:** run all tests on your own PC (`.venv/bin/python -m pytest server/tests -q`, on Windows `.venv\Scripts\python`), push, then **Run workflow**. A push alone starts nothing.
+
+What GitHub checks before it touches the server: the server scripts, the tests in `deploy/core-tests.txt` (the saved world and everybody in it, accounts and keys, the deploy itself) and the build of the page. If something in `deploy/` or in the list of Python packages differs from the live version, it also rehearses the whole deploy on a throwaway machine; that takes about four minutes more. On the server a new version still has to start on a copy of the world first, and the old one comes back by itself if the new one does not run.
 
 ## Later
 
@@ -130,7 +132,7 @@ On another domain, replace `https://unscriptia.com` in `web/index.html`, `robots
 | no workers, always 1 process | the whole city lives in one process |
 | a changed package list gets a new environment beside the old one | a rollback also gets its old packages |
 | the world is saved before every switch | so a bad version cannot spoil it |
-| GitHub first rehearses everything on a throwaway Linux machine | problems show up before they reach the server |
+| GitHub rehearses a changed way to the server on a throwaway Linux machine | problems show up before they reach the server |
 
 `VPS_PASSWORD` lets GitHub log in as rahul, who also owns Dynavids. So protect this repository as well as that one.
 

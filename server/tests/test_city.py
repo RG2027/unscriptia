@@ -739,9 +739,12 @@ def test_the_owner_sees_the_log_and_nobody_else(site):
     tick(c, 30)
     cost0 = a["cost"]
 
-    def think():
+    async def think():
+        # The world goes on while this test reads. A thought of her own that is already on its way must arrive first, and no new one may begin.
+        while e.mem(aid)["busy"]:
+            await asyncio.sleep(.01)
+        e.mem(aid)["busy"] = True
         e.emit("model_reply", aid, dict(why="decide", model="m", cost=.0125, price_known=True))
-        e.mem(aid)["next"] = e.t + 1e6  # the world goes on while this test reads: no thought of her own in between
         e.emit("mind", aid, dict(thought="I want bread.", goal="bake", next="buy flour"))
         e.commit()
     c.portal.call(think)

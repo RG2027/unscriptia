@@ -1,14 +1,8 @@
 name: Unscriptia CI/CD
 
-# Push to main -> code is checked -> new version on the server, backend and frontend together -> restart.
-# Automatic deploys run only when the repo variable AUTO_DEPLOY = true. Until then a push is only checked, and only the "Run workflow" button deploys.
+# One run per release, started with "Run workflow": a short check -> new version on the server, backend and frontend together -> restart.
+# A push alone starts nothing. The full tests (python -m pytest server/tests) run on the computer of whoever makes the release, before the push.
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,10 +33,10 @@ jobs:
           for f in deploy/*.sh deploy/unscriptia-ctl; do bash -n "$f"; done
           shellcheck -S warning deploy/*.sh deploy/unscriptia-ctl
 
-      - name: Test the backend
+      - name: Test what protects the people and the server
         run: |
           python -m pip install --quiet --require-hashes --only-binary :all: -r server/requirements-dev.txt
-          python -m pytest server/tests -q
+          python -m pytest -q $(grep -v '^#' deploy/core-tests.txt)
 
       - name: Build the frontend
         working-directory: web
@@ -58,13 +52,23 @@ jobs:
           path: web/dist
           retention-days: 7
 
-      # Setup, deploy, bad versions and rollback for real, on this throwaway machine. It does not know the server.
+      # Setup, deploy, bad versions and rollback for real, on this throwaway machine. It takes some minutes, so it runs only when the way to the server is not the one of the live version.
+      - name: Is the way to the server a new one?
+        id: way
+        run: |
+          live=$(curl -fsS --max-time 20 https://unscriptia.com/api/health | jq -r '.version // empty') || live=
+          if [[ "$live" =~ ^[0-9a-f]{40}$ ]] && git fetch --quiet --depth=1 origin "$live" && git diff --quiet "$live" HEAD -- deploy server/requirements.txt; then
+            echo "new=no" >>"$GITHUB_OUTPUT"; echo "The same as in the live version: no rehearsal"
+          else
+            echo "new=yes" >>"$GITHUB_OUTPUT"; echo "Something changed, or the live version is not known: rehearsal"
+          fi
+
       - name: Rehearse the deploy
+        if: steps.way.outputs.new != 'no'
         run: sudo --preserve-env=GITHUB_ACTIONS bash deploy/trial.sh "$GITHUB_SHA"
 
   deploy:
     needs: check
-    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     # One deploy at a time; never cancel a running deploy

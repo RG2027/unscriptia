@@ -126,6 +126,8 @@ With the city running, `npm run dev` inside `web/` gives the page with live relo
 .venv/bin/python -m pytest server/tests -q
 ```
 
+Run all of them before a push. A release is one run on GitHub, started by hand (Actions > **Run workflow**): a short check of what protects the saved city, the accounts and the deploy, then the new version goes to the server. More in [docs/HOSTING.md](docs/HOSTING.md).
+
 ## How it works
 
 ```mermaid

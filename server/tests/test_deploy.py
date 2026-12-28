@@ -98,7 +98,40 @@ def test_no_secret_and_no_env_file_leaves_github():
     assert "--exclude='/.env'" in send and "--exclude=/data" in send
     flow = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf8")
     assert set(re.findall(r"secrets\.(\w+)", flow)) == {"VPS_HOST", "VPS_USER", "VPS_PASSWORD", "VPS_PORT", "VPS_KNOWN_HOSTS"}
-    assert "github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true'" in flow
+    assert re.search(r"^on:\n  workflow_dispatch:\n\n", flow, re.M), "one run per release, and only when somebody starts it"
+    assert "needs: check" in flow and "deploy/trial.sh" in flow
+
+
+def test_the_short_check_of_github_names_tests_that_exist():
+    for x in (DEPLOY / "core-tests.txt").read_text(encoding="utf-8").splitlines():
+        if not x.startswith("#"):
+            file, _, name = x.partition("::")
+            assert f"def {name}(" in (ROOT / file).read_text(encoding="utf-8") if name else (ROOT / file).exists(), x
+
+
+def test_no_empty_value_that_the_script_check_of_github_refuses():
+    """`NAME= command` looks like a slip, and shellcheck stops the whole release for it (SC1007). An empty value is written `NAME='' command`."""
+    for f in [*DEPLOY.glob("*.sh"), DEPLOY / "unscriptia-ctl"]:
+        slips = [x for x in f.read_text(encoding="utf-8").splitlines() if not x.lstrip().startswith("#") and re.search(r"(^|\s)[A-Z_]+= +[\w.$\"'/]", x)]
+        assert not slips, f"{f.name}: {slips}"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs bash")
+@pytest.mark.parametrize("closed, ends", [(2, 0), (9, 1)])
+def test_a_server_that_does_not_answer_is_asked_again_before_anything_is_sent(tmp_path, closed, ends):
+    bin_, repo = tmp_path / "bin", tmp_path / "repo"
+    (repo / "deploy").mkdir(parents=True)
+    (repo / "web" / "dist").mkdir(parents=True)
+    (repo / "web" / "dist" / "index.html").write_text("x")
+    (repo / "deploy" / "send.sh").write_bytes((DEPLOY / "send.sh").read_bytes())
+    bin_.mkdir()
+    (bin_ / "sshpass").write_text(f'#!/bin/bash\necho "$2" >>{tmp_path}/calls\n[ "$2" = ssh ] && [ "$(wc -l <{tmp_path}/calls)" -le {closed} ] && exit 255\nexit 0\n')
+    (bin_ / "sshpass").chmod(0o755)
+    env = dict(PATH=f"{bin_}:/usr/bin:/bin", VPS_HOST="nowhere.invalid", VPS_USER="x", SSHPASS="x", UN_PAUSE="0")
+    r = subprocess.run(["bash", str(repo / "deploy" / "send.sh"), "a" * 40], env=env, capture_output=True, text=True)
+    done = (tmp_path / "calls").read_text().split()
+    assert r.returncode == ends, r.stdout + r.stderr
+    assert done == (["ssh"] * 3 + ["rsync", "rsync", "ssh"] if ends == 0 else ["ssh"] * 6)
 
 
 def test_linux_files_have_linux_line_ends():

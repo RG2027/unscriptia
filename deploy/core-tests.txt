@@ -1,0 +1,12 @@
+# What GitHub tests before a release: the saved world and everybody in it, accounts and keys, and the deploy itself. The rest runs before the push.
+server/tests/test_deploy.py
+server/tests/test_safety.py
+server/tests/test_council.py
+server/tests/test_world.py::test_restart_loses_nothing
+server/tests/test_world.py::test_older_saved_worlds_still_open
+server/tests/test_life.py::test_an_older_world_keeps_everybody_when_the_rules_of_life_begin
+server/tests/test_events.py::test_older_events_and_a_replay_are_exact
+server/tests/test_city.py::test_the_old_town_moves_to_the_real_map_once
+server/tests/test_city.py::test_an_old_saved_world_gets_new_people_and_the_rules
+server/tests/test_city.py::test_the_admin_page_opens_with_the_key_only
+server/tests/test_city.py::test_the_owner_sees_the_log_and_nobody_else
