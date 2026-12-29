@@ -453,6 +453,24 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 88: the dabbawalas and one day of a lunch box (29 Dec)
+There was one bicycle with a tray at Churchgate. Now the whole day of the boxes is there to see, Monday to Saturday, by the hours that [Atlas Obscura wrote down on a day with them](https://atlasobscura.com/articles/how-mumbais-dabbawalas-deliver-200000-meals).
+
+- **From half past eight** they ride through the streets around Borivali, Andheri and Ghatkopar, about thirty boxes on a bicycle. They stop at a door, walk up, and come back with the next box.
+- **Before the train** they sit and stand outside the station and sort the boxes into long wooden crates, forty to a crate, by where they go.
+- **Into the coach with room for luggage:** crates come down the stairs on their heads, wait at the edge, and are in before the train leaves. At Andheri they are taken out, sorted once more, and put into another train.
+- **Around noon** the crates come off at Churchgate and Dadar, are sorted on the ground, and go out by bicycle and handcart until one.
+- **The empty boxes** take the same way back: sorted at Churchgate after two, at the houses again by six.
+- **White from head to foot:** kurta, pyjama and the white cap that everybody of them wears.
+
+Stalls of the street leave their ground free while they sort. All of it follows from the clock and the timetable, in the browser: the server does nothing for it. On Low half as many men are drawn.
+
+Checked: `server/tests/dabba.mjs` looks at twelve hours of loading and unloading at the five stations, at jumps, floors and empty nights, and at the ride from door to door.
+
+Sources: besides that article the [members' magazine of RICS](https://ww3.rics.org/uk/en/modus/business-and-skills/better-business/mumbai-dabbawalas-logistics.html) and [Wikipedia](https://en.wikipedia.org/wiki/Dabbawala) for the crates, the caps and the groups at Ghatkopar and Dadar.
+
+Weak: the sources name the stations, not the spot. The boxes are sorted on the nearest free ground beside the stairs. Which streets they take, the fourth coach, and the hours at Ghatkopar and Dadar are our guess. The marks on the lids are colours only, no copy of the real code, and the men are only seen: they are no agents.
+
 ## Level 87: people really take the train (29 Dec)
 What worked already: every train of the timetable can be ridden, the people of the city buy a ticket and go by train, and coaches are as full as the hour says. What was missing: seen from the platform nobody got in or out. Whoever waited was simply gone when the train had left.
 

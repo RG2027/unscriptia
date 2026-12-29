@@ -31,11 +31,11 @@ export type Halted = { id: string; line: Line; k: number; at: number; until: num
 /** So long after a train has come somebody from it may still be on the way out. */
 const LATER = 240
 const known = new Map<string, Halted | null>()
-/** All trains that came to this station in the last minutes. */
-export function halted(l: Layout, f: Frame, t: number): Halted[] {
+/** All trains that came to this station in the last minutes, and those that come within the next `ahead` seconds. */
+export function halted(l: Layout, f: Frame, t: number, ahead = 0): Halted[] {
   const list: Halted[] = []; for (const line of l.trains.lines) {
     const n = line.stops?.findIndex(q => q[0] === f.area) ?? -1; if (n < 0) continue; const key = platform(f.area, line.corr ?? 'W', line.track); if (!f.tracks.some(q => q.key === key)) continue
-    const s = line.stops[n], to = runFrom(l, line, t - s[2] + 1e-6); for (let k = runFrom(l, line, t - s[2] - LATER); k < to; k++) { const id = `${f.key} ${line.id} ${k}`; let h = known.get(id); if (h === undefined) { if (known.size > 90) known.clear(); known.set(id, h = halt(l, f, line, k, n, key)) } if (h) list.push(h) }
+    const s = line.stops[n], to = runFrom(l, line, t - s[2] + 1e-6 + ahead); for (let k = runFrom(l, line, t - s[2] - LATER); k < to; k++) { const id = `${f.key} ${line.id} ${k}`; let h = known.get(id); if (h === undefined) { if (known.size > 90) known.clear(); known.set(id, h = halt(l, f, line, k, n, key)) } if (h) list.push(h) }
   } return list
 }
 function halt(l: Layout, f: Frame, line: Line, k: number, n: number, key: string): Halted | null {
