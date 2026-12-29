@@ -453,6 +453,16 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 85: a paper worth reading (29 Dec)
+The Lamplight existed: reporters, an editor, a seller, sold copies. A visitor only saw its headlines. Now it is a paper that one can read, like the ones on a breakfast table.
+
+- **What is in it:** the front page with the stories of the last day, who wrote them and where it was; what is on today, with time, place and entry; yesterday's results and today's matches; weddings, births, deaths and newcomers; who stands before which court today; the wards and their elections; the stories that go on; small advertisements of the shops that people here have built; one page from a diary that is open to everybody; and the city in five numbers.
+- **Nothing is made up for it.** Every line comes from the state of the city when it is printed (`world/paper.py`). A quiet day has a thin paper. The diaries of people who belong to somebody never appear.
+- **Easy to find:** a line with the largest headline in the news of the page, a button in the bar at the top, in the settings and in the news window. Names lead to people, pins to places. The six papers before today's can be opened as well. It is on the flat map too.
+- **Light:** it is put together once a day of the city, that is once in four hours, and fetched when somebody opens it: some 10 kB. A city that was saved before gets its pages for the paper of the day.
+
+Checked: `server/tests/test_paper.py`.
+
 ## Level 84: the name of the day (29 Dec)
 The page showed "Day 34, 14:05". Nobody could tell why the shops were shut or the courts empty. Now it says "Sunday, 14:05 · Day 34", in the 3D city, on the flat map, in the log and in every life story. On a phone the number of the day gives way to its name.
 

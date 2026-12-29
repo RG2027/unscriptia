@@ -5,7 +5,7 @@ the words of the people from what their trade and their temper would say. The pa
 """
 import math
 
-from . import layout, life, social, state
+from . import layout, life, paper, social, state
 
 PAPER, TV = "The Lamplight", "Lamplight TV"
 KEPT, OLD = 40, 10 * 60  # stories that the city remembers; after how many town minutes something is no news any more
@@ -39,7 +39,7 @@ def fresh():
     return dict(stories={}, edition=None)
 
 
-class Press:
+class Press(paper.Paper):
     """Mixed into the engine."""
 
     # --- something happened ---
@@ -106,6 +106,10 @@ class Press:
             self.emit("story", None, dict(story=None, id=x["id"]))
         if self.hour >= 4 and (self.s["press"]["edition"] or {}).get("day") != self.day():
             self.print_paper()
+        elif (ed := self.s["press"]["edition"]) and "front" not in ed:  # a paper from before it had pages
+            last = ed["t"] - 1440 * self.minute
+            new = [x for i in ed["stories"] if (x := self.s["press"]["stories"].get(i))]
+            self.emit("edition", None, dict(edition=dict(ed, **self.make_up(new, last)), paper=self.cover(ed["day"], new)))
         if 9 <= self.hour < 17 and not self.stories("lead", "going", "desk") and self.staff("reporter") and self.r.random() < .04:
             self.portrait()
 
@@ -212,7 +216,11 @@ class Press:
         homes = {}
         for a in self.s["agents"].values():
             homes[k] = homes.get(k := layout.HOMES[a["home"]]["area"], 0) + 1
-        self.emit("edition", None, dict(edition=dict(day=self.day(), t=round(self.t, 1), stories=[x["id"] for x in new], left={k: 1 + math.ceil(n * .5) for k, n in sorted(homes.items())}, sold=0)))
+        self.emit("edition", None, dict(edition=dict(day=self.day(), t=round(self.t, 1), stories=[x["id"] for x in new], left={k: 1 + math.ceil(n * .5) for k, n in sorted(homes.items())}, sold=0, **self.make_up(new, last)), paper=self.cover(self.day(), new)))
+
+    def cover(self, day, new):
+        """What everybody sees of the paper from afar: its day and its largest headline."""
+        return dict(day=day, head=new[0]["head"] if new else "")
 
     def buy_paper(self, a):
         """At the stand of the station. True if there was one left, or if a neighbour shares it."""

@@ -5,6 +5,7 @@ import { About } from '../panels/About'
 import { Air } from '../panels/Air'
 import { AgentPanel } from '../panels/AgentPanel'
 import { Board } from '../panels/Board'
+import { Paper, PaperLine } from '../panels/Paper'
 import { Events, WhatsOn } from '../panels/Events'
 import { SWITCH_ON } from '../panels/No3d'
 import { Icon, Sheet } from '../panels/ui'
@@ -22,7 +23,7 @@ function Clock({ night }: { night: (on: boolean) => void }) {
 }
 function News() {
   const news = useStore(s => s.news).slice(-3)
-  return <ol className="news" aria-label="City news"><WhatsOn />{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.6, .8, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Go to this person" onClick={() => select(n.agent!)}>{n.text}</button></li>)}</ol>
+  return <ol className="news" aria-label="City news"><PaperLine /><WhatsOn />{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.6, .8, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Go to this person" onClick={() => select(n.agent!)}>{n.text}</button></li>)}</ol>
 }
 function People() {
   const l = useStore(s => s.layout), me = useStore(s => s.me), [word, setWord] = useState(''), [, tick] = useState(0); useStore(s => s.people); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 2000); return () => clearInterval(t) }, [])
@@ -64,7 +65,7 @@ export function Light() {
     <div className="ground"><canvas ref={canvas} tabIndex={0} role="application" aria-label="Map of Mumbai with everybody in it. Arrow keys move it, plus and minus zoom. The button People in the city lists everybody." /></div>
     <div className="hud">
       <div className={sel ? 'brand hush' : 'brand'}><h1>Unscriptia</h1><p>{status === 'live' && <><Clock night={setNight} /><span className="watch" title="Watching now"><Icon n="eye" s={14} /> {viewers}</span></>}</p></div>
-      <div className="tools"><button className="icon" aria-label="People in the city" title="People in the city" onClick={() => set({ dialog: 'people' })}><Icon n="people" /></button><button className="soft sign" onClick={() => set({ dialog: 'line' })}>Where to?</button></div>
+      <div className="tools"><button className="icon" aria-label="People in the city" title="People in the city" onClick={() => set({ dialog: 'people' })}><Icon n="people" /></button><button className="icon" aria-label="The morning paper" title="The morning paper" onClick={() => set({ dialog: 'paper' })}><Icon n="news" /></button><button className="soft sign" onClick={() => set({ dialog: 'line' })}>Where to?</button></div>
       <News />
       <div className={'zoom' + (sel ? ' away' : '')}><button aria-label="Closer" title="Closer" onClick={() => map?.step(1.8)}><Icon n="plus" /></button><button aria-label="Farther" title="Farther" onClick={() => map?.step(1 / 1.8)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 12h14" /></svg></button><button aria-label="Show the whole city" title="Show the whole city" onClick={() => map?.whole()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></svg></button></div>
       <div className={'dock' + (sel ? ' away' : '')}><button className="main" onClick={open3d}>Open the 3D city</button><button className="soft show" onClick={() => set({ dialog: 'add' })}>Bring someone</button></div>
@@ -74,7 +75,7 @@ export function Light() {
     </div>
     <div className={'loading' + (ready ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
     <Events go={fly} at={eye} />{sel && <AgentPanel id={sel} />}
-    {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog === 'board' ? <Board /> : dialog && <Only3d life={life} />}
+    {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog === 'board' ? <Board /> : dialog === 'paper' ? <Paper go={fly} /> : dialog && <Only3d life={life} />}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </div>
 }

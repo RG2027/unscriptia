@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, select, useStore } from '../net'
+import { api, select, set, useStore } from '../net'
 import { clock } from './Log'
 import { Sheet } from './ui'
 
@@ -49,7 +49,7 @@ function News({ p }: { p: Press }) {
   const works = (job: string) => p.staff.filter(s => s.job === job), names = (job: string) => works(job).map((s, i) => <span key={s.id}>{i > 0 && ' and '}<Who {...s} /></span>)
   return <><p className="hint">{p.paper} and {p.tv} are made up, and so is everybody who works there. They write only about what really happened in this city.{p.wire !== null && <> What is marked “real Mumbai” follows what the news say about Mumbai today, found through the <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer">GDELT Project</a>; names and people are never taken over.</>}</p>
     {p.edition && <section className="ward"><h3>This morning{'\u2019'}s paper</h3>{p.edition.heads.length ? <ul className="runs">{p.edition.heads.map(h => <li key={h}>{h}</li>)}</ul> : <p>A quiet day. The front page shows the sea.</p>}
-      <p><small>{p.edition.sold} sold, {p.edition.left} left at {p.edition.stands} stations.</small></p></section>}
+      <p><small>{p.edition.sold} sold, {p.edition.left} left at {p.edition.stands} stations.</small></p><button className="soft" onClick={() => set({ dialog: 'paper' })}>Read the whole paper</button></section>}
     {p.sagas.length > 0 && <><h3>Stories that go on</h3><p className="hint">What becomes of a few people, day by day. Nobody knows how it ends, not even the city.</p>{p.sagas.map(q => <section className="ward" key={q.id}><p><b>{q.title}</b> <small>{q.over ? 'told to the end' : `day ${q.days}`}</small></p>
       <p>{q.chapters[0].text}</p><p><small>{q.who.map((w, i) => <span key={i}>{i > 0 && ', '}<Name {...w} /></span>)}</small></p>
       {q.chapters.length > 1 && <details><summary>From the beginning</summary><ol className="tale">{[...q.chapters].reverse().map(c => <li key={c.t}>{c.text}</li>)}</ol></details>}</section>)}</>}

@@ -11,6 +11,7 @@ DRAIN = dict(food=100 / 11000, rest=100 / 12000, company=100 / 7000, purpose=100
 GAIN = {"sleep": dict(rest=100 / 3600), "sit": dict(rest=100 / 3000), "talk": dict(company=100 / 160), "rough": dict(rest=100 / 7000), "hospital": dict(rest=100 / 3600), "jail": dict(rest=100 / 9000),
         "work": dict(purpose=100 / 1500), "build": dict(purpose=100 / 300)}
 MEMORIES, LINES, DIARY = 90, 40, 120
+PAPERS = 6  # so many papers of the days before can still be read
 
 
 def new_state(older=False):
@@ -610,7 +611,10 @@ def _story(s, a, d, t, ev):
 
 
 def _edition(s, a, d, t, ev):
-    s["press"]["edition"] = d["edition"]
+    p, old = s["press"], s["press"]["edition"]
+    if old and "front" in old and old["day"] != d["edition"]["day"]:  # the papers of some days before can still be read
+        p["past"] = [{**old, "left": {}, "stories": []}, *p.get("past", [])][:PAPERS]
+    p["edition"] = d["edition"]
 
 
 def _read(s, a, d, t, ev):
@@ -664,7 +668,7 @@ PUBLIC_EVENTS = {
     "item": ("from", "to", "item", "qty"), "thing_added": ("thing",), "thing_changed": ("id", "set"),
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
     "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until"),
-    "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "trouble": ("trouble",), "trouble_over": ("id",), "news": ("text",), "weather": ("weather", "much", "temp", "wind"),
+    "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "trouble": ("trouble",), "trouble_over": ("id",), "news": ("text",), "edition": ("paper",), "weather": ("weather", "much", "temp", "wind"),
     "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"), "rank": ("rank", "title", "was"), "weighed": ("kind", "about", "choice", "why", "model"), "screen": ("title", "was"), "became": ("traits", "was", "now"),
 }
 
@@ -691,8 +695,13 @@ def public_event(ev):
     return dict(seq=ev["seq"], t=round(ev["t"], 2), type=ev["type"], agent=ev.get("agent"), data=d)
 
 
+def cover(ed):
+    """The day of the paper and its largest headline, or None."""
+    return ed and "front" in ed and dict(day=ed["day"], head=ed["front"][0]["head"] if ed["front"] else "") or None
+
+
 def public_state(s, t):
     hidden = {k for k, a in s["agents"].items() if a.get("hidden")}
     return dict(seq=s["seq"], t=t, weather=s["weather"], air=s["air"], paused=s["paused"], things=s["things"], skills=s["skills"],
-                meetings=s["meetings"], festival=s["festival"], troubles=s["troubles"], land={k: x["owner"] for k, x in s["land"].items()}, shops=s["shops"], news=s["news"][-12:],
+                meetings=s["meetings"], festival=s["festival"], troubles=s["troubles"], paper=cover(s["press"]["edition"]), land={k: x["owner"] for k, x in s["land"].items()}, shops=s["shops"], news=s["news"][-12:],
                 agents={k: public_agent(a) for k, a in s["agents"].items() if k not in hidden})

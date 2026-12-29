@@ -87,7 +87,7 @@ type Store = {
   /** Counts the cuts of the camera to another part of the city. */
   cuts: number
   /** Ids of the areas that are loaded, separated by spaces. */
-  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside' | 'board'; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
+  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside' | 'board' | 'paper'; /** The morning paper: its day and its largest headline. */ paper: { day: number; head: string } | null; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
   /** The home or the mall that the camera looks into, else null: then the city is drawn. */ room: string | null
   /** The vehicle that the viewer rides in, seen from inside. */ aboard: Seat | null
   /** The viewer goes through the city on his own feet (scene/foot.ts). */ walk: boolean
@@ -124,7 +124,7 @@ export function begins(name: string, small: boolean, cores = 8, memory = 8): 'lo
 }
 const start = () => begins(chip, phone, navigator.hardwareConcurrency, (navigator as { deviceMemory?: number }).deviceMemory)
 export const useStore = create<Store>(() => ({
-  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null, aboard: null, walk: false,
+  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], paper: null, weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null, aboard: null, walk: false,
   quality: saved, ...split(saved === 'auto' ? start() : saved), toast: '', sound: false, recording: false, slow: false,
 }))
 export const set = useStore.setState
@@ -193,6 +193,7 @@ function apply(e: Ev) {
     case 'flat': if (a) { a.flat = d.flat; a.home = d.home ?? a.home; set(s => ({ people: s.people + 1 })) } break
     case 'cert': if (a && !a.certs?.includes(d.id)) a.certs = [...(a.certs ?? []), d.id]; break
     case 'news': set(s => ({ news: [...s.news, { t: e.t, text: d.text, agent: e.agent }].slice(-20) })); break
+    case 'edition': if (d.paper) set({ paper: d.paper }); break
     case 'weather': set({ weather: d.weather, air: d.temp === undefined ? null : d }); break
     case 'paused': world.pausedAt = e.t; world.paused = d.paused; if (!d.paused) world.offset = e.t - performance.now() / 1000; set({ paused: d.paused }); break
   }
@@ -211,7 +212,7 @@ export function connect() {
       const h = x.hello
       world.agents = new Map((Object.entries(h.agents) as [string, Agent][]).map(([k, a]) => [k, { ...a, act: settle(a.act) }])); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null; world.troubles = new Map(Object.entries(h.troubles ?? {}))
       world.offset = h.t - performance.now() / 1000; world.paused = h.paused; world.pausedAt = h.t
-      set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, weather: h.weather, air: h.air ?? null, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
+      set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, paper: h.paper ?? null, weather: h.weather, air: h.air ?? null, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
       if (moment) watch(...moment)
     }
     if (x.v) set({ viewers: x.v })

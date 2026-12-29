@@ -403,6 +403,11 @@ def create_app(config=None):
             board.update(t=engine.t, data=dict(engine.board(), courts=engine.in_court(), press=engine.newsroom(), films=engine.posters()))
         return board["data"]
 
+    @app.get("/api/paper")
+    async def the_paper(day: int | None = None):
+        """The morning paper with all its pages, today's or one of the last days. It was put together when it was printed."""
+        return engine.the_paper(day)
+
     @app.get("/api/me")
     async def get_me(u=Depends(maybe_user)):
         return me(u)

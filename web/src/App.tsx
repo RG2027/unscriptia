@@ -6,6 +6,7 @@ import { begin, clockText, get, now, rewind, set, townMinutes, useStore, world }
 import { Air } from './panels/Air'
 import { AgentPanel } from './panels/AgentPanel'
 import { Board } from './panels/Board'
+import { Paper, PaperLine } from './panels/Paper'
 import { About, LineMap, Rules, Stops } from './panels/City'
 import { busy, useFind } from './find/state'
 import { Find, Seek } from './panels/Find'
@@ -33,7 +34,7 @@ function Clock() {
 }
 function News() {
   const news = useStore(s => s.news).slice(-3)
-  return <ol className="news" aria-label="City news"><WhatsOn />{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.5, .75, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Watch this moment" onClick={() => rewind(n.agent, n.t)}>{n.text}</button></li>)}</ol>
+  return <ol className="news" aria-label="City news"><PaperLine /><WhatsOn />{news.map((n, i) => <li key={n.t + n.text} style={{ opacity: [.5, .75, 1][i + 3 - news.length] }}><button disabled={!n.agent || !world.agents.has(n.agent)} title="Watch this moment" onClick={() => rewind(n.agent, n.t)}>{n.text}</button></li>)}</ol>
 }
 export function App() { return <Needs3d><City /></Needs3d> }
 function City() {
@@ -55,6 +56,7 @@ function City() {
         <button className="icon" aria-label="Watch the last seconds again" title="Watch the last seconds again" onClick={() => rewind(sel ?? undefined, now() - 14)}><Icon n="again" /></button>
         <button className="icon" aria-label="People in the city" title="People in the city" onClick={() => set({ dialog: 'people' })}><Icon n="people" /></button>
         <button className="icon roomy" aria-label="News, leaders, elections and courts" title="News, leaders, elections and courts" onClick={() => set({ dialog: 'board' })}><Icon n="cup" /></button>
+        <button className="icon roomy" aria-label="The morning paper" title="The morning paper" onClick={() => set({ dialog: 'paper' })}><Icon n="news" /></button>
         <button className="icon roomy" aria-label="Places you can step into" title="Places you can step into" onClick={() => set({ dialog: 'inside' })}><Icon n="door" /></button>
         <button className="icon roomy" aria-label={afoot ? 'Stop walking' : 'Walk here on your own feet'} title={afoot ? 'Stop walking' : 'Walk here on your own feet'} aria-pressed={afoot} onClick={() => walk(!afoot)}><Icon n="walk" /></button>
         <button className="icon" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} title="Sound" aria-pressed={sound} onClick={() => { setSound(!sound); set({ sound: !sound }) }}><Icon n={sound ? 'sound' : 'mute'} /></button>
@@ -75,7 +77,7 @@ function City() {
     </div>
     <div className={'loading' + (ready || late || status === 'lost' || status === 'full' ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
     {!replay && !director && <Events seat={visit} go={flyPlace} at={eye} />}{sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
-    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}
+    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}{dialog === 'paper' && <Paper go={flyPlace} />}
     {story && <Story id={story} />}{Speed && <Suspense><Speed /></Suspense>}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </>
