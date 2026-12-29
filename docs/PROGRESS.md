@@ -453,6 +453,22 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 89: before the city wakes up (29 Dec)
+Between four and eight the streets were nearly empty. Now one sees who works at that hour.
+
+- **Papers:** from a quarter past four they are sorted on the ground beside CSMT, which [a guide to the city at dawn](https://themumbaiguide.com/the-mumbai-by-dawn-tour/) calls the largest place for it, and beside six other big stations. People sit at piles in several languages, bundles come on the head, and from a quarter past five bicycles ride off with them.
+- **Milk:** small tempos put down crates of sealed pouches at the kerb, and men carry them to the shops. Others ride from door to door with them.
+- **Bread:** men with a wide basket of fresh pav on the carrier, [as at every dawn](https://mumbaicitytoursandtravel.com/2025/07/31/mumbai-by-dawn-tour-witness-the-city-wake-up/).
+- **Their load gets less:** who has served most of his doors rides on with a nearly empty carrier, and by a quarter past eight all of them are gone.
+
+No milkman pours from a can: since July 2026 [no loose milk may be sold in Maharashtra](https://www.freepressjournal.in/amp/mumbai/maharashtra-fda-bans-loose-milk-sales-only-sealed-labelled-milk-can-be-sold-across-state), so ours carry packed milk only.
+
+Bicycle, streets and free ground are shared with the dabbawalas (`rounds.ts`), and the search for ground now keeps off sidings and platforms. All of it follows from the clock, in the browser: the server does nothing for it.
+
+Checked: `server/tests/dawn.mjs` looks at the places, the hours, the load and the way of the crates.
+
+Weak: apart from CSMT the stations are our guess, and so are the streets, the minutes and the exact ground. The men are only seen: they are no agents. The papers and pouches carry no real names.
+
 ## Level 88: the dabbawalas and one day of a lunch box (29 Dec)
 There was one bicycle with a tray at Churchgate. Now the whole day of the boxes is there to see, Monday to Saturday, by the hours that [Atlas Obscura wrote down on a day with them](https://atlasobscura.com/articles/how-mumbais-dabbawalas-deliver-200000-meals).
 

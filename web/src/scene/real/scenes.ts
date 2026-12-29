@@ -15,6 +15,7 @@ import { boats, float, floorOf, inFerry, loop, ROUTES, spots } from '../ferry'
 import { ferryBoat, foam, landing, launchBoat } from './boats'
 import { weekday } from './busy'
 import { Dabbawalas } from './dabbawalas'
+import { Morning } from './morning'
 import { LONG, visit } from './isle'
 
 // Life at the well-known places: aircraft that stand, land and take off, ferries and fishing boats, and people who queue, sit on the sea wall, wash, film, play or carry lunch boxes. Browser only; loaded when the city stands.
@@ -44,8 +45,8 @@ const jetMat = lacquerMat.clone(); jetMat.onBeforeCompile = (s, r) => { lacquerM
 /** So far one sees an aircraft before the haze has it. The colour of the tail for the first letters of the call sign; everybody else is white. */
 const SEEN = 3200, TAILS: Record<string, number> = { AIC: 0, IGO: 1, AXB: 2, SEJ: 0, AKJ: 2 }
 export class Scenes {
-  group = new THREE.Group(); private people: People; private jets: Fleet; private boats: Fleet; private ships: Fleet; private dabba: Dabbawalas; private launches: Fleet; private wakes: Wakes; private crew: People; private piers = new Map<string, THREE.Group>(); private some: number; private sky = new Skyway(RUNWAYS.slice(2), spotOf)
-  constructor(private base: THREE.Vector3, level: string) { this.open(); const n = { high: 1, medium: .8, low: .45 }[level] ?? 1; this.some = n; this.people = new People(Math.round(150 * n), base); this.jets = new Fleet(plane(), 46, base, jetMat, 36, [[110, .3], [420, .8]]); this.boats = new Fleet(trawler(), 60, base, undefined, 9); this.ships = new Fleet(ferryBoat(), 24, base, undefined, 16); this.launches = new Fleet(launchBoat(), 12, base, undefined, 10); this.wakes = new Wakes(base); this.crew = new People(Math.round(260 * n), base); this.dabba = new Dabbawalas(base, n); this.group.add(this.people.group, ...this.jets.m, ...this.boats.m, ...this.ships.m, ...this.launches.m, this.dabba.group, this.wakes.m, this.crew.group) }
+  group = new THREE.Group(); private people: People; private jets: Fleet; private boats: Fleet; private ships: Fleet; private dabba: Dabbawalas; private morning: Morning; private launches: Fleet; private wakes: Wakes; private crew: People; private piers = new Map<string, THREE.Group>(); private some: number; private sky = new Skyway(RUNWAYS.slice(2), spotOf)
+  constructor(private base: THREE.Vector3, level: string) { this.open(); const n = { high: 1, medium: .8, low: .45 }[level] ?? 1; this.some = n; this.people = new People(Math.round(150 * n), base); this.jets = new Fleet(plane(), 46, base, jetMat, 36, [[110, .3], [420, .8]]); this.boats = new Fleet(trawler(), 60, base, undefined, 9); this.ships = new Fleet(ferryBoat(), 24, base, undefined, 16); this.launches = new Fleet(launchBoat(), 12, base, undefined, 10); this.wakes = new Wakes(base); this.crew = new People(Math.round(260 * n), base); this.dabba = new Dabbawalas(base, n); this.morning = new Morning(base, n); this.group.add(this.people.group, ...this.jets.m, ...this.boats.m, ...this.ships.m, ...this.launches.m, this.dabba.group, this.morning.group, this.wakes.m, this.crew.group) }
   /** The aircraft that one can ride in: those that land or have just taken off. */
   private open() {
     const real = (t: number): PlaneNow[] => this.sky.at(t).flatMap(p => { if (!p.go || p.y > 900) return []; const q = this.sky.at(t + .25).find(o => o.id === p.id) ?? p; return [{ id: p.id, name: p.name || 'Plane', go: p.go, x: p.x, y: p.y, z: p.z, turn: p.turn, pitch: p.pitch, v: Math.hypot(q.x - p.x, q.z - p.z) * 4, left: p.left ?? 0 }] })
@@ -57,6 +58,7 @@ export class Scenes {
     this.boats.begin(); this.ships.begin(); for (const b of DOTS) if (Math.hypot(b.x - x, b.z - z) < 950) (b.kind === 'ferry' ? this.ships : this.boats).put(b.x, Math.sin(t * .8 + b.p) * .12 - .1, b.z, b.t + Math.sin(t * .2 + b.p) * .05, Math.sin(t * .7 + b.p) * .02)
     this.sail(t, x, z, hour, cam); this.boats.end(); this.ships.end()
     this.dabba.update(t, x, z, hour, cam, (a, b) => Math.hypot(a - view.x, b - view.z) < .8)
+    this.morning.update(t, x, z, hour, cam, (a, b) => Math.hypot(a - view.x, b - view.z) < .8)
     this.fly(t, x, z)
   }
   /** The ferries on their way, with foam behind them and people on board, and the stages where they land. The one that the viewer sits in is drawn from inside (inside/ferry.ts). */
@@ -79,7 +81,7 @@ export class Scenes {
     else if (near || own) for (const p of modelled(MAIN, t)) if (p.id !== own && Math.hypot(p.x - view.x, p.y - view.y, p.z - view.z) < SEEN) paint(J.put(p.x, p.y, p.z, p.turn, p.pitch), p.n)
     J.end()
   }
-  dispose() { air.list = () => []; air.plane = () => null; this.people.dispose(); this.crew.dispose(); this.wakes.dispose(); for (const g of this.piers.values()) g.children.forEach(o => (o as THREE.Mesh).geometry.dispose()); for (const f of [this.jets, this.boats, this.ships, this.launches]) f.dispose(); this.dabba.dispose() }
+  dispose() { air.list = () => []; air.plane = () => null; this.people.dispose(); this.crew.dispose(); this.wakes.dispose(); for (const g of this.piers.values()) g.children.forEach(o => (o as THREE.Mesh).geometry.dispose()); for (const f of [this.jets, this.boats, this.ships, this.launches]) f.dispose(); this.dabba.dispose(); this.morning.dispose() }
 }
 /** The long runway, from its eastern end: aircraft come in over the houses of Kurla and leave over Juhu. */
 const MAIN = (() => { const r = RUNWAYS.reduce((a, b) => Math.hypot(b[0] - b[2], b[1] - b[3]) > Math.hypot(a[0] - a[2], a[1] - a[3]) ? b : a); return r[1] < r[3] ? r : [r[2], r[3], r[0], r[1]] })()

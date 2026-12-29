@@ -8,6 +8,7 @@ import { taken } from './landmarks'
 import { rooms } from '../rooms'
 import { MIRRORED } from '../light'
 import { ground as dabba } from '../dabba'
+import { ground as dawn } from '../dawn'
 import { festival, lanes as pandals, told } from './feast'
 import { shapeOf, stuffMat, uFete, type Mould } from './stalls'
 import { roofAt, state, tiles, type Tile } from './tiles'
@@ -15,7 +16,7 @@ import { roofAt, state, tiles, type Tile } from './tiles'
 // Everything along the kerb around the viewer, in one single mesh: it is put together again, a slice per frame, when he has gone some way. The places come with the tiles (kerb.ts).
 const K = STUFF, STEP = 6
 /** In the way of a station, a track or a landmark? Asked once for each thing. */
-function barred(x: number, z: number, wide: number) {
+export function barred(x: number, z: number, wide: number) {
   if (taken(x, z)) return true
   for (const f of stationsNear(x, z, 14)) { const [p, s] = f.in(x, z), b = f.s.bridge; if (f.s.plats.some(g => inside(g, p, s)) || f.tracks.some(g => Math.abs(f.trackZ(p, g) - s) < 4 + wide)) return true; if (f.s.booths.some(o => Math.hypot(o[0] - p, o[1] - s) < 3.6 + wide) || (b.z.some(o => Math.abs(s - o) < 2.8 + wide) && p < b.x + 3 && p > b.x - 17.5)) return true }
   for (const c of corridors.values()) { const q = c.near(x, z); if (q.d > 40) continue; for (let t = 0; t < c.n; t++) { const o = c.at(q.v, t); if (Math.abs((x - o.x) * o.dz - (z - o.z) * o.dx) < 3.4 + wide) return true } } return false
@@ -49,7 +50,7 @@ export class Street {
   }
   /** Which festival it is, and the events nearby: their ground is kept free. */
   private busy: number[] = []; /** The doors of malls close by: the middle, the way out of it. Nobody parks or sells on their doorstep. */ private doors: number[] = []
-  private events(x: number, z: number) { const t = clock(), f = festival(t); this.busy = []; for (const m of [...told().meetings?.values() ?? [], ...pandals(t, x, z, this.reach + 30)]) if (m.kind !== 'stadium' && t > m.at - 300 && t < m.until && Math.hypot(m.x - x, m.z - z) < this.reach + 30) this.busy.push(m.x, m.z); for (const [a, b] of dabba.now) if (Math.hypot(a - x, b - z) < this.reach + 30) this.busy.push(a, b); uFete.value = f ? 1 : 0; this.doors = rooms().filter(q => q.kind === 'mall' && !q.floor && Math.abs(q.cx - x) < q.r + this.reach && Math.abs(q.cz - z) < q.r + this.reach).flatMap(q => q.doors.flatMap(([a, b, c, d]) => { const k = Math.hypot(c - a, d - b) || 1; return [a, b, (c - a) / k, (d - b) / k] })); return this.doors.length + '.' + f + (f && this.hang ? '!' : '') + this.busy.join() + lanes.id }
+  private events(x: number, z: number) { const t = clock(), f = festival(t); this.busy = []; for (const m of [...told().meetings?.values() ?? [], ...pandals(t, x, z, this.reach + 30)]) if (m.kind !== 'stadium' && t > m.at - 300 && t < m.until && Math.hypot(m.x - x, m.z - z) < this.reach + 30) this.busy.push(m.x, m.z); for (const [a, b] of [...dabba.now, ...dawn.now]) if (Math.hypot(a - x, b - z) < this.reach + 30) this.busy.push(a, b); uFete.value = f ? 1 : 0; this.doors = rooms().filter(q => q.kind === 'mall' && !q.floor && Math.abs(q.cx - x) < q.r + this.reach && Math.abs(q.cz - z) < q.r + this.reach).flatMap(q => q.doors.flatMap(([a, b, c, d]) => { const k = Math.hypot(c - a, d - b) || 1; return [a, b, (c - a) / k, (d - b) / k] })); return this.doors.length + '.' + f + (f && this.hang ? '!' : '') + this.busy.join() + lanes.id }
   private *build(x: number, z: number): Generator<void> {
     const fest = festival(clock()), lamp = fest && this.hang ? this.hang(fest) : null, busy = this.busy, doors = this.doors
     const R = this.reach, list: [number, Float32Array, number][] = [], parked: number[] = [], folk: Stander[] = []
