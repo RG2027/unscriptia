@@ -4,7 +4,9 @@ import type { Layout, Line } from '../../net'
 import type { Pose, Ride } from '../aboard'
 import { Parts, uNight } from '../geo'
 import { bulb, rod } from '../vehicles'
-import { emu, emuMat } from '../real/moving'
+import { emu, emuMat, passing } from '../real/moving'
+import { crush, room } from '../hang'
+import { wet } from '../weather'
 import { inTrain, leg } from '../real/busy'
 import { dayOff } from '../real/feast'
 import { cabOf, handles, IN, kindOf, news, platformSide, runIn, seedOf, spotsIn, type Spot } from '../ride'
@@ -59,9 +61,9 @@ export class Coach extends Shell {
   heads = 0; full = 0
   private straps: THREE.InstancedMesh; private bars: [number, number][]; private blades: THREE.InstancedMesh; private led: { g: CanvasRenderingContext2D; map: THREE.CanvasTexture; text: string }; private lit: THREE.MeshStandardMaterial[] = []
   private riders: Riders; private leg = -1; private pull = 0; private was = 0
-  private line: Line; private k: number
+  private line: Line; private k: number; private coach: number
   constructor(private l: Layout, ride: Ride, level: 'low' | 'medium' | 'high') {
-    super(); const [id, run] = runIn(ride.seat), coach = ride.seat.part, cab = cabOf(coach), line = this.line = l.trains.lines.find(q => q.id === id)!; this.k = run; this.group.name = 'coach'
+    super(); const [id, run] = runIn(ride.seat), coach = ride.seat.part, cab = cabOf(coach), line = this.line = l.trains.lines.find(q => q.id === id)!; this.k = run; this.coach = coach; this.group.name = 'coach'
     const shell = emu(cab, kindOf(coach) === 'B', cab < 0 ? 'LOCAL 12' : '', true); fittings(shell, coach)
     this.build(shell)
     // handles: a strap and a ring that hang from the rails
@@ -102,7 +104,8 @@ export class Coach extends Shell {
     const n = news(l, line, k, t), beat = Math.floor(t / 3.5) % 3; this.write(n.stands ? beat === 1 ? line.name.toUpperCase() : n.name.toUpperCase() : beat === 2 ? line.name.toUpperCase() : beat ? n.name.toUpperCase() : 'NEXT STATION')
     const C = this.riders; if (n.stands) { if (!C.side) C.side = platformSide(at) } else if (at.moving > 6) C.side = 0
     // People change while the train stands, half a second after it has stopped. Whoever looks in later finds them in their places.
-    const g = leg(l, line, k, t), step = n.stands && n.leg > 0 ? n.leg : g.i, many = .12 + .88 * inTrain(l, line, Math.min(step, line.stops.length - 2), g.h, dayOff(t) ? 0 : g.day); if (step !== this.leg) { const fresh = this.leg < 0; if (fresh || !n.stands || n.left < 23.5) { this.leg = step; C.change(step, n.last ? 0 : many, t, fresh) } }
-    C.draw(t, at, cam, agents, s); this.heads = C.heads; this.full = many
+    const g = leg(l, line, k, t), step = n.stands && n.leg > 0 ? n.leg : g.i, many = .12 + .88 * inTrain(l, line, Math.min(step, line.stops.length - 2), g.h, dayOff(t) ? 0 : g.day); if (step !== this.leg) { const fresh = this.leg < 0; if (fresh || !n.stands || n.left < 23.5) { this.leg = step; C.change(step, n.last && n.stands ? 0 : many, t, fresh) } }
+    const k_ = forWhom(line, this.coach) === 'senior' ? 0 : crush(many, wet.value), hers = herPlaces(line, this.coach), others = k_ ? passing.cars.filter(o => o.tr.line !== line || o.tr.k !== k) : [], go = k_ > 0 && at.moving > 2
+    C.draw(t, at, cam, agents, s, k_ ? { k: k_, seed: seedOf(line, k, this.coach), speed: at.moving, room: [go ? room(at, 1, others) : 0, go ? room(at, -1, others) : 0], few: d => !!hers && d > hers[0] && d < hers[1] } : undefined); this.heads = C.heads; this.full = many
   }
 }

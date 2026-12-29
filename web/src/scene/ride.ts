@@ -41,7 +41,7 @@ export const PLACES: Place[] = [
 export function coachFor(id: string, coach: number) { const good = (c: number) => id === 'first' ? kindOf(c) === 'A' : kindOf(c) !== 'A'; for (let d = 0; d < LONG; d++) for (const c of [coach - d, coach + d]) if (c >= 0 && c < LONG && good(c)) return c; return coach }
 
 /** Somebody in a coach. look: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in the door. much: how full the train is when somebody is there for sure. door: the one he uses. */
-export type Spot = { x: number; z: number; face: number; look: number; much: number; door: number }
+export type Spot = { x: number; z: number; face: number; look: number; much: number; door: number; /** The place at the edge of an open door: 1 the front edge, -1 the back one, 0 between them. Whoever has it may hang out (hang.ts). */ edge?: number }
 /** Rails under the ceiling with their handles: x, z. */
 export function handles(coach: number) { const cab = cabOf(coach), out: [number, number][] = []; for (const s of [-1, 1]) for (let i = 0; i < 33; i++) { const z = -9.6 + i * .6; if (cab && z * cab > 7.8 || kindOf(coach) === 'A' && Math.abs(z - IN.wall) < .25) continue; out.push([s * .46, z]) } for (const d of IN.doors) for (const x of [-1.1, -.8, .8, 1.1]) for (const e of [-1, 1]) if (!(cab && (d + e * .72) * cab > 7.8) && !(kindOf(coach) === 'A' && Math.abs(d + e * .72 - IN.wall) < .35)) out.push([x, d + e * .72]); return out }
 const spots = new Map<number, Spot[]>()
@@ -49,12 +49,12 @@ const spots = new Map<number, Spot[]>()
 export function spotsIn(coach: number): Spot[] {
   const had = spots.get(coach); if (had) return had; const out: Spot[] = [], cab = cabOf(coach), first = kindOf(coach) === 'A', near = (z: number) => IN.doors.reduce((a, d) => Math.abs(d - z) < Math.abs(a - z) ? d : a)
   let n = 0; const luck = () => (++n * .6180340) % 1
-  const put = (x: number, z: number, face: number, look: number, from: number, to: number) => { if (cab && z * cab > CAB - .3) return; if (first && Math.abs(z - IN.wall) < .32) return; const d = first && z > IN.wall && near(z) === 0 ? 6.9 : near(z); out.push({ x, z, face, look, much: from + (to - from) * luck(), door: d }) }
+  const put = (x: number, z: number, face: number, look: number, from: number, to: number, edge?: number) => { if (cab && z * cab > CAB - .3) return; if (first && Math.abs(z - IN.wall) < .32) return; const d = first && z > IN.wall && near(z) === 0 ? 6.9 : near(z); out.push({ x, z, face, look, much: from + (to - from) * luck(), door: d, edge }) }
   for (const s of [-1, 1]) {
     for (const m of IN.bays) for (const e of [-1, 1]) for (const f of [-1, 1]) for (const w of [1.26, .76]) put(s * w, m + e * 1.2 + f * .2, f > 0 ? 0 : Math.PI, 1, w > 1 ? .02 : .1, w > 1 ? .28 : .42)
     for (const e of [-1, 1]) for (const w of [1.26, .76]) put(s * w, e * 9.72, e > 0 ? Math.PI : 0, 1, .05, .4)
     for (const d of IN.doors) { // in the open door: two who lean at its edges, one between them, then those behind
-      put(s * 1.42, d + .5, s * 1.45, 3, .12, .5); put(s * 1.36, d - .5, s * 1.75, 3, .3, .7); put(s * 1.24, d + .02, s * 1.57, 0, .45, .85); put(s * .86, d + .36, s * 1.3, 2, .4, .8); put(s * .82, d - .34, s * 1.9, 0, .5, .95)
+      put(s * 1.42, d + .5, s * 1.45, 3, .12, .5, 1); put(s * 1.36, d - .5, s * 1.75, 3, .3, .7, -1); put(s * 1.24, d + .02, s * 1.57, 0, .45, .85, 0); put(s * .86, d + .36, s * 1.3, 2, .4, .8); put(s * .82, d - .34, s * 1.9, 0, .5, .95)
       put(s * .5, d + .84, s * .7, 2, .35, .75); put(s * .5, d - .8, Math.PI - s * .6, 2, .42, .85); put(s * 1.0, d + .98, s * 2.6, 0, .55, .95); put(s * 1.02, d - 1.0, s * .5, 0, .6, 1)
     }
   }

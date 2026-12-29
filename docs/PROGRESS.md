@@ -369,7 +369,7 @@ Weak: 65 shops of the mall are still closed and have empty rooms; only its groun
 | What a browser loads to get in | | 6 kB |
 | Work of the server | | unchanged, no file of it changed |
 
-Weak: the inside is our own design after the coaches of Mumbai, not a copy of one; the coach is half a metre narrower than a real one. Ladies' coaches, those for the disabled and for luggage are not marked. All lines have the same inside. Nobody hangs outside the doors or sits on the roof, on purpose. The platform side is known at 76 of the 78 stops that were tried; at the two others the crowd uses the left door. It was tried in a page without a real browser window and not on a real phone.
+Weak: the inside is our own design after the coaches of Mumbai, not a copy of one; the coach is half a metre narrower than a real one. Ladies' coaches, those for the disabled and for luggage are not marked. All lines have the same inside. Nobody sits on the roof, on purpose; that people hang out of the doors came with level 96. The platform side is known at 76 of the 78 stops that were tried; at the two others the crowd uses the left door. It was tried in a page without a real browser window and not on a real phone.
 
 ## Level 24: riding in a city bus (27 Dec)
 **Get in.** Beside a bus that stands or crawls there is a button, and the list "Places you can step into" has the buses near you. It is the same bus that drives in the street, with its real number, way and stops. One stands at the door or at the back, sits at a window or looks out in front beside the driver, walks about, and gets off anywhere. The next stop is on the lamp board and is called out.
@@ -1453,3 +1453,21 @@ It is in the page itself, 16 kB packed, with no picture, script or font to wait 
 Checked: `server/tests/arrive.mjs` looks at the stations against those of the server, the way of the train, the skies, the end, a page whose code never comes, and that the drawing asks for nothing from elsewhere.
 
 Weak: the buildings are simple shapes, not true to measure, and stand closer together than along the real line. How much of the way each part is, is what it takes on a common computer; elsewhere the train may be slow at first and fast later.
+
+## Level 96: people at the open doors, and trains that fill as in Mumbai (29 Dec)
+In the rush people stood inside the open doors, but nobody leaned out, and that is the first thing one knows of a Mumbai local. The trains were also too full at noon, and those of the Western line too empty at their worst hour.
+
+- **At the open doors:** when a train is packed, people stand on the sill, hold the frame with one hand and lean out into the wind, some with one foot in the air; others stand between them and behind. One sees it from beside the track, from the platform, from a bridge and from the door of one's own coach. They pull in when a platform comes and while another train goes by, and stand upright when the train stands. No children, fewer at the doors of the women, nobody at the coach of the elderly, and fewer in the rain.
+- **When:** from about eight to eleven towards the city and from about half past five to nine on the way home, on weekdays. At noon, early and at night there is room, and nobody hangs out. A train against the stream is emptier. When a signal fails, every train of that line is packed.
+- **From station to station:** a train from Virar starts with seats free, fills at every stop up to Andheri and Bandra, and empties in town; in the evening the other way round. The far suburbs have their rush earlier in the morning and later in the evening than the city.
+- **Saturday** has a small rush, **Sunday and holidays** none: then the trains are fullest in the afternoon, and one can stand.
+
+Sources: [Citizen Matters](https://citizenmatters.in/mumbai-suburban-railway-problem-best-brts-solution/) for the peak hours and the stretch between Andheri and Borivali, and [again](https://citizenmatters.in/mumbais-suburban-rail-can-the-major-infrastructure-upgrades-ease-daily-commuter-struggles/) for 14 to 16 people on a square metre and the number of trains, [Free Press Journal](https://www.freepressjournal.in/mumbai/mumbai-suburban-rail-earns-more-despite-lower-ridership-post-pandemic-travel-shift) for the passengers of each railway: 29.5 lakh a day in 1,414 trains of the Western line are as many in each train as on the Central side. So our numbers of trips, which had put most of them on the fast trains to Thane, are weighed anew.
+
+Fixed: whoever got into a train on its last stretch found it empty.
+
+The server does nothing for any of it. The people are the same shapes as before, only up to 260 more of them, the closest first, and none when no train is packed.
+
+Checked: `server/tests/hang.mjs` looks at the hours and directions of every line, at Saturdays, Sundays and holidays, at a train that fills and one that empties, and that nobody leans into a platform or a passing train.
+
+Weak: how full each train is, is our estimate from the figures of the railways, not a count, and the railways don't publish one for each station. On some holidays the real trains are packed, as on Bhai Dooj, when many visit their families while fewer trains run ([Lokmat Times](https://www.lokmattimes.com/mumbai/mumbai-sunday-mega-block-suspension-on-bhai-dooj-fails-to-ease-crowds-commuters-demand-regular-local-train-schedules-during-festivals-a510/amp)), and on the last night of Ganeshotsav; ours are not. Hanging out of a train is dangerous, and in our city nobody falls.

@@ -1,12 +1,14 @@
 import { grab } from '../../files'
 import { heard, rolls, sparkAt } from '../heard'
 import { wet } from '../weather'
-import { aboard, aside, into } from '../aboard'
+import { aboard, aside, into, out } from '../aboard'
+import { adult, crush, EDGES, hanging, leans, outside, PACKED, room } from '../hang'
+import { IN } from '../ride'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { get, now, onlyTaxis, world, type Agent, type Layout, type Line } from '../../net'
 import { glowMat, lacquerMat, Parts, seeded } from '../geo'
-import { below, COACH, coachAt, inside, lines, LONG, metroHalts, PLAT, stationsNear, trainsNear, type Frame, type Ref } from '../rails'
+import { below, COACH, coachAt, inside, lines, LONG, metroHalts, PLAT, stationsNear, trainsNear, type Frame, type Ref, type Running } from '../rails'
 import { cabFront, car, carriage, crowdGeometry, crowdMaterial, crowdShadow, plate, rickshaw, rod, scooter, taxi, words } from '../vehicles'
 
 import { metroLineOf, shuttles } from '../metros'
@@ -62,25 +64,40 @@ export const emuMat = lacquerMat.clone(); emuMat.onBeforeCompile = (s, r) => {
 /** On a festival the town keeps the hours of a Sunday. */
 const holiday = dayOff
 const COARSE: [number, number][] = [[34, .12], [110, .22]]
+/** A coach that is near enough to see who is in it. d: metres from the camera. end: 1 with the cab in front, -1 behind. hers, calm: see herPlaces, and the coach of the elderly. */
+type Close = { q: ReturnType<typeof coachAt>; d: number; tr: Running; much: number; seed: number; end: number; hers: [number, number] | null; calm: boolean }
+/** The coaches of all trains around the camera, as they were drawn last. */
+export const passing: { cars: { x: number; z: number; tr: Running }[] } = { cars: [] }
 export class Trains {
   fleets: Fleet[]; private head: Fleet; private names = new Plates(); private signs = new HerSigns(); group = new THREE.Group(); private people: People; private eye = new THREE.Vector3(); private loads = new Map<string, { i: number; now: number; much: number }>()
-  constructor(private base: THREE.Vector3) { this.fleets = [new Fleet(emu(-1, false, 'LOCAL 12'), 16, base, emuMat, 10.4, COARSE), new Fleet(emu(0), 100, base, emuMat, 10.4, COARSE), new Fleet(emu(0, true), 60, base, emuMat, 10.4, COARSE)]; this.head = new Fleet(emu(1), 24, base, emuMat, 10.4, COARSE); this.fleets.push(this.head); this.people = new People(260, base); this.group.add(...this.fleets.flatMap(f => f.m), this.people.group, this.names.mesh, this.signs.mesh) }
+  constructor(private base: THREE.Vector3) { this.fleets = [new Fleet(emu(-1, false, 'LOCAL 12'), 16, base, emuMat, 10.4, COARSE), new Fleet(emu(0), 100, base, emuMat, 10.4, COARSE), new Fleet(emu(0, true), 60, base, emuMat, 10.4, COARSE)]; this.head = new Fleet(emu(1), 24, base, emuMat, 10.4, COARSE); this.fleets.push(this.head); this.people = new People(520, base); this.group.add(...this.fleets.flatMap(f => f.m), this.people.group, this.names.mesh, this.signs.mesh) }
   update(l: Layout, t: number, x: number, z: number, reach: number, cam: THREE.Camera) {
     this.people.begin(cam); this.signs.begin(); this.eye.copy(cam.position); this.fleets.forEach(f => f.begin()); this.names.begin()
     const own = aboard.on?.seat.kind === 'train' ? aboard.on.seat : null // the coach that the viewer rides in is drawn from inside (inside/coach.ts)
-    for (const tr of trainsNear(l, t, x, z, reach)) for (let c = 0; c < LONG; c++) {
+    const all = trainsNear(l, t, x, z, reach), close: Close[] = [], cars: { x: number; z: number; tr: Running }[] = [], far = 125 * view.fine
+    for (const tr of all) for (let c = 0; c < LONG; c++) {
       if (own && c === own.part && own.id === tr.line.id + ' ' + tr.k) { if (!c) { const q = coachAt(tr, (LONG - 1) / 2 * COACH); this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base) } continue }
-      const q = coachAt(tr, ((LONG - 1) / 2 - c) * COACH); if (Math.hypot(q.x - x, q.z - z) > reach + 30) continue
+      const q = coachAt(tr, ((LONG - 1) / 2 - c) * COACH); if (Math.hypot(q.x - x, q.z - z) > reach + 30) continue; const d = Math.hypot(q.x - this.eye.x, q.z - this.eye.z); if (d < far + 60) cars.push({ x: q.x, z: q.z, tr })
       const f = c === 0 ? this.head : this.fleets[c === LONG - 1 ? 0 : c % 3 === 1 ? 2 : 1]; if (f === this.fleets[2] && tr.moving > 3 && Math.hypot(q.x - x, q.z - z) < 130 && Math.random() < .0011 * (1 + wet.value * 2)) sparkAt(q.x, 5.5 + q.y, q.z)
-      f.put(q.x, .1 + q.y + (tr.moving > .5 ? Math.sin(t * 6 + c) * .01 : 0), q.z, q.turn, q.pitch, q.long); if (!c && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 130) this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base); const whom = forWhom(tr.line, c); if (whom && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 120) this.signs.put(whom, partEnd(tr.line), q.x, q.y, q.z, q.turn, this.base); if (Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 64 * view.fine && sees(q.x, 2 + q.y, q.z, 11)) this.ride(q.x, q.y, q.z, q.turn, this.load(l, tr.line, tr.k, t), (tr.on!.id.charCodeAt(0) % 7) * 31 + tr.line.track * 7919 + (tr.k + 40) * 613 + c * 71, c === 0 ? 1 : c === LONG - 1 ? -1 : 0, herPlaces(tr.line, c), whom === 'senior')
+      f.put(q.x, .1 + q.y + (tr.moving > .5 ? Math.sin(t * 6 + c) * .01 : 0), q.z, q.turn, q.pitch, q.long); if (!c && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 130) this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base); const whom = forWhom(tr.line, c); if (whom && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 120) this.signs.put(whom, partEnd(tr.line), q.x, q.y, q.z, q.turn, this.base); if (d < far && sees(q.x, 2 + q.y, q.z, 11)) close.push({ q, d, tr, much: this.load(l, tr.line, tr.k, t), seed: (tr.on!.id.charCodeAt(0) % 7) * 31 + tr.line.track * 7919 + (tr.k + 40) * 613 + c * 71, end: c === 0 ? 1 : c === LONG - 1 ? -1 : 0, hers: herPlaces(tr.line, c), calm: whom === 'senior' })
     }
+    passing.cars = cars
+    // The closest first, so that a full set leaves out only those who are far away. At the worst hours people hang out of the doors: one sees them from further off than those inside.
+    close.sort((a, b) => a.d - b.d); for (const o of close) this.outer(o, cars); for (const o of close) if (o.d < 64 * view.fine) this.ride(o)
     this.fleets.forEach(f => f.end()); this.names.end(); this.signs.end(); this.people.end()
   }
   /** How full a train is, worked out once between two stops. */
   load(l: Layout, line: Line, k: number, t: number) { const now = Math.floor(t * 2); let q = this.loads.get(line.id + k); if (!q || q.now !== now) { const g = leg(l, line, k, t); if (!q || q.i !== g.i) { if (this.loads.size > 60) this.loads.clear(); this.loads.set(line.id + k, q = { i: g.i, now, much: .12 + .88 * inTrain(l, line, g.i, g.h, holiday(t) ? 0 : g.day) }) } q.now = now } return q.much }
+  /** Those who hang out of the doors. Of a coach further away only the side that one sees. */
+  private outer({ q, d, tr, much, seed, hers, calm }: Close, cars: { x: number; z: number; tr: Running }[]) {
+    const k = calm ? 0 : crush(much, wet.value); if (!k) return; const eye = into(q, this.eye.x, this.eye.z)[0] > 0 ? 1 : -1, stops = tr.moving > 2 ? stationsNear(q.x, q.z, 60) : [], others = cars.filter(o => o.tr !== tr)
+    for (const s of [-1, 1]) { if (d > 45 && s !== eye) continue; const free = tr.moving > 2 ? room(q, s, others, stops) : 0
+      for (const z of IN.doors) for (const e of EDGES) { const her = !!hers && z > hers[0] && z < hers[1]; if (!outside(seed, z, s, e, k, her)) continue; const a = leans(tr.moving, free, seed, z, e), p = hanging(z, s, e, a), [X, Z] = out(q, p.x, p.z), id = 1000 + Math.abs(seed * 13 + z * 170 + s * 57 + e * 23 | 0) % 1985; this.people.put(X, 1.02 + q.y - p.z * Math.sin(q.pitch), Z, q.turn + p.face, adult(her ? woman(id) : id % 5 < 2 && id % 7 ? id - id % 5 + 2 : id), id % 9, p.look ? a : 0, p.look) } }
+  }
   /** Who rides in this coach: people in the open doors, under the straps and on the benches. `much` 1: as many as there is room for. */
-  private ride(x: number, y: number, z: number, turn: number, much: number, seed: number, end: number, hers: [number, number] | null = null, calm = false) {
-    const c = Math.cos(turn), s = Math.sin(turn); SEATS.forEach(([a, b, face, look, chance], i) => { const h = Math.abs(Math.sin(seed * 1.37 + i * 7.77) * 4375.85) % 1, g = (h * 977) % 1; if (h > chance * much * (calm ? .5 : 1) || (end && b * end > 7.9)) return; const p = a + (look === 1 ? 0 : (g - .5) * .16), q = b + (look === 1 ? 0 : ((g * 13) % 1 - .5) * .3); this.people.put(x + p * c + q * s, 1.02 + y, z - p * s + q * c, turn + face + (look === 1 ? 0 : (g - .5) * .9), hers && b > hers[0] && b < hers[1] ? woman(1000 + (seed + i * 37) % 1985) : 1000 + (seed + i * 37) % 1994, g * 6, 0, look === 3 && g < .4 ? 0 : look) })
+  private ride({ q: { x, y, z, turn }, d, much, seed, end, hers, calm }: Close) {
+    const c = Math.cos(turn), s = Math.sin(turn), k = calm ? 0 : crush(much, wet.value); SEATS.forEach(([a, b, face, look, chance], i) => { const h = Math.abs(Math.sin(seed * 1.37 + i * 7.77) * 4375.85) % 1, g = (h * 977) % 1; if (h > chance * much * (calm ? .5 : 1) || (end && b * end > 7.9)) return; const door = IN.doors[Math.round(b / 6.9) + 1], behind = k > 0 && Math.abs(a) > 1.2 && look !== 1 && EDGES.some(e => outside(seed, door, Math.sign(a), e, k, !!hers && door > hers[0] && door < hers[1])) ? Math.sign(a) * .46 : 0, p = a - behind + (look === 1 ? 0 : (g - .5) * .16), q = b + (look === 1 ? 0 : ((g * 13) % 1 - .5) * .3); this.people.put(x + p * c + q * s, 1.02 + y, z - p * s + q * c, turn + face + (look === 1 ? 0 : (g - .5) * .9), hers && b > hers[0] && b < hers[1] ? woman(1000 + (seed + i * 37) % 1985) : 1000 + (seed + i * 37) % 1994, g * 6, 0, look === 3 && (g < .4 || behind) ? 0 : look) })
+    if (k && d < 34 * view.fine) for (const d of IN.doors) PACKED.forEach(([a, b, face], i) => { const h = Math.abs(Math.sin(seed * 2.11 + i * 5.13 + d * 3.7) * 7351.3) % 1, g = (h * 911) % 1; if (h > k * .85 || end && (d + b) * end > 7.9) return; const id = 1000 + Math.abs(seed + i * 53 + d * 90 | 0) % 1985; this.people.put(x + a * c + (d + b) * s, 1.02 + y, z - a * s + (d + b) * c, turn + face + (g - .5) * .8, hers && d + b > hers[0] && d + b < hers[1] ? woman(id) : id, g * 6, 0, i % 3 ? 0 : 2) })
   }
   dispose() { for (const f of this.fleets) f.dispose(); this.names.dispose(); this.signs.dispose(); this.people.dispose() }
 }
@@ -331,7 +348,7 @@ export class People {
     this.s = [0, 1].map(i => { const s = new Swarm([[0, near], [14, far], [36, tiny]].map(([from, g]) => ({ from: from as number, parts: [[pose((g as THREE.BufferGeometry[])[i]), mat]] })), cap, [pose(dim[i]), mat]); s.shade!.customDepthMaterial = dark; this.group.add(...s.m); return s })
   }
   begin(_: THREE.Camera) { for (const s of this.s) s.begin() }
-  /** `look`: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in a doorway, 4 dancing, 5 with a bat, 6 clapping, 7 both arms up, 8 on the floor with crossed legs, 9 on his knees, 10 with folded hands, 11 the same on the floor, 12 standing with the hands on the belt, 13 lying on his back with the feet to the front; 100 more: with bare feet; 200, 400 and 600 more: with covered head as in a mosque, a gurudwara and a synagogue; 800 to 1600 more: a batter, a wicketkeeper, a fielder, an umpire and a goalkeeper, for the set with `sport`. */
+  /** `look`: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in a doorway, 4 dancing, 5 with a bat, 6 clapping, 7 both arms up, 8 on the floor with crossed legs, 9 on his knees, 10 with folded hands, 11 the same on the floor, 12 standing with the hands on the belt, 13 lying on his back with the feet to the front, 30 and 31 hanging out of the door of a train, as far as `walk` says; 100 more: with bare feet; 200, 400 and 600 more: with covered head as in a mosque, a gurudwara and a synagogue; 800 to 1600 more: a batter, a wicketkeeper, a fielder, an umpire and a goalkeeper, for the set with `sport`. */
   put(x: number, y: number, z: number, turn: number, id: number, phase = 0, walk = 0, look = 0, size = 1) {
     const s = this.s[id % 5 < 2 ? 1 : 0], i = s.put(M.compose(P.set(x - this.base.x, y, z - this.base.z), Q.setFromEuler(E.set(0, turn, 0)), S.setScalar(size)), x, y + .9, z, 1.1), pose = (o: THREE.InstancedMesh, n: number) => (o.geometry.attributes.aPose as THREE.InstancedBufferAttribute).setXYZW(n, phase, walk, look, id)
     if (i >= 0) pose(s.level(i)[0], i & 65535); if (s.dark >= 0) pose(s.shade!, s.dark)
