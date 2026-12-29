@@ -1,4 +1,5 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
+import { leave } from '../arrive'
 import { openLight, works } from '../view'
 
 // The city needs WebGL 2. Where a browser has none, or loses it on the way, visitors read why, and never see an empty page.
@@ -6,7 +7,7 @@ import { openLight, works } from '../view'
 export const SWITCH_ON = 'Already in a current Chrome, Edge, Firefox or Safari? Then 3D may be switched off: turn on “graphics acceleration” or “hardware acceleration” in the settings of the browser, and start it again.'
 
 function Message({ lost }: { lost: boolean }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState(false); useEffect(leave, [])
   const copy = async () => { try { await navigator.clipboard.writeText('https://unscriptia.com/'); setCopied(true) } catch { setCopied(false) } }
   return <main className="no3d" role="alert"><div>
     <h1>Unscriptia</h1>

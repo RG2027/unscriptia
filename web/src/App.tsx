@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { start } from './camera/director'
+import { leave, still } from './arrive'
 import { aim, flyPlace } from './camera/Rig'
 import { recordClip } from './clip'
 import { begin, clockText, get, now, rewind, set, townMinutes, useStore, world } from './net'
@@ -38,9 +39,10 @@ function News() {
 }
 export function App() { return <Needs3d><City /></Needs3d> }
 function City() {
-  const [late, setLate] = useState(false); useEffect(() => { const i = setTimeout(() => setLate(true), 12000); return () => clearTimeout(i) }, []) // never hide a city that has trouble with one street
+  const [late, setLate] = useState(false); useEffect(() => { const t0 = performance.now(), i = setInterval(() => { const t = performance.now() - t0; if (t > 12000 && still() > 5000 || t > 45000) setLate(true) }, 1000); return () => clearInterval(i) }, []) // never hide a city that has trouble with one street, but let a slow line bring what it is bringing
   const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording, slow, room, aboard, walk: afoot, follow } = useStore(); useStore(s => s.people); const find = useFind(s => s.open)
   useEffect(() => { begin() }, [])
+  const open = ready || late || status === 'lost' || status === 'full'; useEffect(() => { if (open) leave() }, [open])
   // Nobody has touched anything for a while: the Director takes over, like a window on the city.
   useEffect(() => {
     let last = performance.now(); const touch = () => { last = performance.now() }, on = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']; on.forEach(e => addEventListener(e, touch, { passive: true }))
@@ -75,7 +77,6 @@ function City() {
       {slow && !paused && <p className="banner ask" role="status">This device draws the 3D city slowly. <button className="main" onClick={openLight}>Open the light version</button> <button className="soft" onClick={() => set({ slow: false })}>Stay here</button></p>}
       {status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
     </div>
-    <div className={'loading' + (ready || late || status === 'lost' || status === 'full' ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
     {!replay && !director && <Events seat={visit} go={flyPlace} at={eye} />}{sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
     {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}{dialog === 'paper' && <Paper go={flyPlace} />}
     {story && <Story id={story} />}{Speed && <Suspense><Speed /></Suspense>}

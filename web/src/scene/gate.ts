@@ -1,11 +1,15 @@
 import type { EffectComposer, Pass } from 'postprocessing'
 import * as THREE from 'three'
+import { part } from '../arrive'
 import { get, rank } from '../net'
 import { state } from './real/tiles'
 
 // Behind the cover of the page nothing is drawn: it would only cost time. Until the first streets stand, the shaders are handed to the graphics chip, which builds them side by side while the page works on (KHR_parallel_shader_compile). Then the picture opens. A change of quality goes the same way: the last picture stays until the new shaders are there.
 export const gate = { /** Nothing is drawn. */ shut: true, /** The first streets stand. */ built: false, /** Pictures drawn since it opened. */ seen: 0, /** Shaders that the chip still builds although the picture is open. */ late: 0 }
 type Quad = { material: THREE.Material; isMesh?: boolean }
+/** The most that was still to come behind the cover: streets, and shaders. The train of the first page goes by it (arrive.ts). */
+let streets = 0, paints = 0
+function tell() { streets = Math.max(streets, state.waiting); paints = Math.max(paints, list.size); if (streets) part('streets', gate.built ? 1 : 1 - state.waiting / streets); if (gate.built && paints) part('paint', 1 - list.size / paints) }
 let since = 0, sent = -1, when = 0, list = new Set<THREE.Material>(), level = '', things = new Set<THREE.Material>()
 /** What the picture shows before its shader is there makes the page stand still until it is. So such a thing stays out of the picture for that moment, and comes in when its shader is ready. */
 const late = new Set<THREE.Material>()
@@ -29,5 +33,6 @@ export function wait(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.
   // What came since the last time: tiles, a station. The last word is spoken when all of it stands.
   const here = !post || !!composer?.passes.length, key = state.version * 2 + +!!when; if (here && key !== sent && (when || key - sent > 7)) { sent = key; list = warm(gl, scene, camera, composer) }
   for (const m of list) if (built(gl, m)) list.delete(m)
+  if (!s.ready) tell()
   if (when && here && (!list.size || now - when > PATIENCE[+s.ready]) || now - since > LONGEST[+s.ready] || s.status === 'lost') { gate.shut = false; for (const m of list) if (things.has(m) && m.visible) { m.visible = false; late.add(m) } gate.late = late.size; list.clear() } return gate.shut
 }

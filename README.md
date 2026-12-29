@@ -63,6 +63,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Sports:** 639 courts and pitches with their real lines, 382 swimming pools, 375 playgrounds and 33 open-air gyms, at their real places, with people who play in the morning and in the evening.
 - **You can go in:** homes, 45 large malls, 558 smaller malls, shopping centres and big stores on all their floors, about 40,000 shops, restaurants and banks, 5,900 houses of worship, 5,600 schools and colleges, 2,600 hospitals, offices, hotels, police stations, cinemas, museums, markets, 467 factories and workshops with their machines, 547 gyms, sports halls, dojos, yoga and dance studios, and 252 petrol pumps with their dispensers and offices. Closed doors say when they open.
 - **What stands between the houses:** 4,466 power masts with their wires, 185 water towers, 791 tanks and 41 chimneys, at their real places.
+- **The way in:** while the city loads, a local train runs from Churchgate to Virar past the landmarks of Mumbai, one station further with every part that has really arrived, under the sky of the city's present hour. `unscriptia.com/?loader` shows it slowly.
 - **Everything moves:** local trains at 100 stations, up to Virar, Asangaon, Badlapur, Panvel and Uran, and across from Thane to Vashi and Nerul, and metro as often as the timetables say, buses on their real routes, rickshaws, taxis, scooters, ferries and planes. At a station people step out, take the stairs and the bridge, and others get in; coach 10 is the ladies' coach. You can walk in through the door yourself, and ride all of them.
 - **Before the city wakes up:** from a quarter past four papers are sorted on the pavement at CSMT and other big stations, tempos put down crates of milk, and bicycles bring papers, sealed milk and fresh pav from door to door.
 - **Evenings at the beach, and vada pav:** Juhu, Girgaon, Aksa and Versova fill up towards sunset with families on mats, balloons and kites. 77 real stalls sell vada pav at their real places, the well-known ones at their real hours.
@@ -176,6 +177,7 @@ flowchart TB
 | `web/src/scene` | the 3D city, its rooms and vehicles |
 | `web/src/panels` | everything you can press |
 | `tools/city` | turns open map data into the tiles of the city |
+| `tools/page` | draws what the first page shows while the city loads |
 
 More to read: [the one page](docs/ONE_PAGE.md) · [the map](docs/MAP.md) · [what changed, level by level](docs/PROGRESS.md) · [sources and licences](docs/ASSETS.md)
 

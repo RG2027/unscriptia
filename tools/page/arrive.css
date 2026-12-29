@@ -1,0 +1,68 @@
+#arrive { --p: 0; --h: clamp(150px, 44vh, 480px); --g: clamp(104px, 23vh, 214px); --ink: #2b2f45; position: fixed; inset: 0; z-index: 60; overflow: hidden; font: 15px/1.35 "Figtree Variable", system-ui, sans-serif; color: var(--ink); contain: strict;
+  --s1: #f7dfb4; --s2: #f3b184; --sun: #fff0c4; --f2: #e9a883; --f: #dd957a; --c: #a9626a; --b: #8a4a60; --gr: #7d4257; --r: #6f3550; --l: #e7b08c; --w: #ffe09a; --e: #54304c; --n: #3c2947; --sea: #c97d72; --t: #ffe6ad }
+#arrive.day { --s1: #a9d8e2; --s2: #f5efd6; --sun: #fffbe6; --f2: #b9d3c6; --f: #a4c6cb; --c: #7fa9b3; --b: #5d8d9b; --gr: #6b9a6b; --r: #b0614a; --l: #dbe8e4; --w: #e6f3f1; --e: #3b6070; --n: #2f5661; --sea: #6fb0ba; --t: #49546f }
+#arrive.dawn { --s1: #cfd3e6; --s2: #fbd3b6; --sun: #fff1d2; --f2: #dcb1b4; --f: #cf9daa; --c: #9b7595; --b: #7a5a82; --gr: #7f5f7f; --r: #8d4b62; --l: #ecc7bd; --w: #ffe3a6; --e: #4d3a62; --n: #3a2f55; --sea: #b58aa3; --t: #ffe6ad }
+#arrive.night { --ink: #fbf3e2; --s1: #11152c; --s2: #3a3a68; --sun: #f3ead0; --f2: #262b52; --f: #2d3260; --c: #232849; --b: #1a1e3a; --gr: #171b34; --r: #3b2743; --l: #474c7c; --w: #ffd37a; --e: #0f1226; --n: #0c0f20; --sea: #1f2a52; --t: #ffe09a }
+#arrive * { box-sizing: border-box; margin: 0 }
+#arrive i { font-style: normal }
+#arrive svg { display: block }
+#arrive .sky { position: absolute; inset: 0; background: linear-gradient(var(--s1), var(--s2) 74%) }
+#arrive .stars { position: absolute; width: 100%; height: 60%; opacity: 0 }
+#arrive .sun { position: absolute; left: 62%; bottom: calc(var(--g) + var(--h) * .56); width: calc(var(--h) * .42); aspect-ratio: 1; border-radius: 50%; background: var(--sun); box-shadow: 0 0 calc(var(--h) * .28) var(--sun) }
+#arrive.day .sun { left: 74%; bottom: calc(var(--g) + var(--h) * 1.2); width: calc(var(--h) * .26) }
+#arrive.dawn .sun { left: 30%; bottom: calc(var(--g) + var(--h) * .42) }
+#arrive.night .sun { left: 78%; bottom: calc(var(--g) + var(--h) * 1.28); width: calc(var(--h) * .17); box-shadow: 0 0 calc(var(--h) * .16) #f3ead055 }
+#arrive.night .stars { opacity: .8 }
+#arrive .far, #arrive .mid, #arrive .near { position: absolute; left: 0; bottom: var(--g); width: max-content; will-change: transform }
+#arrive .far, #arrive .mid { transition: transform 1.6s cubic-bezier(.25, .5, .25, 1) }
+#arrive .far { transform: translate3d(calc((100vw - 100%) * var(--p) * .6), 0, 0) }
+#arrive .mid { transform: translate3d(calc((100vw - 100%) * var(--p)), 0, 0) }
+#arrive .far svg, #arrive .mid svg { height: calc(var(--h) * 1.16); width: auto }
+#arrive .halo { opacity: .22 }
+#arrive .near { display: flex; animation: arrive-by 3.6s linear infinite }
+#arrive .near svg { height: calc(var(--h) * .5); width: auto; flex: none; margin-right: -1px }
+@keyframes arrive-by { to { transform: translate3d(-25%, 0, 0) } }
+#arrive .plane { position: absolute; top: 2%; left: 0; width: clamp(54px, 6vw, 96px); animation: arrive-fly 26s linear -6s infinite }
+@keyframes arrive-fly { from { transform: translate3d(-12vw, 7vh, 0) rotate(-5deg) } to { transform: translate3d(112vw, -9vh, 0) rotate(-5deg) } }
+#arrive .train { position: absolute; right: 19vw; bottom: calc(var(--g) - 2px); will-change: transform }
+#arrive .train > div { animation: arrive-clack .62s ease-in-out infinite }
+#arrive .train svg { height: calc(var(--h) * .37); width: auto }
+@keyframes arrive-clack { 0%, 100% { transform: translate3d(0, 0, 0) } 12% { transform: translate3d(0, 1.4px, 0) } 24% { transform: translate3d(0, 0, 0) } 34% { transform: translate3d(0, 1px, 0) } 46% { transform: translate3d(0, 0, 0) } }
+#arrive .beam { position: absolute; left: 99%; bottom: 8%; width: calc(var(--h) * .9); height: calc(var(--h) * .24); background: linear-gradient(90deg, #ffe6a8, #ffe6a800); clip-path: polygon(0 46%, 100% 0, 100% 100%, 0 56%); opacity: .3 }
+#arrive.day .beam { opacity: 0 }
+#arrive.night .beam { opacity: .5 }
+#arrive .edge { position: absolute; left: 0; right: 0; bottom: 0; height: var(--g); background: linear-gradient(#e6a32e 0 5px, #4a4a5c 5px 7px, #33364c 7px); display: grid; align-content: center; justify-items: center; gap: clamp(10px, 2.4vh, 22px); padding: 12px 16px max(10px, env(safe-area-inset-bottom)) }
+#arrive .rail { position: absolute; left: 0; right: 0; top: -5px; height: 5px; background: repeating-linear-gradient(90deg, #1c2036 0 14px, #3a3f58 14px 28px); animation: arrive-rail .5s linear infinite; width: calc(100% + 28px) }
+@keyframes arrive-rail { to { transform: translate3d(-28px, 0, 0) } }
+#arrive .who { position: absolute; left: 9vw; bottom: calc(100% - 9px); height: calc(var(--h) * .47); fill: #1f2238 }
+#arrive .board { display: flex; justify-content: space-between; gap: 24px; width: min(560px, 100%); padding: 9px 18px 10px; border-radius: 9px; background: #14141c; color: #ffb52e; box-shadow: 0 0 0 3px #4a4a5c, 0 8px 20px #0004; position: relative }
+#arrive .board::after { content: ""; position: absolute; inset: 0; border-radius: 9px; background: radial-gradient(circle, #14141c00 45%, #14141c 72%) 0 0 / 3px 3px; opacity: .55 }
+#arrive .board p { margin: 0; display: grid; min-width: 0 }
+#arrive .board p + p { text-align: right }
+#arrive .board small { font-size: 12.5px; letter-spacing: .02em; color: #ffcf7a }
+#arrive .board b { font-size: clamp(22px, 3.6vh, 32px); line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap }
+#arrive .route { position: relative; width: min(720px, 100% - 12px); height: 42px; font-size: 12.5px; color: #cfcbd8; display: flex; justify-content: space-between; align-items: end }
+#arrive .way { position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; background: #5b5e78; overflow: hidden }
+#arrive .way i { position: absolute; inset: 0; background: #e6a32e; transform-origin: 0 0; transform: scaleX(var(--p)); transition: transform 1.6s cubic-bezier(.25, .5, .25, 1) }
+#arrive .stops { position: absolute; top: 5px; left: calc(-100% / 56); right: calc(-100% / 56); height: 10px; background: radial-gradient(circle, #f4efe6 2.4px, #33364c 2.9px 3.9px, #0000 4.4px) 0 0 / calc(100% / 29) 100% }
+#arrive .mark { position: absolute; inset: 0; transform: translate3d(calc(100% * var(--p)), 0, 0); transition: transform 1.6s cubic-bezier(.25, .5, .25, 1) }
+#arrive .mark i { position: absolute; left: -15px; top: 0; width: 30px; height: 20px; border-radius: 5px 8px 4px 4px; background: linear-gradient(#f4efe6 0 3px, #252a44 3px 10px, #f4efe6 10px 12px, #6a4a94 12px 17px, #f4efe6 17px); box-shadow: 0 0 0 2px #33364c }
+#arrive .title { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - var(--g) - var(--h) * .8); display: grid; align-content: center; justify-items: center; gap: 12px; padding: max(8px, env(safe-area-inset-top)) 16px 0; text-align: center }
+#arrive .name { width: min(clamp(270px, 38vw, 600px), 74vh, 88vw); height: auto }
+#arrive .title p { margin: 0; font-size: clamp(14px, 1.9vh, 18px); font-weight: 600 }
+#arrive .late { position: absolute; inset: 0; display: grid; grid-auto-flow: column; gap: 14px; place-content: center; align-items: center; margin: 0; padding: 0 16px; background: #33364c; color: #fbf3e2; font-size: 16px; visibility: hidden; animation: arrive-late 1s 25s forwards !important }
+#arrive.on .late { animation: none !important }
+#arrive.stuck .late { visibility: visible; animation: none !important }
+#arrive .late a { color: #14141c; background: #ffb52e; padding: 8px 16px; border-radius: 9px; font-weight: 700; text-decoration: none }
+@keyframes arrive-late { to { visibility: visible } }
+#arrive.go { pointer-events: none }
+#arrive.go .train { transform: translate3d(140vw, 0, 0); transition: transform .8s cubic-bezier(.55, 0, .8, .4) }
+#arrive.go .far, #arrive.go .mid { opacity: 0; transform: translate3d(calc((100vw - 100%) * var(--p)), 60%, 0); transition: transform .8s .12s cubic-bezier(.5, 0, .8, .4), opacity .5s .4s }
+#arrive.go .far { transform: translate3d(calc((100vw - 100%) * var(--p) * .6), 60%, 0) }
+#arrive.go .near { opacity: 0; transition: opacity .35s .1s }
+#arrive.go .edge { transform: translate3d(0, calc(100% + var(--h)), 0); transition: transform .7s .3s cubic-bezier(.5, 0, .8, .4) }
+#arrive.go .title, #arrive.go .plane { opacity: 0; transition: opacity .3s }
+#arrive.go .sky { opacity: 0; transition: opacity .75s .15s }
+@media (max-width: 640px) { #arrive .train { right: 7vw } #arrive .who { left: 4vw; transform: scale(.86); transform-origin: 0 100% } #arrive.night .sun, #arrive.day .sun { left: 72%; bottom: calc(var(--g) + var(--h) * .82) } #arrive .board { padding: 8px 14px 9px } #arrive .late { grid-auto-flow: row; justify-items: center } }
+@media (max-height: 460px) { #arrive .route { display: none } #arrive .title { gap: 6px } #arrive .who { display: none } }
+@media (prefers-reduced-motion: reduce) { #arrive .far { transform: translate3d(-18%, 0, 0) } #arrive .mid { transform: translate3d(calc((100vw - 100%) * .47), 0, 0) } #arrive .plane, #arrive.go .train, #arrive.go .edge { transform: none } #arrive .plane { left: 14%; top: 12% } #arrive.go { opacity: 0; transition: opacity .4s !important } }

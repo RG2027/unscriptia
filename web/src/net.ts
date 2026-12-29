@@ -4,6 +4,7 @@ import type { Shot } from './camera/director'
 import type { Seat } from './scene/aboard'
 import { create } from 'zustand'
 import { taken } from './ahead'
+import { clock, part } from './arrive'
 import { late, unpack, type Row } from './scene/timetable'
 
 export type Act = {
@@ -215,6 +216,7 @@ export function connect() {
       world.offset = h.t - performance.now() / 1000; world.paused = h.paused; world.pausedAt = h.t
       set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, paper: h.paper ?? null, weather: h.weather, air: h.air ?? null, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
       if (moment) watch(...moment)
+      part('live'); const l = get().layout; if (l) clock(townMinutes(), l.minute)
     }
     if (x.v) set({ viewers: x.v })
     if (x.now && !world.paused) sync(x.now)

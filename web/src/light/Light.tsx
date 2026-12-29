@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { leave } from '../arrive'
 import { SIGHTS } from '../camera/director'
 import { areaAt, begin, clockText, live, select, set, spotOf, townMinutes, useStore, world, type Area, type Layout } from '../net'
 import { About } from '../panels/About'
@@ -57,7 +58,7 @@ export function Light() {
   const { status, layout, sel, dialog, story, replay, viewers, paused, toast } = useStore(); useStore(s => s.people)
   useEffect(() => { begin(); const m = new FlatMap(canvas.current!); seen.map = m; setMap(m); return () => m.close() }, [])
   const fly = (x: number, z: number) => { select(null); map?.go(x, z, Math.max(view.s, 1.2)) }
-  const ready = !!layout && status !== 'loading'
+  const ready = !!layout && status !== 'loading'; useEffect(() => { if (ready) leave() }, [ready])
   useEffect(() => { if (map && ready && status === 'live' && !begun.current) { begun.current = true; map.start(); if (sel) map.meet(sel) } }, [map, ready, status])
   useEffect(() => { if (map && sel && begun.current) map.meet(sel) }, [map, sel])
   useEffect(() => { if (story) { setLife('#/life/' + story); location.hash = ''; set({ dialog: 'settings' }) } }, [story]); useEffect(() => { if (!dialog) setLife('') }, [dialog])
@@ -73,7 +74,6 @@ export function Light() {
       {paused && <p className="banner">The city is paused by an admin.</p>}{status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
       {replay ? <p className="banner past">This is a moment of the past.<button onClick={live}>Back to now</button></p> : no3d && <div className="banner why" role="status"><p>This browser cannot show 3D, so here is the flat map.<details><summary>How to switch 3D on</summary>{SWITCH_ON}</details></p><button className="icon" aria-label="Close" onClick={() => setNo3d(false)}><Icon n="close" s={17} /></button></div>}
     </div>
-    <div className={'loading' + (ready ? ' gone' : '')}><h1>Unscriptia</h1><p>A living Mumbai where nobody writes the script.</p></div>
     <Events go={fly} at={eye} />{sel && <AgentPanel id={sel} />}
     {dialog === 'people' ? <People /> : dialog === 'line' ? <Stations go={(x, z) => map?.go(x, z, Math.max(view.s, .62))} /> : dialog === 'about' ? <About /> : dialog === 'board' ? <Board /> : dialog === 'paper' ? <Paper go={fly} /> : dialog && <Only3d life={life} />}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>

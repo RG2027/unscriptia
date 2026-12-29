@@ -1438,3 +1438,18 @@ Fixed: the server refused the picture of the shop fronts, because its name has a
 Checked: `server/tests/irani.mjs` looks at places, hours and rooms, `server/tests/strip.mjs` at how the wall fills up, that nobody sits in another's lap, and that the cars keep their lane, their distance and the deck.
 
 Weak: each room is our own drawing of what these cafés have in common, not a copy. The hours of the other seven are the usual ones. How many people and cars there are at each hour is our estimate, and there is never a jam on the bridge.
+
+## Level 95: a train to Virar while the city loads (29 Dec)
+The first page showed the name on a plain colour until the city stood. Nobody could see whether anything happened, and how much was left.
+
+- **A local train runs from Churchgate to Virar.** Past it go the clock tower at the Oval, Marine Drive, the wash place at Mahalaxmi, the mills of Lower Parel, the Sea Link, the church at Bandra, a chawl, the airport with the metro, the towers of Goregaon, the pagoda at Gorai, the fort at Vasai and the hill of Virar. People stand in its doors, others wait on the platform.
+- **How far it is, is how far the city is.** The board says the next station and the share: the map, each file of the code, the letters, the line to the city, the streets around the first view and the shaders. It moves only when something has arrived, and never back.
+- **The sky is that of the city now:** morning, day, sunset, or night with lit windows. The day and the time stand on the board. The browser remembers the clock, so the next visit begins under the right sky.
+- **The end:** the train leaves the picture, the skyline goes down, and the real city is there behind it. It never waits for its own sake.
+- **When something goes wrong:** if the code does not come, the page says so and offers to load again. Before, it stayed empty for ever. On a slow line it no longer opens an empty city after twelve seconds as long as streets keep coming.
+
+It is in the page itself, 16 kB packed, with no picture, script or font to wait for, and stands before the style sheet, which the browser used to wait for with an empty page. All that moves is moved by the graphics chip alone, so the train runs on while the page is busy with the city. Whoever has asked the device for less motion gets a picture that stands still. After the train has left nothing of it stays in the page. `?loader` shows the whole way slowly, `?loader=night`, `dawn`, `day` or `dusk` under that sky.
+
+Checked: `server/tests/arrive.mjs` looks at the stations against those of the server, the way of the train, the skies, the end, a page whose code never comes, and that the drawing asks for nothing from elsewhere.
+
+Weak: the buildings are simple shapes, not true to measure, and stand closer together than along the real line. How much of the way each part is, is what it takes on a common computer; elsewhere the train may be slow at first and fast later.

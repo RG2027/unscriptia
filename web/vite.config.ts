@@ -22,11 +22,19 @@ const straight = (): Plugin => ({
     for (const f in bundle) walk(f, [])
   },
 })
+/** The picture of the first page (tools/page/arrive.py) goes into the page itself. The style sheet comes after it, since a browser shows nothing that stands behind a style sheet it is still waiting for. */
+const first = (): Plugin => ({
+  name: 'first', transformIndexHtml: { order: 'post', handler(html) {
+    const at = '<!--arrive-->', art = fs.readFileSync(path.resolve(import.meta.dirname, 'arrive.html'), 'utf8').replace(/<!--.*?-->\n?/g, '').trim(); if (!html.includes(at)) throw new Error('index.html has no place for arrive.html')
+    const sheets = html.match(/\s*<link rel="stylesheet"[^>]*>/g) ?? []; for (const s of sheets) html = html.replace(s, '')
+    return html.replace(at, () => art + sheets.join(''))
+  } },
+})
 /** What seldom changes gets files of its own, which a visitor keeps when the city gets a new version. */
 const parts = [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }, { name: 'three', test: /node_modules[\\/]three[\\/]/ }, { name: 'view', test: /node_modules[\\/](?!(react|react-dom|scheduler|three|n8ao|@fontsource|@fontsource-variable)[\\/])/ }]
 
 export default defineConfig({
-  plugins: [react(), straight(), packed()],
+  plugins: [react(), first(), straight(), packed()],
   build: { chunkSizeWarningLimit: 1600, assetsInlineLimit: 0, rolldownOptions: { treeshake: { moduleSideEffects: id => !/[\\/]n8ao[\\/]/.test(id) }, output: { codeSplitting: { includeDependenciesRecursively: false, groups: parts } } } },
   server: { proxy: { '/api': 'http://127.0.0.1:8000', '/ws': { target: 'ws://127.0.0.1:8000', ws: true } } },
 })
