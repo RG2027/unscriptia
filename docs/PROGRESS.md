@@ -453,6 +453,18 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 93: the fish comes ashore at dawn (29 Dec)
+Sassoon Dock had stalls and people who stood there, and trawlers that never moved.
+
+- **Sassoon Dock, from half past three in the morning:** six trawlers come in from the sea in two waves and lie down at the quay. As it really happens there, [the men on deck throw the baskets to those on the quay](https://questionofcities.org/walk-through-mumbais-oldest-dock-meet-its-fishing-community/), who catch them. The fish is laid out, a man calls the price and the buyers lift a hand, for about an hour before each boat. Then handcarts and people with a basket on the head bring it to the lorries.
+- **The women** [sit in rows and sort, clean and peel](https://www.indiawaterportal.org/people-and-culture/culture/from-dock-to-market-a-day-in-the-life-of-mumbais-koli-women) until late in the morning. Ice is crushed, and by day nets are mended.
+- **Versova and Worli Koliwada:** small boats come in at first light, one after another, and lie on the sand by day. Women sell beside them, and behind them bombil dries on racks of bamboo.
+- **By the real calendar:** in June and July no boat goes out, because of the ban of the monsoon, and fish dries only from October to May.
+
+Checked: `server/tests/test_catch.py` and `catch.mjs`: no boat jumps, runs onto the quay or lies in another, baskets fly one after another, the auction is over in about an hour, nobody works there in the evening. Looked at in pictures by night, at dawn and by day.
+
+Weak: the number of boats is far smaller than the hundreds of the real dock, and the basin inside the dock is not on the map. Which stretch of sand the villages use is our guess.
+
 ## Level 92: cricket in the lanes and on the maidans (29 Dec)
 There was one small match each at Azad Maidan and in Shivaji Park, and people who stood still on the other pitches. Now they play.
 
