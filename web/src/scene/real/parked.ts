@@ -31,7 +31,7 @@ const PAINT = ['#8d1f26', '#1f2226', '#24344f', '#c9cac8', '#6b7074', '#17181b',
 export class Parked {
   group = new THREE.Group(); private sets: THREE.InstancedMesh[]; private seen = 0; private reach: number
   constructor(level: string) {
-    this.reach = { high: 150, medium: 100, low: 55 }[level] ?? 100; const cap = [150, 60, 150]
+    this.reach = { max: 200, high: 150, medium: 100, low: 55, ultra: 32 }[level] ?? 100; const cap = level === 'max' ? [230, 95, 230] : [150, 60, 150]
     this.sets = [bike(), hatch(), moped()].map((k, i) => { const o = new THREE.InstancedMesh(k.merged('solid')!, many(lacquerMat, true), cap[i]); o.castShadow = i === 1; o.receiveShadow = true; o.frustumCulled = false; o.count = 0; o.setColorAt(0, C.set(W)); this.group.add(o); return o })
   }
   update(street: Street, x: number, z: number) {

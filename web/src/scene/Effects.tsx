@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { aim, lens } from '../camera/Rig'
-import { get, hour, now, useStore, type Layout } from '../net'
+import { get, hour, now, rankOf, useStore, type Layout } from '../net'
 import { seeded, spot, uTime } from './geo'
 import { heard, sweep, type Kind, type Mover } from './heard'
 import { MIRRORED, stage } from './light'
@@ -35,7 +35,7 @@ function gather(l: Layout, x: number, z: number, h: number, dark: number, rain: 
   return out
 }
 export function Effects({ l }: { l: Layout }) {
-  const level = useStore(s => s.level), drops = { high: 2600, medium: 1700, low: 600 }[level]
+  const level = useStore(s => s.level), look = useStore(rankOf), drops = { max: 3600, high: 2600, medium: 1700, low: 600, ultra: 260 }[look]
   const air = useMemo(() => new Specks(level), [level]); useEffect(() => () => air.dispose(), [air])
   const lamps = useMemo(() => {
     const n = 420, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage))

@@ -1,6 +1,6 @@
 import { lanes } from './lanes'
 import * as THREE from 'three'
-import { hour, now as clock } from '../../net'
+import { hour, now as clock, type Rank } from '../../net'
 import { corridors, inside, lines, stationsNear } from '../rails'
 import { SHADE } from './far'
 import { STUFF } from './kerb'
@@ -35,8 +35,8 @@ export type Stander = { x: number; z: number; turn: number; id: number; look: nu
 export class Street {
   group = new THREE.Group(); /** Bikes, cars and rickshaws that are parked: kind, x, z, turn, luck. */ parked: number[] = []; folk: Stander[] = []; version = 0
   private halves: Half[] = []; private on = 0; private at = new THREE.Vector3(1e9, 0, 0); private seen = -1; private when = 0; private job: Generator<void> | null = null; private reach: number; private fine: number; private some: number; private most: [number, number]; private key = ''; private look = 0; /** What hangs from the lamps in a festival: set when events.ts is there. */ hang: ((id: string) => { m: Mould[]; gate: Mould; y: number; out: number } | null) | null = null
-  constructor(private level: 'low' | 'medium' | 'high') {
-    this.reach = { high: 150, medium: 105, low: 62 }[level]; this.fine = { high: 38, medium: 28, low: 15 }[level]; this.some = { high: 1, medium: .92, low: .55 }[level]; this.most = { high: [84000, 190000], medium: [52000, 120000], low: [17000, 38000] }[level] as [number, number]
+  constructor(private level: Rank) {
+    this.reach = { max: 200, high: 150, medium: 105, low: 62, ultra: 38 }[level]; this.fine = { max: 55, high: 38, medium: 28, low: 15, ultra: 8 }[level]; this.some = { max: 1, high: 1, medium: .92, low: .55, ultra: .32 }[level]; this.most = { max: [130000, 300000], ultra: [9000, 20000], high: [84000, 190000], medium: [52000, 120000], low: [17000, 38000] }[level] as [number, number]
     for (let i = 0; i < 2; i++) { const g = new THREE.BufferGeometry(), [v, x] = this.most, put = (n: string, a: THREE.TypedArray, k: number, norm: boolean) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); put('position', new Float32Array(v * 3), 3, false); put('normal', new Int8Array(v * 4), 4, true); put('aC', new Uint8Array(v * 4), 4, true); put('aB', new Uint16Array(v * 2), 2, true); g.setIndex(new THREE.BufferAttribute(new Uint32Array(x), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), this.reach + 6)
       const m = new THREE.Mesh(g, stuffMat), h: Half = { mesh: m, near: 0, at: new THREE.Vector3() }; m.castShadow = m.receiveShadow = true; m.visible = false; m.matrixAutoUpdate = false; let all = 0; m.onBeforeShadow = () => { all = g.drawRange.count; g.setDrawRange(0, h.near) }; m.onAfterShadow = () => { g.setDrawRange(0, all) }; m.layers.enable(MIRRORED); this.halves.push(h); this.group.add(m) }
   }
@@ -67,7 +67,7 @@ export class Street {
       const pair = shapeOf(kind, Math.min(5, Math.floor(luck * 6))); if (!pair) continue; const m: Mould = pair[d < this.fine ? 0 : 1]; if (v + m.n > this.most[0] || n + m.m > this.most[1]) continue
       copy(m, X, .02, Z, turn); if (d < Math.min(SHADE, this.fine * 1.6)) near = n; yield
     }
-    for (const [k, w] of [['position', 3], ['normal', 4], ['aC', 4], ['aB', 2]] as const) { const at = g.attributes[k] as THREE.BufferAttribute; at.clearUpdateRanges(); at.addUpdateRange(0, v * w); at.needsUpdate = true; if (this.level === 'low') yield } g.index!.clearUpdateRanges(); g.index!.addUpdateRange(0, n); g.index!.needsUpdate = true
+    for (const [k, w] of [['position', 3], ['normal', 4], ['aC', 4], ['aB', 2]] as const) { const at = g.attributes[k] as THREE.BufferAttribute; at.clearUpdateRanges(); at.addUpdateRange(0, v * w); at.needsUpdate = true; if (this.level === 'low' || this.level === 'ultra') yield } g.index!.clearUpdateRanges(); g.index!.addUpdateRange(0, n); g.index!.needsUpdate = true
     g.setDrawRange(0, n); h.near = near; h.mesh.position.set(x, 0, z); h.mesh.updateMatrix(); h.mesh.matrixWorldNeedsUpdate = true; this.halves[this.on].mesh.visible = false; h.mesh.visible = n > 0; this.on = 1 - this.on; this.parked = parked; this.folk = folk; this.version++
   }
   dispose() { for (const h of this.halves) h.mesh.geometry.dispose() }

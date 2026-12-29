@@ -1,6 +1,6 @@
 import type { EffectComposer, Pass } from 'postprocessing'
 import * as THREE from 'three'
-import { get } from '../net'
+import { get, rank } from '../net'
 import { state } from './real/tiles'
 
 // Behind the cover of the page nothing is drawn: it would only cost time. Until the first streets stand, the shaders are handed to the graphics chip, which builds them side by side while the page works on (KHR_parallel_shader_compile). Then the picture opens. A change of quality goes the same way: the last picture stays until the new shaders are there.
@@ -24,7 +24,7 @@ export function warm(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.
 const built = (gl: THREE.WebGLRenderer, m: THREE.Material) => { const p = (gl.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram; return !p || p.isReady() }
 /** Once a frame, before the picture. True while nothing is to be drawn. */
 export function wait(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, composer: EffectComposer | null, post: boolean) {
-  const now = performance.now(), s = get(); if (s.level !== level) { level = s.level; gate.shut = true; gate.built = false; gate.seen = 0; since = when = 0; sent = -1; for (const m of late) m.visible = true; late.clear(); gate.late = 0 } if (!gate.shut) { gate.seen++; if (late.size) { for (const m of late) if (built(gl, m)) { m.visible = true; late.delete(m) } gate.late = late.size } if (gate.seen % 120 === 0) hold(gl); return false }
+  const now = performance.now(), s = get(); if (rank() !== level) { level = rank(); gate.shut = true; gate.built = false; gate.seen = 0; since = when = 0; sent = -1; for (const m of late) m.visible = true; late.clear(); gate.late = 0 } if (!gate.shut) { gate.seen++; if (late.size) { for (const m of late) if (built(gl, m)) { m.visible = true; late.delete(m) } gate.late = late.size } if (gate.seen % 120 === 0) hold(gl); return false }
   since ||= now; if (gate.built && !when) when = now
   // What came since the last time: tiles, a station. The last word is spoken when all of it stands.
   const here = !post || !!composer?.passes.length, key = state.version * 2 + +!!when; if (here && key !== sent && (when || key - sent > 7)) { sent = key; list = warm(gl, scene, camera, composer) }

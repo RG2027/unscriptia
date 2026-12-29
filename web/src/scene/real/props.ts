@@ -30,9 +30,9 @@ export class Props {
   group = new THREE.Group(); lamps: [number, number, number][] = []; private at = new THREE.Vector3(1e9, 0, 0); private seen = -1; private when = 0; private was = { x: 1e9, y: 0, z: 0, ax: 0, az: 0, turn: 0, tilt: 0 }
   private sets: Record<string, Stock> = {}
   private few: number
-  constructor(level: string) {
+  constructor(level: string, rank = level) {
     this.few = { low: 5, medium: 2, high: 2 }[level] ?? 0
-    const low = level === 'low', k = low ? .45 : level === 'medium' ? .8 : 1, tones = ['#8ea35c', '#7f9a5c', '#a3a85e'], green = foliage(level !== 'high'), models: Record<string, Model> = {}
+    const low = level === 'low', k = rank === 'ultra' ? .3 : rank === 'max' ? 1.3 : low ? .45 : level === 'medium' ? .8 : 1, tones = ['#8ea35c', '#7f9a5c', '#a3a85e'], green = foliage(level !== 'high'), models: Record<string, Model> = {}
     const A: [number, number, number, number][] = [[0, 5.1, 0, 2.1], [1.5, 4.3, .5, 1.45], [-1.3, 4.5, .9, 1.5], [.1, 4.2, -1.5, 1.5], [-.5, 6.3, -.2, 1.35]], B: typeof A = [[0, 4.6, 0, 2.3], [1.8, 5.2, -.7, 1.7], [-1.7, 5, .5, 1.8], [.2, 6.1, .7, 1.5]], wood = weld(stem(3.4, .22))
     // The leaves are cards with a picture: they are never welded, two corners at one point show different parts of it.
     for (const [name, seed, blobs, tone, fine] of [['treeA', 1, A, tones[0], false], ['treeB', 2, B, tones[1], true]] as const) { const mid: [THREE.BufferGeometry, THREE.Material] = [crown(seed, blobs, tone, low ? 6 : 9, fine), green]; models[name] = { at: [...(low ? [] : [[0, [[wood, solidMat], [crown(seed, blobs, tone, level === 'high' ? 15 : 12, fine), green]]]] as Model['at']), [low ? 0 : 30, [[wood, solidMat], mid]], [low ? 62 : 130, [[farTree(tone), green]]]], dark: mid, cap: low ? 900 : 3000, reach: 900 * k, r: 4.5, up: 4 } }

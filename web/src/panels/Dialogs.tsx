@@ -2,7 +2,7 @@ import { choose, lang, LANGS } from '../lingo'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { api, connect, get, loadMe, select, set, toast, useStore, world } from '../net'
+import { api, connect, get, loadMe, select, set, toast, useStore, world, RANK_NAMES, rankOf, RANKS, split, type Rank } from '../net'
 import { Figure } from '../scene/character'
 import '../scene/forge'
 import { setSound } from '../sound'
@@ -93,10 +93,11 @@ export function PeopleList() {
   useStore(s => s.people); const me = useStore(s => s.me), all = [...world.agents.values()].sort((a, b) => Number(me?.agents.includes(b.id)) - Number(me?.agents.includes(a.id)) || a.name.localeCompare(b.name))
   return <Sheet title={`${all.length} people in the city`}><p>These people are agents: they decide for themselves. The crowd, the cars and the trains around them are scenery.</p><div className="row"><button className="soft" onClick={() => set({ dialog: 'board' })}><Icon n="cup" s={17} /> Leaders, elections and courts</button></div><ul className="list">{all.map(a => <li key={a.id}><button onClick={() => select(a.id)}><i style={{ background: a.look.topColor }} /><span><b>{a.name}{me?.agents.includes(a.id) && <em>yours</em>}</b><small>{a.act.label}</small></span></button></li>)}</ul></Sheet>
 }
+const SAYS: Record<Rank, string> = { ultra: 'for a weak or busy PC', low: 'light', medium: 'glow, more people', high: 'soft shadows, mirrors', max: 'only for a strong PC' }
 export function Settings() {
-  const { quality, level, sound, me } = useStore(), [talk, setTalk] = useState(lang)
+  const { quality, level, trim, sound, me } = useStore(), [talk, setTalk] = useState(lang)
   return <Sheet title="Settings">
-    <h3>Picture quality</h3><div className="modes four">{(['auto', 'low', 'medium', 'high'] as const).map(q => <button key={q} aria-pressed={quality === q} onClick={() => { localStorage.setItem('quality', q); set({ quality: q, level: q === 'auto' ? level : q }) }}><b>{q[0].toUpperCase() + q.slice(1)}</b>{q === 'auto' && <small>now {level}</small>}</button>)}</div>
+    <h3>Picture quality</h3><div className="modes six">{(['auto', ...RANKS] as const).map(q => <button key={q} aria-pressed={quality === q} onClick={() => { localStorage.setItem('quality', q); set(q === 'auto' ? { quality: q, trim: Math.min(0, trim) as 0 | -1 } : { quality: q, ...split(q) }) }}><b>{q === 'auto' ? 'Auto' : RANK_NAMES[q]}</b><small>{q === 'auto' ? `now ${RANK_NAMES[rankOf({ level, trim })].toLowerCase()}` : SAYS[q]}</small></button>)}</div>
     <div className="row"><button className="soft" onClick={openLight}><Icon n="pin" s={17} /> Light version without 3D</button></div>
     <h3>Sound</h3><label className="pick"><input type="checkbox" checked={sound} onChange={e => { setSound(e.target.checked); set({ sound: e.target.checked }) }} /><span>Engines, horns, trains, station announcements, people, animals and weather, heard from where they are</span></label>
     <h3>What the people speak</h3><div className="modes three">{LANGS.map(([k, name]) => <button key={k} lang={k} aria-pressed={talk === k} onClick={() => { setTalk(k); void choose(k) }}><b>{name}</b></button>)}</div><p className="hint">For what they say in the street. People with an AI of their own speak as their AI writes.</p>

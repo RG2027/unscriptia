@@ -95,11 +95,21 @@ type Store = {
   replay: Tape | null; still: boolean
   /** The camera that finds by itself what is worth watching. */
   director: Shot | null
-  quality: 'auto' | 'low' | 'medium' | 'high'; level: 'low' | 'medium' | 'high'; toast: string; sound: boolean; recording: boolean
+  /** What the viewer has chosen. */ quality: 'auto' | Rank; /** The three ways the city is built. */ level: 'low' | 'medium' | 'high'; /** -1: low with much left out (ultra low), 1: high with more of everything (max high). */ trim: -1 | 0 | 1; toast: string; sound: boolean; recording: boolean
   /** The picture is slow even at its lightest: the flat map is offered. */
   slow: boolean
 }
-const saved = (localStorage.getItem('quality') as Store['quality']) || 'auto'
+/** The five qualities, from the lightest on. Max is never picked by the page itself. */
+export const RANKS = ['ultra', 'low', 'medium', 'high', 'max'] as const
+export type Rank = typeof RANKS[number]
+export const RANK_NAMES: Record<Rank, string> = { ultra: 'Ultra Low', low: 'Low', medium: 'Medium', high: 'High', max: 'Max High' }
+export const split = (r: Rank): Pick<Store, 'level' | 'trim'> => r === 'ultra' ? { level: 'low', trim: -1 } : r === 'max' ? { level: 'high', trim: 1 } : { level: r, trim: 0 }
+export const rankOf = (s: Pick<Store, 'level' | 'trim'>): Rank => s.trim < 0 ? 'ultra' : s.trim > 0 ? 'max' : s.level
+/** The quality that is drawn now. */
+export const rank = () => rankOf(get())
+/** What a browser has kept from an earlier visit. A word that is not known counts as no choice. */
+export const kept = (v: string | null): Store['quality'] => RANKS.find(r => r === v) ?? 'auto'
+const saved = kept(localStorage.getItem('quality'))
 /** A narrow screen: panels come from below. A phone that lies on its side has them at the side, like wide screens. The same words stand in styles.css. */
 const slim = matchMedia('(max-width: 760px) and (min-height: 521px), (max-width: 479px)')
 export const small = () => slim.matches
@@ -115,7 +125,7 @@ export function begins(name: string, small: boolean, cores = 8, memory = 8): 'lo
 const start = () => begins(chip, phone, navigator.hardwareConcurrency, (navigator as { deviceMemory?: number }).deviceMemory)
 export const useStore = create<Store>(() => ({
   ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null, aboard: null, walk: false,
-  quality: saved, level: saved === 'auto' ? start() : saved, toast: '', sound: false, recording: false, slow: false,
+  quality: saved, ...split(saved === 'auto' ? start() : saved), toast: '', sound: false, recording: false, slow: false,
 }))
 export const set = useStore.setState
 export const get = useStore.getState

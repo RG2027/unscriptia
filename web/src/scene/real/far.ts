@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Rank } from '../../net'
 import { MIRRORED } from '../light'
 
 // What makes a whole city cheap: things that stand far away get a coarse shape, things out of view are left out, and only what is close to the viewer throws a shadow.
@@ -25,8 +26,8 @@ export const weld = (g: THREE.BufferGeometry) => thin(g, .002, 40)
 /** What the camera sees in this frame, in metres of the world. ax, az: where the viewer looks at, the middle of the shadows. fine: how far the fine shapes reach. */
 export const view = { x: 0, y: 0, z: 0, ax: 0, az: 0, fine: 1, turn: 0, tilt: 0, p: new Float64Array(20) }
 const L = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), F = new THREE.Vector3()
-export function look(cam: THREE.Camera, at: THREE.Vector3, level: 'low' | 'medium' | 'high') {
-  const c = cam.position, v = view; v.x = c.x; v.y = c.y; v.z = c.z; v.ax = at.x; v.az = at.z; v.fine = { low: .62, medium: 1, high: 1.35 }[level] * Math.min(4, Math.max(1, .35 / Math.tan(((cam as THREE.PerspectiveCamera).fov ?? 40) * Math.PI / 360))); /* a long lens brings things closer */ F.set(0, 0, -1).applyQuaternion(cam.quaternion); v.turn = Math.atan2(F.x, F.z); v.tilt = F.y
+export function look(cam: THREE.Camera, at: THREE.Vector3, level: Rank) {
+  const c = cam.position, v = view; v.x = c.x; v.y = c.y; v.z = c.z; v.ax = at.x; v.az = at.z; v.fine = { ultra: .42, low: .62, medium: 1, high: 1.35, max: 1.9 }[level] * Math.min(4, Math.max(1, .35 / Math.tan(((cam as THREE.PerspectiveCamera).fov ?? 40) * Math.PI / 360))); /* a long lens brings things closer */ F.set(0, 0, -1).applyQuaternion(cam.quaternion); v.turn = Math.atan2(F.x, F.z); v.tilt = F.y
   const e = L.compose(c, cam.quaternion, ONE).invert().premultiply(cam.projectionMatrix).elements
   for (let i = 0; i < 5; i++) { const j = i >> 1, s = i % 2 ? -1 : 1, a = e[3] + s * e[j], b = e[7] + s * e[4 + j], d = e[11] + s * e[8 + j], n = Math.hypot(a, b, d) || 1; v.p[i * 4] = a / n; v.p[i * 4 + 1] = b / n; v.p[i * 4 + 2] = d / n; v.p[i * 4 + 3] = (e[15] + s * e[12 + j]) / n }
 }

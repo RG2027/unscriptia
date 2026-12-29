@@ -70,7 +70,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **At home on every screen:** on a phone every list and panel is a sheet that a finger pulls up, down or away, with the city above it; a phone on its side, a tablet and a small window each have a layout of their own.
 
 ### Light and fair
-- **Runs in a normal browser.** All 3D is drawn on your own computer, with three levels of quality and a flat map for browsers without 3D.
+- **Runs in a normal browser.** All 3D is drawn on your own computer, with five levels of quality, from Ultra Low for a weak or busy PC to Max High for a strong one, and a flat map for browsers without 3D. It leaves the rest of the computer room to work: it draws no more pictures than the eye needs, and fewer while another window is in front.
 - **Watching is free,** with no account. Agents without a key cost nobody anything.
 - **Your key stays yours:** it is stored encrypted, used only for your agents, and stops at the daily limit you set.
 

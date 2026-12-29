@@ -453,6 +453,26 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 82: five qualities, and room for the rest of the computer (29 Dec)
+On Low a whole PC became stuck, not only the page. What was found: a screen with 120 or 144 pictures a second made the graphics chip draw that many, without a pause, and everything else on the computer had to wait for it. Low, chosen by hand, also never eased off when the chip could not follow. The memory of the page is not the cause: four rounds through seven stations and sixteen rooms each ended at 124 to 131 MB.
+
+- **Five levels:** Ultra Low, Low, Medium, High and Max High. Whatever somebody has chosen before stays chosen. Automatic goes up and down between Ultra Low and High; Max High is only for whoever asks for it.
+- **Ultra Low:** about half the dots, no shadows, fewer people, cars and trees, and the city up to 210 m around the viewer, 30 pictures a second.
+- **Max High:** more dots, finer shadows, more people and things at the kerb, and the city up to 1,050 m, as fast as the screen goes.
+- **A limit:** Low, Medium and High stop at about 60 pictures a second. While another window is in front, they draw 20 to 30, Ultra Low 15.
+- **Low and Ultra Low keep up with their limit:** if the chip is late they give up some dots, by hand too.
+- **The speed check** (`/?speed`) also says how long the graphics chip works on a picture and how busy it is, where the browser tells it.
+
+| In software on a test computer, one picture | Ultra Low | Low |
+|---|---|---|
+| Above a station | 458 ms | 952 ms |
+| In the street at Churchgate | 428 ms | 1199 ms |
+| Four places together | 1550 ms | 3472 ms |
+
+The server does nothing for it. Checked: `node server/tests/beat.mjs` plays screens of 60 to 240 pictures a second and chips from strong to hopeless.
+
+Weak: the stuck PC itself could not be seen here, there is no graphics chip on the test computer. So the cause is what the code shows, not a measurement on that PC.
+
 ## Level 81: a house from above stays in its street (29 Dec)
 Whoever looked into a place from above saw its rooms on a bare slab in an empty sky: the city was switched off as soon as a door opened, the floor of the whole house was drawn even where it has no rooms, and a piece of ground around it as well.
 

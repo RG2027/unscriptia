@@ -5,7 +5,7 @@ import type { BloomEffect, EffectComposer as Composer } from 'postprocessing'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import * as THREE from 'three'
 import { aim, Rig } from '../camera/Rig'
-import { areaAt, get, hour, phone, set, useStore, type Layout } from '../net'
+import { areaAt, get, hour, phone, rank, rankOf, set, useStore, type Layout } from '../net'
 import { origin } from './bend'
 import { glowMat, gone, uDark, uLamps, uNight, uTime } from './geo'
 import { Effects } from './Effects'
@@ -40,7 +40,7 @@ function Tone({ post }: { post: boolean }) { const gl = useThree(s => s.gl); use
 /** Keeps the picture shut until its shaders are there (gate.ts). */
 function Gate({ composer, post, dots: tell }: { composer: RefObject<Composer | null>; post: boolean; dots: (n: number) => void }) {
   const { gl, scene, camera } = useThree(), own = useMemo(() => gl.render, [gl])
-  useFrame(() => { gl.render = own }, -2); useFrame(() => { const c = stage.composer = composer.current, no = () => {}; delete (c as { render?: unknown } | null)?.render; if (!wait(gl, scene, camera, c, post)) return tell(dots(get().level, pace.scale)) /* only now: a canvas of another size is empty until something is drawn */; if (c) c.render = no; else gl.render = no }); return null
+  useFrame(() => { gl.render = own }, -2); useFrame(() => { const c = stage.composer = composer.current, no = () => {}; delete (c as { render?: unknown } | null)?.render; if (!wait(gl, scene, camera, c, post)) return tell(dots(rank(), pace.scale)) /* only now: a canvas of another size is empty until something is drawn */; if (c) c.render = no; else gl.render = no }); return null
 }
 /** Everything stands in one group that is moved so that the viewer is always close to zero. The camera travels in it. */
 function Frame({ children }: { children: ReactNode }) {
@@ -84,15 +84,15 @@ function Finish({ level, composer }: { level: 'low' | 'medium' | 'high'; compose
 /** What belongs to the open air. It is not drawn while the viewer is in a room. */
 function Out({ children }: { children: ReactNode }) { const ref = useRef<THREE.Group>(null!); useFrame(() => { ref.current.visible = !indoors.on }); return <group ref={ref}>{children}</group> }
 export function Scene() {
-  const l = useStore(s => s.layout), level = useStore(s => s.level), composer = useRef<Composer>(null), [dpr, setDpr] = useState(() => dots(level, 1)), smooth = useRef(level === 'low' && phone).current // the effects smooth edges themselves: only a picture that starts without them needs a canvas that does, which takes four times the memory
+  const l = useStore(s => s.layout), level = useStore(s => s.level), composer = useRef<Composer>(null), [dpr, setDpr] = useState(() => dots(rank(), 1)), look = useStore(rankOf), smooth = useRef(level === 'low' && phone).current // the effects smooth edges themselves: only a picture that starts without them needs a canvas that does, which takes four times the memory
   if (!l) return null
   const plain = level === 'low', post = !plain || !smooth
   return (
-    <Canvas shadows={{ type: level === 'high' ? THREE.BasicShadowMap : THREE.PCFShadowMap }} dpr={dpr} camera={{ fov: 38, near: .3, far: 900, position: [-6905, 34, 420] }}
+    <Canvas frameloop="never" shadows={{ type: level === 'high' ? THREE.BasicShadowMap : THREE.PCFShadowMap }} dpr={dpr} camera={{ fov: 38, near: .3, far: 900, position: [-6905, 34, 420] }}
       gl={{ stencil: true, antialias: smooth, powerPreference: 'high-performance', preserveDrawingBuffer: false }} aria-label="Live 3D view of the city">
       <Pace composer={composer} /><Tone post={post} />
       <Frame><Where l={l} /><Sky /><Out><Things /><Shoot /><Birds /><Effects l={l} /><Way /></Out><People /><Rig /><Rooms /><RideView />{/* After the camera has moved: these leave out what it does not see. */}<Real l={l} /><Out><Woes /><Cricket /></Out><Gate composer={composer} post={post} dots={setDpr} /></Frame>
-      {post && <Finish key={level} level={level} composer={composer} />}
+      {post && <Finish key={look} level={level} composer={composer} />}
     </Canvas>
   )
 }

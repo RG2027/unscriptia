@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { hour, useStore } from '../net'
+import { hour, rankOf, useStore } from '../net'
 import { origin } from './bend'
 import { uTime } from './geo'
 import { MIRRORED, share, stage, uLight } from './light'
@@ -28,7 +28,7 @@ const A = new THREE.Color(), C = new THREE.Color(), GREY = new THREE.Color('#8d9
 /** The vehicle that the viewer rides in: no rain falls there. x, z, the way it points, and half its length, or -1. */
 const uDry = { value: new THREE.Vector4(0, 0, 0, -1) }, uDryX = { value: 0 }
 export function Sky() {
-  const { scene, gl, camera } = useThree(), domeRef = useRef<THREE.Mesh>(null!), weather = useStore(s => s.weather), much = useStore(s => s.air?.much ?? 1), level = useStore(s => s.level), sun = useRef<THREE.DirectionalLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!), rain = useRef<THREE.LineSegments>(null!), wet = useRef(0), grey = useRef(0)
+  const { scene, gl, camera } = useThree(), domeRef = useRef<THREE.Mesh>(null!), weather = useStore(s => s.weather), much = useStore(s => s.air?.much ?? 1), level = useStore(s => s.level), look = useStore(rankOf), fine = look === 'max' ? 4096 : look === 'high' ? 2048 : 1024, sun = useRef<THREE.DirectionalLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!), rain = useRef<THREE.LineSegments>(null!), wet = useRef(0), grey = useRef(0)
   const dome = useMemo(() => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: new THREE.Color() }, stars: { value: 0 }, grey: { value: 0 }, cloud: { value: new THREE.Color() }, uTime },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }', // behind everything, so that it is drawn last and only where the sky shows
     defines: { PUFFS: level === 'low' ? 3 : 5, MORE: level === 'low' ? '1.107' : '1.' }, fragmentShader: `varying vec3 d; uniform vec3 top, low, sun, glow, cloud; uniform float stars, uTime, grey;
@@ -47,9 +47,9 @@ export function Sky() {
   const fog = useMemo(() => (scene.fog = new THREE.Fog('#fff', 90, 430)), [scene]), dir = useMemo(() => new THREE.Vector3(), []), goal = useMemo(() => new THREE.Object3D(), [])
   const mirror = useRef<{ tex: THREE.WebGLRenderTarget | null; at: number; age: number }>({ tex: null, at: 0, age: 0 }), pmrem = useMemo(() => new THREE.PMREMGenerator(gl), [gl]), ballGeo = useMemo(() => new THREE.SphereGeometry(600, 32, 20), []), floorGeo = useMemo(() => new THREE.CircleGeometry(640, 24).rotateX(-Math.PI / 2), []), floorMat = useMemo(() => new THREE.MeshBasicMaterial(), [])
   const skies = useMemo(() => new Skies(dome), [dome]); useEffect(() => () => skies.dispose(), [skies]); useEffect(() => finer(gl), [gl, level])
-  useEffect(() => { const L = [sun.current, hemi.current, domeRef.current]; for (const o of L) o.layers.enable(MIRRORED); stage.sun = sun.current; return () => { stage.sun = null } }, [level])
+  useEffect(() => { const L = [sun.current, hemi.current, domeRef.current]; for (const o of L) o.layers.enable(MIRRORED); stage.sun = sun.current; return () => { stage.sun = null } }, [look])
   useEffect(() => () => { mirror.current.tex?.dispose(); mirror.current.tex = null; pmrem.dispose(); ballGeo.dispose(); floorGeo.dispose(); floorMat.dispose(); scene.environment = null }, [])
-  const last = useRef(new THREE.Vector4(1e9)); useEffect(() => { gl.shadowMap.autoUpdate = false; return () => { gl.shadowMap.autoUpdate = true } }, [level])
+  const last = useRef(new THREE.Vector4(1e9)); useEffect(() => { gl.shadowMap.autoUpdate = false; return () => { gl.shadowMap.autoUpdate = true } }, [look])
   useFrame((_, dt) => {
     // Shadows are redrawn every second frame, or every third on phones. Nobody sees it, and it saves a lot of work.
     stage.fresh = ++stage.frame % (level === 'low' ? 3 : 2) === 0; if (stage.fresh || gate.shut || last.current.x !== origin.x || last.current.y !== origin.z || Math.hypot(last.current.z - aim.x, last.current.w - aim.z) > 8) { gl.shadowMap.needsUpdate = stage.fresh = true; last.current.set(origin.x, origin.z, aim.x, aim.z) }
@@ -62,7 +62,7 @@ export function Sky() {
     const day01 = day ? (h - 5.6) / 13.7 : ((h < 12 ? h + 24 : h) - 19.3) / 10.3, ang = Math.PI * (day01 * .84 + .08); dir.set(Math.cos(ang) * .85, Math.sin(ang) * .82 + .12, .62 - .22 * Math.sin(ang)).normalize(); const open = !!indoors.on && opened.on, room = !!indoors.on && !open; if (room) dir.set(.36, .86, .37).normalize() // in a room the light comes from its lamps, high above
     dome.uniforms.sun.value.copy(dir); dome.uniforms.glow.value.copy(mix(3)).multiplyScalar((1 - g) * (day ? 1 : .35)); dome.uniforms.stars.value = (1 - light * 2.5 > 0 ? 1 - light * 2.5 : 0) * (1 - g)
     // The sunlight follows the camera, in steps of one shadow pixel as the sun sees it, so that shadows do not shimmer.
-    const S = sun.current, step = 92 / (level === 'high' ? 2048 : 1024), side = SIDE.set(dir.z, 0, -dir.x).normalize(), up = OVER.copy(dir).cross(side), a1 = aim.x * side.x + aim.z * side.z, b1 = aim.x * up.x + aim.z * up.z, a2 = Math.round(a1 / step) * step - a1, b2 = Math.round(b1 / step) * step - b1, tx = aim.x + side.x * a2 + up.x * b2, ty = up.y * b2, tz = aim.z + side.z * a2 + up.z * b2
+    const S = sun.current, step = 92 / fine, side = SIDE.set(dir.z, 0, -dir.x).normalize(), up = OVER.copy(dir).cross(side), a1 = aim.x * side.x + aim.z * side.z, b1 = aim.x * up.x + aim.z * up.z, a2 = Math.round(a1 / step) * step - a1, b2 = Math.round(b1 / step) * step - b1, tx = aim.x + side.x * a2 + up.x * b2, ty = up.y * b2, tz = aim.z + side.z * a2 + up.z * b2
     S.color.copy(mix(3)); S.intensity = (a[4] + (b[4] - a[4]) * f) * (1 - g * .72) * (1 - murk.value * .45); S.position.set(tx + dir.x * 80, ty + dir.y * 80, tz + dir.z * 80); S.target = goal; goal.position.set(tx, ty, tz)
     hemi.current.color.copy(mix(5)); hemi.current.groundColor.copy(mix(6)); hemi.current.intensity = (a[7] + (b[7] - a[7]) * f) * (1 + g * .25 + g * .8 * (1 - wet.current) - wet.current * .24) * (1 + night() * .85) * (1 + flash * 1.3) // a city of this size is never quite dark; and thin clouds spread the light into the shade
     domeRef.current.position.copy(camera.position); dome.uniforms.grey.value = g; dome.uniforms.cloud.value.copy(mix(2)).lerp(C.set('#ffffff'), .6 * light).lerp(dull, g * .8).multiplyScalar(.42 + .58 * light)
@@ -79,7 +79,7 @@ export function Sky() {
   return (
     <>
       <mesh ref={domeRef} material={dome} renderOrder={30} frustumCulled={false}><sphereGeometry args={[600, 32, 20]} /></mesh>
-      <primitive object={goal} /><hemisphereLight ref={hemi} /><directionalLight ref={sun} castShadow={level !== 'low' || true} shadow-mapSize={level === 'high' ? [2048, 2048] : [1024, 1024]} shadow-bias={-.0008} shadow-normalBias={.11} shadow-radius={1.3} key={level}>
+      <primitive object={goal} /><hemisphereLight ref={hemi} /><directionalLight ref={sun} castShadow={look !== 'ultra'} shadow-mapSize={[fine, fine]} shadow-bias={-.0008} shadow-normalBias={.11} shadow-radius={1.3} key={look}>
         <orthographicCamera attach="shadow-camera" args={[-46, 46, 46, -46, 1, 190]} />
       </directionalLight>
       <lineSegments ref={rain} geometry={rainGeo} material={rainMat} frustumCulled={false} />
