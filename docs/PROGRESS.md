@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 83: no floor like the other (29 Dec)
+Seen from above, a floor of a hospital was one and the same ward eighteen times. All rooms along a corridor had one length, and nearly all of them one name. The cause was one and the same for hospitals, offices, hotels and schools, and so is the cure: a floor now says which rooms it wants and how long each of them is (`web/src/scene/inside/program.ts`).
+
+- **Hospitals:** below, emergency, pharmacy, billing, X-ray, CT scan, laboratory, blood tests, a canteen, and doctors for the heart, the eyes, the skin and more. Above, floors for operations and intensive care, for mothers and the newborn, wards for men and for women with physiotherapy, dialysis and rooms for two, private rooms with a bath, and at the top the offices, the records and a conference room.
+- **Offices:** halls of desks, floors of many small firms, floors for training, and at the top directors and a board room. Old offices have sections, records and a canteen.
+- **Hotels:** rooms of several lengths, suites, a lounge, and a floor for meetings, sport and weddings in large houses.
+- **Schools and colleges:** classes go up with the floors, with laboratories, a library, music and art on different ones. A school for the little ones has playrooms.
+- **Flats** beside each other have different sizes.
+- **New rooms:** a waiting room with a screen, blood tests, dialysis, rooms for two, private rooms with a bath, a playroom, a doctors' room, a canteen, stores, small firms, lounges. A wide ward has a wall in the middle, with beds on both sides of it.
+
+It is made in the browser when a door opens, as before: a floor takes 15 ms in the middle and 113 ms at most on the test computer. The server does nothing for it. Checked: `node server/tests/program.mjs`, and `node server/tests/care.mjs`, which walks through hundreds of real houses from the door to every seat.
+
+Weak: the inside is our own design, made to be like such a place. No free plan of the real floors exists. Of a very long house one wing of 70 m has rooms.
+
 ## Level 82: five qualities, and room for the rest of the computer (29 Dec)
 On Low a whole PC became stuck, not only the page. What was found: a screen with 120 or 144 pictures a second made the graphics chip draw that many, without a pause, and everything else on the computer had to wait for it. Low, chosen by hand, also never eased off when the chip could not follow. The memory of the page is not the cause: four rounds through seven stations and sixteen rooms each ended at 124 to 131 MB.
 

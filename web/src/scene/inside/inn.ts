@@ -1,5 +1,6 @@
 import { deskFloor } from '../tall'
 import type { Order } from './hall'
+import type { Program, Wish } from './program'
 import type { Cell, Wing } from './school'
 import { type Box, type Edge } from './wing'
 
@@ -12,7 +13,7 @@ export const light = ({ s, w, d, cu, cv }: Cell, wide = 3.2) => { const a = Math
 /** A meal and when it is eaten: half past seven, one, half past eight. */
 const meal = (r: number): [number, number] => r < .3 ? [7.4 + r * 3, 9.2 + r * 3] : r < .55 ? [12.2 + (r - .3) * 5, 13.6 + (r - .3) * 5] : [19.2 + (r - .55) * 4, 21.2 + (r - .55) * 5]
 /** The bath of a room: walls round a corner beside the way in, a door, and what belongs to it. What is left is the room itself. */
-function bath(c: Cell, most = 2): Box | null {
+export function bath(c: Cell, most = 2): Box | null {
   const { s, room, du, cu, w, d, to } = c; if (w < 3.05 || d < 4.2) return null
   const bw = Math.min(2, w - 1.5), bd = Math.min(most, d * .36), out = du < cu ? 1 : -1
   for (const [side, end] of [[out, to], [-out, to], [out, 2 - to], [-out, 2 - to]] as [number, 0 | 2][]) {
@@ -72,14 +73,25 @@ const FINE: Wing['look'] = [[{ wall: '#f3ecdf', dado: '#e2d3b8', floor: '#8a6a4a
 const PLAIN: Wing['look'] = [[{ wall: '#f4eedd', dado: '#d8c49a', floor: '#d4ccba', floorF: 8 }, '#8a6a3a'], [{ wall: '#eef2ef', dado: '#a9c4bc', floor: '#d0d2ca', floorF: 8 }, '#4a6f66'], [{ wall: '#f4ece6', dado: '#d6aa9a', floor: '#cfc4b8', floorF: 8 }, '#8a5040'], [{ wall: '#eef0f4', dado: '#a9b4cc', floor: '#ccced0', floorF: 8 }, '#4a5674']]
 /** What sort of house it is: a large one, one of the many in between, or a lodge. By its name and by how much room it has. */
 export function sortOf(q: Order): 'grand' | 'middle' | 'lodge' { let a = 0; const r = q.ring; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += (r[j] - r[0]) * (r[i + 1] - r[1]) - (r[i] - r[0]) * (r[j + 1] - r[1]); a = Math.abs(a / 2); return /lodg|guest ?house|dormitor|hostel|dharamshala|yatri|home ?stay|paying guest/i.test(q.name) || a < 130 ? 'lodge' : a > 1100 && q.h > 15 || a > 700 && q.h > 30 || /palace|grand|taj\b|trident|oberoi|resort|novotel|hyatt|marriott|radisson|hilton|sheraton|westin|sofitel|lalit|leela|courtyard|holiday inn|ramada/i.test(q.name) && a > 420 ? 'grand' : 'middle' }
+/** What a floor of a hotel is for: below what all guests use, then rooms of several sizes, at the top the best ones. */
+export function rooms(sort: 'grand' | 'middle' | 'lodge', k: number, high: number, seed: number, room: number, hall: boolean): Program {
+  const desk: Wish[] = hall ? [] : [['Reception', 5, 2.4]], R = (n: number): Wish => ['Room #', n], top = k === high - 1 && high > 2
+  if (sort === 'lodge') return k === 0 ? { first: [...desk, ...(high > 1 && room > 16 ? [['Office', 3.4]] as Wish[] : [])], then: [R(3.4), R(3), R(4)] } : { first: k === 1 && room > 14 ? [['Dormitory', 5, 3.6]] : [], then: [R(3.4), R(3), R(4), R(3.2)] }
+  if (sort === 'grand') {
+    if (k === 0) return room > 40 ? { first: [...desk, ['Restaurant', 14, 7], ['Bar', 7.4, 5], ['Kitchen', 8, 5], ['Coffee shop', 9.4, 6], ['Office', 4.4], ['Luggage', 3.6], ['Banquet hall', 15, 8]], then: [['Lounge', 8.4], ['Travel desk', 4.4], ['Meeting room #', 6.4]] } : { first: [...desk, ['Restaurant', 11, 6], ['Kitchen', 7, 4.4], ['Office', 4.4]], then: [['Lounge', 7.4], ['Travel desk', 4.4]] }
+    if (k === 1 && room > 62) return { first: [['Banquet hall', 16, 9], ['Meeting room #', 7.4, 5], ['Gym', 9.4, 6], ['Spa', 7.4, 5], ['Meeting room #', 5.4], ['Linen', 3.8]], then: [R(4.6), R(4.6), R(5.4)] }
+    return top ? { first: [['Suite #', 9.4, 7], ['Suite #', 8.4, 7], ['Lounge', 8, 5.4], ['Linen', 3.6]], then: [R(5.6), ['Suite #', 8], R(5.4), R(5.6)] } : { first: [['Linen', 3.6]], then: (k + seed) % 2 ? [R(4.6), R(4.8), R(5.8), R(4.6)] : [R(4.6), R(4.6), ['Suite #', 7.6], R(5.2), R(4.6)] }
+  }
+  if (k === 0) return room > 26 ? { first: [...desk, ['Restaurant', 9.4, 6], ['Kitchen', 5.4, 4], ['Office', 3.8], ['Lounge', 5.4, 4.4]], then: [R(4), R(4.6)] } : room > 11 ? { first: [...desk, ['Restaurant', 6.4, 4.4], ['Kitchen', 4, 3]], then: [R(4)] } : { first: desk, then: [R(4)] }
+  return { first: [...(k === 1 && room > 30 ? [['Meeting room #', 6, 4.6]] as Wish[] : []), ...(room > 30 ? [['Linen', 3.4]] as Wish[] : [])], then: top ? [R(5.4), R(4.2), ['Suite #', 7]] : (k + seed) % 2 ? [R(4), R(4.6), R(3.8), R(5.4)] : [R(4), R(3.8), R(4.2), R(4.8)] }
+}
 export function inn(q: Order, floor: number): Wing {
   const sort = sortOf(q), fine = sort === 'grand', low = sort === 'lodge'; let lone = false
   return {
     look: fine ? FINE : PLAIN, len: fine ? floor ? 4.7 : 8.2 /* below, large rooms for many people */ : low ? 3.4 : floor ? 4 : 5, tone: u => u === 'toilets' || u === 'Kitchen' ? 1 : /^(Restaurant|Coffee|Lounge|Bar|Banquet|Meeting|Reception|Spa|Gym)/.test(u) ? 2 : 0, pane: () => 1,
     tints: t => [t, { wall: '#f2f1ec', dado: fine ? '#b9aa98' : '#cfd9d8', floor: fine ? '#a39a8c' : '#b9c4c4', floorF: 8 }, { wall: t.wall, dado: t.dado, floor: fine ? '#e6dfd2' : '#ddd6c8', floorF: 2 }, { wall: t.wall, dado: t.dado, floor: fine ? k_(t.floor) : '#d8d2c4', floorF: fine ? 9 : 2 }],
-    jobs: (k, rooms, high, _seed, hall) => { lone = !hall && k === 0 && rooms < 2; const desk = hall ? [] : ['Reception']; if (k === 0) return low ? high === 1 || rooms < 5 ? desk : [...desk, 'Office'] : fine ? rooms > 5 ? [...desk, 'Restaurant', 'Bar', 'Kitchen', 'Banquet hall', 'Office', 'Coffee shop', 'Luggage', 'Spa', 'Gym'] : [...desk, 'Restaurant', 'Kitchen', 'Office'] : rooms > 5 ? [...desk, 'Restaurant', 'Kitchen', 'Office'] : rooms > 2 ? [...desk, 'Restaurant', 'Kitchen'] : desk
-      if (low) return k === 1 && rooms > 4 ? ['Dormitory'] : []; return fine ? k === 1 && rooms > 5 ? ['Meeting room', 'Gym', 'Spa', 'Linen'] : k === high - 1 && high > 2 ? ['Suite', 'Linen'] : rooms > 7 ? ['Linen'] : [] : k === 1 && rooms > 6 ? ['Meeting room', 'Linen'] : rooms > 8 ? ['Linen'] : [] },
-    plain: (k, no) => lone ? 'Reception' : k ? `Room ${deskFloor(q.h, k)}${String(no).padStart(2, '0')}` : fine ? [`Meeting room ${no}`, `Banquet hall ${no}`, 'Lounge', `Travel desk ${no}`][(no - 1) % 4] : `Room ${no}`, more: (k, size) => low || size < 34 ? null : k === 0 || fine && k === 1 ? 'Banquet hall' : size > 60 && !fine ? null : `Suite ${k}`,
+    floors: (k, high, seed, room, hall) => { lone = !hall && k === 0 && room < 7; return rooms(sort, k, high, seed, room, hall) },
+    number: (k, no) => k ? `${deskFloor(q.h, k)}${String(no).padStart(2, '0')}` : String(no), plain: (k, no) => lone ? 'Reception' : k ? `Room ${deskFloor(q.h, k)}${String(no).padStart(2, '0')}` : fine ? [`Meeting room ${no}`, `Banquet hall ${no}`, 'Lounge', `Travel desk ${no}`][(no - 1) % 4] : `Room ${no}`, more: (k, size) => low || size < 34 ? null : k === 0 || fine && k === 1 ? 'Banquet hall' : size > 60 && !fine ? null : `Suite ${k}`,
     room: c => {
       const u = c.use; if (u === 'toilets') return false; if (u === 'stairs') { c.s.lean('lift', c.room, 1.25, .12, 0, { on: [c.back, 1, 3], h: 2.1, before: .8 }); return false }
       if (u === 'hall' || u === 'Reception') reception(c, fine); else if (u === 'Restaurant' || u === 'Coffee shop') eat(c, fine); else if (u === 'Kitchen') cook(c); else if (u === 'Bar') bar(c); else if (u === 'Lounge') lounge(c); else if (/^Banquet/.test(u)) feast(c); else if (/^Meeting/.test(u)) meet(c); else if (u === 'Gym') fit(c); else if (u === 'Spa') spa(c); else if (u === 'Linen' || u === 'Luggage') linen(c); else if (u === 'Office' || /^Travel/.test(u)) office(c); else if (u === 'Dormitory') dorm(c); else { guest(c, fine || /Suite/.test(u), low && c.w * c.d < 15); return true } light(c); return true
