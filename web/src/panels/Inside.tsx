@@ -13,7 +13,7 @@ import { boatOf, ferryBeside, ferryChoices, ferrySeat, inFerry } from '../scene/
 import { hourOf, inTube, tube, tubeBeside, tubeChoices, tubeSeat } from '../scene/tube'
 import { busBeside, clock, busesNear, carBeside, hail, inBus, NAMES, type Small } from '../scene/road'
 import { board, seatWith } from '../scene/RideView'
-import { TRADE, trade } from '../scene/units'
+import { custom, TRADE } from '../scene/units'
 import { byDoor, floorsOf, indoors, open, ordinal, roomAt, roomNear, roomOf, rooms, type Room } from '../scene/rooms'
 import { whereIs } from '../where'
 import { foot } from '../scene/foot'
@@ -117,7 +117,7 @@ function Shops() {
   const l = get().layout!, t = now(), h = hourOf(l, t), day = weekday(l, t), all = (byDoor.list?.(aim.x, aim.z) ?? []).filter(q => q.r.hall!.what === 'shop' && q.d < 420); if (!all.length) return <p className="hint">None is near this spot. Fly down to a street with name boards, and look again.</p>
   const first = new Set([...'rqcbkzfhjewgumosdlxvynita'].flatMap(k => all.find(q => q.r.hall!.trade === k) ?? [])), list = [...first, ...all.filter(q => !first.has(q)).slice(0, Math.max(0, 16 - first.size))].sort((a, b) => a.d - b.d)
   const there = (r: Room) => [...world.agents.values()].filter(a => a.act.kind !== 'walk' && a.act.place && l.places[a.act.place]?.trade && Math.hypot(l.places[a.act.place].x - r.x, l.places[a.act.place].z - r.z) < 1.5).map(a => a.name)
-  return <><ul className="list doors">{list.map(({ r, d }) => { const k = r.hall!.trade!, who = there(r), much = trade(k, h, day); return <li key={r.id}><button onClick={() => enter(r)}><Icon n={SIGN.includes(k) ? 'food' : 'shop'} /><span><b>{r.name}</b><small>{TOLD[k] ?? TRADE[k][0]} · {Math.max(5, Math.round(d / 5) * 5)} m away · {who.length ? `${who.slice(0, 2).join(', ')}${who.length > 2 ? ` and ${who.length - 2} more` : ''} inside now` : shutAt(r) || CROWD(much)}</small></span></button></li> })}</ul>{all.length > list.length && <p className="hint">{all.length - list.length} more stand around here. Fly closer to a name board, and the way in shows below.</p>}</>
+  return <><ul className="list doors">{list.map(({ r, d }) => { const k = r.hall!.trade!, who = there(r), much = custom({ trade: k, name: r.name, x: r.x, z: r.z }, h, day); return <li key={r.id}><button onClick={() => enter(r)}><Icon n={SIGN.includes(k) ? 'food' : 'shop'} /><span><b>{r.name}</b><small>{TOLD[k] ?? TRADE[k][0]} · {Math.max(5, Math.round(d / 5) * 5)} m away · {who.length ? `${who.slice(0, 2).join(', ')}${who.length > 2 ? ` and ${who.length - 2} more` : ''} inside now` : shutAt(r) || CROWD(much)}</small></span></button></li> })}</ul>{all.length > list.length && <p className="hint">{all.length - list.length} more stand around here. Fly closer to a name board, and the way in shows below.</p>}</>
 }
 /** The stadiums: where a match is on comes first, then the one that begins next. */
 function Stadiums() {

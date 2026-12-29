@@ -1422,3 +1422,17 @@ Found on the way: half of all promises to meet were missed, before this change t
 The plan of the mall weighs 31 kB, before 18 kB; it is fetched when somebody looks in. The server only knows more places.
 
 Weak: names, goods and the arrangement of the shops are our own invention, not the real shops of that mall. The parking and the floors above are still closed.
+
+## Level 94: Irani cafés, the wall of Marine Drive, and cars on the Sea Link (29 Dec)
+Three places that everybody in Mumbai knows looked like anywhere else: Kyani had the room of any café, the same people sat on Marine Drive at noon and at midnight, and rickshaws drove over the Sea Link.
+
+- **The old Irani cafés:** 15 of them stand at their real places, among them Kyani, Sassanian, Yazdani, Britannia, Military and Koolar. Inside are marble tables, chairs of bent wood, a floor like a chess board, old mirrors, a long clock, big jars with biscuits on the counter, chai and bun maska. They are fullest early in the morning, and people stand at the door with a glass. Yazdani is a bakery where one buys at the counter. B. Merwan at Grant Road has closed for good, so its shutter stays down.
+- **Hours** of Kyani, Yazdani, Britannia, Military, Koolar and Colony as guides give them: Britannia only cooks lunch, and Sundays are shorter or free.
+- **Marine Drive:** along the whole curve people sit on the wall in twos and threes and look at the sea. Walkers and runners come from half past five, at noon the wall is nearly empty, at sunset it is full, more so at weekends, and many stay until late. Somebody goes round with a kettle of tea. In the rain most go home.
+- **The Sea Link:** a stream of cars and taxis in four lanes each way, about 34,000 a day; 32,312 were counted in 2018. Two- and three-wheelers may not use the bridge, so none does. At night one sees the lamps from far across the bay, white and red.
+
+Sources: [Outlook Traveller](https://oteats.outlooktraveller.com), [District](https://www.district.in) and [The Better India](https://www.thebetterindia.com) for the cafés, [Medium](https://medium.com/cultural-undercurrents/mumbaikars-at-dawn-fe52a30cd3da) and [Tripoto](https://www.tripoto.com/mumbai/trips/everybody-owns-a-piece-of-marine-drive-564c5559d504a) for Marine Drive, [Wikipedia](https://en.wikipedia.org/wiki/Rajiv_Gandhi_Setu) for the bridge. The two roads of the bridge come from Overture Maps (`tools/city/link.py`). The server does nothing for any of it, and on Low fewer people and cars are drawn.
+
+Checked: `server/tests/irani.mjs` looks at places, hours and rooms, `server/tests/strip.mjs` at how the wall fills up, that nobody sits in another's lap, and that the cars keep their lane, their distance and the deck.
+
+Weak: each room is our own drawing of what these cafés have in common, not a copy. The hours of the other nine are the usual ones. How many people and cars there are at each hour is our estimate, and there is never a jam on the bridge.

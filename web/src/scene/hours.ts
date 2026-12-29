@@ -2,6 +2,7 @@ import type { Layout } from '../net'
 import { weekday } from './real/busy'
 import type { Room } from './rooms'
 import { TRADE } from './units'
+import { cafe, hoursAt } from './irani'
 // When a place is open, for whoever wants to go in: the trades keep the hours that their people keep too (units.ts, and `is_open` in the server's layout.py). Hospitals, police, fire stations, hotels, cash machines and homes never close.
 type Hours = [from: number, to: number, /** Days on which it stays closed; 0 is Sunday. */ off?: string]
 const FAITH: Record<string, Hours> = { temple: [5, 22.5], jain: [5, 21.5], vihar: [6, 21], church: [6, 21], mosque: [4.5, 23], gurudwara: [3, 23], synagogue: [8, 19], agiary: [6, 21] }
@@ -14,12 +15,14 @@ export function hoursOf(r: Room): Hours | null {
 }
 const clock = (h: number) => { const m = Math.round(h * 60) % 1440; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` }
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const soon = (n: number, day: number, from: number) => `opens ${n === 0 ? '' : n === 1 ? 'tomorrow ' : `on ${DAYS[(day + n) % 7]} `}at ${clock(from)}`
 /** Is it open, and if not, when does it open again? `left`: hours until it closes. */
 export function openNow(r: Room, hour: number, day: number): { open: boolean; left: number; says: string } {
+  const C = r.hall?.what === 'shop' ? cafe(r.name, r.x, r.z) : null; if (C) { if (C.gone) return { open: false, left: 0, says: 'closed for good' }; const own = hoursAt(C, day); if (own && hour >= own[0] && hour < own[1]) return { open: true, left: own[1] - hour, says: '' }; let n = own && hour < own[0] ? 0 : 1; while (!hoursAt(C, (day + n) % 7)) n++; return { open: false, left: 0, says: soon(n, day, hoursAt(C, (day + n) % 7)![0]) } }
   const H = hoursOf(r); if (!H) return { open: true, left: 24, says: '' }
   const [from, to, off = ''] = H, before = (day + 6) % 7; if (to > 24 && hour < to - 24 && !off.includes(String(before))) return { open: true, left: to - 24 - hour, says: '' }
   if (hour >= from && hour < to && !off.includes(String(day))) return { open: true, left: to - hour, says: '' }
   let n = hour < from && !off.includes(String(day)) ? 0 : 1; while (n && off.includes(String((day + n) % 7))) n++
-  return { open: false, left: 0, says: `opens ${n === 0 ? '' : n === 1 ? 'tomorrow ' : `on ${DAYS[(day + n) % 7]} `}at ${clock(from)}` }
+  return { open: false, left: 0, says: soon(n, day, from) }
 }
 export const isOpen = (r: Room, l: Layout, t: number) => openNow(r, (l.startHour + t / l.minute / 60) % 24, weekday(l, t))

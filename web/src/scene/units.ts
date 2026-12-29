@@ -1,5 +1,6 @@
 import type { Room } from './rooms'
 import type { Order } from './inside/hall'
+import { busy, cafe } from './irani'
 
 // The shops, restaurants, banks and clinics behind the name boards. A board hangs on a wall; behind it lies a room that takes its width from the boards beside it and its depth from the house. What is sold there says one letter (tradedata.ts, made by tools/city/trades.py). Small, and without three.js: the tests read this file too.
 type House = { h: number; x0: number; z0: number; x1: number; z1: number; r: ArrayLike<number> }
@@ -20,6 +21,8 @@ export function trade(k: string, h: number, day: number) {
   if (k === 'p') return hour * Math.min(1, .16 + .8 * up(9.2, 1.3) + .85 * up(18.8, 1.6) + .3 * up(13.5, 3)) * (day === 0 ? .6 : 1); if (k === 'x') return hour * Math.min(1, .12 + .8 * up(7.6, 1.3) + .85 * up(19.4, 1.7)); if (k === 'n') return hour * (.5 + .4 * up(11.5, 1.2)); if (k === 'd') return hour * (.25 + .5 * up(11, 1.3) + .6 * up(19, 1.4)); if (k === 'a') return hour * (.85 - .4 * up(13.5, .5)); if (k === 'z' || k === 'i') return .2 + .35 * up(11, 2) + .3 * up(19, 2.5)
   return hour * Math.min(1, .28 + .3 * up(12, 1.6) + .6 * up(19, 1.7)) * (day === 0 ? 1.15 : 1)
 }
+/** The same for one shop: the old Irani cafes keep hours of their own. */
+export function custom(q: { trade?: string; name: string; x: number; z: number }, h: number, day: number) { const c = cafe(q.name, q.x, q.z); return c ? busy(c, h, day) : trade(q.trade ?? 'u', h, day) }
 /** The letters of a tile, one for each of its boards. */
 export function spell(s: string | undefined) { return (s ?? '').replace(/(\d+),/g, (_, n) => '.'.repeat(+n)) }
 /** The corners of a room, and one of them again to tell quickly what is far away. */

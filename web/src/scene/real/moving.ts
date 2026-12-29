@@ -24,6 +24,7 @@ import { ashore, MARKS, spotOf } from './landmarks'
 import { sees, Swarm, thin, view, weld } from './far'
 import { grown, schoolRun, type Stander } from './street'
 import { closed, shut } from '../shut'
+import { linkAt } from '../strip'
 import { boarding, coming, forWhom, halted, herPlaces, leaving, partEnd, woman, type Halted } from '../platform'
 import { along, deckAt, nodes, signal, state, tiles, WALK, type Edge, type Node, type Post } from './tiles'
 
@@ -168,6 +169,8 @@ class Arrival {
 const FOOT = 1.4
 const TONES = ['#e8e4da', '#8fa39a', '#a33a4e', '#33506b', '#c9c4b8', '#4f5458', '#b5b9bb']
 const KINDS = ['auto', 'car', 'scooter', 'truck'] as const, LEN = [2.6, 4, 1.9, 6.6], RANGE = 240
+/** The Sea Link has cars of its own (strip.ts). */
+const links = new WeakMap<Edge, boolean>(), bridge = (e: Edge) => { let b = links.get(e); if (b === undefined) { if (e.c > 2) b = false; else { along(e, e.L / 2, ahead); b = linkAt(ahead.x, ahead.z) } links.set(e, b) } return b }
 export class Traffic {
   group = new THREE.Group(); private fleets: Fleet[]; private cars: Car[] = []; private busy: Fleet; private cab: Fleet; private buses = new Map<string, Bus>(); private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private shut = ''; private at = { x: 1e9, z: 0 }; private r = seeded(5); private ways = new Ways(BUS.cell); private old: Way[] | null = null; private asked = new Set<string>(); private askAt = 0; private passes: { way: Way; on: [number, number][] }[] | null = null; private passed = { x: 0, z: 0, v: -1 }; private done = new Set<string>(); private fronts = new Fronts(); private boards = new StopBoards(); private gone = false; private here = new Arrival(); beams: [number, number, number, number][] = []; private stops: Post[] = []
   constructor(public base: THREE.Vector3, n: number) {
@@ -175,10 +178,10 @@ export class Traffic {
     for (let i = 0; i < n; i++) { const q = this.r(), kind = q < .5 ? 0 : q < .74 ? 1 : q < .95 ? 2 : 3; this.cars.push({ kind, own: kind, e: null, way: 1, s: 0, v: 0, max: (kind === 3 ? 6.5 : kind === 2 ? 9 : 7.6) + this.r() * 2, len: LEN[kind], x: 0, z: 0, y: 0, turn: 0, tone: Math.floor(this.r() * 7), stuck: 0, lane: this.r() }) }
   }
   /** Which roads may a car use? */
-  private static fit = (e: Edge, kind: number) => e.c <= (kind === 3 ? 3 : kind === 1 ? 4 : 5) && e.w >= (kind === 3 ? 3.4 : e.one ? 1.6 : kind === 1 ? 2.5 : 1.9)
+  private static fit = (e: Edge, kind: number) => !bridge(e) && e.c <= (kind === 3 ? 3 : kind === 1 ? 4 : 5) && e.w >= (kind === 3 ? 3.4 : e.one ? 1.6 : kind === 1 ? 2.5 : 1.9)
   private gather(x: number, z: number) {
     if (this.shut !== shut.key) { this.shut = shut.key; this.seen = -1 } if (this.seen === state.version && Math.hypot(this.at.x - x, this.at.z - z) < 40) return; this.seen = state.version; this.at = { x, z }; this.roads = []; this.sum = []; this.stops = []; let s = 0
-    for (const t of tiles.values()) { if (Math.abs(t.x - x) > RANGE + 260 || Math.abs(t.z - z) > RANGE + 260) continue; for (const e of t.edges) { if (e.c > 5 || e.L < 14 || e.w < 1.9) continue; along(e, e.L / 2, at); if (Math.hypot(at.x - x, at.z - z) > RANGE || closed(e, t.x, t.z)) continue; this.roads.push(e); s += e.L * [3, 3, 3, 2, 1, .5][e.c]; this.sum.push(s) } for (const p of t.posts) if (Math.hypot(p.x - x, p.z - z) < RANGE + 60) this.stops.push(p) }
+    for (const t of tiles.values()) { if (Math.abs(t.x - x) > RANGE + 260 || Math.abs(t.z - z) > RANGE + 260) continue; for (const e of t.edges) { if (e.c > 5 || e.L < 14 || e.w < 1.9) continue; along(e, e.L / 2, at); if (Math.hypot(at.x - x, at.z - z) > RANGE || bridge(e) || closed(e, t.x, t.z)) continue; this.roads.push(e); s += e.L * [3, 3, 3, 2, 1, .5][e.c]; this.sum.push(s) } for (const p of t.posts) if (Math.hypot(p.x - x, p.z - z) < RANGE + 60) this.stops.push(p) }
   }
   private place(c: Car, first: boolean, cam: THREE.Camera) {
     if (!this.roads.length) return

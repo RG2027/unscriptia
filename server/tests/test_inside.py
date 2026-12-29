@@ -332,4 +332,4 @@ def test_every_trade_has_its_front_on_the_street():
     used = set(re.sub(r"\d+,", "", "".join(re.findall(r'":\s*"([^"]*)"', (scene / "tradedata.ts").read_text(encoding="utf-8")))))
     assert len(front) == len(set(front)) == len(trades) and set(front) == trades
     assert used - {".", "?"} <= trades and len(used & trades) > 20
-    assert (ROOT / "web" / "public" / "tex" / "fronts1.webp").stat().st_size < 400_000
+    assert (ROOT / "web" / "public" / "tex" / "fronts2.webp").stat().st_size < 400_000
