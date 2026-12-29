@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 90: an evening at the beach, and vada pav (29 Dec)
+The beaches had the same sixty people at every hour, and vada pav was sold at any corner. Both now follow the real city.
+
+- **Chowpatty in the evening:** at Juhu, Girgaon, Aksa and Versova hardly anybody is there at noon. From four in the afternoon families, friends and couples come between the stalls and sit down on mats, at half past six it is full, and by eleven most have gone home. Sundays are the fullest. In the rain nearly everybody stays away.
+- **What goes on there:** people walk along the water, eat standing at the stalls, children run about, somebody sells balloons, and kites are up until it gets dark.
+- **77 stalls for vada pav at their real places:** Ashok near Kirti College, Aram opposite CSMT, the one at the Central Telegraph Office, Graduate in Byculla, Manchekar in Worli, Gajanan in Thane and many more, under their own names. The cook fries, a helper fills the pav, and the line is longest when people come from work. Shut stalls lie under a tarpaulin.
+- **Real hours** for the well-known ones, as [Time Out Mumbai](https://www.timeout.com/mumbai/restaurants/best-vada-pav) and [Exploring Mumbai](https://exploringmumbai.com/blog/best-vada-pav-in-mumbai) wrote them down this month. Aram is shut on Sundays.
+
+Places and names are from Overture Maps; chains are left out. The server does nothing for any of it. On Low the beaches have less than half as many people.
+
+Checked: `server/tests/evening.mjs` looks at how the beaches fill up, that nobody sits in the water, jumps or appears in the middle, and at names and hours of the stalls.
+
+Weak: each stall stands on the free pavement nearest to its place on the map, so it can be some metres off. How the stalls look, how many people come, and the hours of the lesser known ones are our own.
+
 ## Level 89: before the city wakes up (29 Dec)
 Between four and eight the streets were nearly empty. Now one sees who works at that hour.
 

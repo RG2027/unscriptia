@@ -9,6 +9,7 @@ import { rooms } from '../rooms'
 import { MIRRORED } from '../light'
 import { ground as dabba } from '../dabba'
 import { ground as dawn } from '../dawn'
+import { nooks } from '../evening'
 import { festival, lanes as pandals, told } from './feast'
 import { shapeOf, stuffMat, uFete, type Mould } from './stalls'
 import { roofAt, state, tiles, type Tile } from './tiles'
@@ -63,7 +64,7 @@ export class Street {
     if (lamp) for (const f of stationsNear(x, z, R)) for (const [a, b, face] of f.s.booths) { const [X, Z] = f.out(a + Math.sin(face) * .85, b + Math.cos(face) * .85), m = lamp.gate; if (Math.hypot(X - x, Z - z) > R || v + m.n > this.most[0] * .45 || n + m.m > this.most[1] * .45) continue; copy(m, X, 3.05, Z, f.ang + face); yield } // and over the ticket windows of the stations
     for (const [d, a, i] of list) {
       const kind = a[i], X = a[i + 1], Z = a[i + 2], turn = a[i + 3], luck = a[i + 4], deep = a[i + 5]
-      let off = false; for (let k = 0; k < busy.length; k += 2) if (Math.hypot(busy[k] - X, busy[k + 1] - Z) < (kind === K.wall || kind === K.gate ? 13 : 16)) off = true; for (let k = 0; k < doors.length && !off; k += 4) { const dx = X - doors[k], dz = Z - doors[k + 1], u = doors[k + 2], w = doors[k + 3], far = dx * u + dz * w; off = far > -1 && far < 8.5 && Math.abs(dx * w - dz * u) < 7 } if (off || lanes.taken(X, Z, kind <= K.auto ? .92 : kind === K.wall || kind === K.gate ? 1.2 : .65)) continue // nothing stands where buses and riders drive
+      let off = false; for (let k = 0; k < busy.length; k += 2) if (Math.hypot(busy[k] - X, busy[k + 1] - Z) < (kind === K.wall || kind === K.gate ? 13 : 16)) off = true; for (const [a, b] of nooks.now) if (Math.hypot(a - X, b - Z) < 3.6) off = true; for (let k = 0; k < doors.length && !off; k += 4) { const dx = X - doors[k], dz = Z - doors[k + 1], u = doors[k + 2], w = doors[k + 3], far = dx * u + dz * w; off = far > -1 && far < 8.5 && Math.abs(dx * w - dz * u) < 7 } if (off || lanes.taken(X, Z, kind <= K.auto ? .92 : kind === K.wall || kind === K.gate ? 1.2 : .65)) continue // nothing stands where buses and riders drive
       if (kind <= K.auto) { parked.push(kind, X, Z, turn, luck); continue }
       if (kind !== K.wall && kind !== K.gate && (luck * 37.7) % 1 > this.some) continue; { const from = folk.length; people(folk, kind, X, Z, turn, luck, deep); for (let q = from + (kind >= K.veg && kind <= K.coconut ? 1 : 0); q < folk.length; q++) folk[q].idle = true }
       const pair = shapeOf(kind, Math.min(5, Math.floor(luck * 6))); if (!pair) continue; const m: Mould = pair[d < this.fine ? 0 : 1]; if (v + m.n > this.most[0] || n + m.m > this.most[1]) continue

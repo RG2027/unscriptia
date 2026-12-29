@@ -7,6 +7,7 @@
 | Map of Churchgate to Virar | OpenStreetMap, © OpenStreetMap contributors, by way of [Overture Maps](https://overturemaps.org), release 2026-12-16 | Open Database License (ODbL) 1.0 |
 | The newest houses, floors and named shops, hospitals, banks and places of worship of the same map | OpenStreetMap, © OpenStreetMap contributors, weekly extract of Mumbai by [BBBike](https://download.bbbike.org/osm/bbbike/Bombay/), of 20 December 2026 | Open Database License (ODbL) 1.0 |
 | Outlines of buildings that nobody has drawn yet | Google Open Buildings and Microsoft Global ML Building Footprints, by way of Overture Maps | Open Database License (ODbL) 1.0 |
+| Stalls for vada pav: name and place | Overture Maps places (Meta, Microsoft, Foursquare and others) | CDLA-Permissive-2.0; Foursquare part Apache-2.0 |
 | Shops, offices and their PIN codes | Overture Maps places (Meta, Microsoft, Foursquare, AllThePlaces and others) | CDLA-Permissive-2.0; Foursquare part Apache-2.0; AllThePlaces CC0 |
 | Petrol pumps: place, outline of the roof, company | OpenStreetMap, © OpenStreetMap contributors, and Overture Maps places (AllThePlaces, Meta, Microsoft, Foursquare) | ODbL 1.0; places as above |
 | Gyms, sports halls, dojos, yoga and dance studios, billiard halls: name, kind, place | Overture Maps places, and OpenStreetMap, © OpenStreetMap contributors | places as above; ODbL 1.0 |
