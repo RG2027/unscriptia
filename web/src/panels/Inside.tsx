@@ -39,7 +39,7 @@ function closing() {
   if (o.open) { if (warned !== r.base) { warned = r.base; toast(`${r.name} closes in ten minutes.`) } } else { warned = ''; toast(`Closing time. ${r.name} ${o.says}.`); set({ room: null }) }
 }
 /** Gets into a vehicle, alone or with the one who is followed. */
-function getIn(seat: Seat, who = false) { flight.to = null; useFind.setState({ open: '' }); aboard.along = who; board(seat, who ? 'with' : 'door', who) }
+function getIn(seat: Seat, who = false, place = 'door') { flight.to = null; useFind.setState({ open: '' }); aboard.along = who; board(seat, who ? 'with' : place, who) }
 /** Goes into a stadium and sits down. */
 export function visit(a: Arena) { getIn({ kind: 'stadium', id: a.id, part: 0 }) }
 const spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
@@ -52,7 +52,7 @@ export function Doorway() {
   const room = useStore(s => s.room), sel = useStore(s => s.sel), seat = useStore(s => s.aboard), [near, setNear] = useState<Room | null>(null), [home, setHome] = useState<Room | null>(null), [ride, setRide] = useState<Near>(null), [open, setOpen] = useState(false), [eye, setEye] = useState(false), [told, setTold] = useState<News | null>(null), [place, setPlace] = useState(''), [arena, setArena] = useState<Arena | null>(null), [mate, setMate] = useState('')
   useEffect(() => {
     const i = setInterval(() => {
-      const goes = foot.on ? foot.door : null; foot.door = null; if (goes && !get().room) enter(goes); closing(); const near_ = foot.on ? 7 : 1e9 // on foot only what is within some steps
+      const goes = foot.on ? foot.door : null; foot.door = null; if (goes && !get().room) enter(goes); const into = foot.on ? foot.train : null; foot.train = null; if (into && !get().room && !get().aboard) { const [line, k] = into.id.split(' '); getIn(seatIn(line, Number(k), into.coach), false, into.side > 0 ? 'door' : 'other') } closing(); const near_ = foot.on ? 7 : 1e9 // on foot only what is within some steps
       const close = lens.far < 170 && flight.to === null, l = get().layout, s = get(); const at = close ? roomNear(aim.x, aim.z, Math.min(38, near_)) : null, own = close && lens.far < 130 && !s.room && !s.aboard ? byDoor.home?.(aim.x, aim.z, Math.min(24, near_ * .5)) ?? null : null; setNear(at); setHome(own && !(at && at.kind !== 'home' && Math.hypot(at.x - own.x, at.z - own.z) < 3) ? own : null); setOpen(!!indoors.on); setEye(indoors.eye)
       setArena(!s.aboard && !s.room && !s.sel && flight.to === null && lens.far < 420 ? stadiumNear(aim.x, aim.z) : null); setTold(aboard.on?.news(aboard.t) ?? null); { const A = s.sel && !s.room && !s.follow && !s.aboard ? world.agents.get(s.sel) : null; setMate(A && A.act.kind !== 'walk' && A.act.place && l?.places[A.act.place]?.trade ? A.name.split(' ')[0] : '') } setPlace(aboard.place); if (s.aboard || s.room || !l) return setRide(null)
       const his = s.follow ? seatWith(s.sel) : null, a = his && world.agents.get(s.sel!); if (his && a) return setRide(q => q?.who && q.seat.id === his.id ? q : { name: a.name.split(' ')[0], seat: his, who: true })

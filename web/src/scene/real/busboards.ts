@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { share } from '../light'
 import type { Stop } from './busways'
 
 // Numbers on buses and boards at bus stops. All texts of one kind share one picture, so each kind is one draw.
@@ -10,7 +11,7 @@ export class Sheet {
     const c = document.createElement('canvas'); c.width = cols * w; c.height = rows * h; this.g = c.getContext('2d')!; this.map = new THREE.CanvasTexture(c); this.map.colorSpace = THREE.SRGBColorSpace; this.map.anisotropy = 4
     const g = new THREE.PlaneGeometry(wide, high); this.slot = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aSlot', this.slot)
     const m = glow ? new THREE.MeshBasicMaterial({ map: this.map, toneMapped: false }) : new THREE.MeshStandardMaterial({ map: this.map, roughness: .7 })
-    m.onBeforeCompile = s => { s.vertexShader = 'attribute float aSlot;\n' + s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>\n vMapUv = (vec2(mod(aSlot, ${cols}.), ${rows - 1}. - floor(aSlot / ${cols}.)) + uv) / vec2(${cols}., ${rows}.);`) }; m.customProgramCacheKey = () => `sheet${cols}x${rows}`
+    m.onBeforeCompile = s => { share(s); s.vertexShader = 'attribute float aSlot;\n' + s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>\n vMapUv = (vec2(mod(aSlot, ${cols}.), ${rows - 1}. - floor(aSlot / ${cols}.)) + uv) / vec2(${cols}., ${rows}.);`) }; m.customProgramCacheKey = () => `sheet${cols}x${rows}`
     this.mesh = new THREE.InstancedMesh(g, m, cap); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.visible = false
   }
   begin() { this.n = 0; this.tick++ }
@@ -41,6 +42,19 @@ export class Plates {
   begin() { this.s.begin() }
   put(name: string, x: number, y: number, z: number, turn: number, base: THREE.Vector3) {
     const d = 10.28; this.s.put(name, x + Math.sin(turn) * d - base.x, y + 3.43, z + Math.cos(turn) * d - base.z, turn, (g, w, h) => { const all = name.toUpperCase().split(' '), kind = all.pop()![0]; g.fillStyle = '#121110'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffa52e'; g.textBaseline = 'middle'; g.textAlign = 'center'; const text = all.join(' ') + '  ' + kind; fit(g, text, px => `800 ${px}px "Figtree Variable", sans-serif`, 30, w - 14); g.fillText(text, w / 2, h / 2 + 2) })
+  }
+  end() { this.s.end() }
+  dispose() { this.s.dispose() }
+}
+/** Beside the doors of a coach that is for some only, on both sides: for women, for the elderly, for people with a disability. */
+export class HerSigns {
+  private s = new Sheet(1, 3, 384, 60, 2.05, .32, 48, 0); mesh = this.s.mesh
+  begin() { this.s.begin() }
+  put(whom: 'women' | 'part' | 'senior', end: number, x: number, y: number, z: number, turn: number, base: THREE.Vector3) {
+    const c = Math.cos(turn), s = Math.sin(turn); for (const at of whom === 'women' ? [-8.75, -3.45, 3.45, 8.75] : whom === 'part' ? [end * 5, end * 8.75] : [-8.75, -3.45, 3.45, 8.75]) for (const side of [-1, 1]) {
+      const kind = whom !== 'senior' ? 'women' : at < 0 ? 'old' : 'help', X = side * 1.632
+      this.s.put(kind, x + X * c + at * s - base.x, y + 3.11, z - X * s + at * c - base.z, turn + side * Math.PI / 2, (g, w, h) => { const [bg, a, b] = kind === 'women' ? ['#b02a5c', 'महिला', 'LADIES'] : kind === 'old' ? ['#2f6f4a', 'वरिष्ठ नागरिक', 'SENIOR CITIZENS'] : ['#1f4f94', 'दिव्यांग', 'DIVYANGJAN']; g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, `${a}   ${b}`, px => `700 ${px}px "Figtree Variable", "Noto Sans Devanagari", sans-serif`, 36, w - 24); g.fillText(`${a}   ${b}`, w / 2, h / 2 + 2) })
+    }
   }
   end() { this.s.end() }
   dispose() { this.s.dispose() }

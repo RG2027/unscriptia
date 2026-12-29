@@ -12,6 +12,7 @@ export type Rules = {
   /** The way from a place through the door and out, on this side: points. */ way: (q: Spot, side: number) => [number, number][]
   /** Do they step down to the street? */ down: boolean
   /** Seconds after the stop: when the first gets up, and how much later the last; when the first comes in, and how much later the last. */ pace: [number, number, number, number]
+  /** Who may be at a place: another number for somebody who may not. */ who?: ((q: Spot, id: number) => number) | null
 }
 export class Riders {
   heads = 0; /** The side where people get in and out: 1 left, -1 right, 0 not known. */ side = 0
@@ -21,7 +22,7 @@ export class Riders {
   get group() { return this.people.group }
   /** Who is where after stop number `leg`. Those who get off walk to the door, then others come in. */
   change(leg: number, much: number, t: number, fresh: boolean) {
-    const { spots, seed, most, pace } = this.r; let n = 0; const mine = spots.map((q, i) => whoIs(q, i, seed, leg, much)), side = this.side || 1; for (const i of this.first) if (mine[i] >= 0 && n++ >= most) mine[i] = -1 // a weak machine draws fewer: those who came first
+    const { spots, seed, most, pace } = this.r; let n = 0; const mine = spots.map((q, i) => { const id = whoIs(q, i, seed, leg, much); return id < 0 || !this.r.who ? id : this.r.who(q, id) }), side = this.side || 1; for (const i of this.first) if (mine[i] >= 0 && n++ >= most) mine[i] = -1 // a weak machine draws fewer: those who came first
     spots.forEach((q, i) => { const old = this.seats[i], id = mine[i], doorway = Math.abs(q.x) > .7 && Math.abs(q.z - q.door) < .7; if (old?.id === id) return; const wait = doorway ? 0 : pace[0] + (i * .61803 % 1) * pace[1]; if (old && !fresh) this.going.push({ ...old, way: -1, at: t + wait, spot: q, side }); this.seats[i] = id < 0 ? null : { id, from: i, way: fresh ? 0 : 1, at: fresh ? t : t + pace[2] + (i * .7548 % 1) * pace[3] + (doorway ? 3 : 0), x: q.x, z: q.z, face: q.face, steps: i } })
   }
   /** Somebody between his place and the street. k: 0 at his place, 1 outside. */

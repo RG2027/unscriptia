@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { forWhom, herPlaces, woman } from '../platform'
 import type { Layout, Line } from '../../net'
 import type { Pose, Ride } from '../aboard'
 import { Parts, uNight } from '../geo'
@@ -49,6 +50,8 @@ function fittings(k: Parts, coach: number) {
 }
 /** Words that every passenger knows, and three advertisements for shops that do not exist. */
 const NOTICES: [string, string, string, string][] = [['#f4f0e4', '#b01f24', 'DO NOT LEAN OUT', 'of a running train'], ['#f4f0e4', '#17407a', 'PULL CHAIN', 'only in danger. Penalty for misuse'], ['#1f5f46', '#ffffff', 'KEEP YOUR COACH CLEAN', 'It is your train'], ['#f3c62f', '#7a1616', 'Vidyuto Coaching', '8th to 12th . Science . First week free'], ['#14407c', '#ffffff', 'NO SMOKING', 'No spitting'], ['#c2185b', '#ffffff', 'Hirvani Sarees', 'Wedding collection, near the station'], ['#f4f0e4', '#5b2f63', 'SEATS FOR SENIOR CITIZENS', 'Please offer yours'], ['#0e7282', '#ffffff', 'Zorvi Medical', 'Open 24 hours . Home delivery']]
+/** What hangs instead in a coach that is for some only: in the place of the first two advertisements. */
+const HERS: [string, string, string, string] = ['#b02a5c', '#ffffff', 'महिला  LADIES', 'For women only, all day'], OLD: [string, string, string, string] = ['#2f6f4a', '#ffffff', 'वरिष्ठ नागरिक  SENIOR CITIZENS', 'This part is for them'], HELP: [string, string, string, string] = ['#1f4f94', '#ffffff', 'दिव्यांग  DIVYANGJAN', 'This part is for people with a disability']
 const CELL = [512, 128] as const
 /** The way of a passenger from his place out on the platform. */
 function outside(q: Spot, side: number): [number, number][] { const inner = Math.abs(q.x) > .5 && Math.abs(q.z - q.door) > .75; return [[q.x, q.z], ...(inner ? [[Math.sign(q.x) * .22, q.z] as [number, number]] : []), [q.x * .2 + side * .25, q.door + (q.z > q.door ? .3 : -.3) * (inner ? 1 : .6)], [side * 1.5, q.door], [side * 2.5, q.door + (q.z > q.door ? .8 : -.8)]] }
@@ -67,7 +70,7 @@ export class Coach extends Shell {
     const f = new Parts(4); for (let i = 0; i < 3; i++) f.slab(.17, .006, .07, '#8b8f92', [Math.cos(i * 2.094) * .1, 0, Math.sin(i * 2.094) * .1], [.3, -i * 2.094, 0]); f.cyl(.03, .03, .03, '#5a5c60', [0, 0, 0], undefined, 8); const fan = f.merged('solid')!, fans = FANS.filter(z => !cab || z * cab < 7.9); this.blades = new THREE.InstancedMesh(fan, emuMat, fans.length); this.blades.userData.z = fans; this.blades.frustumCulled = false; this.group.add(this.blades); this.dead.push(() => { fan.dispose(); this.blades.dispose() })
     this.signs(coach, line, level === 'low' ? .5 : 1)
     this.led = this.board(coach, level === 'low' ? .5 : 1)
-    this.riders = new Riders({ spots: spotsIn(coach), most: { high: 130, medium: 84, low: 42 }[level], seed: seedOf(line, run, coach), floor: F, size: [2, 10.4], down: false, pace: [.8, 5, 6.5, 8], way: outside }); this.dead.push(() => this.riders.dispose())
+    const hers = herPlaces(line, coach); this.riders = new Riders({ spots: spotsIn(coach), most: { high: 130, medium: 84, low: 42 }[level], seed: seedOf(line, run, coach), floor: F, size: [2, 10.4], down: false, pace: [.8, 5, 6.5, 8], way: outside, who: hers && ((q, id) => q.z > hers[0] && q.z < hers[1] ? woman(id) : id) }); this.dead.push(() => this.riders.dispose())
   }
   /** What has to be drawn beside the coach: the people stand on the map, not in the frame of the coach. */
   get crowd() { return this.riders.group }
@@ -75,7 +78,7 @@ export class Coach extends Shell {
   private signs(coach: number, line: Line, fine: number) {
     const [W, H] = CELL, cv = document.createElement('canvas'), rows = 5; cv.width = W * 2 * fine; cv.height = H * rows * fine; const g = cv.getContext('2d')!; g.scale(fine, fine); g.textAlign = 'center'; g.textBaseline = 'middle'
     const fit = (t: string, font: (s: number) => string, s: number, room: number) => { do g.font = font(s--); while (s > 8 && g.measureText(t).width > room) }
-    NOTICES.forEach(([bg, ink, a, b], i) => { const x = i % 2 * W, y = (i >> 1) * H; g.fillStyle = bg; g.fillRect(x, y, W, H); g.strokeStyle = ink; g.lineWidth = 5; g.strokeRect(x + 7, y + 7, W - 14, H - 14); g.fillStyle = ink; fit(a, s => `800 ${s}px "Figtree Variable", Arial, sans-serif`, 50, W - 50); g.fillText(a, x + W / 2, y + 50); fit(b, s => `600 ${s}px "Figtree Variable", Arial, sans-serif`, 26, W - 60); g.fillText(b, x + W / 2, y + 95) })
+    const whom = forWhom(line, coach), special = whom === 'senior' ? [OLD, HELP] : whom ? [HERS, HERS] : []; NOTICES.map((q, i) => i === 3 ? special[0] ?? q : i === 5 ? special[1] ?? q : q).forEach(([bg, ink, a, b], i) => { const x = i % 2 * W, y = (i >> 1) * H; g.fillStyle = bg; g.fillRect(x, y, W, H); g.strokeStyle = ink; g.lineWidth = 5; g.strokeRect(x + 7, y + 7, W - 14, H - 14); g.fillStyle = ink; fit(a, s => `800 ${s}px "Figtree Variable", Arial, sans-serif`, 50, W - 50); g.fillText(a, x + W / 2, y + 50); fit(b, s => `600 ${s}px "Figtree Variable", Arial, sans-serif`, 26, W - 60); g.fillText(b, x + W / 2, y + 95) })
     const S = line.stops, L = LINE[line.corr ?? 'W'], y0 = H * 4; g.fillStyle = '#f7f4ea'; g.fillRect(0, y0, W * 2, H); g.fillStyle = L.color; g.fillRect(0, y0, W * 2, 20); g.fillStyle = '#fff'; g.font = '800 15px "Figtree Variable", Arial, sans-serif'; g.fillText(`${L.board}   ${line.name.toUpperCase()}`, W, y0 + 11); g.fillRect(0, 0, 0, 0); g.fillStyle = L.color; g.fillRect(34, y0 + 96, W * 2 - 68, 7)
     S.forEach((q, i) => { const x = 34 + (W * 2 - 68) * i / Math.max(1, S.length - 1), n = this.l.areas.find(a => a.id === q[0])?.platform.name ?? q[0]; g.fillStyle = '#fff'; g.strokeStyle = L.color; g.lineWidth = 4; g.beginPath(); g.arc(x, y0 + 99.5, 7, 0, 7); g.fill(); g.stroke(); g.save(); g.translate(x - 2, y0 + 86); g.rotate(-Math.PI / 5); g.textAlign = 'left'; g.fillStyle = '#26282e'; g.font = `700 ${S.length > 20 ? 13 : 15}px "Figtree Variable", Arial, sans-serif`; g.fillText(n, 0, 0); g.restore() })
     const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const quads: THREE.BufferGeometry[] = [], cab = cabOf(coach), cell = (i: number): [number, number, number, number] => [i % 2 / 2, 1 - ((i >> 1) + 1) / rows, .5, 1 / rows]; let n = coach

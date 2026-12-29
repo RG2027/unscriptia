@@ -453,6 +453,21 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 87: people really take the train (29 Dec)
+What worked already: every train of the timetable can be ridden, the people of the city buy a ticket and go by train, and coaches are as full as the hour says. What was missing: seen from the platform nobody got in or out. Whoever waited was simply gone when the train had left.
+
+- **Out:** at each door people step out one after another, as many as the train was full and the station is busy. They go along the platform, up the stairs, over the bridge and down to the street.
+- **In:** who waits lets the first ones out, walks to the nearest door and gets in; who is late runs. Afterwards the next ones come down the stairs and take their places. A few stay for another train, and nobody gets into one that ends there.
+- **On your own feet:** whoever walks along a platform can now step through the open door of a train, ride, and get off on foot at another station.
+- **Coaches for some only:** counted from Churchgate, coach 10 is for women and coach 11 has a part for them, as [Western Railway arranged it in 2022](https://www.india.com/news/india/mumbai-local-trains-latest-news-today-13-october-2022-western-railway-increases-seating-capacity-for-women-passengers-total-seating-capacity-rises-to-298-5683140/). Coach 7 has the rooms of the [elderly](https://www.mumbaimetrotimes.com/mumbai-local-senior-citizen-coach-147-trains/) and of people with a disability. Signs hang over the windows and inside, and only women get into the first two.
+- **Light:** all of it follows from the timetable, in the browser. The server does nothing for it. On High at most 90 more people are drawn, on Low 24, and on Ultra Low none get out.
+
+Fixed on the way: the red boards at the bus stops, with the name and the numbers of the buses, had been invisible since the light was made new. They are back.
+
+Checked: `server/tests/platform.mjs` looks at every stop of six long lines: a floor under everybody's feet, no jumps, everybody in before the train goes.
+
+Weak: the lines of Central Railway have the same coaches for women, because no list of theirs was found. In which half of coach 11 the part for women is, is our guess, and so are the colours of the signs. People of the city themselves still take the door nearest to them.
+
 ## Level 86: Ganpati goes home, and the lamps of Diwali (29 Dec)
 There were festivals: a pandal on three grounds, strings of lamps, rockets. What makes the two great ones was missing: the farewell and the doorsteps.
 

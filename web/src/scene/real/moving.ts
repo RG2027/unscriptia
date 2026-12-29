@@ -15,7 +15,7 @@ import type { Metro } from './station'
 import { BUS } from './busmap'
 import { around, busy, inTrain, leg, platform, read, weekday, type Spot } from './busy'
 import { dayOff } from './feast'
-import { Fronts, Plates, StopBoards } from './busboards'
+import { Fronts, HerSigns, Plates, StopBoards } from './busboards'
 import { olden, PACE, REST, Way, Ways } from './busways'
 import { MARK, road, type BusNow, type CarNow } from '../road'
 import { busSide, lanes } from './lanes'
@@ -24,6 +24,7 @@ import { ashore, MARKS, spotOf } from './landmarks'
 import { sees, Swarm, thin, view, weld } from './far'
 import { grown, schoolRun, type Stander } from './street'
 import { closed, shut } from '../shut'
+import { boarding, coming, forWhom, halted, herPlaces, leaving, partEnd, woman, type Halted } from '../platform'
 import { along, deckAt, nodes, signal, state, tiles, WALK, type Edge, type Node, type Post } from './tiles'
 
 // Everything that moves on the real map and is not an agent: it runs in the browser only, and it keeps the rules of the road.
@@ -61,26 +62,26 @@ export const emuMat = lacquerMat.clone(); emuMat.onBeforeCompile = (s, r) => {
 const holiday = dayOff
 const COARSE: [number, number][] = [[34, .12], [110, .22]]
 export class Trains {
-  fleets: Fleet[]; private head: Fleet; private names = new Plates(); group = new THREE.Group(); private people: People; private eye = new THREE.Vector3(); private loads = new Map<string, { i: number; now: number; much: number }>()
-  constructor(private base: THREE.Vector3) { this.fleets = [new Fleet(emu(-1, false, 'LOCAL 12'), 16, base, emuMat, 10.4, COARSE), new Fleet(emu(0), 100, base, emuMat, 10.4, COARSE), new Fleet(emu(0, true), 60, base, emuMat, 10.4, COARSE)]; this.head = new Fleet(emu(1), 24, base, emuMat, 10.4, COARSE); this.fleets.push(this.head); this.people = new People(260, base); this.group.add(...this.fleets.flatMap(f => f.m), this.people.group, this.names.mesh) }
+  fleets: Fleet[]; private head: Fleet; private names = new Plates(); private signs = new HerSigns(); group = new THREE.Group(); private people: People; private eye = new THREE.Vector3(); private loads = new Map<string, { i: number; now: number; much: number }>()
+  constructor(private base: THREE.Vector3) { this.fleets = [new Fleet(emu(-1, false, 'LOCAL 12'), 16, base, emuMat, 10.4, COARSE), new Fleet(emu(0), 100, base, emuMat, 10.4, COARSE), new Fleet(emu(0, true), 60, base, emuMat, 10.4, COARSE)]; this.head = new Fleet(emu(1), 24, base, emuMat, 10.4, COARSE); this.fleets.push(this.head); this.people = new People(260, base); this.group.add(...this.fleets.flatMap(f => f.m), this.people.group, this.names.mesh, this.signs.mesh) }
   update(l: Layout, t: number, x: number, z: number, reach: number, cam: THREE.Camera) {
-    this.people.begin(cam); this.eye.copy(cam.position); this.fleets.forEach(f => f.begin()); this.names.begin()
+    this.people.begin(cam); this.signs.begin(); this.eye.copy(cam.position); this.fleets.forEach(f => f.begin()); this.names.begin()
     const own = aboard.on?.seat.kind === 'train' ? aboard.on.seat : null // the coach that the viewer rides in is drawn from inside (inside/coach.ts)
     for (const tr of trainsNear(l, t, x, z, reach)) for (let c = 0; c < LONG; c++) {
       if (own && c === own.part && own.id === tr.line.id + ' ' + tr.k) { if (!c) { const q = coachAt(tr, (LONG - 1) / 2 * COACH); this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base) } continue }
       const q = coachAt(tr, ((LONG - 1) / 2 - c) * COACH); if (Math.hypot(q.x - x, q.z - z) > reach + 30) continue
       const f = c === 0 ? this.head : this.fleets[c === LONG - 1 ? 0 : c % 3 === 1 ? 2 : 1]; if (f === this.fleets[2] && tr.moving > 3 && Math.hypot(q.x - x, q.z - z) < 130 && Math.random() < .0011 * (1 + wet.value * 2)) sparkAt(q.x, 5.5 + q.y, q.z)
-      f.put(q.x, .1 + q.y + (tr.moving > .5 ? Math.sin(t * 6 + c) * .01 : 0), q.z, q.turn, q.pitch, q.long); if (!c && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 130) this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base); if (Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 64 * view.fine && sees(q.x, 2 + q.y, q.z, 11)) this.ride(q.x, q.y, q.z, q.turn, this.load(l, tr.line, tr.k, t), (tr.on!.id.charCodeAt(0) % 7) * 31 + tr.line.track * 7919 + (tr.k + 40) * 613 + c * 71, c === 0 ? 1 : c === LONG - 1 ? -1 : 0)
+      f.put(q.x, .1 + q.y + (tr.moving > .5 ? Math.sin(t * 6 + c) * .01 : 0), q.z, q.turn, q.pitch, q.long); if (!c && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 130) this.names.put(tr.line.name, q.x, q.y, q.z, q.turn, this.base); const whom = forWhom(tr.line, c); if (whom && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 120) this.signs.put(whom, partEnd(tr.line), q.x, q.y, q.z, q.turn, this.base); if (Math.hypot(q.x - this.eye.x, q.z - this.eye.z) < 64 * view.fine && sees(q.x, 2 + q.y, q.z, 11)) this.ride(q.x, q.y, q.z, q.turn, this.load(l, tr.line, tr.k, t), (tr.on!.id.charCodeAt(0) % 7) * 31 + tr.line.track * 7919 + (tr.k + 40) * 613 + c * 71, c === 0 ? 1 : c === LONG - 1 ? -1 : 0, herPlaces(tr.line, c), whom === 'senior')
     }
-    this.fleets.forEach(f => f.end()); this.names.end(); this.people.end()
+    this.fleets.forEach(f => f.end()); this.names.end(); this.signs.end(); this.people.end()
   }
   /** How full a train is, worked out once between two stops. */
   load(l: Layout, line: Line, k: number, t: number) { const now = Math.floor(t * 2); let q = this.loads.get(line.id + k); if (!q || q.now !== now) { const g = leg(l, line, k, t); if (!q || q.i !== g.i) { if (this.loads.size > 60) this.loads.clear(); this.loads.set(line.id + k, q = { i: g.i, now, much: .12 + .88 * inTrain(l, line, g.i, g.h, holiday(t) ? 0 : g.day) }) } q.now = now } return q.much }
   /** Who rides in this coach: people in the open doors, under the straps and on the benches. `much` 1: as many as there is room for. */
-  private ride(x: number, y: number, z: number, turn: number, much: number, seed: number, end: number) {
-    const c = Math.cos(turn), s = Math.sin(turn); SEATS.forEach(([a, b, face, look, chance], i) => { const h = Math.abs(Math.sin(seed * 1.37 + i * 7.77) * 4375.85) % 1, g = (h * 977) % 1; if (h > chance * much || (end && b * end > 7.9)) return; const p = a + (look === 1 ? 0 : (g - .5) * .16), q = b + (look === 1 ? 0 : ((g * 13) % 1 - .5) * .3); this.people.put(x + p * c + q * s, 1.02 + y, z - p * s + q * c, turn + face + (look === 1 ? 0 : (g - .5) * .9), 1000 + (seed + i * 37) % 1994, g * 6, 0, look === 3 && g < .4 ? 0 : look) })
+  private ride(x: number, y: number, z: number, turn: number, much: number, seed: number, end: number, hers: [number, number] | null = null, calm = false) {
+    const c = Math.cos(turn), s = Math.sin(turn); SEATS.forEach(([a, b, face, look, chance], i) => { const h = Math.abs(Math.sin(seed * 1.37 + i * 7.77) * 4375.85) % 1, g = (h * 977) % 1; if (h > chance * much * (calm ? .5 : 1) || (end && b * end > 7.9)) return; const p = a + (look === 1 ? 0 : (g - .5) * .16), q = b + (look === 1 ? 0 : ((g * 13) % 1 - .5) * .3); this.people.put(x + p * c + q * s, 1.02 + y, z - p * s + q * c, turn + face + (look === 1 ? 0 : (g - .5) * .9), hers && b > hers[0] && b < hers[1] ? woman(1000 + (seed + i * 37) % 1985) : 1000 + (seed + i * 37) % 1994, g * 6, 0, look === 3 && g < .4 ? 0 : look) })
   }
-  dispose() { for (const f of this.fleets) f.dispose(); this.names.dispose(); this.people.dispose() }
+  dispose() { for (const f of this.fleets) f.dispose(); this.names.dispose(); this.signs.dispose(); this.people.dispose() }
 }
 function metroCoach(color: string) {
   const k = new Parts(71), L = 21.1, W = '#e6eaec', G = '#22303a', D = [-7.8, -2.6, 2.6, 7.8]; k.box(2.88, 2.7, L, W, [0, 2.1, 0], undefined, .22); k.slab(2.92, .26, L - .1, color, [0, 1.2, 0]); k.slab(2.92, .1, L - .1, color, [0, 3.06, 0]); k.slab(2.5, .5, L - .6, '#33363b', [0, .5, 0]); k.slab(1.8, .2, 14, '#b9bfc2', [0, 3.5, 0]); for (const z of [-7.4, 7.4]) k.slab(2.1, .5, 2.6, '#26282c', [0, .3, z])
@@ -360,8 +361,8 @@ function onRails(e: Edge) {
 }
 export class Crowd {
   group = new THREE.Group(); private people: People; private list: Walker[] = []; private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private at = { x: 1e9, z: 0 }; private r = seeded(8); private here = new Arrival(); /** Shares of the walkers and of those who wait that are about, and what they are. wait: how many of ten wait at the station rather than walk. */ private much = { street: 0, platform: 0, office: 0, home: 0, wait: 0 }; private when = -1e9
-  constructor(public base: THREE.Vector3, some: number, /** How many who stay at one spot. */ private guests = 0) {
-    const n = Math.round(some * 1.2); this.people = new People(n + this.guests, base); this.group.add(this.people.group); for (let i = 0; i < n; i++) this.list.push({ e: null, way: 1, s: 0, side: 1, v: .95 + this.r() * .55, x: 0, z: 0, y: 0, turn: 0, steps: this.r() * 9, at: (i * .7548777 + .3) % 1, cross: 0, wish: this.r(), on: false, rest: 0, who: i + 2, stand: null })
+  constructor(public base: THREE.Vector3, some: number, /** How many who stay at one spot. */ private guests = 0, /** How many who have just stepped out of a train. */ private off = 0) {
+    const n = Math.round(some * 1.2); this.people = new People(n + this.guests + this.off, base); this.group.add(this.people.group); for (let i = 0; i < n; i++) this.list.push({ e: null, way: 1, s: 0, side: 1, v: .95 + this.r() * .55, x: 0, z: 0, y: 0, turn: 0, steps: this.r() * 9, at: (i * .7548777 + .3) % 1, cross: 0, wish: this.r(), on: false, rest: 0, who: i + 2, stand: null })
   }
   /** The roads around, and how busy each of them is now. */
   private gather(x: number, z: number, l: Layout, t: number, hour: number) {
@@ -372,7 +373,7 @@ export class Crowd {
     const near = stationsNear(x, z, 130)[0]; this.much = { street: all ? s / all * Math.sqrt(Math.min(1, all / PATHS)) : 0, platform: near ? platform(near.area, hour, day, near.key[0]) : 0, office: s ? office / s : 0, home: s ? home / s : 0, wait: near ? [-10, 0, 10].some(d => { const [a, b] = near.in(x, z); return near.s.plats.some(p => inside(p, a, b + d)) }) ? 8 : 4 : 0 }
   }
   /** How far from the middle of the road somebody walks. */
-  private off = (e: Edge) => e.w >= 3.5 && e.c <= 5 ? e.w - FOOT / 2 : e.c >= 6 ? Math.max(.1, e.w * .45) : Math.max(.3, e.w - .55)
+  private kerb = (e: Edge) => e.w >= 3.5 && e.c <= 5 ? e.w - FOOT / 2 : e.c >= 6 ? Math.max(.1, e.w * .45) : Math.max(.3, e.w - .55)
   private place(w: Walker, i: number, first: boolean) {
     w.stand = null; const all = stationsNear(this.at.x, this.at.z, 130), k = this.r(), m = this.much; w.who = k < m.office * .8 ? DESK[Math.floor(this.r() * DESK.length)] : k < m.office * .8 + m.home * .45 ? FAMILY[Math.floor(this.r() * FAMILY.length)] : i + 2
     if (all.length && i % 10 < m.wait && w.at < m.platform) {
@@ -380,16 +381,18 @@ export class Crowd {
       for (let k = 0; k < 14 && hi > lo && Math.abs(cz - zs[0]) < 215; k++) { const q = first ? (this.r() + this.r()) / 2 : this.r(), x = lo + q * (hi - lo), z = Math.min(...zs) + this.r() * (Math.max(...zs) - Math.min(...zs)); if (!inside(p, x, z - .6) || !inside(p, x, z + .6) || (x > st.bridge.x - 16 && x < st.bridge.x + 2) || (!first && Math.abs(x - cx) < 60)) continue; let track = f.tracks[0], d = 99; for (const q of f.tracks) { const a = Math.abs(f.trackZ(x, q) - z); if (a < d) { d = a; track = q } } if (d < 2.9) continue; const [X, Z] = f.out(x, z); w.stand = { x: X, z: Z, face: f.ang + (f.trackZ(x, track) > z ? 0 : Math.PI) + (this.r() - .5) * 1.4, track, at: f }; w.e = null; w.x = X; w.z = Z; w.on = true; return } }
     }
     w.rest = .3 + this.r(); if (w.at >= m.street || m.wait > 4 && i % 10 < m.wait) return // nobody comes who would not walk here
-    if (!this.roads.length) return; for (let k = 0; k < 5; k++) { const v = this.r() * this.sum[this.sum.length - 1], e = this.roads[this.sum.findIndex(q => q >= v)]; if (!e) continue; const s = this.r() * e.L; along(e, s, at); const d = Math.hypot(at.x - this.at.x, at.z - this.at.z); if (d > (k < 3 && first ? 60 : 96) || (!first && d < 58)) continue; w.e = e; w.s = s; w.way = this.r() < .5 ? 1 : -1; w.side = this.r() < .5 ? 1 : -1; w.cross = 0; along(e, s, at); const o = this.off(e) * w.side * w.way; w.x = at.x + at.dz * o; w.z = at.z - at.dx * o; w.y = at.y; w.on = true; return }
+    if (!this.roads.length) return; for (let k = 0; k < 5; k++) { const v = this.r() * this.sum[this.sum.length - 1], e = this.roads[this.sum.findIndex(q => q >= v)]; if (!e) continue; const s = this.r() * e.L; along(e, s, at); const d = Math.hypot(at.x - this.at.x, at.z - this.at.z); if (d > (k < 3 && first ? 60 : 96) || (!first && d < 58)) continue; w.e = e; w.s = s; w.way = this.r() < .5 ? 1 : -1; w.side = this.r() < .5 ? 1 : -1; w.cross = 0; along(e, s, at); const o = this.kerb(e) * w.side * w.way; w.x = at.x + at.dz * o; w.z = at.z - at.dx * o; w.y = at.y; w.on = true; return }
   }
   update(t: number, raw: number, x: number, z: number, l: Layout, named: Body[], away: (f: Frame, track: Ref) => number, hush: (x: number, z: number, w: number) => boolean, cam: THREE.Camera, folk: Stander[] = [], hour = 12) {
-    const dt = Math.min(raw, .1), school = schoolRun(); let close = 0; const leap = Math.abs(t - this.when) > 60 /* another hour, not another minute */; this.people.begin(cam); this.gather(x, z, l, t, hour); const fresh = this.here.now(x, z) || leap, much = this.much
+    const dt = Math.min(raw, .1), school = schoolRun(); let close = 0; const leap = Math.abs(t - this.when) > 60 /* another hour, not another minute */; this.people.begin(cam); this.gather(x, z, l, t, hour); const fresh = this.here.now(x, z) || leap, much = this.much, came = new Map<Frame, Halted[]>(), trains = (f: Frame) => { let q = came.get(f); if (!q) came.set(f, q = halted(l, f, t).sort((a, b) => b.at - a.at)); return q }
     this.list.forEach((w, i) => {
       const want = w.at < (w.stand || !w.e && i % 10 < much.wait ? Math.max(much.platform, w.stand ? 0 : much.street) : much.street); if (!want && (!w.on || fresh || Math.hypot(w.x - view.x, w.z - view.z) > 75 || !sees(w.x, w.y + 1, w.z, 1.5))) { w.on = false; w.e = w.stand = null; return }
       const first = fresh || !w.e && !w.stand && w.x === 0; if (!w.e && !w.stand && !fresh && (w.rest -= dt) > 0) return; if (w.stand ? Math.abs(w.stand.x - x) > 130 || Math.abs(w.stand.z - z) > 220 : !w.e || !tiles.has(w.e.tile) || Math.hypot(w.x - x, w.z - z) > 104) { w.e = null; w.on = false; this.place(w, i, first) }
-      let walk = 0, y = .05, X = w.x, Z = w.z; if (w.stand) { y = PLAT + .01 + w.stand.at.y; X = w.stand.x; Z = w.stand.z; w.turn = w.stand.face; const s = away(w.stand.at, w.stand.track); if (!want && s < 3) { w.on = false; w.stand = null; return /* gone with the train, and nobody follows */ } if (s < 40 + w.wish * 90 && w.at / Math.max(.05, much.platform) * 1.7 < 1.2 - s / 130) return }
+      let walk = 0, y = .05, X = w.x, Z = w.z; if (w.stand) { y = PLAT + .01 + w.stand.at.y; X = w.stand.x; Z = w.stand.z; w.turn = w.stand.face; const s = away(w.stand.at, w.stand.track); if (!want && s < 3) { w.on = false; w.stand = null; return /* gone with the train, and nobody follows */ } // Whoever is for the next train comes down the stairs after the last one has left, waits, and gets in when it stands there.
+        const me = { x: X, z: Z, face: w.turn, track: w.stand.track, id: w.who, wish: w.wish }, stays = Math.min(40 + w.wish * 90, (1.2 - w.at / Math.max(.05, much.platform) * 1.7) * 130), h = trains(w.stand.at).find(q => q.key === me.track.key), c = h && t > h.until && boarding(h, me, h.until - .1) === null ? 1e9 : coming(w.stand.at, me, stays, s); if (c === null) return
+        if (typeof c === 'object') { X = c.x; Z = c.z; y = c.y + .01; w.turn = c.turn; w.steps = c.gone; walk = 1 } else if (stays > 0 && h) { const b = boarding(h, me, t, t - c); if (b?.in) return; if (b) { X = b.x; Z = b.z; w.turn = b.turn; w.steps = b.gone; walk = 1 } } }
       else if (w.e) {
-        const e = w.e, end = w.way > 0 ? e.zb : e.za, left = w.way > 0 ? e.L - w.s : w.s, node = w.way > 0 ? e.b : e.a, o = this.off(e); walk = 1
+        const e = w.e, end = w.way > 0 ? e.zb : e.za, left = w.way > 0 ? e.L - w.s : w.s, node = w.way > 0 ? e.b : e.a, o = this.kerb(e); walk = 1
         if (!w.cross && end > .1 && w.wish < .4 && Math.abs(left - end) < .35) { const s = signal(node.x, node.z, t); if (s > .8 && s < WALK - o * 2 / 1.2 - .5) { w.cross = .001; w.wish = this.r() } else walk = 0 }
         along(e, w.s, at); const nx = at.dz * w.way * w.side, nz = -at.dx * w.way * w.side; let g: number
         if (w.cross) { w.cross += 1.35 * dt; if (w.cross >= o * 2) { w.cross = 0; w.side = -w.side as 1; g = o; X = at.x - nx * o; Z = at.z - nz * o } else { g = o - w.cross; X = at.x + nx * g; Z = at.z + nz * g } w.turn = Math.atan2(-nx, -nz) }
@@ -406,6 +409,8 @@ export class Crowd {
       } else return
       if (Math.hypot(X - x, Z - z) < 40) close++; if (hush(X, Z, .75)) return; [X, Z] = aside(X, Z); this.people.put(X, y, Z, w.turn, school && i % 3 === 0 && !w.stand ? PUPIL[i % PUPIL.length] : hour > 7 && hour < 18.5 ? w.who : grown(w.who), w.steps * 5.1 + i, walk)
     })
+    // Who has just stepped out of a train goes along the platform, up the stairs and over the bridge to the street.
+    if (this.off) { const own = aboard.on?.seat.kind === 'train' ? aboard.on.seat : null; let room = this.off; for (const f of stationsNear(x, z, 60)) for (const h of trains(f)) { if (room < 1) break; for (const p of leaving(f, h, t, x, z, 74, room, own?.id === h.id ? own.part : -1)) { room--; if (hush(p.x, p.z, .6)) continue; const [a, b] = aside(p.x, p.z); if (Math.hypot(a - x, b - z) < 40) close++; this.people.put(a, p.y + .01, b, p.turn, grown(p.id), p.gone * 5.1 + p.id, 1) } } }
     // Who sells, buys, sits and talks along the kerb (street.ts). In the rain they are fewer.
     let left = this.guests; for (const p of folk) { if (left < 1) break; if (hour < p.from || hour > p.to || (p.id * .37) % 1 < wet.value * .4 || p.idle && (p.id * .7548777 + p.beat) % 1 > .2 + much.street * 1.3) continue; const d = Math.hypot(p.x - x, p.z - z); if (d > 100 || hush(p.x, p.z, .6)) continue; left--; if (d < 40) close++; if (p.walk !== undefined) this.people.put(p.x, p.y ?? .05, p.z, p.turn, p.id, p.beat, p.walk, 0, p.size); else this.people.put(p.x, p.look === 1 ? .02 : .05, p.z, p.turn + Math.sin(t * .35 + p.beat) * .16, p.id, p.beat, 0, p.look, p.size) }
     heard.crowd = close; this.people.end()
