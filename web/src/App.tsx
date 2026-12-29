@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { start } from './camera/director'
 import { aim, flyPlace } from './camera/Rig'
 import { recordClip } from './clip'
-import { begin, get, now, rewind, set, townMinutes, useStore, world } from './net'
+import { begin, clockText, get, now, rewind, set, townMinutes, useStore, world } from './net'
 import { Air } from './panels/Air'
 import { AgentPanel } from './panels/AgentPanel'
 import { Board } from './panels/Board'
@@ -28,8 +28,8 @@ const eye = (): [number, number] => [aim.x, aim.z]
 const Speed = /[?&]speed\b/.test(location.search) ? lazy(() => import('./panels/Speed').then(o => ({ default: o.Speed }))) : null
 function Clock() {
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t) }, [])
-  const m = Math.floor(townMinutes())
-  return <span>Day {Math.floor(m / 1440) + 1}, {String(Math.floor(m / 60) % 24).padStart(2, '0')}:{String(m % 60).padStart(2, '0')}<Air /></span>
+  const c = clockText(townMinutes())
+  return <span title={`Day ${c.day} of the city`}>{c.name}, {c.time}<em className="nth"> · Day {c.day}</em><Air /></span>
 }
 function News() {
   const news = useStore(s => s.news).slice(-3)

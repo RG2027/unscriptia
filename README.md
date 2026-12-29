@@ -64,7 +64,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **You can go in:** homes, 45 large malls, 558 smaller malls, shopping centres and big stores on all their floors, about 40,000 shops, restaurants and banks, 5,900 houses of worship, 5,600 schools and colleges, 2,600 hospitals, offices, hotels, police stations, cinemas, museums, markets, 467 factories and workshops with their machines, 547 gyms, sports halls, dojos, yoga and dance studios, and 252 petrol pumps with their dispensers and offices. Closed doors say when they open.
 - **What stands between the houses:** 4,466 power masts with their wires, 185 water towers, 791 tanks and 41 chimneys, at their real places.
 - **Everything moves:** local trains at 100 stations, up to Virar, Asangaon, Badlapur, Panvel and Uran, and across from Thane to Vashi and Nerul, and metro as often as the timetables say, buses on their real routes, rickshaws, taxis, scooters, ferries and planes. You can ride all of them.
-- **Mumbai's own days:** the real weather, festivals from Ganpati to Diwali, cricket, weddings and street markets.
+- **Mumbai's own days:** the name of the day beside the time, the real weather, festivals from Ganpati to Diwali, cricket, weddings and street markets.
 - **No floor like the other:** a hospital has theatres and intensive care on one floor, mothers and newborns on the next, then wards, private rooms and offices; offices, hotels, schools and flats differ from floor to floor and from door to door as well.
 - **Open a house from above,** floor by floor: it is cut open where it stands, with its street, its neighbours and the traffic around it.
 - **Your way to look:** fly, follow somebody, walk on your own feet, or let the Director show you around.

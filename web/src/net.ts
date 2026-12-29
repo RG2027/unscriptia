@@ -133,6 +133,10 @@ export const get = useStore.getState
 export const now = () => (world.paused ? world.pausedAt : performance.now() / 1000 + world.offset)
 export const townMinutes = () => { const l = get().layout; return l ? l.startHour * 60 + now() / l.minute : 480 }
 export const hour = () => (townMinutes() / 60) % 24
+/** The name of a day of the city. Its first day was a Monday. The shops, offices and courts go by the same week, only that for them a day ends at four in the morning (scene/real/busy.ts, server day()). */
+export const dayName = (day: number) => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][(day % 7 + 7) % 7]
+/** Day and time as the page shows them. */
+export function clockText(minutes: number) { const m = Math.floor(minutes), day = Math.floor(m / 1440) + 1, two = (n: number) => String(n).padStart(2, '0'); return { day, name: dayName(day), time: `${two(Math.floor(m / 60) % 24)}:${two(m % 60)}` } }
 
 let toastTimer = 0
 export function toast(text: string) {

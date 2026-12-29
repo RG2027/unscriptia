@@ -453,6 +453,11 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 84: the name of the day (29 Dec)
+The page showed "Day 34, 14:05". Nobody could tell why the shops were shut or the courts empty. Now it says "Sunday, 14:05 · Day 34", in the 3D city, on the flat map, in the log and in every life story. On a phone the number of the day gives way to its name.
+
+It is the day of the city, not the one on your wall: a day here lasts four real hours. The name comes from the same count by which shops, offices, courts and elections have gone all along, so a Sunday on the page is a Sunday in the streets. The one difference: the name changes at midnight, while for shops and people a night belongs to the day before until four in the morning. `server/tests/test_clock.py` compares page, streets and server over sixteen days.
+
 ## Level 83: no floor like the other (29 Dec)
 Seen from above, a floor of a hospital was one and the same ward eighteen times. All rooms along a corridor had one length, and nearly all of them one name. The cause was one and the same for hospitals, offices, hotels and schools, and so is the cure: a floor now says which rooms it wants and how long each of them is (`web/src/scene/inside/program.ts`).
 

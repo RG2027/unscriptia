@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SIGHTS } from '../camera/director'
-import { areaAt, begin, live, select, set, spotOf, townMinutes, useStore, world, type Area, type Layout } from '../net'
+import { areaAt, begin, clockText, live, select, set, spotOf, townMinutes, useStore, world, type Area, type Layout } from '../net'
 import { About } from '../panels/About'
 import { Air } from '../panels/Air'
 import { AgentPanel } from '../panels/AgentPanel'
@@ -17,8 +17,8 @@ import './light.css'
 // The light version: the same living city as a flat map, for devices that cannot draw it in 3D. Nothing here may load three.js.
 function Clock({ night }: { night: (on: boolean) => void }) {
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => { tick(n => n + 1); night(dark() > .5) }, 1000); night(dark() > .5); return () => clearInterval(t) }, [])
-  const m = Math.floor(townMinutes())
-  return <span>Day {Math.floor(m / 1440) + 1}, {String(Math.floor(m / 60) % 24).padStart(2, '0')}:{String(m % 60).padStart(2, '0')}<Air /></span>
+  const c = clockText(townMinutes())
+  return <span title={`Day ${c.day} of the city`}>{c.name}, {c.time}<em className="nth"> · Day {c.day}</em><Air /></span>
 }
 function News() {
   const news = useStore(s => s.news).slice(-3)

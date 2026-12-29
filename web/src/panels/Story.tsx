@@ -1,7 +1,7 @@
 import { spoken } from '../lingo'
 import { Canvas } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
-import { api, get, rewind, select, set, toast, useStore } from '../net'
+import { api, get, rewind, select, set, toast, useStore, dayName } from '../net'
 import { Turn } from './Dialogs'
 import { Icon } from './ui'
 import { JOB } from './words'
@@ -53,7 +53,7 @@ export function Story({ id }: { id: string }) {
       </section>}
       <h2>Day by day</h2>
       <ol className="days">{days.map((d: any) => <li key={d.day}>
-        <h3>Day {d.day}{d.day === s.today && <small> today</small>}</h3>
+        <h3>{dayName(d.day)}, day {d.day}{d.day === s.today && <small> today</small>}</h3>
         <div>{d.diary && <p className="diary">{d.diary}</p>}
           {d.events.map((e: any, i: number) => { const t = told(e, a.name); return t && <p key={i} className={'fact ' + t[2]}><b>{t[0]}</b>{t[1] && <span>{t[1]}</span>}{e.type !== 'attempt' && <button className="quiet" onClick={() => rewind(a.id, e.t)}><Icon n="play" s={14} /> Watch</button>}</p> })}
           {d.quote && <p className="quote">“{spoken(d.quote.text)}”<span>{d.quote.to ? `to ${d.quote.to}` : 'to a passer-by'}, one of {d.talks} things said that day</span><button className="quiet" onClick={() => rewind(a.id, d.quote.t)}><Icon n="play" s={14} /> Watch</button></p>}

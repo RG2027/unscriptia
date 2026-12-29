@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, get, now, toast } from '../net'
+import { api, get, now, toast, dayName } from '../net'
 import { Go, Icon, usd } from './ui'
 import { meanwhile, purse, table, tell, WHY, type Entry } from './logwords'
 
@@ -59,7 +59,7 @@ export function Log({ path, head, seen, save }: { path: string; head?: boolean; 
     {save !== undefined && <div className="keep"><Go className="soft" run={keep}>Export log</Go><small>{read ? `Reading the log: ${read.toLocaleString('en')} entries` : 'The whole log as a table for Excel (CSV)'}</small></div>}
     <div className="chips tight" role="group" aria-label="Show only">{KINDS.map(([k, n]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</button>)}</div>
     {!list.length && <p className="hint">{!rows.length && !err ? 'Looking it up…' : money ? 'No coins have changed hands yet.' : 'Nothing of this kind on this page.'}</p>}
-    <ol>{list.map(({ e, w }) => { const n = dayOf(e.t), sep = n !== day; day = n; return <li key={e.seq} className={w!.kind + (w!.coins ? w!.coins > 0 ? ' in' : ' out' : '')}>{sep && <h4>Day {n}</h4>}<time title={new Date(e.ts * 1000).toLocaleString('en')}>{clock(e.t)}</time><div><p>{w!.head}</p>{w!.more?.map((m, i) => <span className="then" key={i}>{m}</span>)}{money && <Behind d={e.data} left={left?.get(e.seq)} />}</div></li> })}</ol>
+    <ol>{list.map(({ e, w }) => { const n = dayOf(e.t), sep = n !== day; day = n; return <li key={e.seq} className={w!.kind + (w!.coins ? w!.coins > 0 ? ' in' : ' out' : '')}>{sep && <h4>{dayName(n)}, day {n}</h4>}<time title={new Date(e.ts * 1000).toLocaleString('en')}>{clock(e.t)}</time><div><p>{w!.head}</p>{w!.more?.map((m, i) => <span className="then" key={i}>{m}</span>)}{money && <Behind d={e.data} left={left?.get(e.seq)} />}</div></li> })}</ol>
     {more && rows.length > 0 && <Go className="soft wide" run={async () => { const at = src.current, x = await ask({ before: more }); if (src.current !== at) return; setRows(r => [...r, ...x.log]); setMore(x.more); if (!x.log.length) toast('That is the beginning of this life.') }}>Show older</Go>}
   </div>
 }
