@@ -1093,7 +1093,7 @@ def create_app(config=None):
         return FileResponse(skies / version / name, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
     # --- photo textures of walls and roads (CC0, listed in docs/ASSETS.md) ---
-    photos, photo_name = ROOT / "web" / "public" / "tex", re.compile(r"[a-z]{1,12}(-[ns])?\.webp")
+    photos, photo_name = ROOT / "web" / "public" / "tex", re.compile(r"[a-z]{1,12}\d{0,2}(-[ns])?\.webp")
     if not photos.exists():
         photos = ROOT / "web" / "dist" / "tex"
 

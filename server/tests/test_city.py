@@ -821,6 +821,8 @@ def test_map_tiles_are_served_packed_and_nothing_else(site):
         for q in (f, f + "-n", f + "-s", "rough" + f, *("sky" + k for k in ("day", "gold", "grey", "night"))):
             r = site.get(f"/tex/{q}.webp")
             assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and r.content[8:12] == b"WEBP" and "max-age" in r.headers["cache-control"]
+    for f in (ROOT / "web" / "public" / "tex").glob("*.webp"):  # every one, whatever its name: the fronts of the shops once were refused for the digit in theirs
+        assert site.get(f"/tex/{f.name}").status_code == 200, f.name
     for bad in ("/tex/none.webp", "/tex/..%2f..%2fpackage.json", "/tex/walla.png"):
         r = site.get(bad)
         assert b'"dependencies"' not in r.content and (r.status_code == 404 or b"<div id=" in r.content)
