@@ -267,6 +267,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         if self.s["paused"]:
             return
         self.t += dt
+        layout.RAIL.late = self.s["late"]
         if w := self.outside:  # Mumbai as it is now, whatever the clock of the town says
             self.air_ends = self.t + 900
             if w["weather"] != self.s["weather"] or not self.s["air"] or any(w[k] != self.s["air"][k] for k in ("much", "temp")):

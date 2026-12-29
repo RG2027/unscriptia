@@ -17,7 +17,7 @@ PAPERS = 6  # so many papers of the days before can still be read
 def new_state(older=False):
     """An empty world. Older ones began with the shops of the old town as well."""
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
-                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, press=dict(stories={}, edition=None), sagas={}, films={},
+                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, late={}, press=dict(stories={}, edition=None), sagas={}, films={},
                 weather="clear", air=None, paused=False,
                 shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
 
@@ -27,7 +27,7 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
-    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("press", dict(stories={}, edition=None)), ("sagas", {}), ("films", {})):
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("late", {}), ("press", dict(stories={}, edition=None)), ("sagas", {}), ("films", {})):
         s.setdefault(k, v)
     for m in s["meetings"].values():
         _planned(m)
@@ -602,6 +602,14 @@ def _trouble_over(s, a, d, t, ev):
     s["troubles"].pop(d["id"], None)
 
 
+def _late(s, a, d, t, ev):
+    """The trains of a line run late (railway.lateness). It is kept for some hours after they are on time again: trains that started late are still on their way."""
+    if d["late"].get("gone"):
+        s["late"].pop(d["late"]["id"], None)
+    else:
+        s["late"][d["late"]["id"]] = d["late"]
+
+
 def _story(s, a, d, t, ev):
     """A story as it stands now: on its way, on the desk or out. Without one: it is so old that nobody looks for it."""
     if d["story"]:
@@ -653,7 +661,7 @@ def _paused(s, a, d, t, ev):
     s["paused"] = d["paused"]
 
 
-_WORLD = {"movie", "saga", "story", "edition", "trouble", "trouble_over", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
+_WORLD = {"movie", "saga", "story", "edition", "trouble", "trouble_over", "late", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
 _HANDLERS = {n[1:]: f for n, f in list(globals().items())
              if n.startswith("_") and callable(f) and n not in ("_settle", "_slow", "_planned")}
 
@@ -668,7 +676,7 @@ PUBLIC_EVENTS = {
     "item": ("from", "to", "item", "qty"), "thing_added": ("thing",), "thing_changed": ("id", "set"),
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
     "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until", "stage"),
-    "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "trouble": ("trouble",), "trouble_over": ("id",), "news": ("text",), "edition": ("paper",), "weather": ("weather", "much", "temp", "wind"),
+    "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "trouble": ("trouble",), "trouble_over": ("id",), "late": ("late",), "news": ("text",), "edition": ("paper",), "weather": ("weather", "much", "temp", "wind"),
     "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"), "rank": ("rank", "title", "was"), "weighed": ("kind", "about", "choice", "why", "model"), "screen": ("title", "was"), "became": ("traits", "was", "now"),
 }
 
@@ -703,5 +711,5 @@ def cover(ed):
 def public_state(s, t):
     hidden = {k for k, a in s["agents"].items() if a.get("hidden")}
     return dict(seq=s["seq"], t=t, weather=s["weather"], air=s["air"], paused=s["paused"], things=s["things"], skills=s["skills"],
-                meetings=s["meetings"], festival=s["festival"], troubles=s["troubles"], paper=cover(s["press"]["edition"]), land={k: x["owner"] for k, x in s["land"].items()}, shops=s["shops"], news=s["news"][-12:],
+                meetings=s["meetings"], festival=s["festival"], troubles=s["troubles"], late=s["late"], paper=cover(s["press"]["edition"]), land={k: x["owner"] for k, x in s["land"].items()}, shops=s["shops"], news=s["news"][-12:],
                 agents={k: public_agent(a) for k, a in s["agents"].items() if k not in hidden})

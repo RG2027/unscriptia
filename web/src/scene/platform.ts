@@ -3,7 +3,7 @@ import { out } from './aboard'
 import { inTrain, leg, platform as full, weekday } from './real/busy'
 import { IN, platformSide, runOf, seedOf } from './ride'
 import { coachAt, COACH, DECK, inside, LONG, PLAT, platform, STAIR, type Frame, type Ref } from './rails'
-import { runFrom, startOf } from './timetable'
+import { late, runFrom, startOf } from './timetable'
 
 // What happens on a platform when a train comes in: people step out and go up the stairs, over the bridge and down to the street, and those who waited get in. All of it follows from the timetable, so everybody sees the same. No three.js here: the tests read this file too.
 
@@ -30,10 +30,10 @@ export type Door = { x: number; z: number; coach: number; at: number }
 export type Halted = { id: string; line: Line; k: number; at: number; until: number; key: string; side: number; doors: Door[]; out: number; last: boolean; y: number }
 /** So long after a train has come somebody from it may still be on the way out. */
 const LATER = 240
-const known = new Map<string, Halted | null>()
+const known = new Map<string, Halted | null>(); let when = 0
 /** All trains that came to this station in the last minutes, and those that come within the next `ahead` seconds. */
 export function halted(l: Layout, f: Frame, t: number, ahead = 0): Halted[] {
-  const list: Halted[] = []; for (const line of l.trains.lines) {
+  if (when !== late.n) { known.clear(); when = late.n } const list: Halted[] = []; for (const line of l.trains.lines) {
     const n = line.stops?.findIndex(q => q[0] === f.area) ?? -1; if (n < 0) continue; const key = platform(f.area, line.corr ?? 'W', line.track); if (!f.tracks.some(q => q.key === key)) continue
     const s = line.stops[n], to = runFrom(l, line, t - s[2] + 1e-6 + ahead); for (let k = runFrom(l, line, t - s[2] - LATER); k < to; k++) { const id = `${f.key} ${line.id} ${k}`; let h = known.get(id); if (h === undefined) { if (known.size > 90) known.clear(); known.set(id, h = halt(l, f, line, k, n, key)) } if (h) list.push(h) }
   } return list

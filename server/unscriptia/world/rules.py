@@ -305,7 +305,10 @@ class Law:
         if self.packed(a, q):
             return
         line = layout.RAIL.by_id[train["line"]].name
-        when = f", which comes at {self.clock_at(train['opens'])}" if train["opens"] - self.t > layout.railway.LONG_WAIT else ""
+        late = self.late_now(layout.RAIL.by_id[train["line"]])
+        if late > 4:
+            self.mem(a["id"])["why_late"] = f"The trains ran {late} minutes late in the rain"
+        when = f", which comes at {self.clock_at(train['opens'])}" if train["opens"] - self.t > layout.railway.LONG_WAIT else f", {late} minutes late in the rain" if late > 4 else ""
         self.act(a, "wait", f"waiting for the {line} to {there['platform']['name']}{when}", max(.5, train["opens"] + 2 + self.r.random() * 5 - self.t), [dict(q, do="ride", line=train["line"], k=train["k"], **(dict(via=train["to"]) if train["to"] != there["id"] else {}))], q["spot"], place="platform")
 
     def do_ride(self, a, q, rest):

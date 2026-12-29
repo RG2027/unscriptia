@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 91: late trains in the rain (29 Dec)
+Water in the subways, packed trains and soaked streets were there. But the trains ran to the second in any weather, which no train in Mumbai does in July.
+
+- **When it rains hard for long,** half an hour of the heaviest rain or an hour of heavy rain, the trains get later and later, line by line, and stay so while it pours.
+- **As late as in real life:** 10 to 15 minutes on all lines, as [on 2 July 2026](https://www.freepressjournal.in/mumbai/mumbai-rains-heavy-showers-lash-city-local-train-services-delayed-by-10-15-minutes-imd-issues-red-alert); in the heaviest rain 25 to 30 on the Western and Central lines and about 15 on the Harbour line, as [two days later](https://www.freepressjournal.in/mumbai/mumbai-monsoon-fury-heavy-rains-disrupt-local-train-services-central-western-harbour-lines-running-late).
+- **Everybody sees it:** the trains really come later, the boards on the platforms count to the new time, the news says so, and a line over it tells the minutes of every line. The people of the city wait longer, know why, and say so when they come late to work.
+- **Afterwards** the trains are on time again one after another. None overtakes the one before it, and a train that goes on to Badlapur stays one train.
+
+It follows the real weather of Mumbai, like the floods. So in the dry months nothing of it is to be seen.
+
+Checked: `server/tests/test_late.py` and `late.mjs`: server and page agree about every train to a tenth of a second, no train jumps or overtakes, people still arrive, light rain changes nothing.
+
+Weak: a train is late by the same minutes at all of its stops, it does not crawl. None is cancelled. The minutes of the Trans-Harbour and Uran lines are our guess.
+
 ## Level 90: an evening at the beach, and vada pav (29 Dec)
 The beaches had the same sixty people at every hour, and vada pav was sold at any corner. Both now follow the real city.
 

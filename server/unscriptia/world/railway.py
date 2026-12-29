@@ -35,6 +35,7 @@ BRANCHES = {"K": ("C", "kalyan", ("Badlapur", "Ambernath", "Karjat", "Khopoli"),
 TURNS = {"T"}  # half of the trains go to Vashi, the others to Nerul, by turns
 OFTENER = {"U": 4}  # 25 trains a day go to Uran. A sixth of them would leave one in six hours of the town, and nobody could live there: ours are four times as many
 SWAP = 60  # seconds from one platform to another of the same station
+GROWS, ENDS = .4, .25  # how fast trains run late in the rain, and how fast they are on time again (lateness)
 LONG_WAIT = 480  # who would wait longer for a direct train looks for a way with a change
 
 
@@ -143,6 +144,21 @@ class Row:
         self.runs = sorted((r, l.a, l.b, l, i) for l in self.lines for i, r in enumerate(l.runs))
         self.when = [r[0] for r in self.runs]
 
+    # Whose delays these trains have, and by how much earlier their train began there: those of a branch are late because the train that they were is late.
+    whose, ahead, rail = None, 0.0, None
+
+    def late_by(self, s):
+        return lateness(self.rail.late, self.whose or self.corr, s - self.ahead) if self.rail and self.rail.late else 0.0
+
+    def planned(self, t):
+        """The time in the timetable of a train that starts at t."""
+        s = t
+        for _ in range(30 if self.rail and self.rail.late else 0):
+            s, was = t - self.late_by(s), s
+            if abs(s - was) < 1e-7:
+                break
+        return s
+
     @functools.lru_cache(maxsize=2000)
     def leads(self, a, b):
         """Is there a train that goes from stop a to stop b?"""
@@ -154,13 +170,14 @@ class Row:
         if a is None or b is None or not self.leads(a, b):
             return None
         A, B = self.stops[a], self.stops[b]
-        since = t + 4 - A["dep"]
+        since = self.planned(t + 4 - A["dep"]) - 1e-6
         day, n = math.floor(since / DAY), len(self.runs)
         for i in itertools.count(bisect.bisect_left(self.when, since - day * DAY)):
             r, p, q, line, k = self.runs[i % n]
             if p <= a and q >= b:
                 d = day + i // n
                 start = d * DAY + r
+                start += self.late_by(start)
                 return dict(line=line.id, k=d * len(line.runs) + k, to=there, opens=start + A["arr"], leaves=start + A["dep"], arrives=start + B["arr"])
 
 
@@ -196,6 +213,9 @@ class Branch(Row):
             if here["area"] == (first if away else last)["area"]:
                 found += [((r + here["arr"]) % DAY, l, i) for i, r in enumerate(l.runs) if (l.id, i) in self.took]
         found.sort(key=lambda q: (q[0], q[1].id))
+        self.whose = row.corr
+        meets = row.stops[row.at[(first if away else last)["area"]]]["arr"]
+        self.ahead = meets + stand if away else meets - stand - last["arr"]
         self.gap, by, near = DAY / max(1, len(found)), {}, {n: i for i, n in enumerate(order)}
         for k, (at, l, i) in enumerate(found):
             l.on.add(i)
@@ -212,6 +232,13 @@ class Branch(Row):
         self.when = [r[0] for r in self.runs]
 
 
+def lateness(late, corr, s):
+    """How many seconds late the train of a corridor runs that should have started at second s. `late`: what goes on, or went on not long ago: id -> dict(corr, at, most, until).
+    It grows by two seconds in five until `most`, stays so for all that start before `until`, and goes back by one in four: no train ever overtakes the one before it.
+    The browser has the same rule (timetable.ts)."""
+    return sum(max(0.0, min(x["most"], (s - x["at"]) * GROWS, x["most"] - (s - x["until"]) * ENDS)) for x in late.values() if x["corr"] == corr)
+
+
 class Line:
     """The trains of one track that begin and end at the same stations, with the same name on the front. Its times count from the first station of the track."""
 
@@ -223,8 +250,9 @@ class Line:
         self.on, self.joined = set(), False
 
     def start(self, k):
-        """The second at which run k would be at the first station of the track."""
-        return k // len(self.runs) * DAY + self.runs[k % len(self.runs)]
+        """The second at which run k is at the first station of the track: by the timetable, and as late as the trains run then."""
+        s = k // len(self.runs) * DAY + self.runs[k % len(self.runs)]
+        return s + self.row.late_by(s)
 
 
 def van_der_corput(k, n):
@@ -268,6 +296,9 @@ class Railway:
         for a, b, s in changes:
             self.walks.setdefault(a, []).append((b, s))
             self.walks.setdefault(b, []).append((a, s))
+        self.late = {}  # the trains that run late now (lateness): the engine keeps it, for its own town
+        for r in self.rows:
+            r.rail = self
         self.metro, self.foot = metro, foot or {}
         self.hubs = HUBS | set(self.walks) | set(self.foot) | {a for a, at in more if len(at) > 1}
         # Neighbours along the lines, for the fare.
@@ -368,5 +399,5 @@ class Railway:
 
     def for_browser(self):
         """The stops of each track once, and for every line its part of them (from, to) and its starts."""
-        rows = [dict(corr=r.corr, way=r.way, track=r.track, gap=round(r.gap, 1), stops=[[s["area"], round(s["v"], 1), s["arr"], s["dep"], s.get("run", 0), s.get("pull", 0)] for s in r.stops]) for r in self.rows]
+        rows = [dict(corr=r.corr, way=r.way, track=r.track, gap=round(r.gap, 1), stops=[[s["area"], round(s["v"], 1), s["arr"], s["dep"], s.get("run", 0), s.get("pull", 0)] for s in r.stops], **(dict(whose=r.whose, ahead=round(r.ahead, 1)) if r.whose else {})) for r in self.rows]
         return dict(period=DAY, rows=rows, lines=[dict(id=l.id, name=l.name, row=self.rows.index(l.row), a=l.a, b=l.b, runs=l.runs, **(dict(on=sorted(l.on)) if l.on else {}), **(dict(joined=1) if l.joined else {})) for l in self.lines], changes=[list(c) for c in self.changes])

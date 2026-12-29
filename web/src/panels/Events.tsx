@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, areaAt, get, now, phone, select, set, small, toast, useStore, world, type Agent, type Meeting, type Woe } from '../net'
+import { api, areaAt, get, now, phone, select, set, small, toast, useStore, world, type Agent, type Line, type Meeting, type Woe } from '../net'
 import { runs } from '../scene/cricket'
 import { fixture, score as board } from '../scene/match'
 import { ARENAS, type Arena } from '../scene/real/arenalist'
+import { late, lateBy } from '../scene/timetable'
+import { LINE } from '../scene/tracks'
 import { clock } from './Log'
 import { Slide } from './slide'
 import { Go, Icon } from './ui'
@@ -34,6 +36,7 @@ export const openEvents = (on: boolean) => { localStorage.setItem('events', on ?
 export function WhatsOn() {
   useStore(s => s.events); const open = useStore(s => s.eventsOpen), t = now(), n = known(t).length, f = world.festival && t < world.festival.until ? world.festival : null
   const woes = [...world.troubles.values()].filter(w => t < w.until), said = woes.map(w => <li key={w.id} className="woe">{WOE[w.kind](w.name)}, until about {clock(w.until)}</li>)
+  const slow = [...new Set(late.list.map(q => q.corr))].filter(c => LINE[c]).map(c => [c, Math.round(lateBy({ corr: c } as Line, t) / (get().layout?.minute ?? 10))] as const).filter(q => q[1] >= 2); if (slow.length) said.push(<li key="late" className="woe">Trains late in the rain: {slow.map(([c, m]) => `${LINE[c].name.replace(/ line$/i, '')} ${m} min`).join(', ')}</li>)
   return <>{said}{(n || f) && !open ? <li className="on"><button onClick={() => openEvents(true)}><Icon n="flag" s={15} /> {f ? `${f.name} today` : 'What is on'}{n ? `, ${n} ${n === 1 ? 'event' : 'events'}` : ''}</button></li> : null}</>
 }
 const WOE: Record<Woe['kind'], (n: string) => string> = { flood: n => `Water in the streets at ${n}`, local: n => `Packed trains on the ${n}`, power: n => `Power cut in ${n}`, taps: n => `No water in the taps in ${n}`, fire: n => `A small fire at ${n}` }

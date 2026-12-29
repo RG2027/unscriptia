@@ -3,12 +3,14 @@
 Everybody gets home in the end. Trouble costs time, shoes and patience, and it brings neighbours together; it takes nobody's health and nobody's coins.
 The places where the water stands are those that Mumbai knows from every monsoon. It only happens while it really rains there (outside.py).
 """
-from . import layout, state
+from . import layout, railway, state
 
 WATER = {"andheri": "Andheri subway", "santacruz": "Milan subway", "khar": "Khar subway", "malad": "Malad subway", "dahisar": "Dahisar subway", "parel": "Hindmata", "dadarc": "Dadar TT", "gtbnagar": "King's Circle", "sion": "Sion Road No. 24", "kurla": "LBS Road", "chunabhatti": "Chunabhatti"}
 # Where the water stands, in metres of the map: under the tracks, and at the crossings that lie lowest.
 LOW = {"andheri": (-28068, -2187), "santacruz": (-24292, -1765), "khar": (-22609, -1550), "malad": (-35235, -2410), "dahisar": (-42618, -3413), "parel": (-15280, -1660), "dadarc": (-16242, -2245), "gtbnagar": (-17262, -3060), "sion": (-18629, -3556), "kurla": (-21837, -5133), "chunabhatti": (-20162, -4616)}
 LINES = {"W": "Western line", "C": "Central line", "H": "Harbour line", "T": "Trans-Harbour line", "U": "Uran line"}
+# Minutes that the trains of each line run late in heavy rain, and in the heaviest. So the papers told it in July 2026: 10 to 15 on all lines on the 2nd, 25 to 30 on two and 15 on the Harbour line on the 4th.
+LATE = {"W": ((10, 15), (25, 30)), "C": ((10, 15), (25, 30)), "H": ((10, 15), (12, 16)), "T": ((5, 10), (10, 15)), "U": ((5, 10), (10, 15))}
 KINDS = dict(  # how often in a town day, how many town minutes it lasts, and between which hours it begins
     local=(.4, (40, 90), (8, 20)), power=(.3, (50, 150), (10, 23)), taps=(.25, (120, 300), (6, 10)), fire=(.12, (40, 80), (11, 21)))
 HEADS = dict(flood="Water in the streets at {name}. No rickshaw goes through, and people carry their shoes.", local="A signal has failed on the {name}. The trains are so full that people let one go.", power="The power has gone in {name}.",
@@ -46,6 +48,7 @@ class Trouble:
             self.goes_wrong("flood", area, WATER[area], self.r.uniform(70, 200))
             self.wet, day = 0, self.day()
             self.floods = (day, 2 if getattr(self, "floods", ()) == (day, 1) else 1)  # two in one day are enough
+        self.run_late(rain >= .45 and rain)
         if self.from_outside():
             return
         for kind, (often, (least, most), (start, end)) in KINDS.items():
@@ -69,6 +72,40 @@ class Trouble:
             else:
                 name = layout.AREA[area]["name"]
             self.goes_wrong(kind, area, name, self.r.uniform(least, most))
+
+    def run_late(self, rain):
+        """After half an hour of the heaviest rain, or an hour of heavy rain, the trains run late, line by line. An hour or two after it they are on time again. `rain`: how heavy it is, or False."""
+        late = self.s["late"]
+        for x in list(late.values()):
+            if not x.get("over") and self.t > x["until"] + x["most"] / railway.ENDS:
+                self.emit("late", None, dict(late=dict(x, over=True)))
+                if all(y.get("over") for y in late.values()):
+                    self.emit("news", None, dict(text="The rain has let up, and the local trains run on time again."))
+            elif x.get("over") and self.t > x["until"] + 8000:  # nobody is on one of those trains any more
+                self.emit("late", None, dict(late=dict(x, gone=True)))
+        if not rain or self.wet < 2:
+            return
+        now, new = {x["corr"]: x for x in late.values() if not x.get("over")}, []
+        for corr in LATE:
+            x = now.get(corr)
+            if x and self.t < x["until"] < self.t + 45 * self.minute:  # it goes on
+                self.emit("late", None, dict(late=dict(x, until=round(self.t + 60 * self.minute, 1))))
+            elif not x:  # a minute is a minute of the town: a quarter of an hour late is as much for them as for us
+                least, most = LATE[corr][rain >= .8]
+                x = dict(id=self.new_id("l"), corr=corr, at=round(self.t + 9 * self.minute, 1), most=round(self.r.uniform(least, most) * self.minute, 1), until=round(self.t + 90 * self.minute, 1))
+                self.emit("late", None, dict(late=x))
+                new.append((least, most, LINES[corr]))
+        if new:
+            slow = {}
+            for least, most, name in new:
+                slow.setdefault((least, most), []).append(name)
+            text = "Heavy rain slows the local trains. " + " ".join(f"{' and '.join([', '.join(n[:-1]), n[-1]] if n[1:] else n)}: {a} to {b} minutes late." for (a, b), n in slow.items())
+            self.emit("news", None, dict(text=text))
+            self.tip("local", "Heavy rain slows the local trains", "dadar2" if "dadar2" in layout.AREA else next(iter(layout.AREA)), fact=text)
+
+    def late_now(self, line):
+        """How many minutes late a train is that starts now."""
+        return round(line.row.late_by(self.t) / self.minute)
 
     def goes_wrong(self, kind, area, name, minutes, place=None, key=None):
         """`key`: it happened in the real Mumbai today (wire.py)."""

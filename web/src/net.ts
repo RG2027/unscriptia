@@ -4,7 +4,7 @@ import type { Shot } from './camera/director'
 import type { Seat } from './scene/aboard'
 import { create } from 'zustand'
 import { taken } from './ahead'
-import { unpack, type Row } from './scene/timetable'
+import { late, unpack, type Row } from './scene/timetable'
 
 export type Act = {
   kind: string; path?: [number, number][]; speed?: number; t0: number; until: number; label: string; place?: string
@@ -42,7 +42,7 @@ export type Thing = {
 }
 export type Site = { x: number; z: number; face: number; door: [number, number]; area: string }
 /** corr: the railway it runs on, W Western, C Central, H Harbour and so on (LINE in scene/tracks.ts). */
-export type Line = { id: string; name: string; corr?: string; way: 1 | -1; track: number; off: number; stops: [string, number, number, number, number, number][]
+export type Line = { id: string; name: string; corr?: string; /** Of a branch: see timetable.ts. */ whose?: string; ahead?: number; way: 1 | -1; track: number; off: number; stops: [string, number, number, number, number, number][]
   /** From the server: its track in `rows`, the first and the last stop there, and its starts in a town day. The rest is filled in by scene/timetable.ts. */
   row?: number; a?: number; b?: number; runs?: number[]
   /** The runs that go on as trains of another line at the end of this one, or came as such to its first stop; and whether all of them did (the branch to Badlapur). */ on?: number[]; joined?: number }
@@ -187,6 +187,7 @@ function apply(e: Ev) {
     case 'meeting_over': world.meetings.delete(d.id); set(s => ({ events: s.events + 1 })); break
     case 'trouble': world.troubles.set(d.trouble.id, d.trouble); set(s => ({ events: s.events + 1 })); break
     case 'trouble_over': world.troubles.delete(d.id); set(s => ({ events: s.events + 1 })); break
+    case 'late': late.set([...late.list.filter(q => q.id !== d.late.id), ...(d.late.gone ? [] : [d.late])]); set(s => ({ events: s.events + 1 })); break
     case 'festival': world.festival = d.id ? d : null; set(s => ({ events: s.events + 1 })); break
     case 'family': if (a) { a.family = d.family; set(s => ({ people: s.people + 1 })) } break
     case 'home': if (a) { a.home = d.home; set(s => ({ people: s.people + 1 })) } break
@@ -210,7 +211,7 @@ export function connect() {
     if (x.hello) {
       wait = 800
       const h = x.hello
-      world.agents = new Map((Object.entries(h.agents) as [string, Agent][]).map(([k, a]) => [k, { ...a, act: settle(a.act) }])); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null; world.troubles = new Map(Object.entries(h.troubles ?? {}))
+      world.agents = new Map((Object.entries(h.agents) as [string, Agent][]).map(([k, a]) => [k, { ...a, act: settle(a.act) }])); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null; world.troubles = new Map(Object.entries(h.troubles ?? {})); late.set(Object.values(h.late ?? {}))
       world.offset = h.t - performance.now() / 1000; world.paused = h.paused; world.pausedAt = h.t
       set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, paper: h.paper ?? null, weather: h.weather, air: h.air ?? null, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
       if (moment) watch(...moment)
