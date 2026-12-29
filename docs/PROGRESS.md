@@ -453,6 +453,20 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 92: cricket in the lanes and on the maidans (29 Dec)
+There was one small match each at Azad Maidan and in Shivaji Park, and people who stood still on the other pitches. Now they play.
+
+- **At up to 111 cricket pitches,** wherever a field fits between houses and roads, 91 of them where the map has them: seven on Shivaji Park, eight on the Oval, Cross Maidan, the gymkhanas along Marine Drive, and many more up to Panvel and Virar. [Azad Maidan has 22](https://medium.com/@saritray/1-ground-21-pitches-playing-dodge-ball-at-azad-maidan-the-nursery-of-mumbai-cricket-71b52645bae5), which the map does not draw; twenty fit side by side.
+- **Real matches:** two sides, overs, wickets, two umpires, the rest of the batting side in the grass with their bags. Clubs play in whites with pads, the others in coloured shirts with a taped tennis ball. As in real life the fields overlap.
+- **Children in the lanes:** seven of them, a tennis ball, bricks or a crate for the stumps. [The rules of the lane](https://blog.playo.co/street-cricket-way-of-life-in-mumbai/): caught with one hand after one bounce is out, and then the next one bats. When a car comes, all step to the wall and the ball waits.
+- **When:** after school until dark, on Sundays from the morning on. Later the older ones play under the street lamps. On the maidans something is on every day, on Sundays on every pitch. Not in the rain, and on the maidans not in the dark.
+
+It is all worked out in the browser from the clock. The server does nothing for it.
+
+Checked: `server/tests/test_gully.py` and `gully.mjs`: nobody jumps, runs faster than a child can or leaves the lane, the ball never jumps, everybody gets the bat, no child plays during school or at night, every match ends before the next one.
+
+Weak: which lanes they play in, how many matches there are and where the pitches of Azad Maidan lie is our guess. The players are not from the 49 who live here.
+
 ## Level 91: late trains in the rain (29 Dec)
 Water in the subways, packed trains and soaked streets were there. But the trains ran to the second in any weather, which no train in Mumbai does in July.
 

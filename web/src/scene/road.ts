@@ -14,7 +14,7 @@ export type BusNow = Mover & { ref: string; to: string; next: string; far: numbe
 export type Small = 'auto' | 'taxi' | 'scooter'
 export type CarNow = Mover & { kind: Small; tone: string; went: number; note?: string; until?: number }
 /** What the traffic can tell. `drive` moves one that is ridden on to a time of the city's clock, before anything else is drawn in this frame. */
-export const road = { cars: (_: Small) => [] as CarNow[], car: (_id: string): CarNow | null => null, buses: () => [] as BusNow[], bus: (_id: string): BusNow | null => null, drive: (_id: string, _t: number) => {} }
+export const road = { cars: (_: Small) => [] as CarNow[], /** Whatever drives there, for those who play in the lane. */ near: (_x: number, _z: number, _r: number) => [] as { x: number; z: number }[], car: (_id: string): CarNow | null => null, buses: () => [] as BusNow[], bus: (_id: string): BusNow | null => null, drive: (_id: string, _t: number) => {} }
 
 /** The inside of the bus in metres, from the middle of its floor plan: x to the left, z to the front. */
 export const BUS_IN = { x: 1.17, back: -5.08, front: 5.1, floor: .84, roof: 3.0, doors: [4.18, -.62], dw: 1.16, cab: 3.55 }

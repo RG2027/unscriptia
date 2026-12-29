@@ -1,14 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { PITCHES } from './real/landmarks'
 import { aim } from '../camera/Rig'
-import { now } from '../net'
-import { ball, player, PLAYERS } from './cricket'
 import { uTime } from './geo'
 import { share } from './light'
-import { told } from './real/feast'
-import { People as Folk } from './real/moving'
 import { night, wet } from './weather'
 
 // Everything here is scenery. It runs in the browser only: the server knows nothing about it.
@@ -25,14 +20,4 @@ export function Birds() {
     for (let i = 0; i < birds.current.count; i++) { const flock = i % 3, a = t * (.2 + flock * .05) + i * .5 + Math.sin(i * 7) * .8, r = 11 + (i * 5) % 13, c = [[-20, 17, 46], [18, 40, -72], [-45, 22, -76]][flock]; set(birds.current, i, base + c[0] + Math.cos(a) * r, c[1] + 14 + Math.sin(a * 2 + i) * 3 + (i % 5), mid + c[2] + 6 + Math.sin(a) * r * .8, -a, .8 + (i % 4) * .1) } birds.current.instanceMatrix.needsUpdate = true
   })
   return <instancedMesh ref={birds} args={[geo, mat, 40]} frustumCulled={false} />
-}
-/** Two matches that go on all day: on Azad Maidan and in Shivaji Park. */
-export function Cricket() {
-  const red = useRef<THREE.Mesh>(null!), base = useMemo(() => new THREE.Vector3(), []), men = useMemo(() => new Folk(PLAYERS, base), []); useEffect(() => () => men.dispose(), [men])
-  useFrame(({ camera }) => {
-    const f = night() < .5 && wet.value < .3 ? PITCHES.find(p => Math.hypot(p[0] - aim.x, p[1] - aim.z) < 260 && ![...told().meetings?.values() ?? []].some(m => Math.hypot(m.x - p[0], m.z - p[1]) < 45 && now() > m.at - 300 && now() < m.until)) : null; /* not where the people of the city hold something themselves */ men.group.visible = red.current.visible = !!f; if (!f) return
-    const t = now(), b = ball(t); base.set(f[0], 0, f[1]); men.group.position.copy(base); red.current.position.set(f[0] + b[0], b[1] + .06, f[1] + b[2])
-    men.begin(camera); for (let i = 0; i < PLAYERS; i++) { const p = player(i, t); men.put(f[0] + p.x, .05, f[1] + p.z, p.face, i * 5 + 7, t * 2.2, p.walk) } men.end()
-  })
-  return <><primitive object={men.group} /><mesh ref={red}><sphereGeometry args={[.085, 8, 6]} /><meshStandardMaterial color="#a3262a" roughness={.5} /></mesh></>
 }

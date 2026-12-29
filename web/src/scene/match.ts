@@ -25,7 +25,7 @@ const glide = (a: number, b: number, t: number) => { const k = Math.min(1, Math.
 export const FIELD: [number, number][] = [[14, 25], [-14, -25], [31, -22], [-31, 22], [9, 55], [-9, -55], [51, 22], [-51, -22]]
 /** The edge of the field as a circle that fits into it. */
 export const round = (a: Arena) => Math.min(a.long, a.wide) / 2 * .955
-function innings(a: Arena, r: () => number, from: number, target: number, overs: number): Innings {
+export function innings(a: Arena, r: () => number, from: number, target: number, overs: number): Innings {
   const balls: Ball[] = [], R = round(a), scale = Math.min(1, R / 66); let t = from, total = 0, wickets = 0; const ends: [number, number] = [1, -1]
   for (let n = 0; n < overs * 6 && wickets < 10 && total < target; n++) {
     const over = Math.floor(n / 6), s = over % 2 ? -1 : 1, late = n > overs * 6 * .78 ? 1 : 0, q = r(), odds = [.31 - late * .08, .37, .08, .115 + late * .02, .05 + late * .05, .055 + late * .02]; let k = 0, sum = 0; while (k < 5 && (sum += odds[k]) < q) k++

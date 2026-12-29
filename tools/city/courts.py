@@ -24,6 +24,8 @@ LEAST = {"t": .74, "b": .8, "k": .45, "v": .6, "p": .8, "q": .7, "f": .16, "h": 
 SPORT = [("t", "tennis"), ("b", "badminton"), ("k", "basketball"), ("v", "volleyball"), ("p", "padel"), ("q", "pickleball"), ("h", "field_hockey"), ("f", "soccer"), ("f", "football"), ("c", "cricket"), ("s", "skateboard"), ("k", "multi")]
 # landmarks with a field or a pool of their own (landmarks.ts); server/tests/courts.mjs finds new ones
 OWN = [(-5922, -258), (-5637, -680), (-7381, -13), (-28566, -966)]
+# Azad Maidan has 22 pitches, which the map does not draw: as many as fit side by side into its outline, along north and south. The place of each is ours.
+AZAD = [[-7692, -458], [-7692, -422], [-7638, -620], [-7638, -584], [-7638, -548], [-7638, -512], [-7638, -476], [-7638, -440], [-7584, -638], [-7584, -602], [-7584, -566], [-7584, -530], [-7584, -458], [-7530, -656], [-7530, -620], [-7530, -584], [-7530, -548], [-7530, -512], [-7530, -476], [-7530, -440]]
 
 
 def sources(folder):
@@ -160,6 +162,9 @@ def main():
                 row.append([v for p in ring for v in (round(p[0] - i * size - size / 2, 1), round(p[1] - j * size - size / 2, 1))] if shape.area < .97 * w * l else 0)
             out[f"{i}_{j}"].append(row)
             why[k + " ok"] += 1
+    for cx, cz in AZAD:
+        i, j = math.floor(cx / size), math.floor(cz / size)
+        out[f"{i}_{j}"].append(["c", round(cx - i * size - size / 2, 1), round(cz - j * size - size / 2, 1), 1.571, 24.0, 30.0, 0])
     text = ",".join(f'"{key}":{json.dumps(v, separators=(",", ":"))}' for key, v in sorted(out.items()))
     OUT.write_text("// Written by tools/city/courts.py from OpenStreetMap: tile -> [kind, x and z from the middle of the tile, turn, width, length, height of the roof it lies on, for a pool that is no plain box its outline].\n"
                    f"export const COURTS: Record<string, (string | number | number[])[][]> = {{{text}}}\n", encoding="utf8")
