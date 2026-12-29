@@ -25,6 +25,7 @@ import { Woes } from './woes'
 import { blackout, breeze, night, wet } from './weather'
 import { Rooms } from './RoomView'
 import { RideView } from './RideView'
+import { opened } from './real/opened'
 import { indoors } from './rooms'
 import { hire, state } from './real/tiles'
 
@@ -46,8 +47,8 @@ function Frame({ children }: { children: ReactNode }) {
   const ref = useRef<THREE.Group>(null!), camera = useThree(s => s.camera), scene = useThree(s => s.scene), m = useRef(new THREE.Matrix4())
   useLayoutEffect(() => { const g = ref.current; scene.matrixAutoUpdate = false; g.add(camera); camera.lookAt = ((x: THREE.Vector3 | number, y?: number, z?: number) => { const t = typeof x === 'number' ? new THREE.Vector3(x, y, z) : x; camera.quaternion.setFromRotationMatrix(m.current.lookAt(camera.position, t, camera.up)) }) as typeof camera.lookAt; return () => { g.remove(camera) } }, [camera])
   useFrame((_, dt) => {
-    uTime.value += Math.min(dt, .1); uDark.value = night(); const n = indoors.on ? 0 : uDark.value; uNight.value = n
-    breeze(indoors.on ? .1 : 1, get().level !== 'low')
+    uTime.value += Math.min(dt, .1); uDark.value = night(); const n = indoors.on && !opened.on ? 0 : uDark.value; uNight.value = n
+    breeze(indoors.on && !opened.on ? .1 : 1, get().level !== 'low')
     const off = blackout(); gone.r = off ? 650 : 0; if (off) { gone.x = off.x; gone.z = off.z } uLamps.value = off && Math.hypot(aim.x - off.x, aim.z - off.z) < 650 ? 0 : n; glowMat.emissiveIntensity = .02 + uLamps.value * 1.5
     if (Math.hypot(aim.x - origin.x, aim.z - origin.z) > 1500) { origin.x = Math.round(aim.x / 100) * 100; origin.z = Math.round(aim.z / 100) * 100 } const g = ref.current, P = g.position; if (P.x !== -origin.x || P.z !== -origin.z || g.matrixAutoUpdate) { P.set(-origin.x, 0, -origin.z); g.matrixAutoUpdate = false; g.updateMatrix(); g.updateMatrixWorld(true) } // whatever stands still is moved only here
   }, -1)
@@ -69,7 +70,7 @@ function Finish({ level, composer }: { level: 'low' | 'medium' | 'high'; compose
   useEffect(() => () => grade.dispose(), [grade]); useEffect(() => () => { extra?.shade.dispose(); extra?.mirror.dispose(); extra?.mist.dispose(); extra?.corners.dispose() }, [extra])
   useEffect(() => { let gone = false; const go = (n = 0) => { finer().then(() => { if (!gone) came(1) }, () => { if (n < 4) setTimeout(() => { if (!gone) go(n + 1) }, 3000) }) }; if (level === 'high' && !fine) go(); return () => { gone = true } }, [level])
   useFrame(() => {
-    const h = hour(), w = wet.value; if (indoors.on) { grade.mood(12.5, 0, 0); if (extra) { extra.corners.enabled = pace.ease < 2; extra.mist.ease(false); extra.mist.amount = 0; extra.mirror.off() } return } grade.mood(h, w, stage.grey); if (!extra || gate.shut) return
+    const h = hour(), w = wet.value; if (indoors.on && !opened.on) { grade.mood(12.5, 0, 0); if (extra) { extra.corners.enabled = pace.ease < 2; extra.mist.ease(false); extra.mist.amount = 0; extra.mirror.off() } return } grade.mood(h, w, stage.grey); if (!extra || gate.shut) return
     const ease = pace.ease; extra.shade.update(gl, aim.x, aim.z); extra.corners.enabled = ease < 2; { const c = extra.corners.configuration, r = air.high ? .22 : 1.1; if (c.aoRadius !== r) c.aoRadius = r } /* a wall right beside the eyes shows grain otherwise */ extra.mist.ease(ease > 0); extra.mist.amount = ease < 2 ? hazeOf(h, w, stage.grey) : 0
     if (extra.tick++ % 12 === 0) { const c = camera.position, n = night() * (.35 + extra.mist.amount), near = n > .02 ? stage.lamps.filter(p => Math.hypot(p[0] - c.x, p[2] - c.z) < 90).sort((a, b) => Math.hypot(a[0] - c.x, a[2] - c.z) - Math.hypot(b[0] - c.x, b[2] - c.z)) : []; extra.mist.lamps.forEach((v, i) => { const p = near[i]; if (p) v.set(p[0] - origin.x, p[1], p[2] - origin.z, n * .06); else v.w = 0 }) }
     const water = state.water-- > 0; if (ease < 2 && (w > .06 || water)) extra.mirror.draw(gl, scene, camera as THREE.PerspectiveCamera, water, ease ? .7 : 1); else extra.mirror.off()

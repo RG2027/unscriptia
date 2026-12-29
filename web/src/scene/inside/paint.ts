@@ -14,7 +14,7 @@ export function paint() {
   m.onBeforeCompile = s => {
     share(s); s.uniforms.uCut = uCut; s.uniforms.uTime = uTime; s.uniforms.uDark = uDark
     s.vertexShader = 'attribute vec2 aU; attribute vec4 aC; varying vec2 vU; flat varying vec4 vC; varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = aU; vC = aC; vP = position;')
-    s.fragmentShader = 'uniform float uCut, uTime, uDark; varying vec2 vU; flat varying vec4 vC; varying vec3 vP; vec3 gGlow = vec3(0.); float gRough = .82;\n' + NOISE + '\n' + s.fragmentShader.replace('#include <color_fragment>', `bool whole = vC.w > 63.5; if (!whole && vP.y > uCut) discard;
+    s.fragmentShader = 'uniform float uCut, uTime, uDark; uniform vec2 uRoom; varying vec2 vU; flat varying vec4 vC; varying vec3 vP; vec3 gGlow = vec3(0.); float gRough = .82;\n' + NOISE + '\n' + s.fragmentShader.replace('#include <color_fragment>', `bool whole = vC.w > 63.5; if (!whole && vP.y > uCut) discard;
       vec3 c = vC.rgb / 255.; int f = int(vC.w + .5); if (whole) f -= 64; vec2 u = vU; float wide = max(fwidth(u.x), fwidth(u.y)), fine = 1. - smoothstep(.015, .09, wide), n = mild(vP.xz * 1.3 + vP.y);
       if (f == 1) { vec2 q = vec2(u.x / 1.1 + floor(u.y / .14) * .37, u.y / .14); float g = mild(vec2(u.x * 1.2, u.y * 34.)); c *= mix(1., (.82 + .26 * dice(floor(q))) * (.86 + .24 * g) * (1. - .35 * joint(q, .03)), fine); gRough = .55; }
       else if (f == 2) { vec2 q = u / 1.2, i = floor(q); float v = abs(mild(u * .9 + i * 3.7) + .5 * mild(u * 2.3 + i) - .75); c *= .95 + .07 * dice(i); c = mix(c, c * vec3(.88, .84, .79), (1. - smoothstep(.0, .035, v)) * .45 * fine); c *= 1. - .22 * joint(q, .006 + wide * .3) * fine; gRough = .2; }
@@ -65,7 +65,7 @@ export function paint() {
         c = mix(day, day * vec3(.1, .11, .15) + lit * .7, uDark); gGlow = c * mix(.82, .9, uDark); c *= .5; gRough = .95; }
       else if (f == 26) { // wood in one piece, as furniture and doors have it: grain, a few darker bands, no joints
         float g = mild(vec2(u.x * 38., u.y * 1.6)), b = mild(vec2(u.x * 6. + mild(u * 1.5) * 1.4, u.y * .5 + vC.x)); c *= mix(.95, (.88 + .13 * g) * (.88 + .2 * b), fine); gRough = .5; }
-      diffuseColor.rgb = c * c * 1.06;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow * gGlow;')
+      diffuseColor.rgb = c * c * 1.06 * uRoom.x;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow * gGlow + diffuseColor.rgb * uRoom.y;')
   }
   return m
 }

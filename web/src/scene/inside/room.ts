@@ -22,11 +22,11 @@ const V = new THREE.Vector3()
 let shared: { solid: THREE.Material; glass: THREE.Material } | null = null
 export class Inside {
   group = new THREE.Group(); /** How many people are drawn, for the sound. */ heads = 0; private people: People | null = null; private walkers: Walker[] = []; private fans: THREE.Mesh[] = []; private tags: THREE.Sprite[] = []; private dead: (() => void)[] = []; private ways: { w: number; p: Float32Array; s: Float32Array; L: number }[] = []; private base: THREE.Vector3; private most: number
-  private high: THREE.Mesh | null = null; private caps: THREE.Mesh | null = null; private trains: Departures | null = null
+  private high: THREE.Mesh | null = null; private caps: THREE.Mesh | null = null; private rim: THREE.Mesh | null = null; private trains: Departures | null = null
   constructor(public room: Room, private plan: Plan, level: 'low' | 'medium' | 'high', merge: (p: Plan) => ReturnType<typeof mergeRoom> = mergeRoom) {
     this.base = new THREE.Vector3(plan.x, 0, plan.z); this.group.position.copy(this.base); this.group.name = 'inside'
     shared ??= { solid: paint(), glass: glassPaint() }; const m = merge(plan), add = (g: THREE.BufferGeometry | null, mat: THREE.Material, order = 0) => { if (!g) return null; const o = new THREE.Mesh(g, mat); o.renderOrder = order; o.receiveShadow = true; this.group.add(o); this.dead.push(() => g.dispose()); return o }
-    for (const g of m.solid) add(g, shared.solid)!; for (const g of m.shade) { const o = add(g, shared.solid)!; o.castShadow = true } this.caps = add(m.caps, shared.solid); add(m.glass, shared.glass, 5)
+    this.rim = add(m.rim, shared.solid); for (const g of m.solid) add(g, shared.solid)!; for (const g of m.shade) { const o = add(g, shared.solid)!; o.castShadow = true } this.caps = add(m.caps, shared.solid); add(m.glass, shared.glass, 5)
     const blades = m.blade; if (blades) { this.dead.push(() => blades.dispose()); for (const f of plan.items.filter(q => q[0] === 'fan')) { const o = new THREE.Mesh(blades, shared.solid); o.position.set(f[1], 0, f[2]); this.fans.push(o); this.group.add(o) } }
     if (m.names.length) { // the boards over the shops, and the same names again over the roofs for whoever looks from above
       const big = level !== 'low', { map, rows } = boards(m.names, big ? 512 : 256, big ? 96 : 48), mat: THREE.Material = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .55, roughness: .6 }); this.dead.push(() => { map.dispose(); mat.dispose() })
@@ -41,6 +41,8 @@ export class Inside {
       const all = this.ways.reduce((a, q) => a + q.L, 0); if (plan.hall) { this.odd = Math.abs(Math.round(plan.x + plan.z * 5)) % 997; for (let i = 0; i < (this.ways.length ? 10 : 0); i++) { const way = i % this.ways.length; this.walkers.push({ way, s: (i * .61803 % 1) * this.ways[way].L, dir: i % 2 ? 1 : -1, side: (i * .37 % 1 - .5) * Math.max(0, this.ways[way].w - .7), v: .5 + (i * .73 % 1) * .3, id: (Math.abs(Math.round(plan.x * 3 + plan.z)) + i * 7) % 1900 + 5, x: 1e9, z: 0, turn: 0, steps: i, rest: 0, at: (i + .5) / 10 }) } return } for (let i = 0; i < Math.round(this.most * .6); i++) { let k = ((i * .61803) % 1) * all, way = 0; while (k > this.ways[way].L) k -= this.ways[way++].L; this.walkers.push({ way, s: k, dir: i % 2 ? 1 : -1, side: 1.6 + (i * .37 % 1) * (this.ways[way].w / 2 - 2.5), v: .75 + (i * .73 % 1) * .5, id: i * 7 + 11, x: 1e9, z: 0, turn: 0, steps: i, rest: 0, at: (i * .7548) % 1 }) }
     }
   }
+  /** Whether the room stands alone, without the city around it. */
+  apart(on: boolean) { if (this.rim) this.rim.visible = on }
   /** Where a walker is: on the left of his way, as on the street. */
   private step(w: Walker, dt: number) {
     const q = this.ways[w.way]; if (w.rest > 0) { w.rest -= dt; return 0 } w.s += w.v * w.dir * dt; if (Math.sin(w.steps * .03 + w.id) > .9995) w.rest = 3 + w.at * 8

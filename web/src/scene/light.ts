@@ -12,6 +12,8 @@ export const uLight = {
   uHaze: { value: new THREE.Vector4() },
   /** 0 dry to 1 raining: what looks up gets darker and shines. */
   uWet: { value: 0 },
+  /** Of a room under the open sky: how much of the daylight its paint gives back, and the light of its own lamps. */
+  uRoom: { value: new THREE.Vector2(1, 0) },
   /** x: how wide a shadow gets for each metre behind its caster (0: a fixed small blur), y: 1 when there is a far map, z: 1 in the picture of the mirror, where one look must do. */
   uSoft: { value: new THREE.Vector4() },
   /** The near shadow map again, small and without comparing: says how far away the caster is. */

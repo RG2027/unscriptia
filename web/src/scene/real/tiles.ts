@@ -74,7 +74,7 @@ function geometry(s: Shape, uv: number, box?: [number, number]) {
 /** Bytes that go to the graphics chip in this frame. */
 let sent = 0
 const AT = new THREE.Vector3(), EYE = new THREE.Vector3()
-const veil = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })
+export const veil = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })
 function mesh(t: Tile, s: Shape, uv: number, m: THREE.Material, order: number, cast = false) {
   if (!s.i.length) return
   const g = geometry(s, uv), o = new THREE.Mesh(g, m); sent += s.p.byteLength * 2; if (m === houseMat) { const v = new THREE.Mesh(g, veil); v.renderOrder = -20; v.matrixAutoUpdate = false; v.matrixWorldNeedsUpdate = true; t.group.add(v) } o.renderOrder = order; o.castShadow = cast; if (cast) { o.layers.enable(CASTS); o.layers.enable(MIRRORED) } if (m === waterMat) { const b = g.boundingSphere!; o.onBeforeRender = (_, __, cam) => { if (AT.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(EYE.setFromMatrixPosition(cam.matrixWorld)) - b.radius < 240) state.water = 3 } } // ponds far away do without a mirror

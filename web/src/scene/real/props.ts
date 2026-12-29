@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { crown, farTree, foliage, palmTop } from '../foliage'
 import { glowMat, Parts, solidMat } from '../geo'
 import { Swarm, thin, view, weld } from './far'
+import { hides } from './opened'
 import { tiles, type Tile } from './tiles'
 
 // Trees, lamps, tanks and everything else that stands in the streets many times over: a few shapes, thousands of copies.
@@ -42,7 +43,7 @@ export class Props {
     for (const [name, m] of Object.entries(models)) { const s = new Swarm(m.at.map(([from, parts]) => ({ from, parts })), m.cap, m.dark ?? null, false); this.sets[name] = { s, cap: m.cap, reach: m.reach, r: m.r, up: m.up, n: 0, m: new Float32Array(m.cap * 16), p: new Float32Array(m.cap * 4) }; this.group.add(...s.m) }
   }
   private put(name: string, d: number, x: number, y: number, z: number, turn: number, s: number, tall = 1) {
-    const q = this.sets[name]; if (d > q.reach || q.n >= q.cap) return
+    const q = this.sets[name]; if (d > q.reach || q.n >= q.cap || hides(x, y, z, q.up * 2 * s * tall, name[0] === 't' && name[1] === 'r' || name === 'palm' ? 3.6 : 0)) return
     M.compose(P.set(x - this.at.x, y, z - this.at.z), Q.setFromEuler(E.set(0, turn, 0)), S.set(s, s * tall, s)).toArray(q.m, q.n * 16); q.p.set([x - this.at.x, y + q.up * s, z - this.at.z, q.r * s], q.n++ * 4)
   }
   /** Gathers what is near again when the viewer has moved on or new tiles have come, and picks what is in view whenever he has turned a little. */

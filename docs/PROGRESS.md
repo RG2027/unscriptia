@@ -453,6 +453,27 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 81: a house from above stays in its street (29 Dec)
+Whoever looked into a place from above saw its rooms on a bare slab in an empty sky: the city was switched off as soon as a door opened, the floor of the whole house was drawn even where it has no rooms, and a piece of ground around it as well.
+
+- **In its real place:** a home, a hospital, a hotel, a mall or an office is now cut open where it stands, with its own walls below, and the street, the neighbours, the trees and the traffic around it. An upper floor lies as high over the street as it does in the house.
+- **No slab:** the part of a house whose rooms are not shown keeps its roof at the height of the cut. Nothing is drawn beside the house but the city.
+- **Neighbours that would stand in the way** are drawn lower as long as the house is open, the closer the lower. Trees over the rooms are left out.
+- **All of it in one picture:** the first look shows all rooms of a floor, with the long side across a wide screen and along a phone.
+- **The hour of the day** is that of the city. At night the rooms are lit and the windows around too.
+- **Standing inside** is as before.
+
+The houses are changed once, when the door opens, and put back when the viewer leaves. The server does nothing for it.
+
+| Low, a floor of 22 rooms, in software on a test computer | The street before the door | From above, before | From above, now |
+|---|---|---|---|
+| Time for one picture | 865 to 902 ms | 254 ms (nothing around it) | 600 ms |
+| Work of the page without drawing | 7 to 8 ms | 2 ms | 4 ms |
+
+Checked: `node server/tests/opened.mjs`, and by eye a hospital on four floors, flats, a hotel, malls with their parking, a shopping centre and a restaurant, by day and at night, on Low, Medium and High.
+
+Weak: on Low nobody walks or drives around an open house. A parking level is shown at the height of the street, not below it. Which rooms a house has is our own design, as before.
+
 ## Level 80: every screen, from a small phone to a wide monitor (28 Dec)
 On a phone the panel of an agent hid most of the city, its own heading left only a thin strip for the chat and the log, and it could not be moved.
 

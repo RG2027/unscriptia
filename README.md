@@ -65,6 +65,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **What stands between the houses:** 4,466 power masts with their wires, 185 water towers, 791 tanks and 41 chimneys, at their real places.
 - **Everything moves:** local trains at 100 stations, up to Virar, Asangaon, Badlapur, Panvel and Uran, and across from Thane to Vashi and Nerul, and metro as often as the timetables say, buses on their real routes, rickshaws, taxis, scooters, ferries and planes. You can ride all of them.
 - **Mumbai's own days:** the real weather, festivals from Ganpati to Diwali, cricket, weddings and street markets.
+- **Open a house from above,** floor by floor: it is cut open where it stands, with its street, its neighbours and the traffic around it.
 - **Your way to look:** fly, follow somebody, walk on your own feet, or let the Director show you around.
 - **At home on every screen:** on a phone every list and panel is a sheet that a finger pulls up, down or away, with the city above it; a phone on its side, a tablet and a small window each have a layout of their own.
 
