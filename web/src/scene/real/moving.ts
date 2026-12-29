@@ -14,7 +14,7 @@ import { car as metroCar, CAR, carsOf, hourOf, inTube, lately, plan, progress, t
 import type { Metro } from './station'
 import { BUS } from './busmap'
 import { around, busy, inTrain, leg, platform, read, weekday, type Spot } from './busy'
-import { festival } from './feast'
+import { dayOff } from './feast'
 import { Fronts, Plates, StopBoards } from './busboards'
 import { olden, PACE, REST, Way, Ways } from './busways'
 import { MARK, road, type BusNow, type CarNow } from '../road'
@@ -58,7 +58,7 @@ export const emuMat = lacquerMat.clone(); emuMat.onBeforeCompile = (s, r) => {
   s.fragmentShader = 'varying vec3 vIn;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `if (abs(vIn.x) < 1.565 && vIn.y > .915 && vIn.y < 3.55 && abs(vIn.z) < 10.14) { float tube = .6 + .4 * cos(vIn.z * 1.85 + .1); totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(.13, .135, .14), vec3(.7, .67, .59) * (.5 + .3 * tube + .12 * vIn.y), uNight); }`)
 }
 /** On a festival the town keeps the hours of a Sunday. */
-const holiday = (t: number) => festival(t) !== ''
+const holiday = dayOff
 const COARSE: [number, number][] = [[34, .12], [110, .22]]
 export class Trains {
   fleets: Fleet[]; private head: Fleet; private names = new Plates(); group = new THREE.Group(); private people: People; private eye = new THREE.Vector3(); private loads = new Map<string, { i: number; now: number; much: number }>()
@@ -98,7 +98,7 @@ export class MetroTrains {
       for (const way of [1, -1] as const) p.starts[way].forEach((from, n) => { const q = progress(p, way, from, t); if (!q) return; const mine = own && own.id === `${i} ${way} ${n}`; for (let c = 0; c < cars; c++) { if (mine && Math.abs(c - own.part) < 2) continue; const e = metroCar(p, way, q.d, c, cars); if (Math.abs(e.x - x) + Math.abs(e.z - z) > reach * 1.4) continue; f.put(e.x, e.y, e.z, e.turn, e.pitch) } }) })
     for (const f of this.fleets.values()) f.end()
     // People on the platforms near by. They come one after another, and walk to the doors when their train is in.
-    this.folk.begin(cam); let left = 150; const h = hourOf(l, t), day = festival(t) ? 0 : weekday(l, t); for (const p of tube.plans) { const m = list[p.s.way], near = p.s.at.findIndex(d => { const q = m.at(d); return Math.hypot(q.x - x, q.z - z) < 150 }); if (near < 0) continue; const cars = carsOf(p.s.line), doors = Array.from({ length: cars }, (_, c) => TUBE.doors.map(d => d - (c - (cars - 1) / 2) * CAR)).flat(), much = inTube(p.s.line, h, day)
+    this.folk.begin(cam); let left = 150; const h = hourOf(l, t), day = dayOff(t) ? 0 : weekday(l, t); for (const p of tube.plans) { const m = list[p.s.way], near = p.s.at.findIndex(d => { const q = m.at(d); return Math.hypot(q.x - x, q.z - z) < 150 }); if (near < 0) continue; const cars = carsOf(p.s.line), doors = Array.from({ length: cars }, (_, c) => TUBE.doors.map(d => d - (c - (cars - 1) / 2) * CAR)).flat(), much = inTube(p.s.line, h, day)
       for (const way of [1, -1] as const) { const stop = way > 0 ? near : p.s.at.length - 1 - near; if (stop === p.s.at.length - 1) continue; const q = lately(p, way, stop, t), o = m.at(p.s.at[near]), c = Math.cos(o.turn), s = Math.sin(o.turn); for (let n = 0; n < 60 && left > 0; n++) { const w = waiter(n + (way > 0 ? 0 : 97) + near * 13, q, much, doors); if (!w) continue; left--; const X = w.out * way, Z = w.along * way; this.folk.put(o.x + X * c + Z * s, o.y + 1.14, o.z - X * s + Z * c, o.turn - Math.PI / 2 * way + w.look, w.id, w.walk ? t * 6 + n : n % 6 + t * .4, w.walk ? 1 : 0) } } } this.folk.end()
   }
   dispose() { tube.plans = []; this.folk.dispose(); for (const f of this.fleets.values()) f.dispose() }
@@ -193,7 +193,7 @@ export class Traffic {
     const x = at.x + dz * off, z = at.z - dx * off, t = Math.atan2(dx, dz); let d = t - c.turn; d = Math.atan2(Math.sin(d), Math.cos(d)); if (k === 1) { c.x = x; c.z = z; c.turn = t } else { c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.turn += d * Math.min(1, k * .8) } c.y += (at.y - c.y) * (k === 1 ? 1 : .3)
   }
   private onward(c: Car) {
-    const e = c.e!, n: Node = c.way > 0 ? e.b : e.a, list = n.e.filter(q => q !== e && Traffic.fit(q, c.kind) && !(q.one && q.b === n && q.a !== n) && !(c.t === undefined && shut.list.length && tiles.has(q.tile) && closed(q, tiles.get(q.tile)!.x, tiles.get(q.tile)!.z))); along(e, c.way > 0 ? e.L : 0, at); const hx = at.dx * c.way, hz = at.dz * c.way
+    const e = c.e!, n: Node = c.way > 0 ? e.b : e.a, list = n.e.filter(q => q !== e && Traffic.fit(q, c.kind) && !(q.one && q.b === n && q.a !== n) && !(c.t === undefined && shut.list.length + shut.more.length > 0 && tiles.has(q.tile) && closed(q, tiles.get(q.tile)!.x, tiles.get(q.tile)!.z))); along(e, c.way > 0 ? e.L : 0, at); const hx = at.dx * c.way, hz = at.dz * c.way
     let best: Edge | null = null, w = 0; for (const q of list) { const out = q.a === n ? 1 : -1; along(q, out > 0 ? 0 : q.L, ahead); const dot = (ahead.dx * hx + ahead.dz * hz) * out; if (dot < -.85) continue; const m = (dot > .8 ? 3 : 1) * [4, 4, 4, 3, 1.2, .5][q.c]; w += m; if (this.r() * w < m) best = q }
     const over = c.way > 0 ? c.s - e.L : -c.s; if (!best) { if (c.t === undefined && (list.length || e.one)) { c.e = null; return } c.way = -c.way as 1; c.s = c.way > 0 ? over : e.L - over; return }
     c.e = best; c.way = best.a === n ? 1 : -1; c.s = c.way > 0 ? over : best.L - over

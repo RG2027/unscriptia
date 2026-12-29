@@ -135,6 +135,7 @@ function thunder(far: number, t: number) {
 }
 let sparked = 0, cracked = 0
 const steps = { x: 0, z: 0, run: 0, id: '' }
+let drumBar = 0
 /** Where the sea can be heard. */
 const SHORE = ['promenade', 'beach', 'gateway', 'dock', 'dadar_beach', 'bandstand', 'carter', 'juhu'], WALLS = MARKS.filter(m => /^(marinedrive|versova|hajiali|worlifort|bandrafort|madh|arnala)/.test(m.id)).map(m => spotOf(m.lat, m.lon))
 /** People, animals and places. */
@@ -158,6 +159,12 @@ function life(t: number, dark: number, wet: number, hour: number) {
   // The feet of the person the camera follows.
   const sel = get().follow ? get().sel : null, me = sel ? flatSeen.get(sel) : null, act = sel ? world.agents.get(sel)?.act : null
   if (me && sel === steps.id && act?.kind === 'walk' && !act.by && lens.far < 30) { steps.run += Math.min(1, Math.hypot(me.x - steps.x, me.z - steps.z)); if (steps.run > .66) { steps.run %= .66; const p = here(me.x, .1, me.z, 2.4, .5, .12); puff(p, 'lowpass', 420, 150, .8, .09, .75, t + .01, .002); puff(p, 'bandpass', wet > .4 ? 1500 : 3000, wet > .4 ? 700 : 2000, .8, wet > .4 ? .16 : .05, wet > .4 ? .4 : .14, t + .03, .004); count('step') } } else steps.run = 0; if (me) { steps.x = me.x; steps.z = me.z } steps.id = sel ?? ''
+  // Dhol and tasha: a beat of eight, the deep side on 1, 4 and 6, the thin sticks between, and a roll at the end of every fourth.
+  if (heard.drums && Math.hypot(heard.drums[0] - ear.x, heard.drums[1] - ear.z) < 170 && t > (next.drums ?? 0) - .12) {
+    const at = Math.max(next.drums ?? 0, t + .03), eighth = .19, p = here(heard.drums[0], 1.4, heard.drums[1], 16, 2.4, .4), bar = drumBar++; next.drums = at + eighth * 8; for (const k of [0, 3, 5]) { tone(p, 'sine', [[0, 118], [.5, 74], [1, 60]], .26, .85, at + k * eighth, .002, .15); puff(p, 'lowpass', 520, 160, .7, .07, .5, at + k * eighth, .001) }
+    for (let k = 0; k < 8; k++) { const roll = bar % 4 === 3 && k > 4, n = roll ? 3 : 1; for (let q = 0; q < n; q++) puff(p, 'bandpass', 3300, 2300, 1.4, .045, [.42, .2, .3, .2, .36, .2, .3, .26][k] * (roll ? .8 : 1), at + (k + q / n) * eighth, .001); if (k === 2 || k === 6) tone(p, 'triangle', [[0, 330], [1, 210]], .09, .3, at + k * eighth, .001, .1) } count('drums')
+  }
+  if (heard.crackers > 0 && chance(1.1 * heard.crackers)) { const far = 25 + Math.random() * 130, way = Math.random() * 6.283, p = here(x + Math.sin(way) * far, 3, z + Math.cos(way) * far, 14, 2.6, .55), many = Math.random() < .3 ? 6 + Math.floor(Math.random() * 14) : 1; for (let i = 0; i < many; i++) { const q = t + .02 + i * (.05 + Math.random() * .03); puff(p, 'bandpass', many > 1 ? 2100 : 900, 260, .6, many > 1 ? .06 : .22, many > 1 ? .5 : .95, q, .001); if (many === 1) tone(p, 'sine', [[0, 140], [1, 46]], .24, .7, q, .001, .1) } count('cracker') }
   if (heard.thunder && performance.now() > heard.thunder.at) { thunder(heard.thunder.far, t); heard.thunder = null }
   if (heard.spark && heard.spark.n !== sparked) { const q = heard.spark; sparked = q.n; if (Math.hypot(q.x - ear.x, q.z - ear.z) < 70) { const p = here(q.x, q.y, q.z, 6, .6, .3); for (let i = 0; i < 4; i++) puff(p, 'bandpass', 4200, 2600, 1, .03 + Math.random() * .05, .5, t + Math.random() * .16, .001); count('spark') } }
 }

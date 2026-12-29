@@ -15,7 +15,12 @@ NAMES = {"newyear": "New Year", "ganpati": "Ganeshotsav", "diwali": "Diwali", "h
          "republic": "Republic Day", "independence": "Independence Day", "janmashtami": "Dahi Handi"}
 FIXED = {(12, 31): "newyear", (1, 1): "newyear", (1, 14): "sankranti", (1, 26): "republic", (8, 15): "independence", (12, 25): "christmas"}
 # Six town days pass in one real day, so the town keeps its own round of the other festivals: one on every sixth town day.
-ROUND = ["ganpati", "eid", "diwali", "holi", "navratri", "gudipadwa", "janmashtami"]
+ROUND = ["holi", "navratri", "gudipadwa", "janmashtami", "ganpati", "diwali", "eid"]
+# The two great ones last two town days in that round. The second is the day of the farewell, or of Lakshmi Pujan.
+SECOND = {"ganpati": "visarjan", "diwali": "pujan"}
+# Their real dates, on which they fill every town day. 2027: Ganesh Chaturthi on 4 September and Diwali on 29 October as in the list of public holidays of Maharashtra, Bhaubeej on 31 October as in the notification of the state;
+# Anant Chaturdashi on 14 September and Dhanteras on 27 October as in the Hindu calendars. Idols go to the water after one and a half, five, seven and eleven days. Later years: add a line when the list of the state is out.
+GREAT = [("ganpati", dt.date(2027, 9, 4), dt.date(2027, 9, 14), {1: "visarjan", 4: "visarjan", 6: "visarjan", 10: "visarjan"}), ("diwali", dt.date(2027, 10, 27), dt.date(2027, 10, 31), {2: "pujan"})]
 DOES = {"cricket": "playing gully cricket", "tournament": "playing in the tournament", "match": "playing in the match", "party": "dancing at the party", "wedding": "celebrating the wedding", "festival": "celebrating {}", "fair": "walking round the fair", "gathering": "sitting together with the others",
         "exercise": "stretching and laughing with the others", "games": "playing carrom and chess", "talk": "listening to the talk", "music": "singing along", "stories": "listening to the stories"}
 WATCHES = {"cricket": "watching the gully cricket", "tournament": "watching the tournament", "match": "watching the match"}  # here somebody can take part or only watch
@@ -72,8 +77,22 @@ class Feasts:
 
     def real_day(self):
         """The date in Mumbai. The festivals with a fixed date follow it."""
-        d = dt.datetime.now(IST)
+        d = self.real_date()
         return d.month, d.day
+
+    def real_date(self):
+        return dt.datetime.now(IST).date()
+
+    def feast_of(self, day):
+        """Which festival a day of the town is, and which part of it: by the real date, or by the round of the town. Two times None on a plain day."""
+        if fixed := FIXED.get(self.real_day()):
+            return fixed, None
+        now = self.real_date()
+        for fest, first, last, parts in GREAT:
+            if first <= now <= last:
+                return fest, parts.get((now - first).days, "days" if first < now < last else None)
+        fest = ROUND[day // 6 % len(ROUND)]
+        return (fest, None) if day % 6 == 0 else (fest, SECOND[fest]) if day % 6 == 1 and fest in SECOND else (None, None)
 
     def ahead(self, hour, day=0):
         """The moment when the clock of the town next shows this hour, and some days after that."""
@@ -113,16 +132,17 @@ class Feasts:
         day, areas = self.day(), self.lively()
         if not areas:
             return
-        fixed = FIXED.get(self.real_day())
-        fest = fixed or (ROUND[day // 6 % len(ROUND)] if day % 6 == 0 else None)
+        fest, part = self.feast_of(day)
         now = self.s["festival"]
         if now and self.t > now["until"]:
             now = None
             self.emit("festival", None, dict(id=None))
         if fest and not now:
             start, end = round(self.t, 1), round(self.ahead(4) if self.hour < 3.9 else self.t + 1430 * self.minute, 1)
-            self.emit("festival", None, {"id": fest, "name": NAMES[fest], "from": start, "until": end})
-            self.emit("news", None, dict(text=f"Today is {NAMES[fest]}. The whole city is on its feet."))
+            self.emit("festival", None, {"id": fest, "name": NAMES[fest], "from": start, "until": end, **({"stage": part} if part else {})})
+            if part == "visarjan":
+                return self.farewell()
+            self.emit("news", None, dict(text="Tonight is Lakshmi Pujan. Lamps stand before every door." if part == "pujan" else f"Today is {NAMES[fest]}. The whole city is on its feet."))
             if areas := self.lively():
                 self.tip("feast", f"{NAMES[fest]}: the whole city is on its feet", areas[0], fact=f"Today is {NAMES[fest]}. In {layout.AREA[areas[0]]['name']} the lanes are full since the morning.")
             hours, at = (300, 20.0) if fest == "newyear" else (420, 11.0) if fest in ("holi", "republic", "independence", "sankranti", "janmashtami", "eid") else (330, 17.5)
@@ -138,6 +158,15 @@ class Feasts:
         if day % 7 == 3 and (ground := self.free_ground(["charniroad", *areas], 18)):
             self.announce(ground, "fair", f"Mela at {called(ground)}", "A fair with rides and food", self.ahead(12), 480)
 
+        self.small_things()
+
+    def farewell(self):
+        """The last day of Ganeshotsav: from noon until midnight the city walks to the water. How it looks follows from the clock (web: real/rites.ts)."""
+        self.emit("news", None, dict(text="Today Ganpati goes home. The whole city walks to the sea."))
+        beaches = [g for gs in layout.GROUNDS.values() for g in gs if g["name"] in ("Girgaon Chowpatty", "Juhu Beach")]
+        for g in beaches:
+            self.announce(g, "festival", f"Ganpati visarjan at {g['name']}", "The farewell. Ganpati Bappa Morya, come early next year", self.ahead(12), 710, news=False)
+        self.tip("feast", "Ganpati goes home: the whole city walks to the sea", beaches[0]["area"], fact="Drums since noon, and red powder on every shirt. At the beaches families carry their Ganpati into the water, wait until he is gone, and walk home more quietly than they came.")
         self.small_things()
 
     def small_things(self):

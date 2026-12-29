@@ -23,7 +23,7 @@ export function Paper({ go }: { go: Go }) {
   useEffect(() => { let on = true; api('/paper' + (day === null ? '' : `?day=${day}`)).then(x => on && (setD(x), setBad(false)), () => on && setBad(true)); return () => { on = false } }, [day, out?.day])
   const to = (x: number, z: number) => { set({ dialog: null }); go(x, z) }, p = d?.paper, [lead, ...rest] = p?.front ?? [], i = p ? d!.days.indexOf(p.day) : -1
   const Spot = ({ x, z, name }: { x?: number; z?: number; name: string }) => x === undefined || z === undefined ? null : <button className="quiet" title={`Go there: ${name}`} aria-label={`Go there: ${name}`} onClick={() => to(x, z)}><Icon n="pin" s={14} /></button>
-  const Story = ({ s, big }: { s: Front; big?: boolean }) => <article className={big ? 'lead' : ''}><h3>{s.head}</h3><p><Text text={s.text} who={s.who} /></p><p className="by">{s.real && <b>Real Mumbai. </b>}{s.by && <>By <Text text={s.by[1]} who={s.by[0] ? [s.by[0]] : []} />, </>}{s.place}, {clock(s.at)} <Spot x={s.x} z={s.z} name={s.place} /></p></article>
+  const Story = ({ s, big }: { s: Front; big?: boolean }) => <article className={big ? 'lead' : ''}><h3>{s.head}</h3><p><Text text={s.text} who={s.who} /></p><p className="from">{s.real && <b>Real Mumbai. </b>}{s.by && <>By <Text text={s.by[1]} who={s.by[0] ? [s.by[0]] : []} />, </>}{s.place}, {clock(s.at)} <Spot x={s.x} z={s.z} name={s.place} /></p></article>
   return <Sheet title="The morning paper" wide>
     {!p && <p className="hint">{bad ? 'The city does not answer just now.' : d ? 'The first paper with all its pages comes before dawn.' : 'Unfolding the paper…'}</p>}
     {p && <div className="lamp">

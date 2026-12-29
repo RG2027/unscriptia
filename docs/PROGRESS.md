@@ -453,6 +453,19 @@ The server does nothing for it.
 
 Weak: nobody of the city takes the ferry yet. The boats, stages, houses, stalls and cave fronts are our own design. Of the island the coast, the pier, the steps, the villages, the caves and the height of the bigger hill are from the map; the shape of the hills and the height of the smaller one are our estimate. One cannot go into the caves. The boats to Mandwa, Rewas and Uran are missing, because their other end lies outside the map. The timetable is modelled, not the real one. Not tried on a real phone.
 
+## Level 86: Ganpati goes home, and the lamps of Diwali (29 Dec)
+There were festivals: a pandal on three grounds, strings of lamps, rockets. What makes the two great ones was missing: the farewell and the doorsteps.
+
+- **Pandals in the lanes.** On Ganeshotsav most of the open grounds that the map knows have one, with an aarti in the morning and the evening. Which ground has one is our guess, because no free list exists.
+- **The farewell.** From three in the afternoon a mandal walks through a lane near the viewer: dancers in red powder, three rows of dhol and tasha that can be heard, the idol high on its float, and those who walk behind. Nothing drives in that lane meanwhile. At Girgaon Chowpatty and Juhu Beach families and mandals come over the sand all day until midnight: small idols in two hands, larger ones on four shoulders, great ones on a trolley. A last aarti at the edge, chest-deep into the water, three dips, and he is gone. There are lamps on the sand, green pots for the flowers and a pond for those who do not want the sea, as the city puts them up.
+- **Diwali.** Clay lamps in a row before most doors, rangoli before some, rangoli and lamps on the grounds, crackers near and far, and on the night of Lakshmi Pujan twice as many rockets.
+- **The dates.** The real ones: Ganesh Chaturthi on 4 September 2027 and Diwali on 29 October 2027 as in the [public holidays of Maharashtra](https://www.officeholidays.com/countries/india/maharashtra/2027), Bhaubeej on 31 October as in the [notification of the state](https://teamleaseregtech.com/updates/article/62428/govt-of-maharashtra-issued-the-list-of-public-holidays-for-calendar-ye/), Anant Chaturdashi on 14 September and Dhanteras on 27 October as in a [Hindu calendar for 2027](https://www.hindu-blog.com/2026/10/hindu-festivals-2027-calendar-important.html). The farewells are after one and a half, five, seven and eleven days. On those dates every day of the city is a festival. As six days of the city pass in a real one, it also keeps its round of all festivals, one every sixth day; the two great ones now last two days there.
+- **Light.** All of it is worked out in the browser from the clock, so everybody sees the same and the server sends one word more. Less of it on the lower qualities.
+
+Checked: `server/tests/rites.mjs` and `server/tests/test_rites.py`. The paper of the day got shorter where it repeated itself.
+
+Weak: the mandal starts again at the beginning of its lane instead of walking all the way to the sea. Later years need a line in `feasts.py` when the state has published its list.
+
 ## Level 85: a paper worth reading (29 Dec)
 The Lamplight existed: reporters, an editor, a seller, sold copies. A visitor only saw its headlines. Now it is a paper that one can read, like the ones on a breakfast table.
 

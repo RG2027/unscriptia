@@ -96,9 +96,11 @@ class Paper:
             rows.append(dict(text=f"{wards.WARDS[w][0]}: " + "; ".join(f"{q['name']} promises {wards.PROMISES[q['promise']]}" for q in race["runs"]) + ".", who=[q["who"] for q in race["runs"]]))
         if rows or left <= 3:
             rows.insert(0, dict(text="Today is election day. The schools are open for votes from 8 to 18." if left == 0 else f"{'Tomorrow' if left == 1 else f'In {left} days'} the city votes."))
-        for w, q in self.s["wards"].items():
-            if q["dry"] and (a := self.s["agents"].get(q["who"])):
-                rows.append(dict(text=f"The city has no coins just now for what {a['name']} promised to {wards.WARDS[w][0]}: {wards.PROMISES[q['promise']]}.", who=[a["id"]]))
+        dry = [(w, q, a) for w, q in self.s["wards"].items() if q["dry"] and (a := self.s["agents"].get(q["who"]))]
+        if dry:  # one of them each day in turn, not the whole list every morning
+            w, q, a = dry[self.day() % len(dry)]
+            others = f" {len(dry) - 1} other {'ward waits' if len(dry) == 2 else 'wards wait'} as well." if len(dry) > 1 else ""
+            rows.append(dict(text=f"The city has no coins just now for what {a['name']} promised to {wards.WARDS[w][0]}: {wards.PROMISES[q['promise']]}.{others}", who=[a["id"]]))
         return rows
 
     def col_serial(self, last):

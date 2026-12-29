@@ -4,7 +4,9 @@ import { seeded, uTime } from '../geo'
 import { decor, HANG, known } from './decor'
 import { hour as hourNow, now } from '../../net'
 import { SPECK, type Air } from '../specks'
-import { festival, told, type Meeting } from './feast'
+import { festival, lanes, told, type Meeting } from './feast'
+import { farewell, Rites } from './rites'
+import { heard } from '../heard'
 import { People } from './moving'
 import { litMat, shapeOf, stuffMat, type Mould } from './stalls'
 import { STUFF } from './kerb'
@@ -96,15 +98,16 @@ function facing(x: number, z: number) { const ways = nearWays(x, z), trees: numb
 
 const BURSTS = 11, SPARKS = 90
 export class Events {
-  group = new THREE.Group(); private shows = new Map<string, Show>(); private roots = new Map<string, THREE.Group>(); private people: People | null = null; private some: number; private near: number; private sky: THREE.Points | null = null; private kites: THREE.InstancedMesh | null = null; private toys = new Map<string, THREE.Mesh>()
+  group = new THREE.Group(); private rites: Rites | null = null; private shows = new Map<string, Show>(); private roots = new Map<string, THREE.Group>(); private people: People | null = null; private some: number; private near: number; private sky: THREE.Points | null = null; private kites: THREE.InstancedMesh | null = null; private toys = new Map<string, THREE.Mesh>()
   constructor(private base: THREE.Vector3, private level: 'low' | 'medium' | 'high') { this.some = { high: 1, medium: .72, low: .34 }[level]; this.near = NEAR[level] }
   update(t: number, x: number, z: number, hour: number, cam: THREE.Camera, room = 2) {
-    const fest = festival(t), list = told().meetings, want = new Set<string>(); if (list) for (const m of list.values()) { const at = m.at; if (m.kind === 'stadium' || /* it has its own crowd: arena.ts */ t < at - BEFORE || t > m.until + 20 || Math.hypot(m.x - x, m.z - z) > this.near + (this.shows.has(m.id) ? 25 : 0)) continue; want.add(m.id); const key = (m.kind ?? '') + (m.kind === 'festival' || m.kind === 'party' ? fest : '') + m.x + m.z, old = this.shows.get(m.id); if (old && old.key !== key) this.drop(m.id); if (!this.shows.has(m.id) && this.shows.size < (this.level === 'low' ? 2 : 4)) this.shows.set(m.id, new Show(m, key, fest, this.some)); const s = this.shows.get(m.id); if (s) s.m = m }
+    const fest = festival(t), what = fest ? told().festival! : null, gone = farewell(what), seas: Meeting[] = [], want = new Set<string>(), list = [...told().meetings?.values() ?? [], ...lanes(t, x, z, this.near + 25)].sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z)); for (const m of list) { const at = m.at; if (m.kind === 'stadium' || /* it has its own crowd: arena.ts */ t < at - BEFORE || t > m.until + 20 || Math.hypot(m.x - x, m.z - z) > this.near + (this.shows.has(m.id) ? 25 : 0) + (gone && m.kind === 'festival' ? 160 : 0)) continue; if (gone && m.kind === 'festival') { if (seas.length < 1) seas.push(m); continue } want.add(m.id); const key = (m.kind ?? '') + (m.kind === 'festival' || m.kind === 'party' ? fest : '') + m.x + m.z, old = this.shows.get(m.id); if (old && old.key !== key) this.drop(m.id); if (!this.shows.has(m.id) && this.shows.size < (this.level === 'low' ? 2 : 4)) this.shows.set(m.id, new Show(m, key, fest, this.some)); const s = this.shows.get(m.id); if (s) s.m = m }
     for (const id of [...this.shows.keys()]) if (!want.has(id)) this.drop(id)
     let left = room; for (const [id, s] of this.shows) { if (!s.ready && left > 0) { const t0 = performance.now(); if (s.step(left) && s.mesh) { const g = new THREE.Group(); g.add(s.mesh); g.rotation.y = s.turn; this.roots.set(id, g); this.group.add(g) } left -= performance.now() - t0 } const g = this.roots.get(id); if (g) g.position.set(s.m.x - this.base.x, 0, s.m.z - this.base.z) }
     const live = [...this.shows.values()].filter(s => s.ready); for (const o of this.toys.values()) o.visible = false
-    if (live.length) this.crowd(live, t, x, z, cam); else if (this.people) { this.people.begin(cam); this.people.end() }
-    const eve = fest === 'newyear' && (hour > 23.9 || hour < .45), lamps = fest === 'diwali' && (hour > 18.8 && hour < 23.4), party = live.some(s => s.plan.rockets && (hour > 23.9 || hour < .45) && s.m.kind === 'party'); this.fireworks(eve || party ? 1 : lamps ? .45 : 0, x, z); this.fly(fest === 'sankranti' && hour > 7 && hour < 18.6, t, x, z)
+    const rite = gone || fest === 'diwali' || this.rites; if (rite) this.rites ??= new Rites(this.group, this.base, this.some); if (live.length || rite) this.crowd(live, t, x, z, cam, hour, () => this.rites?.update(what, seas, t, x, z, hour, this.stranger, room)); else if (this.people) { this.people.begin(cam); this.people.end() }
+    heard.drums = this.rites?.drums ?? null; heard.crackers = fest === 'diwali' && hour > 18.8 && hour < 23.4 ? what!.stage === 'pujan' ? 1 : .4 : 0;
+    const eve = fest === 'newyear' && (hour > 23.9 || hour < .45), lamps = fest === 'diwali' && (hour > 18.8 && hour < 23.4), party = live.some(s => s.plan.rockets && (hour > 23.9 || hour < .45) && s.m.kind === 'party'); this.fireworks(eve || party ? 1 : lamps ? what?.stage === 'pujan' ? .9 : .4 : 0, x, z); this.fly(fest === 'sankranti' && hour > 7 && hour < 18.6, t, x, z)
   }
   private drop(id: string) { this.shows.get(id)?.dispose(); this.shows.delete(id); const g = this.roots.get(id); if (g) this.group.remove(g); this.roots.delete(id) }
   /** A small thing that moves: a bat, a ball, a wheel. One mesh for each name and number. */
@@ -112,8 +115,9 @@ export class Events {
     const id = name + v + key; let o = this.toys.get(id); if (!o) { const g = new THREE.BufferGeometry(); if (name === 'ball') { const b = new THREE.SphereGeometry(.07, 7, 5), n = b.attributes.position.count, c = new Uint8Array(n * 4); for (let i = 0; i < n; i++) c.set(v ? [225, 60, 60, 255] : [205, 225, 90, 255], i * 4); g.setAttribute('position', b.attributes.position); g.setAttribute('normal', b.attributes.normal); g.setAttribute('aC', new THREE.BufferAttribute(c, 4, true)); g.setAttribute('aB', new THREE.BufferAttribute(new Uint16Array(n * 2), 2, true)); g.setIndex(b.index) } else { const m = decor(name, v); g.setAttribute('position', new THREE.BufferAttribute(m.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 4, true)); g.setAttribute('aC', new THREE.BufferAttribute(m.col, 4, true)); g.setAttribute('aB', new THREE.BufferAttribute(m.uv, 2, true)); g.setIndex(new THREE.BufferAttribute(m.i, 1)) } o = new THREE.Mesh(g, stuffMat); o.castShadow = name !== 'ball'; o.rotation.order = 'YXZ'; this.toys.set(id, o); this.group.add(o) }
     o.visible = true; place(o)
   }
-  private crowd(list: Show[], t: number, x: number, z: number, cam: THREE.Camera) {
-    const F = this.people ??= (() => { const p = new People({ high: 190, medium: 130, low: 46 }[this.level], this.base); this.group.add(p.group); return p })(); F.begin(cam); let left = F.cap; const put = (s: Show, X: number, y: number, Z: number, turn: number, id: number, phase: number, walk: number, look: number, size = 1) => { if (left < 1) return; left--; const [a, b] = s.out(X, Z); F.put(a, y, b, turn + s.turn, id, phase, walk, look, size) }
+  private stranger = (x: number, y: number, z: number, turn: number, id: number, phase: number, walk: number, look: number, size = 1) => { if (this.left < 1) return; this.left--; this.people!.put(x, y, z, turn, id, phase, walk, look, size) }; private left = 0
+  private crowd(list: Show[], t: number, x: number, z: number, cam: THREE.Camera, hour: number, more: () => void) {
+    const F = this.people ??= (() => { const p = new People({ high: 280, medium: 170, low: 60 }[this.level], this.base); this.group.add(p.group); return p })(); F.begin(cam); let left = F.cap; const put = (s: Show, X: number, y: number, Z: number, turn: number, id: number, phase: number, walk: number, look: number, size = 1) => { if (left < 1) return; left--; const [a, b] = s.out(X, Z); F.put(a, y, b, turn + s.turn, id, phase, walk, look, size) }
     for (const s of list.sort((p, q) => Math.hypot(p.m.x - x, p.m.z - z) - Math.hypot(q.m.x - x, q.m.z - z))) {
       const on = t >= s.m.at && t < s.m.until, P = s.plan, up = on ? 1 : Math.max(0, 1 - (s.m.at - t) / BEFORE), g = this.roots.get(s.m.id)!, set = (o: THREE.Mesh, X: number, y: number, Z: number, turn = 0) => { const [a, b] = s.out(X, Z); o.position.set(a - this.base.x, y, b - this.base.z); o.rotation.set(0, turn + s.turn, 0) }; s.score(g, t)
       if (P.play && on) { // gully: a pitch of ten metres; a cup match is played on twice that
@@ -125,8 +129,8 @@ export class Events {
       if (P.pyramid && on) { // layers of climbers, one on the shoulders of the other; the smallest breaks the pot, and all begin again
         const T = t % 80, rows = [9, 6, 4, 2, 1], up_ = Math.min(5, 1 + Math.floor(T / 9)), high = T > 72 ? 1 : up_; for (let l = 0; l < high; l++) { const many = rows[l], R = [1.45, 1.05, .72, .34, 0][l]; for (let i = 0; i < many; i++) { const a = i / many * 6.2832 + l * .35; put(s, Math.sin(a) * R, .05 + l * 1.36, -9 + Math.cos(a) * R, a + PI, l === 4 ? KID + 5 * 11 + 4 : 8002 + 5 * ((i + l * 11) % 150), t * 2 + i, 0, l === high - 1 ? 7 : 5, l === 4 ? .85 : 1) } } if (T < 56) this.toy('pot', 0, s.m.id, o => set(o, 0, 7.75, -9))
       }
-      const many = Math.round(s.people.length * Math.min(1, .15 + up)); for (let i = 0; i < many; i++) { const q = s.people[i]; put(s, q.x, q.y, q.z, q.turn, q.id, t * 3.1 * q.quick + q.beat, 0, on || q.look === 1 ? q.look : 0, q.size) } if (left < 1) break
-    } F.end()
+      const calm = !s.m.id.startsWith('lane') ? 1 : hour < 5.5 ? .08 : hour < 7 || hour > 23 ? .3 : hour < 9.5 ? .7 : hour < 17.5 ? .4 : 1, many = Math.round(s.people.length * calm * Math.min(1, .15 + up)); for (let i = 0; i < many; i++) { const q = s.people[i]; put(s, q.x, q.y, q.z, q.turn, q.id, t * 3.1 * q.quick + q.beat, 0, on || q.look === 1 ? q.look : 0, q.size) } if (left < 1) break
+    } this.left = left; more(); F.end()
   }
   /** Rockets over the roofs: every spark is worked out on the graphics chip. */
   private fireworks(much: number, x: number, z: number) {
@@ -144,10 +148,10 @@ export class Events {
     const o = this.kites, bx = Math.round(x / 120) * 120, bz = Math.round(z / 120) * 120; o.visible = true; for (let i = 0; i < n; i++) { const a = i * 2.4, R = 42 + (i * 37) % 95, sw = Math.sin(t * .5 + i * 1.7), dip = Math.sin(t * .83 + i * 2.9); o.setMatrixAt(i, M.compose(V.set(bx + Math.cos(a) * R + sw * 7 - this.base.x, 17 + (i * 13) % 31 + dip * 4, bz + Math.sin(a) * R + dip * 5 - this.base.z), Q.setFromEuler(E.set(-.5, a + sw * .6, sw * .7)), S.setScalar(1.5))) } o.instanceMatrix.needsUpdate = true
   }
   /** Light on the ground after dark: x, y, z and size of each pool. */
-  get pools() { const out: [number, number, number, number][] = []; for (const s of this.shows.values()) if (s.ready) for (const [a, b, r] of [[0, -3, 26], [-6, -8, 18], [6, -8, 18]]) { const [x, z] = s.out(a, b); out.push([x, .1, z, r]) } return out }
+  get pools() { const out: [number, number, number, number][] = [...this.rites?.pools ?? []]; for (const s of this.shows.values()) if (s.ready) for (const [a, b, r] of [[0, -3, 26], [-6, -8, 18], [6, -8, 18]]) { const [x, z] = s.out(a, b); out.push([x, .1, z, r]) } return out }
   /** Petals, paper, sparks, smoke of lamps and incense: what each event gives off, for specks.ts. */
   get airs(): Air[] {
-    const out: Air[] = [], fest = festival(now()), h = hourNow(), dark = h > 18.4 || h < 5.6; for (const s of this.shows.values()) { if (!s.ready || now() < s.m.at) continue; const put = (k: number, n: number, x: number, y: number, z: number, r: number) => { const [a, b] = s.out(x, z); out.push({ k, n, x: a, y, z: b, r }) }, fire = (x: number, z: number, y = .1) => { if (dark) { put(SPECK.spark, 170, x, y, z, 0); put(SPECK.smoke, 5, x, y + .3, z, .5) } }, kind = s.m.kind
+    const out: Air[] = [...this.rites?.airs ?? []], fest = festival(now()), h = hourNow(), dark = h > 18.4 || h < 5.6; for (const s of this.shows.values()) { if (!s.ready || now() < s.m.at) continue; const put = (k: number, n: number, x: number, y: number, z: number, r: number) => { const [a, b] = s.out(x, z); out.push({ k, n, x: a, y, z: b, r }) }, fire = (x: number, z: number, y = .1) => { if (dark) { put(SPECK.spark, 170, x, y, z, 0); put(SPECK.smoke, 5, x, y + .3, z, .5) } }, kind = s.m.kind
       if (kind === 'wedding') { put(SPECK.petal, 130, 0, 4.6, -7.4, 3); put(SPECK.petal, 60, 0, 4.4, 8.6, 2); put(SPECK.incense, 12, 0, .9, -8, .1); fire(-2.6, 9.4); fire(2.6, 9.4) }
       else if (kind === 'party') { put(SPECK.confetti, 220, 0, 6.5, -6, 6); fire(-3.4, -7.2, 1); fire(3.4, -7.2, 1) }
       else if (kind === 'fair') { put(SPECK.confetti, 50, 0, 6, 0, 7); put(SPECK.hearth, 8, 10, 1.4, 0, .5) }
@@ -159,7 +163,9 @@ export class Events {
   }
   /** For the tests of the pictures: what stands now. */
   get state() { return [...this.shows.values()].map(s => ({ id: s.m.id, kind: s.m.kind, ready: s.ready, turn: s.turn, people: s.people.length, tris: (s.mesh?.geometry.index?.count ?? 0) / 3 })) }
-  dispose() { for (const id of [...this.shows.keys()]) this.drop(id); this.people?.dispose(); for (const o of this.toys.values()) o.geometry.dispose(); if (this.sky) { this.sky.geometry.dispose(); (this.sky.material as THREE.Material).dispose() } if (this.kites) { this.kites.geometry.dispose(); (this.kites.material as THREE.Material).dispose(); this.kites.dispose() } }
+  /** For the tests of the pictures: the farewell and the lamps. */
+  get rite() { return this.rites?.state ?? null }
+  dispose() { this.rites?.dispose(); heard.drums = null; heard.crackers = 0; for (const id of [...this.shows.keys()]) this.drop(id); this.people?.dispose(); for (const o of this.toys.values()) o.geometry.dispose(); if (this.sky) { this.sky.geometry.dispose(); (this.sky.material as THREE.Material).dispose() } if (this.kites) { this.kites.geometry.dispose(); (this.kites.material as THREE.Material).dispose(); this.kites.dispose() } }
 }
 /** How far the bat has swung: lifted back while the ball comes, through it 2.6 seconds after the bowler starts, and down again. */
 const hit = (t: number) => { const u = t % 10, s = (a: number, b: number) => THREE.MathUtils.smoothstep(u, a, b); return .15 + 1.25 * s(1.5, 2.3) - 3.1 * s(2.45, 2.75) + 1.85 * s(3.1, 3.8) }

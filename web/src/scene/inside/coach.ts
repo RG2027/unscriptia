@@ -5,7 +5,7 @@ import { Parts, uNight } from '../geo'
 import { bulb, rod } from '../vehicles'
 import { emu, emuMat } from '../real/moving'
 import { inTrain, leg } from '../real/busy'
-import { festival } from '../real/feast'
+import { dayOff } from '../real/feast'
 import { cabOf, handles, IN, kindOf, news, platformSide, runIn, seedOf, spotsIn, type Spot } from '../ride'
 import { Riders } from './riders'
 import { Shell } from './shape'
@@ -99,7 +99,7 @@ export class Coach extends Shell {
     const n = news(l, line, k, t), beat = Math.floor(t / 3.5) % 3; this.write(n.stands ? beat === 1 ? line.name.toUpperCase() : n.name.toUpperCase() : beat === 2 ? line.name.toUpperCase() : beat ? n.name.toUpperCase() : 'NEXT STATION')
     const C = this.riders; if (n.stands) { if (!C.side) C.side = platformSide(at) } else if (at.moving > 6) C.side = 0
     // People change while the train stands, half a second after it has stopped. Whoever looks in later finds them in their places.
-    const g = leg(l, line, k, t), step = n.stands && n.leg > 0 ? n.leg : g.i, many = .12 + .88 * inTrain(l, line, Math.min(step, line.stops.length - 2), g.h, festival(t) !== '' ? 0 : g.day); if (step !== this.leg) { const fresh = this.leg < 0; if (fresh || !n.stands || n.left < 23.5) { this.leg = step; C.change(step, n.last ? 0 : many, t, fresh) } }
+    const g = leg(l, line, k, t), step = n.stands && n.leg > 0 ? n.leg : g.i, many = .12 + .88 * inTrain(l, line, Math.min(step, line.stops.length - 2), g.h, dayOff(t) ? 0 : g.day); if (step !== this.leg) { const fresh = this.leg < 0; if (fresh || !n.stands || n.left < 23.5) { this.leg = step; C.change(step, n.last ? 0 : many, t, fresh) } }
     C.draw(t, at, cam, agents, s); this.heads = C.heads; this.full = many
   }
 }

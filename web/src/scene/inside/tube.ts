@@ -4,7 +4,7 @@ import type { Pose, Ride } from '../aboard'
 import { Parts, uNight } from '../geo'
 import { metroLineOf } from '../metros'
 import { weekday } from '../real/busy'
-import { festival } from '../real/feast'
+import { dayOff } from '../real/feast'
 import { BENCHES, cabIn, carsOf, doorsAt, hourOf, inTube, STRAPS, TUBE, tubeNews, tubePose, tubeSpots, tubeWay } from '../tube'
 import { bulb, driver, rod } from '../vehicles'
 import { Riders } from './riders'
@@ -69,7 +69,7 @@ export class TubeInside extends Shell {
     STRAPS.forEach(([x, z], i) => { const a = i * 1.7, w = at.roll * 5 + s * .035 * Math.sin(t * 3.1 + a); this.straps.setMatrixAt(i, M.compose(P.set(x, F + 1.94, z), Q.setFromEuler(E.set(this.pull * .12 + s * .03 * Math.sin(t * 2.7 + a * 1.3), 0, w)), ONE)) }); this.straps.instanceMatrix.needsUpdate = true
     const wide = q ? doorsAt(q) * (TUBE.door - .04) : 0; let i = 0; for (const e of [-1, 1]) for (const d of TUBE.doors) for (const h of [-1, 1]) this.leaves.setMatrixAt(i++, M.compose(P.set(e * (X + (e > 0 && wide > 0 ? .125 : .02)), F, d + h * (TUBE.door / 2 + (e > 0 ? wide : 0))), Q.setFromEuler(E.set(0, h > 0 ? PI : 0, 0)), ONE)); this.leaves.instanceMatrix.needsUpdate = true
     if (q) { this.route(q); const beat = Math.floor(t / 3.2) % 3; this.write(q.stands ? beat === 1 ? `TO ${q.to.toUpperCase()}` : q.stop.toUpperCase() : beat ? q.stop.toUpperCase() : 'NEXT STATION')
-      const n = q.names.length, step = q.stands && q.leg > 0 ? q.leg : Math.max(0, q.stands ? 0 : q.leg - 1), much = (.1 + .9 * inTube(q.line, hourOf(this.l, t), festival(t) ? 0 : weekday(this.l, t))) * (.62 + .38 * Math.sin(PI * Math.min(1, Math.max(.06, (step + .6) / (n - .2))))); if (step !== this.leg) { const fresh = this.leg < 0; if (fresh || !q.stands || q.left < 16.4) { this.leg = step; this.riders.change(step, q.last && q.stands ? 0 : much, t, fresh) } } }
+      const n = q.names.length, step = q.stands && q.leg > 0 ? q.leg : Math.max(0, q.stands ? 0 : q.leg - 1), much = (.1 + .9 * inTube(q.line, hourOf(this.l, t), dayOff(t) ? 0 : weekday(this.l, t))) * (.62 + .38 * Math.sin(PI * Math.min(1, Math.max(.06, (step + .6) / (n - .2))))); if (step !== this.leg) { const fresh = this.leg < 0; if (fresh || !q.stands || q.left < 16.4) { this.leg = step; this.riders.change(step, q.last && q.stands ? 0 : much, t, fresh) } } }
     this.riders.draw(t, at, cam, agents, s); this.heads = this.riders.heads
   }
 }

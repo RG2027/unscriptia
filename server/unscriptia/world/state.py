@@ -519,7 +519,7 @@ def _meeting_over(s, a, d, t, ev):
 
 
 def _festival(s, a, d, t, ev):
-    s["festival"] = {k: d[k] for k in ("id", "name", "from", "until")} if d.get("id") else None
+    s["festival"] = {k: d[k] for k in ("id", "name", "from", "until", "stage") if k in d} if d.get("id") else None
 
 
 # --- a whole life (life.py) ---
@@ -667,7 +667,7 @@ PUBLIC_EVENTS = {
     "say": ("to", "text", "ai"), "mood": ("mood", "why"), "ill": ("ill",), "money": ("from", "to", "amount", "why"), "ate": ("item",),
     "item": ("from", "to", "item", "qty"), "thing_added": ("thing",), "thing_changed": ("id", "set"),
     "thing_removed": ("id",), "skill_added": ("skill",), "skill_learned": ("id",), "attempt": ("name", "ok", "reason"),
-    "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until"),
+    "meeting": ("id", "text", "name", "kind", "at", "until", "price", "place", "where", "x", "z"), "guest": ("id", "name", "kind", "play"), "festival": ("id", "name", "from", "until", "stage"),
     "cert": ("id", "name"), "flat": ("flat", "home"), "home": ("home",), "land": ("plot", "owner"), "family": ("family",), "meeting_over": ("id",), "trouble": ("trouble",), "trouble_over": ("id",), "news": ("text",), "edition": ("paper",), "weather": ("weather", "much", "temp", "wind"),
     "paused": ("paused",), "ai": ("ai",), "bond": ("with", "name", "kind", "was"), "job": ("job", "was"), "rank": ("rank", "title", "was"), "weighed": ("kind", "about", "choice", "why", "model"), "screen": ("title", "was"), "became": ("traits", "was", "now"),
 }

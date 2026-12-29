@@ -1,0 +1,27 @@
+// The farewell of Ganpati and the lamps of Diwali (real/rites.ts): node server/tests/rites.mjs
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+const web = path.resolve(import.meta.dirname, '../../web'), S = web + '/src/scene/real/', { build } = await import(pathToFileURL(createRequire(web + '/package.json').resolve('rolldown')).href), out = fs.mkdtempSync(path.join(os.tmpdir(), 'rites-')), all = 'virtual:all'
+const ok = (what, fine) => { assert.ok(fine, what); console.log('ok ' + what) }
+try {
+  const stubs = { stalls: 'export const litMat = {}, shapeOf = () => null', street: 'export const grown = n => n', decor: 'export const decor = () => { throw new Error("no shapes here") }', tiles: 'export const tiles = globalThis.TILES = new Map(), roofAt = () => 0, wetAt = () => false, along = (e, d, o) => { const n = e.p.length / 2; let i = 1; while (i < n - 1 && e.s[i] < d) i++; const k = (d - e.s[i - 1]) / (e.s[i] - e.s[i - 1]), x0 = e.p[i * 2 - 2], z0 = e.p[i * 2 - 1], x1 = e.p[i * 2], z1 = e.p[i * 2 + 1], l = Math.hypot(x1 - x0, z1 - z0); o.x = x0 + (x1 - x0) * k; o.z = z0 + (z1 - z0) * k; o.dx = (x1 - x0) / l; o.dz = (z1 - z0) / l }' }
+  await build({ input: all, external: ['three'], output: { file: out + '/t.mjs', format: 'esm' }, logLevel: 'silent', plugins: [{ name: 'stub', resolveId: q => { const m = q.match(/^\.\/(stalls|street|decor|tiles)$/); return q === all ? all : m ? '\0' + m[1] : /\/net$/.test(q) ? '\0net' : null }, load: q => q === all ? `export * from ${JSON.stringify(S + 'rites.ts')}\nexport * from ${JSON.stringify(S + 'feast.ts')}\nexport * from ${JSON.stringify(web + '/src/scene/shut.ts')}\nexport { town } from '../net'` : q === '\0net' ? 'export const town = globalThis.TOWN = { festival: null, meetings: new Map(), layout: { city: { grounds: [] } } }, world = town, get = () => town' : q[0] === '\0' ? stubs[q.slice(1)] : null }] })
+  fs.symlinkSync(web + '/node_modules', out + '/node_modules'); const T = await import(pathToFileURL(out + '/t.mjs').href)
+  // One family or mandal, from the road to the sea and back.
+  let was = T.sending(0), prayed = 0, gone = 0; for (let i = 1; i <= 4600; i++) { const s = T.sending(i / 4600 % 1), step = T.ROUND / 4600; if (i < 4600) assert.ok(Math.abs(s.d - was.d) / step < 1.6 && Math.abs(s.low - was.low) < .05, 'nobody jumps: ' + JSON.stringify([was, s])); if (s.does === 'pray') prayed += step; if (s.sunk > 5) { gone++; assert.ok(s.does === 'back') } if (s.d > 0) assert.equal(s.low, 0, 'dry sand'); was = s }
+  ok('nobody jumps, and the last prayer takes its time', prayed > 25); ok('they begin and end at the road', T.sending(0).d === T.FAR && Math.abs(T.sending(.99999).d - T.FAR) < .1); ok('they go home without the idol', gone > 1000); ok('the water comes up to the chest, not over the head', T.sending(.7).low < 1.05)
+  const s = T.shore(0, 0, (x, z) => z > 80 + x * .2); ok('the way to the water is found, and its edge', s && Math.abs(s.z - 80 - s.x * .2) < 3 && Math.hypot(s.x, s.z) < 84); ok('no water, no farewell', T.shore(0, 0, () => false) === null)
+  // Lanes: a grid of short pieces, as the map has them.
+  const nodes = new Map(), node = (x, z) => { const k = x + '_' + z; if (!nodes.has(k)) nodes.set(k, { key: k, x, z, e: [] }); return nodes.get(k) }, edge = (x0, z0, x1, z1, c = 4, w = 4, more = {}) => { const L = Math.hypot(x1 - x0, z1 - z0), e = { c, w, L, lift: false, p: new Float32Array([x0, z0, x1, z1]), s: new Float32Array([0, L]), a: node(x0, z0), b: node(x1, z1), tile: 'k', ...more }; e.a.e.push(e); e.b.e.push(e); return e }
+  TILES.set('k', {}); const first = edge(0, 0, 60, 0), row = [edge(120, 6, 60, 0), edge(120, 6, 180, 10), edge(180, 10, 240, 10), edge(-60, 0, 0, 0)]; edge(60, 0, 60, 70); edge(240, 10, 300, 10, 0, 9); edge(-60, 0, -120, 0, 4, 4, { lift: true }); const way = T.route(first)
+  ok('the mandal goes on through the corners', way.length === 5 && way.every(q => q.e === first || row.includes(q.e))); ok('and stays off main roads and bridges', way.every(q => q.e.c >= 2 && !q.e.lift)); let at = null; for (const { e, back } of way) { const a = back ? e.b : e.a, b = back ? e.a : e.b; if (at) assert.equal(a, at, 'each piece begins where the last one ended'); at = b } ok('without a gap', true)
+  T.shut.more = [{ x: 30, z: 0, r: 1 }]; ok('nothing drives where it walks', T.closed(first, 0, 0) && !T.closed(row[2], 0, 0)); T.shut.more = []; ok('and all drives again when it is over', !T.closed(first, 0, 0))
+  // Which grounds stand full, and when.
+  TOWN.layout.city.grounds = Array.from({ length: 60 }, (_, i) => [i * 37 - 1000, (i * 53) % 400, 20]); const many = (id, stage, t = 500) => { TOWN.festival = id ? { id, from: 0, until: 1000, stage } : null; return T.lanes(t, 0, 200, 700).length }
+  ok('pandals stand in the lanes on Ganeshotsav', many('ganpati') > 10 && many('ganpati', 'days') > 10); ok('they are empty on the day of the farewell', many('ganpati', 'visarjan') === 0 && T.farewell(TOWN.festival)); ok('lamps on Diwali, nothing on other days', many('diwali', 'pujan') > 10 && many('eid') === 0 && many('') === 0 && many('ganpati', undefined, 2000) === 0)
+  TOWN.festival = { id: 'ganpati', from: 0, until: 1000, stage: 'days' }; ok('people work on the days between', T.dayOff(500) === false); TOWN.festival.stage = 'visarjan'; ok('and not on the last one', T.dayOff(500) === true)
+} finally { fs.rmSync(out, { recursive: true, force: true }) }
