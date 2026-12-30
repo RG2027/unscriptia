@@ -73,7 +73,10 @@ export function busesNear(x: number, z: number): BusNow[] { const had = new Set<
 // --- what one hires: the rickshaw, the taxi, the scooter ---
 /** Rupees on the meter: the first kilometre and a half, then every kilometre. The rates in Mumbai since 1 September 2026. */
 export const RATES = { auto: [27, 18.22], taxi: [33, 21.9] } as const
-export const fare = (kind: 'auto' | 'taxi', metres: number) => { const [first, more] = RATES[kind]; return Math.round(first + Math.max(0, metres / 1000 - 1.5) * more) }
+/** The hour of the town, 0 to 24. The page itself has the same in net.ts, which the worker and the tests of this file cannot load. */
+export const townHour = (l: Pick<Layout, 'minute' | 'startHour'>, t: number) => ((t / l.minute / 60 + l.startHour) % 24 + 24) % 24
+/** hour: of the town. From midnight to five it is a quarter more. */
+export const fare = (kind: 'auto' | 'taxi', metres: number, hour = 12) => { const [first, more] = RATES[kind]; return Math.round((first + Math.max(0, metres / 1000 - 1.5) * more) * (hour < 5 ? 1.25 : 1)) }
 export const NAMES: Record<Small, string> = { auto: 'Auto-rickshaw', taxi: 'Taxi', scooter: 'Scooter' }
 type Seats = { floor: number; half: [number, number]; places: Place[]; beside?: View; /** How much it shakes: at rest and at speed. */ shake: [number, number]; lean: number; mate: [number, number, number] }
 /** Where one sits. mate: the seat of somebody of the city, x, z and the height of his feet. */
@@ -83,7 +86,7 @@ export const SEATS: Record<Small, Seats> = {
   scooter: { floor: 0, half: [0, 0], shake: [.0014, .005], lean: -.32, mate: [0, -.66, .36], beside: { x: 0, z: -.3, yaw: 0, tilt: -.27, high: 1.56 }, places: [{ id: 'door', name: 'Sit behind', x: .2, z: -.86, yaw: .26, tilt: -.05, high: 1.74 }, { id: 'front', name: 'Sit in front', x: 0, z: -.3, yaw: 0, tilt: -.27, high: 1.56 }] },
 }
 /** A rickshaw, a taxi or a scooter to ride in, out of the traffic or with somebody of the city. */
-export function smallRide(_: Layout, seat: Seat): Ride | null {
+export function smallRide(l: Layout, seat: Seat): Ride | null {
   const kind = seat.kind as Small, S = SEATS[kind], first = road.car(seat.id); if (!first || first.kind !== kind) return null; let was = first.turn, at = 0, lean = 0
   return {
     seat, floor: S.floor, half: S.half, away: [5.5, -4, 2.6], places: seat.id.startsWith(MARK) ? S.places.filter(p => p.id !== (kind === 'scooter' ? 'door' : 'right')) : S.places, beside: S.beside, seated: true, partFor: () => 0, step: (x, z) => [x, z],
@@ -92,9 +95,9 @@ export function smallRide(_: Layout, seat: Seat): Ride | null {
       if (dt > .001 && dt < .5) { const d = o.turn - was, w = Math.atan2(Math.sin(d), Math.cos(d)) / dt; lean += (Math.max(-1, Math.min(1, w)) * s * S.lean - lean) * Math.min(1, dt * 4) } if (dt > .001 || dt < 0) { was = o.turn; at = t }
       return { x: o.x, z: o.z, y: o.y + .07 + a * (Math.sin(t * 9.7) * .6 + Math.sin(t * 17.3 + 1) * .4), turn: o.turn, pitch: o.pitch + a * .5 * Math.sin(t * 7.1), roll: lean + a * .7 * Math.sin(t * 5.7 + 2), moving: o.v }
     },
-    news: () => {
-      const o = road.car(seat.id), title = NAMES[kind]; if (!o) return { title, text: '', left: 0, next: '', gone: 'The ride is over.' }; const way = `${(o.went / 1000).toFixed(1)} km`, pay = kind === 'scooter' ? `${Math.round(o.v * 3.6)} km/h` : `₹${fare(kind, o.went)} on the meter`
-      return { title, text: o.note !== undefined ? `${o.note ? o.note[0].toUpperCase() + o.note.slice(1) : 'On the way'}. ${way}, gets off in ${clock(o.until ?? 0)}` : `${way}, ${pay}`, left: 1e3, next: '', gone: null }
+    news: t => {
+      const o = road.car(seat.id), title = NAMES[kind]; if (!o) return { title, text: '', left: 0, next: '', gone: 'The ride is over.' }; const way = `${(o.went / 1000).toFixed(1)} km`, pay = kind === 'scooter' ? `${Math.round(o.v * 3.6)} km/h` : `₹${fare(kind, o.went, townHour(l, t))} on the meter`
+      return { title, text: o.note !== undefined ? `${o.note ? o.note[0].toUpperCase() + o.note.slice(1) : 'On the way'}. ${way}${kind === 'scooter' ? '' : `, ${pay}`}, gets off in ${clock(o.until ?? 0)}` : `${way}, ${pay}`, left: 1e3, next: '', gone: null }
     },
   }
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Layout } from '../../net'
 import { aboard, type Pose, type Ride } from '../aboard'
 import { Parts, uNight } from '../geo'
-import { fare, road, type Small } from '../road'
+import { townHour, fare, road, type Small } from '../road'
 import { bulb, driver, plate, rickshaw, rod, scooter } from '../vehicles'
 import { cabinMat, FONT, Shell } from './shape'
 
@@ -54,7 +54,7 @@ function ceiling(g: CanvasRenderingContext2D, W: number, H: number) {
 }
 export class SmallInside extends Shell {
   heads = 0; private kind: Small; private screen: { g: CanvasRenderingContext2D; map: THREE.CanvasTexture; text: string } | null = null; private lit: THREE.MeshStandardMaterial | null = null; private front: THREE.Group | null = null; private back: THREE.Group | null = null; private wheel: THREE.Group | null = null; private turn = 1e9; private spin = 0
-  constructor(_: Layout, private ride: Ride, level: 'low' | 'medium' | 'high') {
+  constructor(private l: Layout, private ride: Ride, level: 'low' | 'medium' | 'high') {
     super(); const kind = this.kind = ride.seat.kind as Small, fine = level === 'low' ? .5 : 1; this.group.name = kind
     if (kind === 'scooter') {
       const paint = cabinMat.clone(); paint.onBeforeCompile = cabinMat.onBeforeCompile; paint.color.set(road.car(ride.seat.id)?.tone ?? '#e8e4da'); this.dead.push(() => paint.dispose()); this.back = new THREE.Group(); this.front = new THREE.Group(); this.group.add(this.back, this.front); this.build(scooter(), this.back, paint); this.build(scooter('limbs'), this.front, paint); this.display(.1, .035, [0, 1.002, .33], [-.9, Math.PI, 0], fine)
@@ -68,10 +68,10 @@ export class SmallInside extends Shell {
   /** A small lit screen: the meter, or the speed of the scooter. */
   private display(w: number, h: number, at: P3, turn: P3, fine: number) { const cv = document.createElement('canvas'); cv.width = 256 * fine; cv.height = 144 * fine; const g = cv.getContext('2d')!; g.scale(fine, fine); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; const q = new THREE.PlaneGeometry(w, h).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn, 'YXZ'))).translate(...at); this.show(q, map, .9); this.screen = { g, map, text: '' } }
   private write(big: string, small: string) { const q = this.screen!, key = big + small; if (q.text === key) return; q.text = key; const g = q.g; g.fillStyle = '#0d0c0b'; g.fillRect(0, 0, 256, 144); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ff4a32'; g.font = `800 74px ${FONT}`; g.fillText(big, 128, 58); g.fillStyle = '#ffa52e'; g.font = `700 26px ${FONT}`; g.fillText(small, 128, 118); q.map.needsUpdate = true }
-  update(_t: number, dt: number, at: Pose) {
+  update(t: number, dt: number, at: Pose) {
     const o = road.car(this.ride.seat.id); this.group.position.set(at.x, at.y, at.z); this.group.rotation.set(at.pitch, at.turn, at.roll, 'YXZ'); if (this.lit) this.lit.emissiveIntensity = .3 + uNight.value * .3
     if (this.front && this.back) { const f = aboard.me.z > -.5; this.front.visible = f; this.back.visible = !f }
     if (this.wheel) { if (dt > 0) { const d = this.turn > 1e8 ? 0 : at.turn - this.turn; this.spin += (Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(d), Math.cos(d)) / dt)) - this.spin) * Math.min(1, dt * 4) } this.turn = at.turn; this.wheel.rotation.set(-.55, Math.PI, this.spin * 2.6) }
-    if (o) { if (this.kind === 'scooter') this.write(String(Math.round(at.moving * 3.6)), 'km/h'); else this.write('₹' + fare(this.kind, o.went), `${(o.went / 1000).toFixed(1)} km`) }
+    if (o) { if (this.kind === 'scooter') this.write(String(Math.round(at.moving * 3.6)), 'km/h'); else this.write('₹' + fare(this.kind, o.went, townHour(this.l, t)), `${(o.went / 1000).toFixed(1)} km`) }
   }
 }

@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, bolly, career, characters, courts, danger, feasts, films, growth, heart, kit, layout, life, matches, move, places, press, referee, rules, saga, shades, social, state, streets, tasks, trouble, wards, weigh, wire
+from . import bank, body, bolly, career, characters, courts, danger, feasts, films, growth, heart, hire, kit, layout, life, matches, move, places, press, referee, rules, saga, shades, social, state, streets, tasks, trouble, wards, weigh, wire
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, danger.Danger, bolly.Bollywood, career.Career, saga.Sagas, wire.Wire, trouble.Trouble, weigh.Weigh, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, danger.Danger, bolly.Bollywood, career.Career, saga.Sagas, hire.Hire, wire.Wire, trouble.Trouble, weigh.Weigh, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -355,7 +355,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
             # the bus comes to the stop, and people get in
             return self.set_off(a, way, [[0, 7.0], *halts], 5.5, f"in a bus to {end[0]}, {label}", rest, None, "bus", lead)
         elif not law and here is there and (fare := (seat := self.pillion(a, layout.length(path))) or self.rickshaw(a, here, layout.length(path))) and (room := (lane := layout.STREETS[here["id"]]).room_for(path, seat)) and (out := lane.alight(path, room)) and lane.drive_length(start, out, room) > 300:
-            ride = "scooter" if seat else layout.cab(px, pz)
+            ride, rest = "scooter" if seat else self.cab_for(a, px, pz), [dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)]
             if lane.nearest(start, room)[0] > 15:  # on a platform or deep in a yard no vehicle comes: walk the usual way and hire one at the first street
                 stop = lane.boarding(path, out, room)
                 if stop:
@@ -363,12 +363,25 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
                     waits = [w for w in waits if w[0] < far]
                     label, queue, place = f"walking to a {ride}, {label}", [dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)], None
                 return self.set_off(a, path, waits, speed, label, queue, place)
-            till = f"{here['id']}_station"
-            self.emit("money", a["id"], {"from": a["id"], "to": till, "amount": fare, "why": "the back seat of a scooter" if seat else "a taxi" if ride == "taxi" else "an auto-rickshaw"})
+            if not seat and (line := self.in_line(a, ride, px, pz)):  # to the stand, and wait for one's turn
+                rank, minutes = line
+                goal, far = (rank["x"], rank["z"]), math.dist(start, (rank["x"], rank["z"]))
+                if far <= hire.AT:
+                    self.mem(a["id"])["lined"] = self.t
+                    return self.act(a, "wait", f"in the line at the {hire.called(rank)}, {label}", minutes * self.minute, rest)
+                to, halts = layout.path_between(start, goal, self.t, speed, area=here)
+                if layout.length(to) < min(1.9 * hire.NEAR, .5 * layout.length(path)):
+                    self.mem(a["id"])["to_rank"] = self.t
+                    return self.set_off(a, to, halts, speed, f"walking to the {hire.called(rank)}, {label}", rest, None)
+            if not seat and self.waved_off(a, ride, layout.length(path)):
+                return self.act(a, "wait", f"the rickshaw driver will not go so short a way, waiting for the next one, {label}", self.r.uniform(1.5, 5) * self.minute, rest)
             fast = "why_late" in self.mem(a["id"]) and self.hurries(a)  # late, and the driver is asked to hurry
-            speed, by = danger.FAST if fast else danger.SLOW, "bike" if seat else "auto"
+            speed, by = danger.FAST if fast else danger.SLOW, "bike" if seat else "cab" if ride == "taxi" != layout.cab(px, pz) else "auto"
             path, waits = layout.path_between(start, out, self.t, speed, room, here)
-            ends = self.on_the_way(a, "ride", fast, [dict(do="walk", x=x, z=z, label=label, queue=queue, place=place)])
+            way = layout.length(path)
+            fare = fare if seat else min(hire.coins(ride, way, self.hour), a["money"])
+            self.emit("money", a["id"], {"from": a["id"], "to": f"{here['id']}_station", "amount": fare, "why": "the back seat of a scooter" if seat else hire.receipt(ride, way, self.hour)})
+            ends = self.on_the_way(a, "ride", fast, rest)
             label, queue, place = f"{'on' if seat else 'in'} a {ride}{', much too fast' if fast else ''}, {label}", ends, None
         elif waits and not by and not law and queue and self.tempted(a, .02):
             waits, queue = [], q if (q := self.on_the_way(a, "crossing", True, queue)) is not queue else [dict(do="caught", what="crossing", then=queue)]
@@ -1235,7 +1248,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         """Something new to do: whoever is free stops, listens and decides at once."""
         a = self.s["agents"][aid]
         busy = self.mem(aid)["busy"] or aid in self.talks or a["stopped"] or a["act"].get("by") or a["act"]["kind"] in ("ride", "jail", "hospital", "faint", "caught") or self.bound(a["queue"])
-        if a["act"].get("by") in ("auto", "bus", "bike") and not a["stopped"] and not self.bound(a["queue"]):
+        if a["act"].get("by") in ("auto", "cab", "bus", "bike") and not a["stopped"] and not self.bound(a["queue"]):
             self.pull_over(a)
         if not busy:
             if a["act"]["kind"] in ("sleep", "rough"):

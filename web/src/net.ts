@@ -21,7 +21,7 @@ export type Act = {
   /** Upstairs in a building, or -1 below it. Without it: on the ground. */
   floor?: number
   /** Not on foot: in a rickshaw or an ambulance. */
-  by?: 'auto' | 'bus' | 'bike' | 'car' | 'ambulance'
+  by?: 'auto' | /** A taxi in the suburbs, where rickshaws go too. */ 'cab' | 'bus' | 'bike' | 'car' | 'ambulance'
 }
 export type Look = Record<string, any>
 export type Agent = {

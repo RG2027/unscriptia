@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, areaAt, get, loadMe, now, select, set, spotOf, toast, useStore, world } from '../net'
+import { api, areaAt, get, hour, loadMe, now, select, set, spotOf, toast, useStore, world, type Agent } from '../net'
+import { hired } from '../scene/lift'
+import { fare } from '../scene/road'
+import { whereIs } from '../where'
 import { ago, Go, Icon, usd } from './ui'
 import { clock, Cost, Flags, lasting, Log } from './Log'
 import { Slide } from './slide'
@@ -39,6 +42,10 @@ function line(h: any) {
   }
 }
 
+const at = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
+/** What the meter of his rickshaw or taxi says now. It ticks with the way, as the panel is drawn anew twice a second. */
+function Meter({ a }: { a: Agent }) { const kind = hired(a); if (kind === 'scooter') return null; whereIs(a, now(), at); return <span className="meter" title="Rupees on the meter: the rates of Mumbai since September 2026. Ten rupees are a coin."><b>₹{fare(kind, at.walked, hour())}</b> {(at.walked / 1000).toFixed(1)} km</span> }
+
 export function AgentPanel({ id }: { id: string }) {
   const [p, load] = useProfile(id), a = useLive(id), me = useStore(s => s.me), follow = useStore(s => s.follow), want = useStore(s => s.tab), l = useStore(s => s.layout), [tab, setTab] = useState('life')
   const mine = !!p?.private
@@ -62,7 +69,7 @@ export function AgentPanel({ id }: { id: string }) {
         <button className="icon" aria-label="Close" onClick={() => select(null)}><Icon n="close" /></button>
       </header>
       <div className="body all" ref={body}>
-      <div className="top"><dl className="nownext"><dt>Now</dt><dd><b>{a.act.label}</b><small>{lasting(a.act.t0)}, {where}</small></dd>
+      <div className="top"><dl className="nownext"><dt>Now</dt><dd><b>{a.act.label}</b><small>{lasting(a.act.t0)}, {where}</small>{(a.act.by === 'auto' || a.act.by === 'cab') && <Meter a={a} />}</dd>
         {mine && p.private.thought && <><dt>Thinks</dt><dd className="clip" title={p.private.thought}>“{p.private.thought}”</dd></>}
         <dt>Feels</dt><dd>{a.mood}{a.why && <small className="why">{a.why}</small>}</dd>
         <dt>Next</dt><dd>{a.stopped ? 'Nothing: stopped by the people who run the city' : next.length ? next.join(', then ') : 'Decides in a moment'}</dd></dl>

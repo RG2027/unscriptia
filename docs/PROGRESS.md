@@ -1493,3 +1493,20 @@ The server only names the day and its part. The browser draws the rest: one mesh
 Checked: `server/tests/revels.mjs` for the dates, the hours, that nobody stands in a wall, that no car drives through a fire, and that all is taken away again; `test_revels.py` for the calendar. On Low the page works as long per frame as before (13 ms on the test computer); drawing the fullest places takes about a tenth longer.
 
 Weak: how the lamps, stalls and piles look, how many there are and at which corners fires burn is our own drawing, not a record. The colour of each night of Navratri goes by the weekday of the first night, as the papers have done it in other years. NESCO and the other halls where garba is danced under a roof are missing. Nobody bows to the ground in the prayer: they stand, sit back on their knees and fold their hands.
+
+## Level 98: Rickshaws and black and yellow taxis with their meter and their stands (30 Dec)
+People of the city already hired rickshaws and taxis and paid a rough fare. Now it goes as in Mumbai.
+
+- **The meter:** the rates since 1 September 2026: 27 rupees for the first kilometre and a half in a rickshaw and 18.22 for each further one, 33 and 21.90 in a taxi, a quarter more from midnight to five. Ten rupees are a coin. The log says it all: "an auto-rickshaw, 2.3 km, 42 rupees on the meter". Whoever opens a person who is on the way sees the meter run.
+- **The stands:** 85 stands stand where OpenStreetMap has them, 15 for taxis and 70 for rickshaws. Vehicles wait there one behind the other, the first one fills up and drives off, the others move up. By day they wait for people, in the evening rush people wait for them. Of these, 44 lie at the streets that the people of the city use: who is within 150 metres walks there and stands in line, up to seven minutes in the rush.
+- **"Not going there":** in the rush a driver now and then refuses a short way, and one waits for the next.
+- **Taxis in the suburbs:** a few who can afford it take a black and yellow taxi there too. In the old city there are only taxis, as the law has it.
+- **The car itself:** the round old saloons went off the road in October 2023. The taxi is now a small, upright hatchback, as one sees it today.
+
+**Sources:** the rates in [Outlook Business](https://www.outlookbusiness.com/news/taxi-auto-rickshaw-fares-hiked-in-mumbai-region), [Free Press Journal](https://www.freepressjournal.in/mumbai/mumbai-auto-taxi-fare-hike-minimum-fares-rise-to-27-for-autos-33-for-cabs-from-september-1) and [trak.in](https://trak.in/stories/mumbai-auto-and-taxi-fares-to-rise-from-september-1-check-new-rates/), the night in [Lokmat Times](https://www.lokmattimes.com/maharashtra/check-out-new-prices-of-taxi-auto-night-fares-in-mumbai-from-march-1/amp), the end of the old taxis in [Autocar Professional](https://www.autocarpro.in/news/mumbais-kaali-peeli-taxis-to-ply-for-one-last-time-on-30-october-117535). The stands are from OpenStreetMap (ODbL), `tools/city/ranks.py`.
+
+The server does no more than before: a short walk and a wait instead of a ride at once. The lines at the stands are drawn in the browser from the clock, inside the numbers that were there already.
+
+Checked: `server/tests/test_hire.py` for the meter, the way to the stand, the line and the refusal, and that the page and the city have the same rates; `server/tests/ranks.mjs` that nobody in a line jumps, that no car stands in another, that the stand is on the left side of the road, and that nothing stands in a house.
+
+Weak: a map has only some of the city's stands. How many wait, how long, and how often a driver refuses is our own guess. One stand at Seawoods has no road near it on our map and stays empty. From the inside the taxi still has the bench seats of the old one.

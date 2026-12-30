@@ -542,7 +542,8 @@ def test_people_really_take_the_train(make):
     assert a["act"]["label"] == "going to buy a ticket to Vile Parle" and a["act"]["next"][:2] == ["buy a ticket to Vile Parle", "walking to Juhu Beach"]
     seen, t0 = [], e.t
     while e.t < t0 + 6000 and not (a["act"].get("place") == "juhu" and a["act"]["kind"] != "walk"):
-        if a["act"]["kind"] not in seen[-1:]:
+        at_stand = a["act"]["label"].startswith(("in the line at the", "the rickshaw driver will not"))  # before the ride to the beach
+        if a["act"]["kind"] not in seen[-1:] and not at_stand:
             seen.append(a["act"]["kind"])
         if a["act"]["kind"] == "ride":
             r = a["act"]["ride"]

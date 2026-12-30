@@ -478,9 +478,12 @@ def test_vehicles_never_drive_on_platforms_or_footbridges(make, tmp_path):
                 if o is not a:
                     o["act"].update(dict(zip("xz", e.pos(o)[:2])))
             seen = []
-            for _ in range(8):  # every part of the way
+            for _ in range(12):  # every part of the way
                 act = a["act"]
                 seen.append((act["kind"], act.get("by"), act["label"]))
+                if act["kind"] == "wait":  # in the line at the stand, or for a driver who says yes
+                    run(e, a, lambda: a["act"] is not act)
+                    continue
                 if act["kind"] != "walk" or not act["label"].endswith("going far"):
                     break
                 if act.get("by"):
