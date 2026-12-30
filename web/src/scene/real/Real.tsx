@@ -143,7 +143,7 @@ class City {
       yield; const old = this.local.get(a.id); if (old) { this.root.remove(old.g); toss(...old.dead) } g.name = 'local'; this.place(g); this.local.set(a.id, { g, key, dead })
   }
   private lamplight(x: number, z: number) {
-    const all: [number, number, number, number][] = this.props.lamps.map(p => [p[0], .09, p[2], 11]); for (const s of [...this.stations.values(), ...this.halts.values()]) all.push(...s.pools); if (this.events) all.push(...this.events.pools); const near = all.filter(p => Math.hypot(p[0] - x, p[2] - z) < 300).slice(0, 900), b = this.base
+    const all: [number, number, number, number][] = this.props.lamps.map(p => [p[0], .09, p[2], 11]); for (const s of [...this.stations.values(), ...this.halts.values()]) all.push(...s.pools); if (this.events) all.push(...this.events.pools); if (this.scenes) all.push(...this.scenes.pools); const near = all.filter(p => Math.hypot(p[0] - x, p[2] - z) < 300).slice(0, 900), b = this.base
     this.pools.position.copy(b); this.halo.position.copy(b); near.forEach((p, i) => this.pools.setMatrixAt(i, M.makeRotationX(-Math.PI / 2).scale(V.set(p[3], p[3], 1)).setPosition(p[0] - b.x, p[1] + .03 + (i % 40) * .0006, p[2] - b.z))); this.pools.count = near.length; this.pools.instanceMatrix.needsUpdate = true
     stage.lamps = this.props.lamps; this.halo.geometry.dispose(); this.halo.geometry = new THREE.BufferGeometry(); this.halo.geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.props.lamps.flatMap(p => [p[0] - b.x, p[1], p[2] - b.z]), 3))
   }

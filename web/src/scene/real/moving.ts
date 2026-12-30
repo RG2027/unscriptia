@@ -28,7 +28,7 @@ import { grown, schoolRun, type Stander } from './street'
 import { closed, shut } from '../shut'
 import { linkAt } from '../strip'
 import { boarding, coming, forWhom, halted, herPlaces, leaving, partEnd, woman, type Halted } from '../platform'
-import { along, deckAt, nodes, signal, state, tiles, WALK, type Edge, type Node, type Post } from './tiles'
+import { along, deckAt, nodes, signal, state, tiles, WALK, type Edge, type Node, type Post, treads } from './tiles'
 
 // Everything that moves on the real map and is not an agent: it runs in the browser only, and it keeps the rules of the road.
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3()
@@ -350,7 +350,7 @@ export class People {
   begin(_: THREE.Camera) { for (const s of this.s) s.begin() }
   /** `look`: 0 on his feet, 1 sitting, 2 holding a strap, 3 leaning in a doorway, 4 dancing, 5 with a bat, 6 clapping, 7 both arms up, 8 on the floor with crossed legs, 9 on his knees, 10 with folded hands, 11 the same on the floor, 12 standing with the hands on the belt, 13 lying on his back with the feet to the front, 30 and 31 hanging out of the door of a train, as far as `walk` says; 100 more: with bare feet; 200, 400 and 600 more: with covered head as in a mosque, a gurudwara and a synagogue; 800 to 1600 more: a batter, a wicketkeeper, a fielder, an umpire and a goalkeeper, for the set with `sport`. */
   put(x: number, y: number, z: number, turn: number, id: number, phase = 0, walk = 0, look = 0, size = 1) {
-    const s = this.s[id % 5 < 2 ? 1 : 0], i = s.put(M.compose(P.set(x - this.base.x, y, z - this.base.z), Q.setFromEuler(E.set(0, turn, 0)), S.setScalar(size)), x, y + .9, z, 1.1), pose = (o: THREE.InstancedMesh, n: number) => (o.geometry.attributes.aPose as THREE.InstancedBufferAttribute).setXYZW(n, phase, walk, look, id)
+    y = treads(y); const s = this.s[id % 5 < 2 ? 1 : 0], i = s.put(M.compose(P.set(x - this.base.x, y, z - this.base.z), Q.setFromEuler(E.set(0, turn, 0)), S.setScalar(size)), x, y + .9, z, 1.1), pose = (o: THREE.InstancedMesh, n: number) => (o.geometry.attributes.aPose as THREE.InstancedBufferAttribute).setXYZW(n, phase, walk, look, id)
     if (i >= 0) pose(s.level(i)[0], i & 65535); if (s.dark >= 0) pose(s.shade!, s.dark)
   }
   end() { for (const s of this.s) { const n = s.shaded(); s.end(); s.m.forEach(o => { const c = o === s.shade ? n : o.count, a = o.geometry.attributes.aPose as THREE.InstancedBufferAttribute; if (c) { a.clearUpdateRanges(); a.addUpdateRange(0, c * 4); a.needsUpdate = true } }) } }

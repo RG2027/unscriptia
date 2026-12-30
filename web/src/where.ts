@@ -1,4 +1,5 @@
 import { get, type Agent } from './net'
+import { onLine } from './scene/bloom'
 import { onFerry } from './scene/ferry'
 import { onTrain } from './scene/rails'
 import { onMetro } from './scene/tube'
@@ -10,6 +11,7 @@ export function whereIs(a: Agent, t: number, out: Spot) {
   const act = a.act; out.h = act.up
   if (act.ride && (act.ride.metro || act.ride.steps)) { const q = onMetro(act, t); if (q) { out.x = q.x; out.z = q.z; out.h = q.h; out.face = q.face; out.walked = q.walked; out.speed = q.speed; return out } }
   if (act.ride?.ferry) { const q = onFerry(get().layout!, act, t); out.x = q.x; out.z = q.z; out.h = q.h; out.face = q.face; out.speed = 0; return out }
+  if (act.ride?.queue !== undefined) { const q = onLine(get().layout!, act.ride.queue, Math.min(t, act.until)); out.x = q.x; out.z = q.z; out.h = .06; out.face = q.face; out.walked = q.walked; out.speed = q.speed; return out }
   // In the doorway of a coach, looking out over the city.
   if (act.ride?.line) { const q = onTrain(get().layout!, act, t); if (q) { out.x = q.x; out.z = q.z; out.y = q.y; out.face = q.face; out.speed = 0; return out } }
   if (act.kind !== 'walk' || !act.path) { out.x = act.x; out.z = act.z; out.face = act.face; out.speed = 0; return out }

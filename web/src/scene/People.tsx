@@ -8,7 +8,7 @@ import { chosenMat, personMat } from './geo'
 import { origin } from './bend'
 import { wet } from './weather'
 import { below, stationFloor } from './rails'
-import { deckAt } from './real/tiles'
+import { deckAt, treads } from './real/tiles'
 import { Figure, spare } from './character'
 import './forge'
 import { rowAt } from './stadium'
@@ -81,12 +81,12 @@ function Person({ id }: { id: string }) {
     if (act.pose === 'sit' ? S.seat !== act.until : S.row) { S.seat = act.until; S.row = act.pose === 'sit' ? rowAt(act.x, act.z) ?? 0 : 0 } // in the stand of a stadium
     // Whoever gets up from a bench stands before it, not in it.
     if (act.pose !== 'sit' && act.kind !== 'walk' && !act.ride && !act.by) { const key = Math.round(spot.x * 5) + ' ' + Math.round(spot.z * 5); if (S.bench !== key) { S.bench = key; const b = get().layout?.seats.find(q => Math.abs(q[0] - spot.x) < .95 && Math.abs(q[1] - spot.z) < .95); S.off = b ? [Math.sin(b[2]) * .62, Math.cos(b[2]) * .62] : null } if (S.off) { spot.x += S.off[0]; spot.z += S.off[1] } }
-    const y = lies ? .56 : S.room && S.room === indoors.on ? .02 + S.up : spot.h !== undefined ? spot.h : act.ride ? 1.02 + (spot.y ?? 0) : bus ? bus.rest > 1.8 ? .12 : bus.y + BUS_IN.floor + .06 : car ? car.y + .07 + SEATS[car.kind].mate[2] : act.by ? .42 : (stationFloor(spot.x, spot.z) || deckAt(spot.x, spot.z, S.first ? 0 : group.current.position.y) || S.row) + (act.pose === 'sit' && act.place === 'promenade' ? .66 : .05) // the sea wall is higher than a bench
+    const y = lies ? .56 : S.room && S.room === indoors.on ? .02 + S.up : spot.h !== undefined ? treads(spot.h) : act.ride ? 1.02 + (spot.y ?? 0) : bus ? bus.rest > 1.8 ? .12 : bus.y + BUS_IN.floor + .06 : car ? car.y + .07 + SEATS[car.kind].mate[2] : act.by ? .42 : treads((stationFloor(spot.x, spot.z) || deckAt(spot.x, spot.z, S.first ? 0 : group.current.position.y) || S.row) + (act.pose === 'sit' && act.place === 'promenade' ? .66 : .05)) // the sea wall is higher than a bench
     if (lies) { spot.x += Math.sin(spot.face) * .86; spot.z += Math.cos(spot.face) * .86; lain.set(id, [spot.x - Math.sin(spot.face) * 1.6, spot.z - Math.cos(spot.face) * 1.6]) } else lain.delete(id); const G = group.current.position, far = Math.hypot(G.x - spot.x, G.z - spot.z), ox = G.x, oz = G.z
     if (bus) { const [a, b] = seatOf(id), w = bus.rest > 1.8, [p, q] = out(bus, w ? 2.4 : a, w ? BUS_IN.doors[1] : b); if (w) { spot.x = act.path![0][0]; spot.z = act.path![0][1]; const k = Math.max(0, Math.min(1, (WAIT - bus.rest - 3.6) / 1.6)); spot.x += (p - spot.x) * k; spot.z += (q - spot.z) * k; if (k) spot.face = bus.turn - Math.PI / 2 } else { spot.x = p; spot.z = q; spot.face = bus.turn } }
     else if (car) { const [a, b] = SEATS[car.kind].mate; [spot.x, spot.z] = out(car, a, b); spot.face = car.turn }
     else if (act.by) { spot.x -= Math.sin(spot.face) * .7; spot.z -= Math.cos(spot.face) * .7 }
-    if (S.first || far > (act.by ? 9 : 3)) { G.set(spot.x, y, spot.z); S.turn = spot.face; S.first = false } else { const k = act.ride && !act.ride.steps || bus || car ? 1 : Math.min(1, dt * 12); G.x += (spot.x - G.x) * k; G.z += (spot.z - G.z) * k; G.y += (y - G.y) * k; S.walked += Math.hypot(G.x - ox, G.z - oz) }
+    if (S.first || far > (act.by ? 9 : 3)) { G.set(spot.x, y, spot.z); S.turn = spot.face; S.first = false } else { const k = act.ride && !act.ride.steps && act.ride.queue === undefined || bus || car ? 1 : Math.min(1, dt * 12); G.x += (spot.x - G.x) * k; G.z += (spot.z - G.z) * k; G.y += (y - G.y) * k; S.walked += Math.hypot(G.x - ox, G.z - oz) }
     let turn = spot.face; const other = act.kind === 'talk' && act.with && act.pose !== 'sit' ? seen.get(act.with) : null
     if (other) turn = Math.atan2(other.x - G.x, other.z - G.z)
     let diff = (turn - S.turn) % (Math.PI * 2); if (diff > Math.PI) diff -= Math.PI * 2; if (diff < -Math.PI) diff += Math.PI * 2

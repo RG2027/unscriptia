@@ -537,7 +537,7 @@ export class Figure {
     const { t, dt } = o, g = this.gait, B_ = this.bone, sin = Math.sin, cos = Math.cos, walking = o.kind === 'walk' && o.speed > .05
     // Targets: x swings forward (negative) and back, z opens outward.
     let hipY = 0, hipZ = 0, hipYaw = 0, hipRoll = 0, spX = g.lean, spY = 0, spZ = 0, hX = 0, hY = 0, hZ = 0
-    let aLx = 0, aLy = 0, aLz = .1, fL = -.22, aRx = 0, aRy = 0, aRz = -.1, fR = -.22, lL = 0, lR = 0, kL = .03, kR = .03, rate = 9
+    let aLx = 0, aLy = 0, aLz = .1, fL = -.22, aRx = 0, aRy = 0, aRz = -.1, fR = -.22, tL = 0, tR = 0, lL = 0, lR = 0, kL = .03, kR = .03, rate = 9
     const br = sin(t * 1.7 + o.phase), C = carry(o.mood, o.label), prop = holds(o.label, o.anim, o.rain)
     if (walking) {
       const tight = this.look.top === 'saree' ? .7 : 1, stride = 1.44 * g.stride * this.look.height * tight, ph = (o.walked / stride) * Math.PI * 2, A = .43 * g.stride * tight, knee = tight < 1 ? .6 : .98, held = this.look.top === 'poncho' ? .35 : 1, s = sin(ph), c = cos(ph); rate = 26
@@ -575,12 +575,12 @@ export class Figure {
       case 'candle': aRx = -.5; fR = -1.35; aRy = .55; aRz = .06; aLx = -.3; aLy = -.6; fL = -1.25; hX = .24 + .03 * sin(t * .5 + o.phase); hY *= .3; spX = .04; break
       case 'rain': aRx = -.92 + (walking ? .03 * sin(o.walked * 4) : 0); fR = -1.5; aRz = .1; break
     }
-    const J: Joints = { hipY, hipRoll, spX, spY, spZ, hX, hY, hZ, aLx, aLy, aLz, fL, aRx, aRy, aRz, fR, lL, lR, kL, kR }; manner(J, o, walking, !prop); ({ hipY, hipRoll, spX, spY, spZ, hX, hY, hZ, aLx, aLy, aLz, fL, aRx, aRy, aRz, fR, lL, lR, kL, kR } = J)
+    const J: Joints = { hipY, hipRoll, spX, spY, spZ, hX, hY, hZ, aLx, aLy, aLz, fL, aRx, aRy, aRz, fR, tL, tR, lL, lR, kL, kR }; manner(J, o, walking, !prop); ({ hipY, hipRoll, spX, spY, spZ, hX, hY, hZ, aLx, aLy, aLz, fL, aRx, aRy, aRz, fR, tL, tR, lL, lR, kL, kR } = J)
     const low = SAD.has(o.mood); if (low && !o.speaking) { hX += .12; spX += .05 }
     this.hold(prop === 'phone' && !/scroll|typing|filing/.test(o.label ?? '') ? 'ear' : prop && PROPS[prop] && (!walking || prop === 'rain' || prop === 'phone' || prop === 'candle') ? prop : '')
     const set = (b: THREE.Bone, k: string, x: number, y: number, z: number, r = rate) => b.rotation.set(this.go(k + 'x', x, dt, r), this.go(k + 'y', y, dt, r), this.go(k + 'z', z, dt, r))
     B_.hips.position.y = this.base + this.go('hipY', hipY, dt, rate); B_.hips.position.x = this.go('hipX', hipZ, dt, rate); set(B_.hips, 'h', 0, hipYaw, hipRoll)
-    set(B_.spine, 's', spX, spY, spZ); set(B_.head, 'n', hX, hY, hZ, 6); set(B_.armL, 'al', aLx, aLy, aLz); set(B_.armR, 'ar', aRx, aRy, aRz); set(B_.foreL, 'fl', fL, 0, 0); set(B_.foreR, 'fr', fR, 0, 0)
+    set(B_.spine, 's', spX, spY, spZ); set(B_.head, 'n', hX, hY, hZ, 6); set(B_.armL, 'al', aLx, aLy, aLz); set(B_.armR, 'ar', aRx, aRy, aRz); set(B_.foreL, 'fl', fL, tL, 0); set(B_.foreR, 'fr', fR, tR, 0)
     set(B_.legL, 'll', lL, 0, 0); set(B_.legR, 'lr', lR, 0, 0); set(B_.shinL, 'kl', kL, 0, 0); set(B_.shinR, 'kr', kR, 0, 0)
     this.cloth(o, walking)
     // Face

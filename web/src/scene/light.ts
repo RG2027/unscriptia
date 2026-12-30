@@ -62,6 +62,8 @@ const SOFT = `
   if (i < 0 || at === chunk.shadowmap_pars_fragment || !/SHADOWMAP_TYPE_VSM/.test(at.slice(0, i))) throw new Error('shader piece shadows'); chunk.shadowmap_pars_fragment = at.slice(0, i) + SOFT + at.slice(j + 1)
   // What looks away from the sun is dark anyway: no look into the shadow map is spent on it. On every level.
   const was = chunk.shadowmap_pars_fragment; chunk.shadowmap_pars_fragment = '\nfloat gFacing = 1.;\n' + was.replaceAll('bool frustumTest = inFrustum && shadowCoord.z <= 1.0;', 'bool frustumTest = inFrustum && shadowCoord.z <= 1.0 && gFacing > 0.0;'); if (chunk.shadowmap_pars_fragment.length < was.length + 40) throw new Error('shader piece facing')
+  // Against stripes on walls a shadow is looked up eleven centimetres off the surface, so in the low sun it began a step beside the feet. The flat ground throws none on itself and needs hardly any of that.
+  turn('shadowmap_vertex', 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias', 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias * ( abs( worldPosition.y ) < .04 && shadowWorldNormal.y > .995 ? .08 : 1. )')
   turn('lights_fragment_begin', 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]', 'gFacing = dot( geometryNormal, directLight.direction ); directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]')
 }
 /** What the effects need to know of the scene. sun: the light of Sky.tsx; dir and glow: where it stands and what colour it has, as strong as it shines now. */

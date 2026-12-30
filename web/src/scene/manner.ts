@@ -1,6 +1,6 @@
 // How somebody carries himself: the walk of a sad one and of a proud one, what hands do while nothing happens, whom the eyes follow, an umbrella in the rain.
 // Only numbers, added to the walk and the stand of character.ts for the few people near the camera. Nothing is asked from the server for it.
-export type Joints = { hipY: number; hipRoll: number; spX: number; spY: number; spZ: number; hX: number; hY: number; hZ: number; aLx: number; aLy: number; aLz: number; fL: number; aRx: number; aRy: number; aRz: number; fR: number; lL: number; lR: number; kL: number; kR: number }
+export type Joints = { hipY: number; hipRoll: number; spX: number; spY: number; spZ: number; hX: number; hY: number; hZ: number; aLx: number; aLy: number; aLz: number; fL: number; aRx: number; aRy: number; aRz: number; fR: number; /** How far the hands are turned about the forearm. */ tL: number; tR: number; lL: number; lR: number; kL: number; kR: number }
 export type Manner = { kind: string; pose?: string | null; anim?: string | null; speaking: boolean; mood: string; t: number; phase: number; /** What the act is called. */ label?: string; /** How fast the body turns, radians a second. */ bend?: number; /** Where something is that catches the eye, to the left positive, or nothing. */ look?: number | null; /** 0 to 1 while a friend is greeted. */ greet?: number; rain?: boolean }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), mix = (a: number, b: number, k: number) => a + (b - a) * k, soft = (k: number) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k) }
 /** arms: how far they swing; bounce; lean: forward; chin: down is positive. */
@@ -44,6 +44,7 @@ export function manner(j: Joints, o: Manner, walking: boolean, free: boolean) {
     if (low) to(j, 1, { spX: .38, aLx: -.62, aRx: -.6, aLy: -.5, aRy: .5, fL: -1.05, fR: -1.1, hX: .2 }); else if (way === 1) { j.lR = -1.62; j.kR = 1.02; j.lL = -1.4 } else if (way === 2) { j.spX = -.1; j.aLx = -.2; j.aLz = .34; j.fL = -.35 } else if (way === 3) to(j, 1, { aLx: -.5, aRx: -.42, fL: -1.62, fR: -1.7, aLy: -1.05, aRy: 1.1, aLz: .06, aRz: -.06 })
   }
   if (/sneez|cough|shiver/.test(o.label ?? '')) { const f = (t + phase * 5) % 5.5, k = soft(f / .35) * soft((1.6 - f) / .4); to(j, k, { aRx: -1.1, aRy: .55, fR: -2.2, aRz: 0, hX: .28 }); j.spX += k * .1 * (1 + .5 * sin(t * 15)) }
+  if (/^with folded hands/.test(o.label ?? '')) to(j, 1, { aLx: -.35, aRx: -.35, aLy: -.23, aRy: .23, aLz: -.35, aRz: .35, fL: -2, fR: -2, tL: -.4, tR: .4, hX: .24 })
   if (o.look != null && o.kind !== 'think') { const y = clamp(o.look, -1.15, 1.15); j.hY = mix(j.hY, y, .82); if (!walking && !sits) j.spY += y * .16 }
   if (o.greet) { const k = Math.sin(Math.PI * clamp(o.greet, 0, 1)); j.hX += .2 * Math.max(0, sin(o.greet * 9)) * k; if (free) to(j, k * .9, { aRx: -1.35, fR: -1.5 + .16 * sin(t * 11), aRz: -.3 }) }
 }

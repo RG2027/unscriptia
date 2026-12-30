@@ -1550,3 +1550,19 @@ The server does no more than before: a trip is a handful of steps in hours, and 
 Checked: `server/tests/ferry.mjs` that no boat touches another, the land or a jetty, that everybody who gets in from the stage arrives on the other one, and that the boats lie long enough at the Gateway for the last passenger; `server/tests/test_ferry.py` the whole trip, the money, Mondays and the monsoon, and that the page and the city have the same timetable.
 
 Weak: the boats and the jetties are our own drawing after pictures. In the city's clock they sail about twice as fast as in reality. The last boat comes back late at night. The bus from Mandwa to Alibaug, the car ferry, and the road beyond the village are not there. The map has few names over there.
+
+## Level 102: the flower market at Dadar, and the Tuesday line at Siddhivinayak (30 Dec)
+
+- **The flower market:** under the flyover of Senapati Bapat Marg, beside Dadar station, eighty sellers sit back to back between the pillars: heaps of orange and yellow marigolds, roses, white chrysanthemums, tuberoses, lotus with leaves, and garlands on bamboo racks. The first come at four in the morning by the light of bare bulbs, while small lorries are unloaded and porters carry bundles on their heads. It is fullest from five to eight, thins out by ten, and a few stay until the evening. The heaps get lower as the morning goes on. On a festival more is there, and it sells longer.
+- **The line at Siddhivinayak:** on Tuesdays the temple opens at a quarter past three at night and closes half past twelve the next night. The line is there before the door opens, runs to and fro between steel rails, and at its longest 372 people stand in it, out towards the road. Every few seconds the door lets one in and everybody takes a step. During the prayers the door is shut and the line stands still. On other days it is short, on Saturdays and Sundays a little longer. Beside it stalls sell flowers, coconuts and sweets, and people come out with their box.
+- **The people of the city:** on a Tuesday some of them go there, sooner when their heart is heavy. They pay for the offering, walk to the end of the line that one sees, move up with everybody else for an hour or two, stand before Ganpati for a few seconds, and remember it. One can say it to one's own agent as well: "go to Siddhivinayak". Whoever would not get in before the door closes is told so.
+
+**Feet on the ground:** in the low sun the shadow of a person began up to half a metre beside the feet, so that everybody seemed to float a little. They stood five centimetres over the painted ground, the ground looked its shadows up eleven centimetres too high, and thin legs fell between the dots of the shadow map. All three are repaired, for the crowd and for the people of the city.
+
+**Sources:** the market in [LBB](https://lbb.in/mumbai/flower-market-dadar), the hours of the temple in [Yatradham](https://blog.yatradham.org/shri-siddhivinayak-temple-timings-mumbai/).
+
+The server does no more than before: standing in line is one step in hours. Sellers, buyers and the line are drawn in the browser from the clock, only near the viewer.
+
+Checked: `server/tests/bloom.mjs` that nothing jumps, that sellers keep clear of the pillars and of both roads, that nobody in the line stands in another, that every ticket moves up to the door and rests during the prayers; `server/tests/test_bloom.py` the whole way of somebody from the end of the line to the door, and that the page and the city count the same line.
+
+Weak: how many sit and stand there is our own guess; on a real Tuesday many more come. The rails stand on the open ground before the temple, because our map does not know the covered ways of the real line. What the stalls look like is our own drawing. The inside of the temple is not that of the real one.

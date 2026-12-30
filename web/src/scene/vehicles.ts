@@ -329,7 +329,7 @@ const WHO = `uniform float uTime; uniform vec4 uWind; attribute vec4 body, aPose
   }\n`
 const LISTS = CLOSET
 /** For the shadows: the same walk, without the paint. */
-export function crowdShadow() { const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = s => { s.uniforms.uTime = uTime; s.uniforms.uWind = uWind; s.vertexShader = LISTS + WHO + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed, N_; person(transformed, N_);') }; return m }
+export function crowdShadow() { const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = s => { s.uniforms.uTime = uTime; s.uniforms.uWind = uWind; s.vertexShader = LISTS + WHO + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed, N_; person(transformed, N_); transformed += N_ * .03 * ( 1. - smoothstep( .3, .6, transformed.y ) ); /* so that thin legs throw a shadow too */') }; return m }
 export function crowdMaterial() {
   const m = new THREE.MeshStandardMaterial({ roughness: .9, side: THREE.DoubleSide })
   m.onBeforeCompile = s => {

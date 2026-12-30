@@ -177,6 +177,8 @@ export function along(e: Edge, d: number, out: { x: number; z: number; y: number
   const L = s[i] - s[i - 1] || 1, k = Math.max(0, Math.min(1, (d - s[i - 1]) / L)), p = e.p, dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1]
   out.x = (t?.x ?? 0) + p[i * 2 - 2] + dx * k; out.z = (t?.z ?? 0) + p[i * 2 - 1] + dz * k; out.y = e.y ? e.y[i - 1] + (e.y[i] - e.y[i - 1]) * k : 0; out.dx = dx / L; out.dz = dz / L; return out
 }
+/** The ground is flat and painted, so whoever is a few centimetres over it stands on it: in the low sun his shadow would else begin beside his feet. */
+export const treads = (y: number) => y > .02 && y < .075 ? .02 : y
 /** The height of the road at a point for somebody who was at height `was` before: he stays on the bridge or under it, whichever he took. Without it: the bridge that has its middle line here. */
 export function deckAt(x: number, z: number, was = -1) {
   let top = 0; for (const t of tiles.values()) if (Math.abs(t.x - x) < 420 && Math.abs(t.z - z) < 420) for (const { e, x0: l, x1: r, z0: u, z1: d } of t.lifts) {
