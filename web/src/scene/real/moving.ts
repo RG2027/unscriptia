@@ -16,7 +16,7 @@ import { car as metroCar, CAR, carsOf, hourOf, inTube, lately, plan, progress, t
 import type { Metro } from './station'
 import { BUS } from './busmap'
 import { around, busy, inTrain, leg, platform, read, weekday, type Spot } from './busy'
-import { dayOff } from './feast'
+import { dayOff, festival, told } from './feast'
 import { Fronts, HerSigns, Plates, StopBoards } from './busboards'
 import { olden, PACE, REST, Way, Ways } from './busways'
 import { MARK, road, type BusNow, type CarNow } from '../road'
@@ -405,7 +405,7 @@ export class Crowd {
     if (!this.roads.length) return; for (let k = 0; k < 5; k++) { const v = this.r() * this.sum[this.sum.length - 1], e = this.roads[this.sum.findIndex(q => q >= v)]; if (!e) continue; const s = this.r() * e.L; along(e, s, at); const d = Math.hypot(at.x - this.at.x, at.z - this.at.z); if (d > (k < 3 && first ? 60 : 96) || (!first && d < 58)) continue; w.e = e; w.s = s; w.way = this.r() < .5 ? 1 : -1; w.side = this.r() < .5 ? 1 : -1; w.cross = 0; along(e, s, at); const o = this.kerb(e) * w.side * w.way; w.x = at.x + at.dz * o; w.z = at.z - at.dx * o; w.y = at.y; w.on = true; return }
   }
   update(t: number, raw: number, x: number, z: number, l: Layout, named: Body[], away: (f: Frame, track: Ref) => number, hush: (x: number, z: number, w: number) => boolean, cam: THREE.Camera, folk: Stander[] = [], hour = 12) {
-    const dt = Math.min(raw, .1), school = schoolRun(); let close = 0; const leap = Math.abs(t - this.when) > 60 /* another hour, not another minute */; this.people.begin(cam); this.gather(x, z, l, t, hour); const fresh = this.here.now(x, z) || leap, much = this.much, came = new Map<Frame, Halted[]>(), trains = (f: Frame) => { let q = came.get(f); if (!q) came.set(f, q = halted(l, f, t).sort((a, b) => b.at - a.at)); return q }
+    const dt = Math.min(raw, .1), school = schoolRun(), dyed = hour > 9.2 && hour < 17 && festival(t) === 'holi' && told().festival?.stage !== 'dahan'; let close = 0; const leap = Math.abs(t - this.when) > 60 /* another hour, not another minute */; this.people.begin(cam); this.gather(x, z, l, t, hour); const fresh = this.here.now(x, z) || leap, much = this.much, came = new Map<Frame, Halted[]>(), trains = (f: Frame) => { let q = came.get(f); if (!q) came.set(f, q = halted(l, f, t).sort((a, b) => b.at - a.at)); return q }
     this.list.forEach((w, i) => {
       const want = w.at < (w.stand || !w.e && i % 10 < much.wait ? Math.max(much.platform, w.stand ? 0 : much.street) : much.street); if (!want && (!w.on || fresh || Math.hypot(w.x - view.x, w.z - view.z) > 75 || !sees(w.x, w.y + 1, w.z, 1.5))) { w.on = false; w.e = w.stand = null; return }
       const first = fresh || !w.e && !w.stand && w.x === 0; if (!w.e && !w.stand && !fresh && (w.rest -= dt) > 0) return; if (w.stand ? Math.abs(w.stand.x - x) > 130 || Math.abs(w.stand.z - z) > 220 : !w.e || !tiles.has(w.e.tile) || Math.hypot(w.x - x, w.z - z) > 104) { w.e = null; w.on = false; this.place(w, i, first) }
@@ -428,7 +428,7 @@ export class Crowd {
         for (const p of named) { const dx = X - p.x, dz = Z - p.z, d = Math.hypot(dx, dz); if (d < 1) { const q = (1 - d) * .8 / Math.max(d, .01); X += dx * q; Z += dz * q } }
         if (below(X, Z)) return; [X, Z] = ashore(X, Z)
       } else return
-      if (Math.hypot(X - x, Z - z) < 40) close++; if (hush(X, Z, .75)) return; [X, Z] = aside(X, Z); this.people.put(X, y, Z, w.turn, school && i % 3 === 0 && !w.stand ? PUPIL[i % PUPIL.length] : hour > 7 && hour < 18.5 ? w.who : grown(w.who), w.steps * 5.1 + i, walk)
+      if (Math.hypot(X - x, Z - z) < 40) close++; if (hush(X, Z, .75)) return; [X, Z] = aside(X, Z); this.people.put(X, y, Z, w.turn, dyed && i % 10 < 7 ? 7000 + w.who % 1000 : school && i % 3 === 0 && !w.stand ? PUPIL[i % PUPIL.length] : hour > 7 && hour < 18.5 ? w.who : grown(w.who), w.steps * 5.1 + i, walk)
     })
     // Who has just stepped out of a train goes along the platform, up the stairs and over the bridge to the street.
     if (this.off) { const own = aboard.on?.seat.kind === 'train' ? aboard.on.seat : null; let room = this.off; for (const f of stationsNear(x, z, 60)) for (const h of trains(f)) { if (room < 1) break; for (const p of leaving(f, h, t, x, z, 74, room, own?.id === h.id ? own.part : -1)) { room--; if (hush(p.x, p.z, .6)) continue; const [a, b] = aside(p.x, p.z); if (Math.hypot(a - x, b - z) < 40) close++; this.people.put(a, p.y + .01, b, p.turn, grown(p.id), p.gone * 5.1 + p.id, 1) } } }

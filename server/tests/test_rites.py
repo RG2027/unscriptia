@@ -30,9 +30,9 @@ def test_the_great_festivals_keep_their_real_dates(make):
 def test_the_round_of_the_town(make):
     e = make()
     e.real_date = lambda: dt.date(2027, 3, 3)
-    year = [e.feast_of(day) for day in range(42, 84)]
+    year = [e.feast_of(day) for day in range(48, 96)]
     assert year.count(("ganpati", None)) == year.count(("ganpati", "visarjan")) == year.count(("diwali", None)) == year.count(("diwali", "pujan")) == 1
-    assert year[year.index(("ganpati", None)) + 1] == ("ganpati", "visarjan") and sum(f is not None for f, _ in year) == len(feasts.ROUND) + 2
+    assert year[year.index(("ganpati", None)) + 1] == ("ganpati", "visarjan") and sum(f is not None for f, _ in year) == len(feasts.ROUND) + len(feasts.SECOND)
 
 
 def test_the_day_of_the_farewell(make):

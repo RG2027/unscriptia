@@ -100,6 +100,15 @@ def test_heavy_rain_makes_the_trains_late_and_they_recover(make):
     assert not e.s["late"]
 
 
+def test_a_flood_does_not_dry_the_tracks(make):
+    """While it pours the trains stay late, whether or not a street goes under in between."""
+    e = make()
+    e.r.random = lambda: .01  # a street goes under as soon as it can
+    pour(e, 230)
+    assert any(x["kind"] == "flood" for x in e.s["troubles"].values()) or getattr(e, "floods", None)
+    assert {x["corr"] for x in e.s["late"].values() if not x.get("over")} == set(trouble.LATE) and len(e.s["late"]) == len(trouble.LATE)
+
+
 def test_light_rain_changes_nothing(make):
     e = make()
     pour(e, 400, dict(weather="rain", much=.3, temp=26, wind=3))

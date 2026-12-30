@@ -42,7 +42,8 @@ class Trouble:
                     self.shade(a, "relief", 26, "the light is back" if x["kind"] == "power" else "it is over", odds=.6)
         going = {x["kind"] for x in self.s["troubles"].values()}
         rain = self.s["weather"] == "rain" and (self.s["air"] or {}).get("much", .6)
-        self.wet = min(6, getattr(self, "wet", 0) + (rain if rain and rain >= .45 else -.5)) if rain else max(0, getattr(self, "wet", 0) - .5)
+        wetter = lambda much: min(6, much + (rain if rain and rain >= .45 else -.5)) if rain else max(0, much - .5)
+        self.wet, self.soaked = wetter(getattr(self, "wet", 0)), wetter(getattr(self, "soaked", 0))  # a flood begins the first count anew; the tracks stay as wet as they are
         if self.wet >= 3 and "flood" not in going and getattr(self, "floods", ()) != (self.day(), 2) and self.r.random() < .12:  # an hour of heavy rain, or longer
             area = self.r.choice(sorted(k for k in WATER if k in layout.AREA))
             self.goes_wrong("flood", area, WATER[area], self.r.uniform(70, 200))
@@ -83,7 +84,7 @@ class Trouble:
                     self.emit("news", None, dict(text="The rain has let up, and the local trains run on time again."))
             elif x.get("over") and self.t > x["until"] + 8000:  # nobody is on one of those trains any more
                 self.emit("late", None, dict(late=dict(x, gone=True)))
-        if not rain or self.wet < 2:
+        if not rain or self.soaked < 2:
             return
         now, new = {x["corr"]: x for x in late.values() if not x.get("over")}, []
         for corr in LATE:
