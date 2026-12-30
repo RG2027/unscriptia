@@ -2,6 +2,8 @@ import type { Camera } from 'three'
 
 /** What moves and makes a noise near the viewer, written by the scenery in every frame. The sound and the smoke read it. */
 export type Kind = 'auto' | 'taxi' | 'car' | 'scooter' | 'bus' | 'truck' | 'van' | 'metro'
+/** Where the lamps of each kind stand, as the bodies in vehicles.ts and moving.ts have them: out from the middle, up, and along. First the rear ones, then the headlights. */
+export const LAMP: Partial<Record<Kind, [[number, number, number], [number, number, number]]>> = { auto: [[.5, .75, -1.37], [0, .91, 1.2]], taxi: [[.67, .97, -1.76], [.54, .81, 1.7]], car: [[.68, .87, -1.98], [.59, .76, 1.93]], scooter: [[0, .71, -.89], [0, 1, .47]], bus: [[.83, .85, -4.35], [.78, .85, 4.38]], truck: [[.9, .97, -3], [.8, 1.02, 3.42]], van: [[.75, .99, -2.35], [.7, .95, 2.39]] }
 export type Mover = { id: string; kind: Kind; x: number; y: number; z: number; turn: number; v: number; len: number; stuck: boolean; pull: number; spin: number; seen: number }
 const all = new Map<string, Mover>()
 let frame = 0

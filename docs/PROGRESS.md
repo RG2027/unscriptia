@@ -1566,3 +1566,7 @@ The server does no more than before: standing in line is one step in hours. Sell
 Checked: `server/tests/bloom.mjs` that nothing jumps, that sellers keep clear of the pillars and of both roads, that nobody in the line stands in another, that every ticket moves up to the door and rests during the prayers; `server/tests/test_bloom.py` the whole way of somebody from the end of the line to the door, and that the page and the city count the same line.
 
 Weak: how many sit and stand there is our own guess; on a real Tuesday many more come. The rails stand on the open ground before the temple, because our map does not know the covered ways of the real line. What the stalls look like is our own drawing. The inside of the temple is not that of the real one.
+
+## Level 103: brake lights that shine where they sit (30 Dec)
+
+At night a red ball hung behind the taxis: the glow of the brake lights had one place for every car, and stood twenty centimetres behind a taxi and below its lamps. Now each kind of vehicle has its own, from its body, and the glow thins out softly instead of ending in an edge. `server/tests/ranks.mjs` measures it for taxi, car, rickshaw, bus and scooter.

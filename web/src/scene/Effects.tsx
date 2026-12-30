@@ -3,8 +3,8 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { aim, lens } from '../camera/Rig'
 import { get, hour, now, rankOf, useStore, type Layout } from '../net'
-import { seeded, spot, uTime } from './geo'
-import { heard, sweep, type Kind, type Mover } from './heard'
+import { seeded, uTime } from './geo'
+import { heard, LAMP, sweep, type Kind, type Mover } from './heard'
 import { MIRRORED, stage } from './light'
 import { STUFF } from './real/kerb'
 import { state, tiles } from './real/tiles'
@@ -15,9 +15,8 @@ import { flooded, woe } from './woes'
 
 // What the street does to the air and the light: smoke, steam, dust, spray, lamps, sparks, drops on the ground, lightning.
 const SMOKE: Partial<Record<Kind, [number, number, number]>> = { auto: [1.6, .13, .3], scooter: [1, .08, .2], bus: [3, .24, .5], truck: [4, .3, .55], taxi: [.5, .08, .25] }
-const LAMP: Partial<Record<Kind, [number, number]>> = { auto: [.45, .7], taxi: [.62, .72], car: [.65, .72], scooter: [0, .78], bus: [.95, .9], truck: [.9, .9], van: [.75, .9] }
-/** From the middle of a vehicle to its rear lamps and to its headlights. */
-const ENDS: Partial<Record<Kind, [number, number]>> = { auto: [1.37, 1.17], taxi: [1.97, 1.97], car: [1.96, 1.94], scooter: [.76, .58], truck: [2.96, 3.4], van: [2.34, 2.34] }
+/** A lamp and its halo: bright in the middle, and thinning out so softly that no edge is seen. */
+const flare = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 12; i++) { const v = i / 12; r.addColorStop(v, `rgba(255,236,214,${((1 - v) ** 3.2 * .95).toFixed(3)})`) } g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c) }
 const lookFirst = matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Every place near the viewer that gives something off at this hour. */
@@ -39,7 +38,7 @@ export function Effects({ l }: { l: Layout }) {
   const air = useMemo(() => new Specks(level), [level]); useEffect(() => () => air.dispose(), [air])
   const lamps = useMemo(() => {
     const n = 420, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage))
-    const o = new THREE.Points(geo, new THREE.PointsMaterial({ map: spot(), size: .85, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })); o.frustumCulled = false; o.renderOrder = 4; o.layers.enable(MIRRORED); return { o, geo, n }
+    const o = new THREE.Points(geo, new THREE.PointsMaterial({ map: flare(), size: .95, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })); o.frustumCulled = false; o.renderOrder = 4; o.layers.enable(MIRRORED); return { o, geo, n }
   }, [])
   // Rings where the drops hit the ground. They stay where they are when the camera moves.
   const rings = useMemo(() => {
@@ -75,8 +74,9 @@ export function Effects({ l }: { l: Layout }) {
     // --- lamps: red when the brakes are on, amber when turning, warm in front at night ---
     const lp = lamps.geo.attributes.position as THREE.BufferAttribute, lc = lamps.geo.attributes.color as THREE.BufferAttribute; let c = 0; const lamp = (X: number, y: number, Z: number, r: number, g: number, b: number) => { if (c < lamps.n) { lp.setXYZ(c, X - bx, y, Z - bz); lc.setXYZ(c++, r, g, b) } }
     const blink = uTime.value % .72 < .38; for (const m of heard.movers.values()) {
-      const w = LAMP[m.kind]; if (!w || Math.abs(m.x - x) > 130 || Math.abs(m.z - z) > 130) continue; const s = Math.sin(m.turn), q = Math.cos(m.turn), [half, nose] = ENDS[m.kind] ?? [m.len / 2 - .03, m.len / 2 - .03], ex = camera.position.x - m.x, ez = camera.position.z - m.z, seen = (ex * s + ez * q) / (Math.hypot(ex, ez) || 1), back = THREE.MathUtils.clamp(-seen * 3, 0, 1), fore = THREE.MathUtils.clamp(seen * 3, 0, 1), brake = m.pull < -.7 || m.v < .15 ? 1 : 0, red = (brake * (.6 + n * .4) + n * .28) * back
-      for (const side of w[0] ? [-1, 1] : [0]) { const ox = q * w[0] * side, oz = -s * w[0] * side; if (red > .02) lamp(m.x - s * half + ox, m.y + w[1], m.z - q * half + oz, red, red * .07, red * .04); if (n * fore > .1) lamp(m.x + s * nose + ox, m.y + w[1], m.z + q * nose + oz, n * fore * .95, n * fore * .82, n * fore * .55); if (blink && Math.abs(m.spin) > .22 && m.v > .6 && side === Math.sign(m.spin)) for (const e of [-1, 1]) { const o = e < 0 ? -half : nose, a = e < 0 ? back : fore; if (a > .05) lamp(m.x + s * o + ox * 1.1, m.y + w[1], m.z + q * o + oz * 1.1, a, a * .5, a * .04) } }
+      const w = LAMP[m.kind]; if (!w || Math.abs(m.x - x) > 130 || Math.abs(m.z - z) > 130) continue; const s = Math.sin(m.turn), q = Math.cos(m.turn), [B, F] = w, ex = camera.position.x - m.x, ez = camera.position.z - m.z, seen = (ex * s + ez * q) / (Math.hypot(ex, ez) || 1), back = THREE.MathUtils.clamp(-seen * 3, 0, 1), fore = THREE.MathUtils.clamp(seen * 3, 0, 1), brake = m.pull < -.7 || m.v < .15 ? 1 : 0, red = (brake * (.6 + n * .4) + n * .28) * back
+      const at = (o: [number, number, number], side: number, r: number, g: number, b: number) => lamp(m.x + s * o[2] + q * o[0] * side, m.y + o[1], m.z + q * o[2] - s * o[0] * side, r, g, b)
+      for (const side of [-1, 1]) { if (red > .02 && (B[0] || side > 0)) at(B, side, red, red * .07, red * .04); if (n * fore > .1 && (F[0] || side > 0)) at(F, side, n * fore * .95, n * fore * .82, n * fore * .55); if (blink && Math.abs(m.spin) > .22 && m.v > .6 && side === Math.sign(m.spin)) for (const [o, a] of [[B, back], [F, fore]] as const) if (a > .05) at(o, side, a, a * .5, a * .04) }
       if (m.kind === 'van') { const on = uTime.value * 2.2 % 1 < .5; lamp(m.x + s * .9 + q * .45, 2.5, m.z + q * .9 - s * .45, on ? 1 : .1, .08, .05); lamp(m.x + s * .9 - q * .45, 2.5, m.z + q * .9 + s * .45, .1, .2, on ? .1 : 1) }
     }
     // A fire: light behind the smoke, and the lamps of the engine turn on its roof.
