@@ -4,7 +4,7 @@ import type { Pose, Ride } from '../aboard'
 import { boatOf, DECK, floorOf, inFerry, ROUTES, spots, way, type Route } from '../ferry'
 import { lacquerMat, uNight } from '../geo'
 import { rolls } from '../heard'
-import { ferryBoat, foam, launchBoat } from '../real/boats'
+import { catamaran, ferryBoat, foam, launchBoat } from '../real/boats'
 import { festival } from '../real/feast'
 import { weekday } from '../real/busy'
 import { hourOf } from '../tube'
@@ -16,7 +16,7 @@ const PI = Math.PI
 export class FerryInside extends Shell {
   heads = 0; crowd = new THREE.Group(); private r: Route; private decks: { riders: Riders; rules: Rules; seed: number }[] = []; private leg = -1; private wake: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; private lit: THREE.MeshStandardMaterial; private trail = 0
   constructor(private l: Layout, private ride: Ride, level: 'low' | 'medium' | 'high') {
-    super(); const r = this.r = ROUTES.find(q => q.id === ride.seat.id.split(' ')[0])!; this.group.name = 'ferry'; this.build(r.big ? ferryBoat() : launchBoat(), this.group, lacquerMat); this.lit = this.boards(level === 'low' ? .5 : 1)
+    super(); const r = this.r = ROUTES.find(q => q.id === ride.seat.id.split(' ')[0])!; this.group.name = 'ferry'; this.build(r.cat ? catamaran() : r.big ? ferryBoat() : launchBoat(), this.group, lacquerMat); this.lit = this.boards(level === 'low' ? .5 : 1)
     const most = { high: 1, medium: .7, low: .45 }[level]; for (const part of r.big ? [0, 1] : [0]) { const list = spots(r, part), seed = part * 97 + r.id.length * 31, rules: Rules = { spots: list, most: Math.round(list.length * most), seed, floor: floorOf(r, part), size: [2.6, 8], down: false, pace: [1, 16, 18, 34], way: (q, side) => part ? [[q.x, q.z], [0, q.z], [0, -6.5], [0, -7.4]] : way(r, q, side) }, riders = new Riders(rules); riders.side = -1; this.decks.push({ riders, rules, seed }); this.crowd.add(riders.group); this.dead.push(() => riders.dispose()) }
     const f = foam(); this.wake = new THREE.Mesh(f.geo, f.mat); this.wake.frustumCulled = false; this.wake.renderOrder = 1; this.wake.visible = false; this.crowd.add(this.wake); this.dead.push(() => { f.geo.dispose(); f.mat.dispose(); f.map.dispose() })
   }

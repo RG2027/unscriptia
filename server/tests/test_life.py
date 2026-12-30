@@ -1,6 +1,7 @@
 """A whole life: tasks, health and death, courses, family, property, business, events."""
 import asyncio
 import json
+import re
 
 import pytest
 from conftest import add_ai, add_user, live
@@ -160,7 +161,7 @@ def test_who_does_not_look_after_themselves_dies_and_the_owner_can_read_why(make
     assert coins(e.s) == start, "what is left goes to the city"
     assert not e.store.one("SELECT 1 FROM minds WHERE agent=?", aid), "the place of the owner is free again"
     assert replay(e.store) == e.s
-    assert "Vani" not in json.dumps(state.public_state(e.s, e.t)["agents"]) and "gone" not in state.public_state(e.s, e.t)
+    assert not re.search(r"\bVani\b", json.dumps(state.public_state(e.s, e.t)["agents"])) and "gone" not in state.public_state(e.s, e.t)
 
 
 def test_nobody_dies_in_the_days_of_grace(make):

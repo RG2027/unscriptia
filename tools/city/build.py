@@ -209,6 +209,7 @@ def number(v):
     return float(m[1]) if m else 0
 
 
+VILLAGES = 6000  # metres of the world: everything further south is on the Alibag side
 SMALL, FLATS, TOWER, OFFICE, SHED, PUBLIC, TEMPLE, FRAME = range(8)  # FRAME: under construction, a skeleton of concrete
 
 
@@ -239,6 +240,8 @@ def kind_and_height(t, p, land, slum):
     else:
         kind = FLATS
     h = number(t.get("height"))
+    if c.x > VILLAGES and kind in (FLATS, OFFICE) and not h and not lv:  # across the harbour, at Mandwa, there are villages, cafés and villas and no blocks of flats
+        kind, lv = SMALL, 1 if a < 110 or r.random() < .45 else 2
     if lv > 90 or h and lv and h > lv * 7 + 15 and h > 60 and not re.search(r"palais", name):  # a slip of the pen on the map: 123 floors in a lane, 500 m with 21 floors
         h, lv = 0, lv if lv <= 90 else lv // 10
     if not h and lv:

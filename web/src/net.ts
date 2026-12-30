@@ -11,7 +11,7 @@ export type Act = {
   kind: string; path?: [number, number][]; speed?: number; t0: number; until: number; label: string; place?: string
   x: number; z: number; face: number; pose?: string; anim?: string | null; with?: string | null
   /** On a train: the line, which run of it, and the place in the train. None of the three on the metro and on stairs. */
-  ride?: { line: string; k: number; off: number; /** On metro line 1: its way, the second of the day when the train began, the car and the door; `a` is the mark on the platform. */ metro?: [number, number, number, number]; a?: [number, number]; /** On stairs: points with their heights. */ steps?: [number, number, number][] }; /** The height of a platform above the street. */ up?: number
+  ride?: { line: string; k: number; off: number; /** On metro line 1: its way, the second of the day when the train began, the car and the door; `a` is the mark on the platform. */ metro?: [number, number, number, number]; a?: [number, number]; /** On stairs: points with their heights. */ steps?: [number, number, number][]; /** On a ferry: its way, which boat of the day, the seat; `a` is where they stood on the landing stage. */ ferry?: [string, number, number] }; /** The height of a platform above the street. */ up?: number
   /** What comes after this, in plain words. */
   next?: string[]
   /** Stops at red lights on the way: [metres from the start, seconds]. */

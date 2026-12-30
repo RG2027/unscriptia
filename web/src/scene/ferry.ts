@@ -1,4 +1,4 @@
-import type { Layout } from '../net'
+import type { Act, Layout } from '../net'
 import { type Place, type Pose, type Ride, type Seat } from './aboard'
 import { weekday } from './real/busy'
 import { clock } from './road'
@@ -9,9 +9,10 @@ type P = [number, number]
 /** From degrees to metres in the world: the same rule as in real/landmarks.ts. */
 const at = (lat: number, lon: number): P => [-1000 - (lat - 18.88) * 110690, -2494.4 - (lon - 72.85) * 111320 * Math.cos(19.28 * Math.PI / 180)]
 /** big: a wooden ferry with two decks, else an open launch. ends: its landings. v: metres a second. hours: first and last boat from the first landing. boats: how many are on the way, or `every`, seconds between two of them. wave: how much it rolls. */
-export type Route = { id: string; name: string; ends: [string, string]; pts: P[]; big: boolean; v: number; rest: number; hours: [number, number]; boats?: number; every?: number; wave: number; bikes?: boolean; /** Closed on this day of the week: 0 is Sunday. */ shut?: number; /** Metres from the shore to the landing stage at both ends, and where its bridge meets the land. */ trim?: [number, number]; shore: [P, P] }
+export type Route = { id: string; name: string; ends: [string, string]; pts: P[]; big: boolean; v: number; rest: number; hours: [number, number]; boats?: number; every?: number; wave: number; bikes?: boolean; /** A white catamaran in place of the wooden boat: the same decks and seats. */ cat?: boolean; /** The hours at which boats leave the first landing, where a timetable is known; then hours and every count for nothing. */ at?: number[]; /** Closed on this day of the week: 0 is Sunday. */ shut?: number; /** No boats between these two dates, month and day: the high sea of the monsoon. */ rests?: [number, number]; /** Metres from the shore to the landing stage at both ends, and where its bridge meets the land. */ trim?: [number, number]; shore: [P, P] }
 export const ROUTES: Route[] = [
   { id: 'elephanta', name: 'Elephanta ferry', ends: ['Gateway of India', 'Elephanta Island'], pts: [[18.92178, 72.83472], [18.9189, 72.83829], [18.91906, 72.83879], [18.94262, 72.91222], [18.94389, 72.91357], [18.97201, 72.92669], [18.97225, 72.92703], [18.97255, 72.9303], [18.97241, 72.93096]].map(q => at(q[0], q[1])), big: true, v: 5.2, rest: 75, hours: [9, 14], every: 360, wave: 1, shut: 1, trim: [24, 9], shore: [at(18.92180, 72.83469), [-11227, -11001]] },
+  { id: 'mandwa', name: 'Mandwa ferry', ends: ['Gateway of India', 'Mandwa Jetty'], pts: [[18.92322, 72.834465], [18.923265, 72.834988], [18.923148, 72.835245], [18.922877, 72.835445], [18.922312, 72.835927], [18.91894, 72.83843], [18.810436, 72.883743], [18.809623, 72.884504], [18.808946, 72.88517], [18.808404, 72.88517], [18.808349, 72.884504], [18.808349, 72.88321]].map(q => at(q[0], q[1])), big: true, cat: true, v: 8.1, rest: 70, hours: [6.25, 20.25], at: [6.25, 7, 7.75, 8.25, 8.5, 9.25, 10, 10.25, 10.75, 11.25, 12, 12.25, 12.75, 13.25, 14, 14.25, 15, 15.5, 16, 16.25, 16.5, 17, 17.5, 18, 18.5, 19.25, 20.25], wave: .8, rests: [526, 831], shore: [[-5753, -852.5], [6931, -5974.5]] },
   { id: 'madh', name: 'Versova to Madh ferry', ends: ['Versova Jetty', 'Madh Jetty'], pts: [at(19.14363, 72.80343), at(19.14436, 72.80248)], big: false, v: 2.6, rest: 42, hours: [5, 24], boats: 2, wave: .35, bikes: true, shore: [[-30178.500, 2390], [-30282, 2519]] },
   { id: 'manori', name: 'Marve to Manori ferry', ends: ['Marve Jetty', 'Manori Jetty'], pts: [[19.19953, 72.79839], [19.19967, 72.79819], [19.19974, 72.79795], [19.19916, 72.79299], [19.19914, 72.79283]].map(q => at(q[0], q[1])), big: false, v: 3, rest: 50, hours: [5.5, 23], boats: 2, wave: .4, bikes: true, shore: [[-36359, 2928], [-36299, 3544]] },
   { id: 'gorai', name: 'Borivali to Gorai ferry', ends: ['Borivali Jetty', 'Gorai Jetty'], pts: [[19.23368, 72.82339], [19.2341, 72.82247], [19.23479, 72.82114], [19.23592, 72.81944], [19.23641, 72.81872]].map(q => at(q[0], q[1])), big: false, v: 3, rest: 50, hours: [5, 23], boats: 3, wave: .3, bikes: true, trim: [13, 0], shore: [[-40150.500, 304], [-40437, 802]] },
@@ -41,15 +42,20 @@ export function loop(r: Route): Loop {
 export const everyOf = (r: Route) => r.every ?? loop(r).round / r.boats!
 /** When the boats leave the first landing, in seconds of a town day that begins at the hour of the start. */
 const times = new Map<string, number[]>()
-export function leaves(l: Pick<Layout, 'minute' | 'startHour'>, r: Route) { const key = r.id + l.minute + ' ' + l.startHour, had = times.get(key); if (had) return had; const h = l.minute * 60, out: number[] = [], e = everyOf(r); for (let s = r.hours[0] * h; s <= r.hours[1] * h; s += e) out.push(((s - l.startHour * h) % (24 * h) + 24 * h) % (24 * h)); times.set(key, out); return out }
+export function leaves(l: Pick<Layout, 'minute' | 'startHour'>, r: Route) { const key = r.id + l.minute + ' ' + l.startHour, had = times.get(key); if (had) return had; const h = l.minute * 60, out: number[] = [], e = r.at ? 1 : everyOf(r), put = (s: number) => out.push(((s - l.startHour * h) % (24 * h) + 24 * h) % (24 * h)); if (r.at) for (const a of r.at) put(a * h); else for (let s = r.hours[0] * h; s <= r.hours[1] * h; s += e) put(s); times.set(key, out); return out }
 /** Where a boat is. leg 0: at the first landing or on the way from it, 1: the other way. left: seconds until it leaves or arrives. */
 export type Boat = { id: string; r: Route; x: number; z: number; turn: number; v: number; leg: 0 | 1; stands: boolean; left: number; s: number; last: boolean }
+/** Seconds that a big boat lies at the Gateway at the end of its round, until the last passenger is ashore. */
+const EMPTIES = 22
 function put(o: Loop, s: number, id: string): Boat | null {
-  const { r } = o; if (s < 0 || s >= o.round) return null; let d = 0, v = 0, leg: 0 | 1 = 0, stands = true, left = 0; const run = (from: number, D: number, t: number, T: number) => { d = from + gone(D, r.v, t); v = (gone(D, r.v, t + .05) - gone(D, r.v, t - .05)) / .1; stands = false; left = T - t }
-  if (s < r.rest) left = r.rest - s; else if (s < r.rest + o.over) run(0, o.half, s - r.rest, o.over); else if (s < 2 * r.rest + o.over) { d = o.half; leg = 1; left = 2 * r.rest + o.over - s } else { leg = 1; run(o.half, o.all - o.half, s - 2 * r.rest - o.over, o.back) }
+  const { r } = o, over = s >= o.round; if (s < 0 || s >= o.round + (r.big ? EMPTIES : 0)) return null; let d = 0, v = 0, leg: 0 | 1 = 0, stands = true, left = 0; const run = (from: number, D: number, t: number, T: number) => { d = from + gone(D, r.v, t); v = (gone(D, r.v, t + .05) - gone(D, r.v, t - .05)) / .1; stands = false; left = T - t }
+  if (over) { d = o.all; leg = 1 } else if (s < r.rest) left = r.rest - s; else if (s < r.rest + o.over) run(0, o.half, s - r.rest, o.over); else if (s < 2 * r.rest + o.over) { d = o.half; leg = 1; left = 2 * r.rest + o.over - s } else { leg = 1; run(o.half, o.all - o.half, s - 2 * r.rest - o.over, o.back) }
   const p = on(o.pts, o.s, d), a = on(o.pts, o.s, d < 2 ? d + o.all - 2 : d - 2), b = on(o.pts, o.s, d > o.all - 2 ? d + 2 - o.all : d + 2); return { id, r, x: p[0], z: p[1], turn: Math.atan2(b[0] - a[0], b[1] - a[1]), v, leg, stands, left, s, last: leg === 1 && !stands }
 }
-const shut = (l: Layout, r: Route, t: number) => r.shut !== undefined && weekday(l, t) === r.shut
+/** Today in Mumbai, as month and day: 526 is the 26th of May. */
+export const today = { md: () => { const d = new Date(Date.now() + 19800000); return (d.getUTCMonth() + 1) * 100 + d.getUTCDate() } }
+export const monsoon = (r: Route) => { const d = r.rests && today.md(); return !!d && d >= r.rests![0] && d <= r.rests![1] }
+const shut = (l: Layout, r: Route, t: number) => r.shut !== undefined && weekday(l, t) === r.shut || monsoon(r)
 /** One boat by its name: the route and the time it left, in whole seconds of the city's clock. */
 export function boatOf(l: Layout, id: string, t: number): Boat | null { const [n, k] = id.split(' '), r = ROUTES.find(q => q.id === n); if (!r) return null; const day = l.minute * 1440, from = leaves(l, r)[+k]; if (from === undefined) return null; const s = ((t - from) % day + day) % day; return shut(l, r, t - s) ? null : put(loop(r), s, id) }
 /** All boats that are on their way now. */
@@ -76,7 +82,16 @@ export function spots(r: Route, part: number): Spot[] {
   const d = deckOf(r, part), had = kept.get(d); if (had) return had; const out: Spot[] = []; let n = 0; const luck = () => (++n * .6180340) % 1, add = (x: number, z: number, face: number, look: number, a: number, b: number) => out.push({ x, z, face, look, much: a + (b - a) * luck(), door: d === 'small' ? 2.4 : 6 })
   if (d === 'small') { for (const s of [-1, 1]) for (let i = 0; i < 9; i++) add(s * 1.1, -3.7 + i * .8, -s * Math.PI / 2, 1, .05, .7); for (const [x, z, f] of [[.68, 2.2, .9], [-.68, 2.9, -.8], [.3, 4.0, .1], [-.5, 1.3, 2.4], [.5, -2.3, 1.2], [-.45, -2.9, -1.9], [.2, -3.4, 3]]) add(x, z, f, 0, .35, 1) }
   else { for (const z of ROWS[d]) for (const s of [-1, 1]) for (const x of [.72, 1.28, 1.84]) add(s * x, z, 0, 1, x > 1.5 ? .02 : .15, x > 1.5 ? .5 : .85); for (const [x, z, f] of d === 'low' ? [[1.3, 5.2, .9], [-1.2, 5.5, -1.1], [.5, 6.4, .2], [-.4, 4.4, -.4], [1.6, 4.2, 1.4], [-1.6, 4.3, -1.5]] : [[1.95, -6.9, 2.2], [-1.9, -6.9, -2.4], [.3, -7, 3.1], [1.95, 3.2, 1.5], [2, 4.4, 1.2], [.2, 3.4, .1]]) add(x, z, f, 0, .45, 1) }
+  for (const q of out) if (d === 'high' && q.look === 1 && q.z > 1.8 && Math.abs(q.x) < 1.5) q.much = 9 // kept free for the people of the city
   kept.set(d, out); return out
+}
+/** Somebody of the city on the way: from the landing stage over the rail to one of the seats that are kept free, and out again at the other side. */
+export function onFerry(l: Layout, act: Act, t: number): { x: number; z: number; h: number; face: number } {
+  const [n, k, seat] = act.ride!.ferry!, r = ROUTES.find(q => q.id === n), T = Math.min(t, act.until), b = r && boatOf(l, n + ' ' + k, T), a = act.ride!.a ?? [act.x, act.z], stage = act.up ?? 1.12
+  if (!b) { const k = Math.max(0, Math.min(1, (T - act.t0) / Math.max(1, act.until - act.t0))); return { x: a[0] + (act.x - a[0]) * k, z: a[1] + (act.z - a[1]) * k, h: stage, face: act.face } }
+  const free = spots(r!, 1).filter(q => q.much > 1), q = free[seat % free.length], c = Math.cos(b.turn), s = Math.sin(b.turn), at = (x: number, z: number) => [b.x + x * c + z * s, b.z - x * s + z * c], f = float(b, T)
+  const first = (T - act.t0) < (act.until - T), left = Math.max(0, first ? T - act.t0 : act.until - T), from = first ? a : [act.x, act.z], door = at(-beam(true, 6) + .35, 6), place = at(q.x, q.z), u = Math.min(1, left / 2.4), v = Math.max(0, Math.min(1, (left - 2.4) / 3)), way = v > 0 ? [door[0] + (place[0] - door[0]) * v, door[1] + (place[1] - door[1]) * v] : [from[0] + (door[0] - from[0]) * u, from[1] + (door[1] - from[1]) * u]
+  return { x: way[0], z: way[1], h: v > 0 ? DECK.low + (DECK.high - DECK.low) * v + f.y - q.z * Math.sin(f.pitch) * v : stage + (DECK.low + f.y - stage) * u, face: v >= 1 ? b.turn + q.face : Math.atan2(door[0] - from[0], door[1] - from[1]) + (first ? 0 : Math.PI) }
 }
 export const floorOf = (r: Route, part: number) => DECK[deckOf(r, part) as 'low' | 'high' | 'small']
 /** From a place to the landing: along the aisle to the gap in the rail, and over. */
@@ -96,7 +111,7 @@ export const ferrySeat = (b: { id: string; r: Route }): Seat => ({ kind: 'ferry'
 const words = (b: Boat) => ({ to: b.r.ends[b.leg === 0 ? 1 : 0], here: b.r.ends[b.leg] })
 /** One boat for each way: the one that leaves next, or has the longest way before it. */
 /** For each route the boat to get into, and for the long way to the island also the one that is nearly there. */
-export function ferryChoices(l: Layout, t: number) { return ROUTES.flatMap(r => { const all = boats(l, t, r).filter(b => !(b.last && b.left < 25)), best = all.sort((a, b) => Number(b.stands) - Number(a.stands) || (a.stands ? b.left - a.left : a.s - b.s))[0], soon = r.big ? all.filter(b => b !== best && !b.stands && b.leg === 0 && b.left > 40).sort((a, b) => a.left - b.left)[0] : undefined; return [best ?? null, ...(soon ? [soon] : [])].map(best => ({ r, boat: best ?? null, shut: shut(l, r, t), ...(best ? words(best) : { to: r.ends[1], here: r.ends[0] }) })) }) }
+export function ferryChoices(l: Layout, t: number) { return ROUTES.flatMap(r => { const all = boats(l, t, r).filter(b => !(b.last && b.left < 25) && b.s < loop(r).round), best = all.sort((a, b) => Number(b.stands) - Number(a.stands) || (a.stands ? b.left - a.left : a.s - b.s))[0], soon = r.big ? all.filter(b => b !== best && !b.stands && b.leg === 0 && b.left > 40).sort((a, b) => a.left - b.left)[0] : undefined; return [best ?? null, ...(soon ? [soon] : [])].map(best => ({ r, boat: best ?? null, shut: shut(l, r, t), ...(best ? words(best) : { to: r.ends[1], here: r.ends[0] }) })) }) }
 /** A ferry that lies beside its landing near a point: one can get in. */
 export function ferryBeside(l: Layout, x: number, z: number, t: number): { seat: Seat; name: string } | null { for (const r of ROUTES) { if (!loop(r).stages.some(q => Math.hypot(q.x - x, q.z - z) < 40)) continue; const b = boats(l, t, r).find(b => b.stands && b.left > 1.5 && Math.hypot(b.x - x, b.z - z) < 38); if (b) return { seat: ferrySeat(b), name: `${r.name.split(' ferry')[0]} ferry to ${words(b).to}` } } return null }
 export function ferryPose(l: Layout, id: string, t: number): Pose | null { const b = boatOf(l, id, t); return b && { x: b.x, z: b.z, turn: b.turn, moving: b.v, ...float(b, t) } }

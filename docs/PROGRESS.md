@@ -1498,7 +1498,7 @@ Weak: how the lamps, stalls and piles look, how many there are and at which corn
 People of the city already hired rickshaws and taxis and paid a rough fare. Now it goes as in Mumbai.
 
 - **The meter:** the rates since 1 September 2026: 27 rupees for the first kilometre and a half in a rickshaw and 18.22 for each further one, 33 and 21.90 in a taxi, a quarter more from midnight to five. Ten rupees are a coin. The log says it all: "an auto-rickshaw, 2.3 km, 42 rupees on the meter". Whoever opens a person who is on the way sees the meter run.
-- **The stands:** 85 stands stand where OpenStreetMap has them, 15 for taxis and 70 for rickshaws. Vehicles wait there one behind the other, the first one fills up and drives off, the others move up. By day they wait for people, in the evening rush people wait for them. Of these, 44 lie at the streets that the people of the city use: who is within 150 metres walks there and stands in line, up to seven minutes in the rush.
+- **The stands:** 85 stands are where OpenStreetMap has them, 15 for taxis and 70 for rickshaws. Vehicles wait there one behind the other, the first one fills up and drives off, the others move up. By day they wait for people, in the evening rush people wait for them. Of these, 44 lie at the streets that the people of the city use: who is within 150 metres walks there and stands in line, up to seven minutes in the rush.
 - **"Not going there":** in the rush a driver now and then refuses a short way, and one waits for the next.
 - **Taxis in the suburbs:** a few who can afford it take a black and yellow taxi there too. In the old city there are only taxis, as the law has it.
 - **The car itself:** the round old saloons went off the road in October 2023. The taxi is now a small, upright hatchback, as one sees it today.
@@ -1531,3 +1531,22 @@ Over the field of Wankhede Stadium hung a strip of clay with six stumps on it. T
 Checked: `server/tests/courts.mjs` now looks at all of them, down to the last corner, and lets none pass: before it left out cricket and allowed eleven faults. All nine stadiums and a choice of maidans, pitches and playgrounds were looked at from the field and from above.
 
 Weak: a court that moved lies up to eight metres from its place on the map.
+
+## Level 101: over the harbour to Elephanta and to Mandwa for Alibaug (30 Dec)
+
+New: a second big ferry leaves the Gateway of India, the catamaran to Mandwa, and the people of the city take both boats.
+
+- **The catamaran:** 27 times a day from a quarter past six in the morning until a quarter past eight in the evening, as the timetables of the ferry companies have it together. It is a boat of its own: two hulls, a lower deck with rows of seats behind wide windows, an open deck above. One can walk through it, sit down, and look out.
+- **Mandwa:** the coast on the other side stands now, 12 kilometres away over the water: the old jetty with its two arms, the jetty of the car ferry, the breakwater, the beach, the road, the village with its low houses, from the open map.
+- **The season:** no boat goes to Mandwa from 26 May to 31 August, and none to Elephanta on a Monday, as in reality.
+- **The people of the city:** on a free day, now and then, somebody buys a ticket: 260 rupees to Elephanta and back, 185 to Mandwa for each way, ten rupees a coin. They walk over the gangway, sit on the upper deck in the boat that one sees, look at the great cave or at the beach, eat corn or fried fish, and come back over the water. One can say it to one's own agent as well: "go to Elephanta", "go to Alibaug".
+
+**Sources:** the boats to Mandwa and their fares in December 2026 in the [table of the three companies](https://gateway-pass-website.pages.dev/mumbai-to-alibaug-ferry-timings-pnp-ajanta-maldar), the fare to Elephanta and the Monday without a boat on [elephanta.co.in](https://elephanta.co.in/?p=311), the months without a boat to Mandwa from [Lokmat Times](https://www.lokmattimes.com/maharashtra/mumbai-gateway-to-alibaug-water-transport-service-to-remain-shut-for-three-months-a475/amp), with the dates of 2023; jetties, breakwater, beach, roads and houses from OpenStreetMap and Overture Maps (ODbL).
+
+**Repaired on the way:** in two schools a room had no way in. One house has a slit in its outline on the map, and the wall of the slit ran through the corridor; in small offices three tables stood in one row from wall to wall. Slits are left out now, and one can always go between the tables.
+
+The server does no more than before: a trip is a handful of steps in hours, and the boats are drawn in the browser from the clock.
+
+Checked: `server/tests/ferry.mjs` that no boat touches another, the land or a jetty, that everybody who gets in from the stage arrives on the other one, and that the boats lie long enough at the Gateway for the last passenger; `server/tests/test_ferry.py` the whole trip, the money, Mondays and the monsoon, and that the page and the city have the same timetable.
+
+Weak: the boats and the jetties are our own drawing after pictures. In the city's clock they sail about twice as fast as in reality. The last boat comes back late at night. The bus from Mandwa to Alibaug, the car ferry, and the road beyond the village are not there. The map has few names over there.

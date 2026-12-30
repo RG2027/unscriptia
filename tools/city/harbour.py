@@ -1,6 +1,6 @@
-"""The sea where no tile of the city reaches: the harbour out to Elephanta, and the water beyond the edges of the map. Without it the browser draws meadows there.
+"""The sea where no tile of the city reaches: the harbour out to Elephanta and to Mandwa, and the water beyond the edges of the map. Without it the browser draws meadows there.
 
-  python tools/city/harbour.py <water.parquet of Overture Maps>      adds tiles that hold water only; run it after build.py, twice does no harm
+  python tools/city/harbour.py <water.parquet of Overture Maps> ...      adds tiles that hold water only; run it after build.py, twice does no harm
 
 The coast is that of OpenStreetMap, as Overture Maps hands it out (docs/ASSETS.md). The version folder keeps its name: its other files stay as they are.
 """
@@ -22,6 +22,7 @@ MX = 111320 * math.cos(math.radians(19.28))
 # How far the sea goes on beyond the city, and along the way of the ferry to Elephanta.
 ROUND, BESIDE = 1500, 2600
 FERRY = [(18.92178, 72.83472), (18.91906, 72.83879), (18.945, 72.88), (18.97241, 72.93096)]
+MANDWA = [(18.92292, 72.83452), (18.91894, 72.83843), (18.80899, 72.88421), (18.80804, 72.88321)]
 # Around Elephanta island one looks as far to every side.
 ISLE = 18.96221, 72.93312, 2700
 
@@ -45,9 +46,9 @@ def main():
     # Tiles that this tool made before hold nothing but water: they are made again.
     ours = set(server["city"].get("sea", "").split())
     have = {tuple(map(int, k.split("_"))) for k in has if k not in ours}
-    rows = pq.read_table(sys.argv[1], filters=[("subtype", "=", "ocean")], columns=["geometry"]).to_pylist()
-    sea = shapely.make_valid(unary_union([transform(lambda x, y: place(y, x), shapely.from_wkb(r["geometry"]).intersection(box(72.6, 18.8, 73.1, 19.6))) for r in rows]))
-    near = unary_union([MultiPoint([(a * TILE + 250, b * TILE + 250) for a, b in have]).buffer(ROUND + 250), LineString([place(*q) for q in FERRY]).buffer(BESIDE), shapely.Point(place(*ISLE[:2])).buffer(ISLE[2])])
+    rows = [r for f in sys.argv[1:] for r in pq.read_table(f, filters=[("subtype", "=", "ocean")], columns=["geometry"]).to_pylist()]
+    sea = shapely.make_valid(unary_union([transform(lambda x, y: place(y, x), shapely.from_wkb(r["geometry"]).intersection(box(72.6, 18.7, 73.1, 19.6))) for r in rows]))
+    near = unary_union([MultiPoint([(a * TILE + 250, b * TILE + 250) for a, b in have]).buffer(ROUND + 250), *(LineString([place(*q) for q in way]).buffer(BESIDE) for way in (FERRY, MANDWA)), shapely.Point(place(*ISLE[:2])).buffer(ISLE[2])])
     x0, z0, x1, z1 = near.bounds
     made, land = [], 0
     for a in range(int(x0 // TILE), int(x1 // TILE) + 1):

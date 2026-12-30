@@ -5,7 +5,7 @@ The code decides, never a model. Every fine, bill and coin is an event.
 import math
 import re
 
-from . import layout, life, social, state, wards
+from . import ferry, layout, life, social, state, wards
 
 RULES = [
     ("Money", "Everybody earns their own coins. There is rent to pay every night, and nobody gets free money."),
@@ -166,7 +166,7 @@ class Law:
 
     def faint(self, a):
         """True if somebody just fell over. Asked before every new step."""
-        if a["act"]["kind"] in ("ride", "faint", "jail", "caught", "hospital") or a["act"].get("by") or self.starving(a) < STARVE:
+        if a["act"]["kind"] in ("ride", "faint", "jail", "caught", "hospital") or a["act"].get("by") or self.starving(a) < STARVE or ferry.over(*self.pos(a)[:2]):
             return False
         area = self.area(a)["id"]
         self.emit("news", a["id"], dict(text=f"{a['name']} fainted from hunger and was taken to hospital."))

@@ -13,7 +13,7 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, bolly, career, characters, courts, danger, feasts, films, growth, heart, hire, kit, layout, life, matches, move, places, press, referee, rules, saga, shades, social, state, streets, tasks, trouble, wards, weigh, wire
+from . import bank, body, bolly, career, characters, courts, danger, feasts, ferry, films, growth, heart, hire, kit, layout, life, matches, move, places, press, referee, rules, saga, shades, social, state, streets, tasks, trouble, wards, weigh, wire
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -21,7 +21,7 @@ OPEN_TO_TALK = ("sit", "look", "wait", "work", "think")
 WEATHERS = {"clear": ["cloudy", "clear", "cloudy"], "cloudy": ["clear", "rain", "clear"], "rain": ["cloudy"], "fog": ["cloudy", "clear"]}
 
 
-class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, danger.Danger, bolly.Bollywood, career.Career, saga.Sagas, hire.Hire, wire.Wire, trouble.Trouble, weigh.Weigh, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
+class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Press, danger.Danger, bolly.Bollywood, career.Career, saga.Sagas, hire.Hire, ferry.Ferry, wire.Wire, trouble.Trouble, weigh.Weigh, courts.Courts, body.Body, bank.Bank, wards.Wards, social.Social, rules.Law, life.Life, feasts.Feasts, films.Films, tasks.Tasks):
     def __init__(self, store, gateway, config, seed=None):
         self.store, self.gateway, self.config = store, gateway, config
         self.r = random.Random(seed)
@@ -127,6 +127,8 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
                         "khichdi": lambda: "eat a free plate", "ambulance": lambda: "go to hospital", "freed": lambda: "walk free again", "ticket": lambda: f"buy a ticket to {layout.AREA[q['to']]['platform']['name']}",
                         "platform": lambda: "go to the platform", "board": lambda: f"take the train to {layout.AREA[q['to']]['platform']['name']}", "ride": lambda: f"get on the train to {layout.AREA[q['to']]['platform']['name']}",
                         "metro": lambda: f"take the metro to {layout.AREA[q['via']]['platform']['name']}", "metro_wait": lambda: "wait for the metro", "metro_ride": lambda: "get on the metro", "metro_down": lambda: f"get off at {layout.AREA[q['via']]['platform']['name']}",
+                        "boat_ticket": lambda: f"buy a ticket for the boat to {ferry.ROUTES[q['way']]['ends'][1]}", "to_stage": lambda: f"walk to the boat to {ferry.ROUTES[q['way']]['ends'][0 if q.get('back') else 1]}", "sail": lambda: f"take the boat to {ferry.ROUTES[q['way']]['ends'][0 if q.get('back') else 1]}",
+                        "ashore": lambda: f"go ashore at {ferry.ROUTES[q['way']]['ends'][1]}", "far_side": lambda: f"see {ferry.ROUTES[q['way']]['sees']}", "quay": lambda: "go ashore at the Gateway",
                         "arrive": lambda: f"get off at {layout.AREA[q['to']]['platform']['name']}", "enrol": lambda: f"take a lesson: {life.COURSES[q['course']][0].lower()}", "plot": lambda: "buy a piece of land", "bigger": lambda: "open the bigger place", "hired": lambda: "collect the wages",
                         "propose": lambda: f"ask {name(q['to'])} something important", "guest": lambda: f"join {self.s['meetings'].get(q['event'], {}).get('name') or 'an event'}", "fined": lambda: "pay the fine", "rough": lambda: "sleep on a bench"}.get(do, lambda: "")()
                 if text and text not in out:
@@ -320,6 +322,8 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
     # --- movement and acts ---
     def walk(self, a, x, z, label, queue, place=None, by=None, law=False):
         """Go somewhere: on foot, by bus or rickshaw when it is far, and by train to another part of the city. Never across a red light, or hardly ever."""
+        if by != "ambulance" and self.by_water(a, x, z, label, queue, place):
+            return
         px, pz, _ = self.pos(a)
         if gate := matches.gate_of(px, pz):  # out of a stadium by its gate
             px, pz = gate["x"], gate["z"]
@@ -514,6 +518,8 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
             spot = dict(x=round(x["door"][0] + side, 2), z=x["door"][1], face=round(face, 3), pose="stand")
             return self.walk(a, spot["x"], spot["z"], f"walking to {x['name']}",
                              [dict(do="act", kind="look", label=f"looking at {x['name']}", seconds=self.r.uniform(15, 40), spot=spot, thing=x["id"])])
+        if (to := ferry.named(target)) and self.sails(ferry.ROUTES[to]):
+            return self.boat_trip(a, to)
         place = self.near_place(a, target) or self.nearby(a, [k for k in layout.STROLL if k not in layout.VENUES or self.open_now(k)])
         name = layout.PLACES[place]["name"]
         if a["ill"] and not a["ill"]["seen"] and place in layout.CLINIC.values():
@@ -757,6 +763,8 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
     # --- meeting people ---
     def approachable(self, o):
         if o["act"].get("anim") == "eat" and o["act"].get("place") in layout.TABLES:  # at a table inside, not in the street
+            return False
+        if ferry.over(*self.pos(o)[:2]):  # on a boat, or on the other side of the harbour
             return False
         return (o["id"] not in self.talks and not o.get("hidden") and (o["act"]["kind"] in OPEN_TO_TALK and not matches.gate_of(*self.pos(o)[:2]) or (
             o["act"]["kind"] == "walk" and not o["act"].get("by") and not any(q["do"] in ("talk", "build", "sleep", "caught", "freed", "bedside") or q.get("seller") in layout.TABLES for q in o["queue"]))) and not o["stopped"])
@@ -1123,7 +1131,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         if self.due(a, 700) and self.needs(a)["food"] > 30:  # somebody expects them soon: they stay near and rest a little
             return self.start_rest(a, "", {})
         own = not ai and not state.step_of(a)[0]  # what the owner asked for goes before habits and moods
-        if self.keep_word(a) or own and (self.ill_day(a) or self.by_mortal_fear(a) or self.by_candle(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.by_press(a) or self.by_film(a) or self.duty(a) or self.wants_loan(a) or self.by_trouble(a) or self.by_news(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
+        if self.keep_word(a) or own and (self.ill_day(a) or self.by_mortal_fear(a) or self.by_candle(a) or self.by_vote(a) or self.reads_law(a) or self.by_habit(a) or self.wants_justice(a) or self.by_press(a) or self.by_film(a) or self.by_ferry(a) or self.duty(a) or self.wants_loan(a) or self.by_trouble(a) or self.by_news(a) or self.by_fear(a) or self.by_evening(a)) or self.pursue(a) or own and (self.by_heart(a) or self.by_car(a) or self.by_wish(a) or self.by_place(a) or self.by_homesick(a)) or self.outing(a):
             return
         here = self.pos(a)[:2]
         free = [o["id"] for o in self.s["agents"].values() if o["id"] != aid and math.dist(here, at := self.pos(o)[:2]) < 420 and self.approachable(o) and self.travel_time(a, *at) < 110]  # farther than that nobody gets in time
