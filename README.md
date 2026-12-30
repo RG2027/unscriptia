@@ -60,7 +60,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 
 ### A real city, not a backdrop
 - **About 1.6 million buildings** from open map data, from Colaba to Virar and out to Bhiwandi, Kalyan, Badlapur, Navi Mumbai, Uran and the foot of the Karjat hills, with streets, name boards and address search.
-- **Sports:** 639 courts and pitches with their real lines, 382 swimming pools, 375 playgrounds and 33 open-air gyms, at their real places, with people who play in the morning and in the evening.
+- **Sports:** 647 courts and pitches with their real lines, 382 swimming pools, 375 playgrounds and 33 open-air gyms, at their real places, with people who play in the morning and in the evening. A court on a roof lies whole on that roof, and no tree stands on a cricket field.
 - **You can go in:** homes, 45 large malls, 558 smaller malls, shopping centres and big stores on all their floors, about 40,000 shops, restaurants and banks, 5,900 houses of worship, 5,600 schools and colleges, 2,600 hospitals, offices, hotels, police stations, cinemas, museums, markets, 467 factories and workshops with their machines, 547 gyms, sports halls, dojos, yoga and dance studios, and 252 petrol pumps with their dispensers and offices. Closed doors say when they open.
 - **What stands between the houses:** 4,466 power masts with their wires, 185 water towers, 791 tanks and 41 chimneys, at their real places.
 - **The way in:** while the city loads, a local train runs from Churchgate to Virar past the landmarks of Mumbai, one station further with every part that has really arrived, under the sky of the city's present hour. `unscriptia.com/?loader` shows it slowly.

@@ -9,13 +9,18 @@ export type Court = [string, number, number, number, number, number, number, (nu
 export const KINDS = 'tbkvpqfhs', NAMES: Record<string, string> = { t: 'Tennis court', b: 'Badminton court', k: 'Basketball court', v: 'Volleyball court', p: 'Padel court', q: 'Pickleball court', f: 'Football pitch', h: 'Hockey pitch', s: 'Skate park', c: 'Cricket pitch', w: 'Swimming pool', g: 'Playground', e: 'Open-air gym' }
 /** How far the painted ground reaches over the lines: at the sides and behind the ends. */
 export const APRON: Record<string, [number, number]> = { t: [1.8, 2.8], b: [.5, .9], k: [.8, .8], v: [1.4, 1.8], p: [0, 0], q: [1, 1.2], f: [1.2, 1.2], h: [1.5, 1.5], s: [0, 0] }
+/** On a roof there is only half as much room round the lines (tools/city/courts.py lays them so that all of it lies on the roof). */
+const apron = (q: Court): [number, number] => { const a = APRON[q[0]] ?? [0, 0], s = q[6] ? .5 : 1; return [a[0] * s, a[1] * s] }
 const STEEL: RGB = [150, 156, 160], DARK: RGB = [46, 50, 54], WHITE: RGB = [240, 238, 230], RED: RGB = [200, 58, 50], BLUE: RGB = [44, 104, 168], YELLOW: RGB = [238, 188, 58], GREEN: RGB = [54, 132, 92], WOOD: RGB = [150, 104, 66], PAVE: RGB = [204, 196, 180], CLAY: RGB = [186, 150, 106]
 const dice = (seed: number) => { let a = (seed + 31) * 2654435761 >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 /** The ground that nothing else may use, a little larger than the court: middle, turn, half width, half length. */
 export function ground(q: Court): [number, number, number, number, number] | null {
-  if ('gec'.includes(q[0])) return null; const a = q[0] === 'w' ? [1.4, 1.4] : APRON[q[0]]; return [q[1], q[2], q[3], q[4] / 2 + a[0] + .4, q[5] / 2 + a[1] + .4]
+  if ('gec'.includes(q[0])) return null; const a = q[0] === 'w' ? [1.4, 1.4] : apron(q); return [q[1], q[2], q[3], q[4] / 2 + a[0] + .4, q[5] / 2 + a[1] + .4]
 }
 export const covers = (g: [number, number, number, number, number], x: number, z: number, m = 0) => { const c = Math.cos(g[2]), s = Math.sin(g[2]), dx = x - g[0], dz = z - g[1]; return Math.abs(dx * c - dz * s) < g[3] + m && Math.abs(dx * s + dz * c) < g[4] + m }
+
+/** Is this spot on a cricket field, where nobody plants a tree: the strip with a step around it, and on a large ground the grass well inside the rope? */
+export const mown = (q: Court, x: number, z: number) => { const c = Math.cos(q[3]), s = Math.sin(q[3]), dx = x - q[1], dz = z - q[2], a = Math.abs(dx * c - dz * s), b = Math.abs(dx * s + dz * c); return a < 4 && b < Math.min(10.06, q[5] * .45) + 4 || q[4] > 45 && Math.hypot(a / q[4], b / q[5]) < .43 }
 
 /** o: shapes that stand. land: the ground of the tile, into which floors are painted (kind 14 a court, 15 one colour). */
 export function court(o: Out, land: Out, q: Court, free: (x: number, z: number, m: number) => boolean, cutter: (r: number[]) => number[]) {
@@ -31,7 +36,7 @@ export function court(o: Out, land: Out, q: Court, free: (x: number, z: number, 
   const net = (half: number, top: number, low: number, posts = .1) => { for (const e of [-1, 1]) pole(e * (half + posts), 0, top + .04, .045, DARK); sheet(-half - posts, 0, half + posts, 0, low, top - .06, DARK, 19); bar(0, 0, top - .07, half * 2 + posts * 2, .07, .02, WHITE) }
   const fence = (u0: number, v0: number, u1: number, v1: number, h: number, col: RGB) => { const d = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.round(d / 3)); sheet(u0, v0, u1, v1, .05, h, col, 19); for (let i = 0; i <= n; i++) pole(u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * i / n, h, .035, col); for (const e of [h - .04, .06]) bar((u0 + u1) / 2, (v0 + v1) / 2, e, d, .05, .05, col, Math.atan2(-(v1 - v0), u1 - u0)) }
   const lamp = (u: number, v: number, h: number) => { const p = at(u, v); if (!free(p[0], p[2], .5) && !y) return; pole(u, v, h, .07); const to = Math.atan2(-u, -v); bar(u - Math.sign(u) * .3, v, h, .9, .32, .14, DARK, to); bar(u - Math.sign(u) * .4, v, h + .03, .8, .26, .12, [255, 246, 222], to, F.lamp) }
-  const tone = Math.floor(rnd() * 3), [a, b] = APRON[k] ?? [0, 0]
+  const tone = Math.floor(rnd() * 3), [a, b] = apron(q)
   if (k === 't') {
     paint(a, b, tone); net(5.485 * w / 10.97, .99, .04, .5); for (const e of [-1, 1]) { fence(-W - a, e * (L + b), W + a, e * (L + b), 3, tone ? GREEN : DARK); for (const f of [-1, 1]) fence(f * (W + a), e * (L + b), f * (W + a), e * (L + b - 5), 3, tone ? GREEN : DARK) }
     for (const e of [-1, 1]) lamp(e * (W + a), L * .5, 7); const e = rnd() < .5 ? 1 : -1; pole(e * (W + a * .55), 0, 1.7, .04, WHITE); bar(e * (W + a * .55), .1, 1.6, .55, .06, .5, WHITE); bar(e * (W + a * .55), -.12, 1.66, .55, .55, .05, GREEN) // the chair of the umpire
@@ -65,7 +70,7 @@ function wider(r: number[], d: number) {
   return out
 }
 function pool(o: Out, q: Court, free: (x: number, z: number, m: number) => boolean, cutter: (r: number[]) => number[], { at, bar, pole, rnd }: Kit) {
-  const [, , , , w, l, y, own] = q, W = w / 2, L = l / 2, r = own || [[-W, -L], [W, -L], [W, L], [-W, L]].flatMap(p => { const g = at(p[0], p[1]); return [g[0], g[2]] }), n = r.length, big = l >= 19 && w >= 7 && !own, small = w * l < 45, deck = big ? 2 : small ? .7 : 1.3, R = wider(r, deck), T = .16
+  const [, , , , w, l, y, own] = q, W = w / 2, L = l / 2, r = own || [[-W, -L], [W, -L], [W, L], [-W, L]].flatMap(p => { const g = at(p[0], p[1]); return [g[0], g[2]] }), n = r.length, big = l >= 19 && w >= 7 && !own, small = w * l < 45, deck = (big ? 2 : small ? .7 : 1.3) * (y ? .6 : 1), R = wider(r, deck), T = .16
   const DECK: RGB = rnd() < .5 ? PAVE : [178, 128, 88]; const e = o.p.length / 3, tri = cutter(r); for (let i = 0; i < n; i += 2) { o.p.push(r[i], y + .06, r[i + 1]); o.n.push(0, 127, 0, 0); o.u.push(r[i], r[i + 1]); o.k.push(small ? 160 : 112, small ? 236 : 222, small ? 240 : 240, 17) } for (let i = 0; i < tri.length; i += 3) o.i.push(e + tri[i], e + tri[i + 1], e + tri[i + 2])
   for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, a: P3 = [r[i], y + T, r[i + 1]], b: P3 = [r[j], y + T, r[j + 1]], A: P3 = [R[i], y + T, R[i + 1]], B: P3 = [R[j], y + T, R[j + 1]], low = (p: P3, h: number): P3 => [p[0], y + h, p[2]]; quad(o, a, b, B, A, DECK, F.panel); quad(o, low(A, 0), low(B, 0), B, A, DECK); quad(o, low(a, .02), low(b, .02), b, a, [226, 240, 240]) }
   // the bright edge of the basin

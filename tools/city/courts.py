@@ -9,6 +9,7 @@ import collections
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -21,9 +22,10 @@ OUT = ROOT / "web" / "src" / "scene" / "real" / "courtdata.ts"
 # letter: (width and length of the lines, room that is needed around them on the sides and behind the ends)
 RULES = {"t": (10.97, 23.77, 2.6, 4.2), "b": (6.1, 13.4, .7, 1.1), "k": (15, 28, 1, 1), "v": (9, 18, 2, 2.5), "p": (10, 20, .1, .1), "q": (6.1, 13.4, 1.2, 1.4), "f": (45, 90, 1.5, 1.5), "h": (55, 91.4, 1.5, 1.5)}
 LEAST = {"t": .74, "b": .8, "k": .45, "v": .6, "p": .8, "q": .7, "f": .16, "h": .5}  # how much smaller than that a court may be
+APRON = {"t": (.9, 1.4), "b": (.25, .45), "k": (.4, .4), "v": (.7, .9)}  # the painted ground round the lines of a court on a roof: half of that on the ground (courts.ts)
 SPORT = [("t", "tennis"), ("b", "badminton"), ("k", "basketball"), ("v", "volleyball"), ("p", "padel"), ("q", "pickleball"), ("h", "field_hockey"), ("f", "soccer"), ("f", "football"), ("c", "cricket"), ("s", "skateboard"), ("k", "multi")]
-# landmarks with a field or a pool of their own (landmarks.ts); server/tests/courts.mjs finds new ones
-OWN = [(-5922, -258), (-5637, -680), (-7381, -13), (-28566, -966)]
+# landmarks with a field or a pool of their own: every stadium (arenalist.ts), and one of landmarks.ts. Nothing is laid there a second time; server/tests/courts.mjs finds what is forgotten.
+OWN = [(-5637, -680)] + [(float(x), float(z)) for x, z in re.findall(r'"sport":"[a-z]+","x":([-0-9.]+),"z":([-0-9.]+)', (ROOT / "web" / "src" / "scene" / "real" / "arenalist.ts").read_text(encoding="utf8"))]
 # Azad Maidan has 22 pitches, which the map does not draw: as many as fit side by side into its outline, along north and south. The place of each is ours.
 AZAD = [[-7692, -458], [-7692, -422], [-7638, -620], [-7638, -584], [-7638, -548], [-7638, -512], [-7638, -476], [-7638, -440], [-7584, -638], [-7584, -602], [-7584, -566], [-7584, -530], [-7584, -458], [-7530, -656], [-7530, -620], [-7530, -584], [-7530, -548], [-7530, -512], [-7530, -476], [-7530, -440]]
 
@@ -77,9 +79,27 @@ def courts(k, w, l):
     return best
 
 
+def settle(k, body, room, roof, others, least=.6):
+    """A court that sticks out over the edge of its roof, or into a house beside it, moves a few metres or gets a little smaller until it lies there whole: (dx, dz, scale), or None if there is no room.
+    `room` is what it may lie on, or for a court on the ground what it must keep clear of."""
+    from shapely import affinity
+    far = 8 if roof else 3
+    steps = sorted((q for a in range(-16, 17) for b in range(-16, 17) if math.hypot(*(q := (a / 2, b / 2))) <= far), key=lambda q: math.hypot(*q))
+    for scale in (1, .95, .9, .85, .8, .75, .7, .65, .6):
+        if scale < least:
+            break
+        small = affinity.scale(body, scale, scale, origin="centroid")
+        for dx, dz in steps:
+            q = affinity.translate(small, dx, dz)
+            if (room.contains(q) if roof else room.distance(q) > .3) and all(q.distance(o) > .2 for o in others):
+                return dx, dz, scale
+    return None
+
+
 def main():
     from shapely.geometry import Point, Polygon, box
     from shapely import affinity
+    from shapely.ops import unary_union
     from shapely.strtree import STRtree
     report = len(sys.argv) > 1
     server = json.loads(keep.SERVER.read_text(encoding="utf8"))
@@ -165,7 +185,38 @@ def main():
     for cx, cz in AZAD:
         i, j = math.floor(cx / size), math.floor(cz / size)
         out[f"{i}_{j}"].append(["c", round(cx - i * size - size / 2, 1), round(cz - j * size - size / 2, 1), 1.571, 24.0, 30.0, 0])
-    text = ",".join(f'"{key}":{json.dumps(v, separators=(",", ":"))}' for key, v in sorted(out.items()))
+    # Whole on their roof, and out of the houses.
+    for key, rows in out.items():
+        i, j = map(int, key.split("_"))
+        X, Z = i * size + size / 2, j * size + size / 2
+
+        def lies(q, wide=True):
+            rim = .6 * (2 if q[5] >= 19 and q[4] >= 7 and not q[7] else .7 if q[4] * q[5] < 45 else 1.3) if q[0] == "w" and q[6] and wide else 0  # the tiles round a pool
+            if q[0] == "w" and q[7]:
+                return affinity.translate(Polygon(list(zip(q[7][::2], q[7][1::2]))), X, Z).buffer(rim, join_style="mitre")
+            a, b = APRON.get(q[0], (0, 0)) if q[6] and wide else (rim, rim)
+            return affinity.translate(affinity.rotate(box(-q[4] / 2 - a, -q[5] / 2 - b, q[4] / 2 + a, q[5] / 2 + b), -math.degrees(q[3]), origin=(0, 0)), X + q[1], Z + q[2])
+        for q in list(rows):
+            y, body = q[6], lies(q)
+            if q[0] in "gef" or not y and q[0] == "w" or q[0] == "c" and not y:  # a large field ends at the wall, and round a pool there is a rim
+                continue
+            near = [(p, h) for a in (i - 1, i, i + 1) for b in (j - 1, j, j + 1) if (T := tile(a, b)) for p, h in T[0] if p.distance(body) < 30]
+            room = unary_union([p for p, h in near if abs(h - y) < .4]).difference(unary_union([p for p, h in near if h > y + 1])).buffer(-.35) if y else unary_union([p for p, _ in near])
+            if room.is_empty or (room.buffer(.36).contains(body) if y else room.intersection(body).area < .4):
+                continue
+            got = settle(q[0], body, room, bool(y), [lies(o, False) for o in rows if o is not q and o[0] not in "gce" and o[6] == y], LEAST[q[0]] * RULES[q[0]][0] / q[4] if q[0] in LEAST else .6)
+            if got:
+                why[q[0] + " moved a little"] += 1
+                q[1], q[2], q[4], q[5] = round(q[1] + got[0], 1), round(q[2] + got[1], 1), round(q[4] * got[2], 1), round(q[5] * got[2], 1)
+                if len(q) > 7 and q[7]:
+                    mid = body.centroid.x - X, body.centroid.y - Z
+                    q[7] = [round(mid[n % 2] + (v - mid[n % 2]) * got[2] + got[n % 2], 1) for n, v in enumerate(q[7])]
+            elif y:
+                why[q[0] + " without room on its roof"] += 1
+                rows.remove(q)
+            else:
+                why[q[0] + " still in a house"] += 1
+    text = ",".join(f'"{key}":{json.dumps(v, separators=(",", ":"))}' for key, v in sorted(out.items()) if v)
     OUT.write_text("// Written by tools/city/courts.py from OpenStreetMap: tile -> [kind, x and z from the middle of the tile, turn, width, length, height of the roof it lies on, for a pool that is no plain box its outline].\n"
                    f"export const COURTS: Record<string, (string | number | number[])[][]> = {{{text}}}\n", encoding="utf8")
     print(len(alls), sum(map(len, out.values())), OUT.stat().st_size)

@@ -1513,6 +1513,21 @@ Weak: a map has only some of the city's stands. How many wait, how long, and how
 
 ## Level 99: a new picture for shared links (30 Dec)
 
-Whoever shares unscriptia.com now sends a picture that says at once what it is: the great station CSMT at dusk, three people of the city, what one of them thinks of the day, and the name. The title and the lines under it say it in plain words. The words are drawn by `tools/share.py`, from a view of our own city; it is still one picture of 148 kB.
+Whoever shares unscriptia.com now sends a picture that says at once what it is: the great station CSMT at dusk, three people of the city, what one of them thinks of the day, and the name. The title and the lines under it say it in plain words. The words are drawn by `tools/share.py`, from a view of our own city; it is still one picture of 153 kB.
 
 Checked: `server/tests/test_city.py` that the page names the picture with its new number, so that nobody keeps the old one. Weak: apps keep a link's picture for some days, so older chats may still show the old one.
+
+## Level 100: nothing hangs in the air any more over the grounds (30 Dec)
+
+Over the field of Wankhede Stadium hung a strip of clay with six stumps on it. The map has the cricket field of the stadium twice: we build the stadium ourselves, and the list of pitches laid the same field once more, on the roof of the plain house that the map draws there and that we take away. So the strip lay twelve metres up on a roof that is gone.
+
+- **Stadiums:** five of the nine had their field a second time, at Wankhede in the air, at Brabourne, DY Patil, Thane and the University ground under the grass, with stumps that looked out in the wrong place. Now every stadium is left out of the list by itself.
+- **Courts on roofs:** of 88 courts and pools that really lie on a roof, 27 stuck out over its edge at a corner. They moved a few metres or became a little smaller, until each lies whole on its roof with the painted ground around it. For three tennis courts the roof on our map is too small; they are left out.
+- **Tanks and stair huts** no longer stand on a court; they stand beside it.
+- **Trees on cricket fields:** 590 trees and palms stood on the strip or well inside the rope of a cricket ground. They are not planted there any more; the ones at the edge stay.
+- **Stadium fields:** the innermost ring of dark grass no longer peeks out beside the pitch square.
+- One basketball court that ran into a house, and a few that touched one, moved aside.
+
+Checked: `server/tests/courts.mjs` now looks at all of them, down to the last corner, and lets none pass: before it left out cricket and allowed eleven faults. All nine stadiums and a choice of maidans, pitches and playgrounds were looked at from the field and from above.
+
+Weak: a court that moved lies up to eight metres from its place on the map.
