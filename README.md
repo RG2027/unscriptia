@@ -77,6 +77,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **No floor like the other:** a hospital has theatres and intensive care on one floor, mothers and newborns on the next, then wards, private rooms and offices; offices, hotels, schools and flats differ from floor to floor and from door to door as well.
 - **Open a house from above,** floor by floor: it is cut open where it stands, with its street, its neighbours and the traffic around it.
 - **Your way to look:** fly, follow somebody, walk on your own feet, or let the Director show you around.
+- **Made to be shared:** a link to the city shows its people in front of CSMT at dusk; every house and place has a link of its own.
 - **At home on every screen:** on a phone every list and panel is a sheet that a finger pulls up, down or away, with the city above it; a phone on its side, a tablet and a small window each have a layout of their own.
 
 ### Light and fair

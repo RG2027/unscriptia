@@ -1510,3 +1510,9 @@ The server does no more than before: a short walk and a wait instead of a ride a
 Checked: `server/tests/test_hire.py` for the meter, the way to the stand, the line and the refusal, and that the page and the city have the same rates; `server/tests/ranks.mjs` that nobody in a line jumps, that no car stands in another, that the stand is on the left side of the road, and that nothing stands in a house.
 
 Weak: a map has only some of the city's stands. How many wait, how long, and how often a driver refuses is our own guess. One stand at Seawoods has no road near it on our map and stays empty. From the inside the taxi still has the bench seats of the old one.
+
+## Level 99: a new picture for shared links (30 Dec)
+
+Whoever shares unscriptia.com now sends a picture that says at once what it is: the great station CSMT at dusk, three people of the city, what one of them thinks of the day, and the name. The title and the lines under it say it in plain words. The words are drawn by `tools/share.py`, from a view of our own city; it is still one picture of 148 kB.
+
+Checked: `server/tests/test_city.py` that the page names the picture with its new number, so that nobody keeps the old one. Weak: apps keep a link's picture for some days, so older chats may still show the old one.

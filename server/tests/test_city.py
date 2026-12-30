@@ -844,7 +844,7 @@ def test_search_engines_and_ai_assistants_get_files_and_not_the_page(site):
     robots, page, text = site.get("/robots.txt").text, site.get("/").text, site.get("/llms.txt").text
     assert "Sitemap: https://unscriptia.com/sitemap.xml" in robots and robots.count("Disallow: /admin") == robots.count("Disallow: /api/") == 2 and "Disallow: /\n" not in robots
     data = json.loads(re.search(r'application/ld\+json">(.*?)</script>', page, re.S)[1])
-    assert [x["@type"] for x in data["@graph"]] == ["WebSite", "WebApplication"] and 'rel="canonical" href="https://unscriptia.com/"' in page and 'property="og:image" content="https://unscriptia.com/share.jpg"' in page and "<noscript>" in page
+    assert [x["@type"] for x in data["@graph"]] == ["WebSite", "WebApplication"] and 'rel="canonical" href="https://unscriptia.com/"' in page and 'property="og:image" content="https://unscriptia.com/share.jpg?v=2"' in page and "<noscript>" in page
     assert len(site.get("/share.jpg").content) < 250_000 and all(site.get(i["src"]).status_code == 200 for i in site.get("/manifest.webmanifest").json()["icons"])
     from unscriptia.models.llm import PROVIDERS  # what the text promises is what the city does
     assert all(PROVIDERS[p][0] in text for p in PROVIDERS if p not in ("custom", "ollama")) and "OpenAI-compatible" in text
