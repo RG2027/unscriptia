@@ -39,14 +39,14 @@ export function hosts<H extends House>(boards: Board[], houses: H[], X: number, 
 export const gap = (r: ArrayLike<number>, x: number, z: number) => { let d = 1e9; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const bx = r[i] - r[j], bz = r[i + 1] - r[j + 1], t = Math.max(0, Math.min(1, ((x - r[j]) * bx + (z - r[j + 1]) * bz) / (bx * bx + bz * bz || 1))); d = Math.min(d, Math.hypot(x - r[j] - bx * t, z - r[j + 1] - bz * t)) } return d }
 /** The rooms behind the boards of one tile, whose middle is X, Z. */
 export function units(boards: Board[], letters: string, houses: House[], X: number, Z: number, room: (name: string, what: Order['what'], ring: number[], h: number, x: number, z: number, face: number) => Room, on = hosts(boards, houses, X, Z)): Room[] {
-  const out: Room[] = [], said = spell(letters), of = new Map<House, { b: Board; k: string; e: number; s: number; L: number }[]>()
+  const out: Room[] = [], said = spell(letters), of = new Map<House, { b: Board; k: string; e: number; s: number; L: number }[]>(), /** Whose board hangs above the ground floor: they have their rooms upstairs, and no front in the street. */ high: { h: House; q: { b: Board; k: string; e: number; s: number; L: number } }[] = []
   boards.forEach((b, n) => { // which wall, and where on it
-    const h = on[n], k = said[b.i ?? n] ?? '.'; if (!h || k === '.' || (b.y ?? 3) > 6 || h.h < 2.2) return; const r = h.r, m = r.length, x = b.x - X, z = b.z - Z; let e = 0, d = 1e9, s = 0, L = 1
+    const h = on[n], k = said[b.i ?? n] ?? '.'; if (!h || k === '.' || h.h < 2) return; const r = h.r, m = r.length, x = b.x - X, z = b.z - Z; let e = 0, d = 1e9, s = 0, L = 1
     for (let i = 0; i < m; i += 2) { const ax = r[i], az = r[i + 1], bx = r[(i + 2) % m] - ax, bz = r[(i + 3) % m] - az, l = Math.hypot(bx, bz); if (l < 1.8) continue; const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (l * l))), q = Math.hypot(x - ax - bx * t, z - az - bz * t); if (q < d) { d = q; e = i; s = t * l; L = l } } if (d > 1.2) return
-    const l = of.get(h); if (l) l.push({ b, k: k === '?' ? 'u' : k, e, s, L }); else of.set(h, [{ b, k: k === '?' ? 'u' : k, e, s, L }])
+    const q = { b, k: k === '?' ? 'u' : k, e, s, L }; if ((b.y ?? 3) > 6) { high.push({ h, q }); return } const l = of.get(h); if (l) l.push(q); else of.set(h, [q])
   })
   const cut: Cut[] = [], late: { h: House; q: { b: Board; k: string; e: number; s: number }; turn: number }[] = []
-  const put = (h: House, b: Board, k: string, c: number[], fx: number, fz: number, face: number) => { const o = room(b.name, 'shop', c.map((v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), h.h, fx + X, fz + Z, face); o.hall!.trade = k; o.hall!.front = Math.max(1.9, Math.min(3.4, b.y ?? 3.3, h.h - .3)) /* its upper edge lies behind the board */; o.tall = 1; o.id = o.base = 'in' + o.id; out.push(o) }
+  const put = (h: House, b: Board, k: string, c: number[], fx: number, fz: number, face: number, hid = false) => { const o = room(b.name, 'shop', c.map((v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), h.h, fx + X, fz + Z, face); o.hall!.trade = k; o.hall!.front = Math.max(1.9, Math.min(3.4, b.y ?? 3.3, h.h - .3)) /* its upper edge lies behind the board */; o.tall = 1; o.id = o.base = 'in' + o.id; if (hid) { o.hall!.hid = true; let n = 1; const id = o.id; while (out.some(q => q.id === o.id)) o.id = o.base = `${id}+${n++}` } out.push(o) }
   for (const [h, list] of of) { const r = h.r, m = r.length; let sum = 0; for (let i = 0, j = m - 2; i < m; j = i, i += 2) sum += r[j] * r[i + 1] - r[i] * r[j + 1]; const turn = sum > 0 ? 1 : -1
     for (const q of list) {
       const { e, s, L, k } = q, ax = r[e], az = r[e + 1], ux = (r[(e + 2) % m] - ax) / L, uz = (r[(e + 3) % m] - az) / L, nx = -uz * turn, nz = ux * turn /* inwards */, T = TRADE[k]; let lo = .12, hi = L - .12
@@ -68,7 +68,15 @@ export function units(boards: Board[], letters: string, houses: House[], X: numb
           let ok = true; for (let i = 0; ok && i <= 6; i++) for (let j = 1; ok && j <= 4; j++) { const [px, pz] = P(s - w / 2 + .04 + (w - .08) * i / 6, deep * j / 4 - .03); ok = inside(r, px, pz) } if (!ok) continue; best = { c, x, z, face: Math.atan2(-nx, -nz) }; far = d; break }
       }
     }
-    if (best) { cut.push(best.c); put(h, q.b, q.k, best.c, best.x, best.z, best.face) }
+    if (best) { cut.push(best.c); put(h, q.b, q.k, best.c, best.x, best.z, best.face) } else high.push({ h, q: { ...q, L: 0 } })
+  }
+  // Whoever has no wall of their own to the street, because others have it or because they are upstairs, is reached through the house: the room is as large as the house allows, and nothing of it is to be seen from outside.
+  const lead = (n: string) => n.toLowerCase().match(/[^\s&.,'-]{4,}/)?.[0]
+  for (const { h, q } of high) { if (out.some(o => (o.hall!.trade === q.k || q.k === 'u') && Math.hypot(o.x - q.b.x, o.z - q.b.z) < 25 && lead(o.name) === lead(q.b.name))) continue /* the same shop, on the map twice */; const r = h.r, m = r.length, bx = q.b.x - X, bz = q.b.z - Z, T = TRADE[q.k]; let sum = 0; for (let i = 0, j = m - 2; i < m; j = i, i += 2) sum += r[j] * r[i + 1] - r[i] * r[j + 1]; const turn = sum > 0 ? 1 : -1; let best: { c: number[]; x: number; z: number; face: number } | null = null, top = 0
+    for (let e = 0; e < m; e += 2) { const ax = r[e], az = r[e + 1], L = Math.hypot(r[(e + 2) % m] - ax, r[(e + 3) % m] - az); if (L < 1.7) continue; const ux = (r[(e + 2) % m] - ax) / L, uz = (r[(e + 3) % m] - az) / L, nx = -uz * turn, nz = ux * turn, at = (bx - ax) * ux + (bz - az) * uz, P = (t: number, d: number): [number, number] => [ax + ux * t + nx * d, az + uz * t + nz * d]
+      for (const w of new Set([T[1], 7, 5, 3.6, 2.6, 1.5].map(v => Math.min(v, T[1], L - .16)))) { const s = Math.max(w / 2 + .06, Math.min(L - w / 2 - .06, at)); let deep = T[2]; for (let t = s - w / 2 + .02; ; t += Math.max(.25, w / 12)) { const u = Math.min(t, s + w / 2 - .02), [px, pz] = P(u, .12); for (let i = 0; i < m; i += 2) { const cx = r[i], cz = r[i + 1], dx = r[(i + 2) % m] - cx, dz = r[(i + 3) % m] - cz, den = nx * dz - nz * dx; if (Math.abs(den) < 1e-6) continue; const f = ((cx - px) * dz - (cz - pz) * dx) / den, g = ((cx - px) * nz - (cz - pz) * nx) / den; if (f > .02 && g >= -.001 && g <= 1.001) deep = Math.min(deep, f - .02) } if (u !== t) break }
+        if (deep < 1.3 || ![.2, .5, .8].every(t => { const [x, z] = P(s + (t - .5) * w, deep * .5); return inside(r, x, z) })) continue; const [x, z] = P(s, 0), v = Math.min(w, 6) * Math.min(deep, 9) - Math.hypot(x - bx, z - bz) * 1.2 + 40; if (v > top) { top = v; best = { c: [...P(s - w / 2, .02), ...P(s + w / 2, .02), ...P(s + w / 2, deep), ...P(s - w / 2, deep)], x, z, face: Math.atan2(-nx, -nz) } } } }
+    if (best) put(h, q.b, q.k, best.c, best.x, best.z, best.face, true)
   }
   return out
 }

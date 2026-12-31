@@ -1570,3 +1570,20 @@ Weak: how many sit and stand there is our own guess; on a real Tuesday many more
 ## Level 103: brake lights that shine where they sit (30 Dec)
 
 At night a red ball hung behind the taxis: the glow of the brake lights had one place for every car, and stood twenty centimetres behind a taxi and below its lamps. Now each kind of vehicle has its own, from its body, and the glow thins out softly instead of ending in an edge. `server/tests/ranks.mjs` measures it for taxi, car, rickshaw, bus and scooter.
+
+## Level 104: nearly every house opens (1 Jan)
+
+Counted on the whole map, the way the page looks for a door: 97.1% of the 1.6 million houses could be gone into. Shut were 34,000 sheds, 8,000 buildings under construction, 4,000 public houses and houses round a courtyard, and 1,700 shop boards had no room behind them. Now 99.9% open.
+
+- **Warehouses and workshops:** gates with a rolling shutter, racks with goods, a forklift, or the machines of a trade, with people at work. Where the map has no name, it is a "Warehouse" or a "Workshop" and nothing more: we do not invent a firm. What is made in one follows its size and the known factories nearby.
+- **Public houses, courtyards, offices, temples and malls without a name:** the name board says what it is, if there is one; otherwise it is a plain office or a place of worship. Of a house round a courtyard one sees the wing behind the front door.
+- **Buildings under construction:** floors of raw concrete with pillars, walls of brick that grow row by row, props under the slab, mixers, sand, cement, steel, green nets, and masons at work from half past seven to half past seven. One bay of the frame is left open as the way in, and the lift shaft stands inside where it stands outside.
+- **Shops:** a board on an upper floor, or beside another one on the same wall, has its room too, reached through the house. The card of a house lists everything in it. Boards at the edge of a piece of the map find their house in the next piece.
+
+Fire temples stay shut on purpose: only Zoroastrians go in.
+
+Rooms are made in the browser when a door opens, as before. The server does nothing new, and nothing more is downloaded.
+
+Checked: `server/tests/ways.mjs` asks the doors of 38,000 houses in 24 parts of the city, as the page does, and fails under 99%; `server/tests/care.mjs` walks through the new rooms from the door to everybody in them; `server/tests/homes.mjs` the homes round courtyards.
+
+Weak: how a room is laid out is our own design, not a copy of the real one. About a thousand houses stay shut, most of them because the map draws them inside another house, which opens. A shed that the map marks wrongly is still a shed here.

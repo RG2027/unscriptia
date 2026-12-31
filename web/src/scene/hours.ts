@@ -11,6 +11,8 @@ const REST: Record<string, Hours> = { school: [6.5, 18.5, '0'], college: [7, 20,
 export function hoursOf(r: Room): Hours | null {
   const H = r.hall; if (!H) return r.kind === 'mall' ? [11, 22] : null
   if (H.what === 'shop') { const k = H.trade ?? 'u', t = TRADE[k] ?? TRADE.u; return 'iz'.includes(k) ? null : [t[3], t[4], 'na'.includes(k) ? '0' : ''] }
+  if (H.known === 'z') return [7.5, 19.5]
+  if (H.civic === 'works' && r.id.startsWith('shed')) return H.known === 't' ? null : H.known === 's' ? [6, 23] : [8, 21] // looms run day and night, and goods come early and late
   return (H.civic ? CITY[H.civic] : FAITH[H.what] ?? REST[H.what]) ?? null
 }
 const clock = (h: number) => { const m = Math.round(h * 60) % 1440; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` }

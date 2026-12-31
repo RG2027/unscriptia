@@ -26,11 +26,23 @@ export function worship(boards: Board[], houses: House[], X: number, Z: number, 
   return out
 }
 /** Houses with homes: small ones, flats and towers, and the workshops and homes of a lane. The front door is where the wall shows it (tile.worker.ts); the rooms between the houses of a lane have theirs in the longest wall. */
-export type Lived = House & { sort: number; seed: number; wall: number; col: number }
+export type Lived = House & { sort: number; seed: number; wall: number; col: number; /** Of a house round a courtyard: what it is, and the corners of the courtyard. */ core?: { sort: number; r: ArrayLike<number> } }
+/** Where one goes in: the front door that the wall shows, or else the middle of the longest wall. */
+export function doorAt(h: Lived): { x: number; z: number; face: number } | null {
+  const r = h.r, m = r.length, k = h.core?.sort ?? h.sort; let sum = 0; for (let i = 0, j = m - 2; i < m; j = i, i += 2) sum += r[j] * r[i + 1] - r[i] * r[j + 1]; let e = k === 7 ? -2 : (h.wall - 1) * 2, most = 1.3; if (e < 0) { if (k === 7) most = .05; for (let i = 0; i < m; i += 2) { const L = Math.hypot(r[(i + 2) % m] - r[i], r[(i + 3) % m] - r[i + 1]); if (L > most + (k === 7 ? .05 : 0)) { most = L; e = i } } if (e < 0) return null }
+  const a = sum > 0 ? (e + 2) % m : e, b = sum > 0 ? e : (e + 2) % m, L = Math.hypot(r[b] - r[a], r[b + 1] - r[a + 1]), n = Math.max(1, Math.round(L / 4.6)), t = k === 7 ? (Math.floor((n - 1) / 2 + (sum > 0 ? .5 : 0)) + .5) / n /* the bay that sites.ts leaves open */ : h.col ? (h.col - .5) / Math.max(1, Math.round(L / (k === 3 ? 1.9 : k === 4 ? 5 : 2.7) + 1e-4)) : .5
+  return { x: r[a] + (r[b] - r[a]) * t, z: r[a + 1] + (r[b + 1] - r[a + 1]) * t, face: Math.atan2(-(r[b + 1] - r[a + 1]), r[b] - r[a]) }
+}
+/** Of a house round a courtyard: the part from the wall with the door to the courtyard. */
+export function wing(h: Lived, d: { x: number; z: number; face: number }): number[] {
+  const nx = -Math.sin(d.face), nz = -Math.cos(d.face), deep = (x: number, z: number) => (x - d.x) * nx + (z - d.z) * nz, r = h.r, c = h.core!.r; let D = 1e9; for (let i = 0; i < c.length; i += 2) D = Math.min(D, deep(c[i], c[i + 1])); D = Math.max(3.2, D - .3)
+  const cut = (D: number) => { const out: number[] = []; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const a = deep(r[j], r[j + 1]), b = deep(r[i], r[i + 1]); if (a > D !== b > D) { const t = (D - a) / (b - a); out.push(r[j] + (r[i] - r[j]) * t, r[j + 1] + (r[i + 1] - r[j + 1]) * t) } if (b <= D) out.push(r[i], r[i + 1]) } return out }, area = (q: number[]) => { let s = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) s += q[j] * q[i + 1] - q[i] * q[j + 1]; return Math.abs(s) / 2 }
+  let out = cut(D); while (area(out) < 24 && D < 12) out = cut(D += 1) // a crooked corner alone would be no room
+  return out.length > 5 ? out : Array.from(r)
+}
 export function homeOf(h: Lived, X: number, Z: number): Room | null {
-  const r = h.r, m = r.length; let sum = 0; for (let i = 0, j = m - 2; i < m; j = i, i += 2) sum += r[j] * r[i + 1] - r[i] * r[j + 1]; let e = (h.wall - 1) * 2, most = 1.3; if (e < 0) { for (let i = 0; i < m; i += 2) { const L = Math.hypot(r[(i + 2) % m] - r[i], r[(i + 3) % m] - r[i + 1]); if (L > most) { most = L; e = i } } if (e < 0) return null }
-  const a = sum > 0 ? (e + 2) % m : e, b = sum > 0 ? e : (e + 2) % m, L = Math.hypot(r[b] - r[a], r[b + 1] - r[a + 1]), t = h.col ? (h.col - .5) / Math.max(1, Math.round(L / (h.sort === 3 ? 1.9 : 2.7) + 1e-4)) : .5, x = r[a] + (r[b] - r[a]) * t, z = r[a + 1] + (r[b + 1] - r[a + 1]) * t
-  const desk = h.sort === 3, o = hallRoom(desk ? 'Office building' : 'A home', desk ? 'office' : 'home', Array.from(r, (v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), h.h, x + X, z + Z, Math.atan2(-(r[b + 1] - r[a + 1]), r[b] - r[a])); o.hall!.sort = h.sort; o.hall!.seed = h.seed; if (!desk) o.tall = Math.min(8, storeys(h.h)); o.id = o.base = (desk ? 'desk' : 'home') + o.id; return o
+  const d = doorAt(h); if (!d) return null
+  const desk = (h.core?.sort ?? h.sort) === 3, o = hallRoom(desk ? 'Office building' : 'A home', desk ? 'office' : 'home', Array.from(h.core ? wing(h, d) : h.r, (v, i) => Math.round((v + (i % 2 ? Z : X)) * 100) / 100), h.h, d.x + X, d.z + Z, d.face); o.hall!.sort = h.core?.sort ?? h.sort; o.hall!.seed = h.seed; if (!desk) o.tall = Math.min(8, storeys(h.h)); o.id = o.base = (desk ? 'desk' : 'home') + o.id; return o
 }
 /** All of them in one tile, for the tests. */
 export const homes = (houses: Lived[], X: number, Z: number) => houses.filter(h => h.sort < 3).map(h => homeOf(h, X, Z)).filter(r => r !== null)

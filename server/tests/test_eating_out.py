@@ -105,6 +105,7 @@ def test_people_eat_out_and_shop_in_the_streets(make):
     a["needs"], a["needs_t"], a["money"] = dict(food=40.0, rest=90.0, company=80.0, purpose=80.0), e.t, 60
     assert k in e.food_places(a) and set(e.food_places(a)) <= {x for x in e.s["shops"] if layout.PLACES[x]["area"] == p["area"]} | set(e.s["things"])
     before, till = a["money"], e.s["shops"][k]["till"]
+    e.host_party = lambda *q: None  # on New Year's Day somebody with money gives a party, and it may be this one
     e.start_eat(a, k, {})
     for _ in range(400):
         asyncio.run(live(e, 1))

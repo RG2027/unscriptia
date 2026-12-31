@@ -323,6 +323,15 @@ def test_the_floors_of_hospitals_and_offices():
     assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
 
 
+def test_nearly_every_house_can_be_gone_into():
+    """Asked of the doors just as the page asks them: ninety-nine of a hundred houses open, and as many of the shops with a board."""
+    node = shutil.which("node")
+    if not node or not (ROOT / "web" / "node_modules" / "rolldown").exists():
+        pytest.skip("node or the packages of the page are not installed")
+    r = subprocess.run([node, str(Path(__file__).with_name("ways.mjs")), "24"], capture_output=True, text=True, timeout=200)
+    assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
 def test_every_trade_has_its_front_on_the_street():
     """The letters of the shops, their names and hours, and the pictures of their fronts belong together."""
     scene = ROOT / "web" / "src" / "scene"

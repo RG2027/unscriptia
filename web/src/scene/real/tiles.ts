@@ -24,7 +24,7 @@ export type Edge = { c: number; one: boolean; lift: boolean; w: number; L: numbe
 export type Node = { key: string; x: number; z: number; e: Edge[] }
 export type Post = { x: number; z: number; face: number; nx: number; nz: number; cx: number; cz: number; w: number }
 export type Board = { x: number; y: number; z: number; face: number; w: number; kind: number; name: string; /** Which board of its tile it is, counted before any is left out. */ i?: number }
-type House = { /** Its kind as in the tiles (docs/MAP.md) and its number of luck. */ sort: number; seed: number; /** The wall with the front door and its window column, from 1; 0 where none is painted. */ wall: number; col: number; h: number; x0: number; z0: number; x1: number; z1: number; r: Float32Array }
+type House = { /** Its kind as in the tiles (docs/MAP.md) and its number of luck. */ sort: number; seed: number; /** The wall with the front door and its window column, from 1; 0 where none is painted. */ wall: number; col: number; h: number; x0: number; z0: number; x1: number; z1: number; r: Float32Array; /** Of a house round a courtyard: what it is, and the corners of the courtyard. */ core?: { sort: number; r: Float32Array } }
 export type Tile = { key: string; x: number; z: number; group: THREE.Group; edges: Edge[]; posts: Post[]; boards: Board[]; houses: House[]; /** Bridges and ramps. */ lifts: { e: Edge; x0: number; x1: number; z0: number; z1: number }[]; grid: Map<number, House[]>; points: Float32Array[]; tanks: Float32Array; rooms: Float32Array; /** What stands along the roads (kerb.ts), and the same without what is in the way of a station or a track, once that is known. */ along: Float32Array; clear?: Float32Array; /** Which tiles next to it were there when `clear` was last looked through. */ round?: number; /** How many of the trees and palms are from the map; the others were added along the roads. */ own: number[]; yard?: THREE.Mesh }
 
 /** Concrete, bricks, nets, tin sheets and steel of buildings that are not finished. The kinds are in sites.ts. Openings are cut out, so a net is two triangles. */
@@ -105,6 +105,7 @@ function add(key: string, b: Built) {
   for (const q of b.boards) if (q[5] >= 10 || q[1] > 5 || !booked(X + q[0], Z + q[2])) t.boards.push({ x: X + q[0], y: q[1], z: Z + q[2], face: q[3], w: q[4], kind: q[5], name: q[6], i: q[7] })
   for (const [name, x, z, , , y, face, w] of [...CRAFTS[key] ?? [], ...CLUBS[key] ?? []]) if (y) t.boards.push({ x, y, z, face: face!, w: w!, kind: 4, name, i: 1e6 }) // factories whose board the map does not show (tools/city/crafts.py)
   for (let i = 0, d = b.solid, j = 0; i < d.length; j += 4) { const n = d[i + 1], h: House = { sort: b.sorts[j], seed: b.sorts[j + 1], wall: b.sorts[j + 2], col: b.sorts[j + 3], h: d[i], x0: d[i + 2], z0: d[i + 3], x1: d[i + 4], z1: d[i + 5], r: d.subarray(i + 6, i + 6 + n * 2) }; i += 6 + n * 2; t.houses.push(h); for (let a = Math.floor(h.x0 / CELL); a <= Math.floor(h.x1 / CELL); a++) for (let c = Math.floor(h.z0 / CELL); c <= Math.floor(h.z1 / CELL); c++) { const k = a * 1000 + c, l = t.grid.get(k); if (l) l.push(h); else t.grid.set(k, [h]) } }
+  for (let i = 0, d = b.cores; i < d.length; i += 3 + d[i + 2]) t.houses[d[i]].core = { sort: d[i + 1], r: d.subarray(i + 3, i + 3 + d[i + 2]) }
   const live = (f: () => void) => queue.push(() => { if (tiles.get(key) === t) f() })
   live(() => { mesh(t, b.tar, 4, roadMat, -13); mesh(t, b.walk, 4, pathMat, -12); mesh(t, b.water, 2, waterMat, -11); mesh(t, b.land, 2, landMat, -10) }); live(() => { mesh(t, b.deck, 4, deckMat, 0, true); mesh(t, b.extra, 2, stoneMat, 0, true) }); for (const w of b.walls) live(() => mesh(t, w, 2, houseMat, 0, true))
   live(() => { mesh(t, b.raw, 2, siteMat, 0, true); if (b.yards.i.length) { mesh(t, b.yards, 2, siteMat, 0, true); t.yard = t.group.children[t.group.children.length - 1] as THREE.Mesh; t.yard.visible = false } }); live(() => { state.version++ }); state.version++
@@ -135,6 +136,8 @@ export function stream(l: Layout, x: number, z: number, reach: number) {
 }
 export function clear() { for (const t of [...tiles.values()]) drop(t); queue = []; ready.length = 0 }
 /** How many of the nearest tiles stand already: the place is shown when these do. */
+/** Is there such a tile on the map at all? */
+export const mapped = (k: string) => have?.has(k) ?? true
 export const stands = (l: Layout, x: number, z: number) => { have ??= new Set(l.city.has.split(' ')); const k = Math.floor(x / 500) + '_' + Math.floor(z / 500); return !have.has(k) || (tiles.has(k) && !queue.length) }
 
 const near = (x: number, z: number) => tiles.get(Math.floor(x / 500) + '_' + Math.floor(z / 500))

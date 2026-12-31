@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 // Boxes, plates and round things for the rooms, as few corners as possible: the paint (paint.ts) does the rest. A finish says what something is made of.
-export const F = { plain: 0, wood: 1, marble: 2, plaster: 3, cloth: 4, metal: 5, lamp: 6, rail: 7, tile: 8, carpet: 9, screen: 10, leaves: 11, shutter: 12, books: 13, packs: 14, poster: 15, step: 16, sky: 17, mat: 18, fruit: 19, film: 20, stained: 21, inlay: 22, saf: 23, jali: 24, day: 25, board: 26, street: 27, heap: 28, chess: 29, baked: 30, mirror: 31 } as const
+export const F = { plain: 0, wood: 1, marble: 2, plaster: 3, cloth: 4, metal: 5, lamp: 6, rail: 7, tile: 8, carpet: 9, screen: 10, leaves: 11, shutter: 12, books: 13, packs: 14, poster: 15, step: 16, sky: 17, mat: 18, fruit: 19, film: 20, stained: 21, inlay: 22, saf: 23, jali: 24, day: 25, board: 26, street: 27, heap: 28, chess: 29, baked: 30, mirror: 31, brick: 32 } as const
 export type Tone = string | number
 const C = new THREE.Color(), hex = new Map<Tone, number[]>()
 const rgb = (c: Tone) => { let q = hex.get(c); if (!q) { C.set(c as string); C.convertLinearToSRGB(); hex.set(c, q = [C.r * 255, C.g * 255, C.b * 255].map(Math.round)) } return q }
