@@ -1600,3 +1600,13 @@ Altamount Road Tower stays shut, because it is somebody's home.
 Checked: `server/tests/care.mjs` walks through all of them; `server/tests/opened.mjs` cuts a building with a model of its own and puts it back.
 
 Weak: the walls are those of our drawing, and the rooms are our own design. The real halls look different.
+
+## Level 106: people go in and come out (1 Jan)
+
+Whoever walks along a street now turns aside to a door, goes in and is gone; for everybody who goes in, somebody comes out of another door. In the morning people leave their homes and go into offices, in the evening the other way round; shops, temples, schools and hospitals follow their own hours, and at night hardly a door moves. On foot you can walk into any front door yourself, a home as well.
+
+The number of people in the street stays the same, so it costs no more to draw. The doors of a part of the city are worked out once in the browser, in about 30 ms, one part at a time. The server knows nothing about it.
+
+Checked: `server/tests/enter.mjs` on 24 parts of the city: the doors lie at the street, nobody walks through a house to get there, nobody jumps, and the hours are right.
+
+Weak: a door does not swing open; people pass through it. Who is served over a counter in the street stays outside, and doors far behind a wall or a garden are not used.

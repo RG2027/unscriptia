@@ -91,7 +91,7 @@ function keep(l: Layout, tx: number, tz: number) {
 /** The nearest station, seen from the middle of a tile. */
 const hub = (l: Layout, tx: number, tz: number) => { let d = 1e9, r: number[] = []; for (const a of l.areas) { const q = Math.hypot(a.x - tx, a.platform.z - tz); if (q < d) { d = q; r = [a.x - tx, a.platform.z - tz] } } return r }
 const node = (x: number, z: number) => { const key = Math.round(x * 20) + ',' + Math.round(z * 20); let n = nodes.get(key); if (!n) nodes.set(key, n = { key, x, z, e: [] }); return n }
-const CELL = 25
+export const CELL = 25
 /** Makes one tile part of the world. The heavy meshes follow one by one in the next frames. */
 function add(key: string, b: Built) {
   const [ix, iz] = key.split('_').map(Number), X = ix * 500 + 250, Z = iz * 500 + 250, t: Tile = { key, x: X, z: Z, group: new THREE.Group(), edges: [], posts: [], boards: [], houses: [], lifts: [], grid: new Map(), points: b.points, tanks: b.tanks, rooms: b.rooms, along: b.along, own: b.own }

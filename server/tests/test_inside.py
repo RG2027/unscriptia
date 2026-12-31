@@ -332,6 +332,15 @@ def test_nearly_every_house_can_be_gone_into():
     assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
 
 
+def test_people_go_in_and_out_at_the_doors_of_the_street():
+    """The doors that passers-by use lie at the street, nobody walks through a house to get there, and each kind of house has its hours."""
+    node = shutil.which("node")
+    if not node or not (ROOT / "web" / "node_modules" / "rolldown").exists():
+        pytest.skip("node or the packages of the page are not installed")
+    r = subprocess.run([node, str(Path(__file__).with_name("enter.mjs"))], capture_output=True, text=True, timeout=200)
+    assert r.returncode == 0, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if not q.startswith("ok"))
+
+
 def test_every_trade_has_its_front_on_the_street():
     """The letters of the shops, their names and hours, and the pictures of their fronts belong together."""
     scene = ROOT / "web" / "src" / "scene"
