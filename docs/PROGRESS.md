@@ -1587,3 +1587,16 @@ Rooms are made in the browser when a door opens, as before. The server does noth
 Checked: `server/tests/ways.mjs` asks the doors of 38,000 houses in 24 parts of the city, as the page does, and fails under 99%; `server/tests/care.mjs` walks through the new rooms from the door to everybody in them; `server/tests/homes.mjs` the homes round courtyards.
 
 Weak: how a room is laid out is our own design, not a copy of the real one. About a thousand houses stay shut, most of them because the map draws them inside another house, which opens. A shed that the map marks wrongly is still a shed here.
+
+## Level 105: famous buildings from inside, and the airport (1 Jan)
+
+The buildings that are drawn by hand had no doors. Thirteen rooms are new: the hotel tower beside the Taj, the Municipal Corporation Building, the museum Chhatrapati Shivaji Maharaj Vastu Sangrahalaya, the library in the Town Hall, Crawford Market with its stalls, the Stock Exchange, Nehru Planetarium, Nehru Centre, the arts centre at BKC, World One, the stand of the racecourse, and both terminals of the airport.
+
+- **The airport:** guards at the door, a line of check-in counters with scales and belts, people waiting with their bags, the boards with the flights, frames and scanners at the security check, seats, trolleys and a coffee. No airline is named.
+- **From above:** a famous building is cut off as a whole at the height of the open floor, so that no wing and no arcade stands in the view, and is whole again afterwards.
+
+Altamount Road Tower stays shut, because it is somebody's home.
+
+Checked: `server/tests/care.mjs` walks through all of them; `server/tests/opened.mjs` cuts a building with a model of its own and puts it back.
+
+Weak: the walls are those of our drawing, and the rooms are our own design. The real halls look different.

@@ -16,7 +16,7 @@ const EDGE = 1.6, SLOPE = .85, FAR = 95
 export const opened = {
   /** The city is to be seen around the open room. */ on: false,
   /** How high the floor lies that one looks at: the city goes down by that much, so that the room stays at zero. */ y: 0,
-  /** The room that is open, its outline in the city, and how high the cut lies over its floor. */ room: '', ring: [] as number[], cut: 1.9,
+  /** The room that is open, its outline in the city, and how high the cut lies over its floor. */ room: '', ring: [] as number[], cut: 1.9, /** The hand-made building that it belongs to (stately.ts). */ mark: '',
   /** Goes up with every change. */ n: 0,
 }
 let areas: number[][] = [], box = [0, 0, 0, 0], own: House[] = [], ownAt: Tile | null = null
@@ -32,7 +32,7 @@ export function floorOf(r: Room): number {
 }
 /** Opens a house. The city follows in the next frames (`tend`). */
 export function openUp(r: Room, plan: Plan, cut: number) {
-  shut(); opened.room = r.id; opened.ring = plan.outline.map((v, i) => v + (i % 2 ? plan.z : plan.x)); opened.cut = cut; opened.y = rise(r.cx, r.cz) + floorOf(r) + .1; opened.n++; own = []; ownAt = null; seen = -1
+  shut(); opened.room = r.id; opened.mark = r.mark ?? ''; opened.ring = plan.outline.map((v, i) => v + (i % 2 ? plan.z : plan.x)); opened.cut = cut; opened.y = rise(r.cx, r.cz) + floorOf(r) + .1; opened.n++; own = []; ownAt = null; seen = -1
   const xs = opened.ring.filter((_, i) => !(i % 2)), zs = opened.ring.filter((_, i) => i % 2); box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
   // where the floor is open: the rooms themselves; without a list of them the whole outline
   areas = pieces(plan.hall?.floors?.length ? plan.hall.floors.map(f => grown(f.slice(1), .13)) : r.kind === 'mall' ? plan.floors.map(f => grown(f.slice(1), .16)) : [plan.outline]).map(p => p.map((v, i) => v + (i % 2 ? plan.z : plan.x)))
@@ -144,6 +144,14 @@ function carve(m: THREE.Mesh) {
   for (let i = 0; i < I.length; i += 3) { const y = Math.max(Y(I[i]), Y(I[i + 1]), Y(I[i + 2])); if (y <= opened.y - .2) continue; const x = (X(I[i]) + X(I[i + 1]) + X(I[i + 2])) / 3, z = (Z(I[i]) + Z(I[i + 1]) + Z(I[i + 2])) / 3; if (x < box[0] - 1 || x > box[2] + 1 || z < box[1] - 1 || z > box[3] + 1) continue; const deep = holds(opened.ring, x, z), d = edgeOf(opened.ring, x, z); if (deep && d > .4 || y > top && (deep || d < .9)) out.push(i) }
   leave(g, out); if (made_) undo.push(() => { g.setIndex(null) })
 }
+/** A famous building of its own model, when one of its rooms is open: all of it is cut off at the height of the room, so that no wing and no arcade stands before it. */
+function trim(m: THREE.Mesh) {
+  const g = m.geometry, p = g.attributes.position as THREE.BufferAttribute; if ((m as unknown as THREE.InstancedMesh).isInstancedMesh || !p) return; const made_ = !g.index; if (made_) g.setIndex(Array.from({ length: p.count }, (_, i) => i))
+  const I = g.index!.array, off = root(m), e = m.matrixWorld.elements, top = opened.y + opened.cut - .02, Y = (i: number) => e[1] * p.getX(i) + e[5] * p.getY(i) + e[9] * p.getZ(i) + e[13] - off.y, out: number[] = [], names = Object.keys(g.attributes), into = names.map(() => [] as number[]), put = (v: number, w: number, k: number) => names.forEach((n, j) => { const a = g.attributes[n] as THREE.BufferAttribute; for (let c = 0; c < a.itemSize; c++) { const x = a.getComponent(v, c); into[j].push(x + (a.getComponent(w, c) - x) * k) } })
+  for (let i = 0; i < I.length; i += 3) { const y = [Y(I[i]), Y(I[i + 1]), Y(I[i + 2])]; if (Math.max(...y) <= top) continue; out.push(i); if (Math.min(...y) >= top) continue; const o: [number, number, number][] = []; for (let j = 0; j < 3; j++) { const v = I[i + j], w = I[i + (j + 1) % 3], a = y[j], b = y[(j + 1) % 3]; if (a <= top) o.push([v, v, 0]); if (a <= top !== b <= top) o.push([v, w, (top - a) / (b - a)]) } for (let n = 2; n < o.length; n++) for (const q of [o[0], o[n - 1], o[n]]) put(...q) }
+  leave(g, out); if (made_) undo.push(() => { g.setIndex(null) }); if (!into[0].length) return
+  const c = new THREE.BufferGeometry(); names.forEach((n, j) => { const a = g.attributes[n] as THREE.BufferAttribute, K = a.array.constructor as Float32ArrayConstructor, t = new THREE.BufferAttribute(new K(into[j].length), a.itemSize, a.normalized); into[j].forEach((v, i) => t.setComponent(Math.floor(i / a.itemSize), i % a.itemSize, v)); c.setAttribute(n, t) }); c.computeBoundingSphere(); const o = new THREE.Mesh(c, m.material); o.name = 'opened'; o.matrixAutoUpdate = false; o.matrix.copy(m.matrix); o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; const home = m.parent!; done.add(o); home.add(o); o.updateMatrixWorld(true); undo.push(() => { home.remove(o); c.dispose() })
+}
 /** Where the zero of the city lies in the drawn world now. */
 const zero = new THREE.Vector3(); let city: THREE.Object3D | null = null
 const root = (_: THREE.Object3D) => zero.setFromMatrixPosition(city!.matrixWorld)
@@ -151,7 +159,7 @@ const root = (_: THREE.Object3D) => zero.setFromMatrixPosition(city!.matrixWorld
 export function tend(base: THREE.Object3D, others: THREE.Object3D[]) {
   if (!opened.on || seen === state.version) return false; seen = state.version; city = base; let any = false
   for (const t of tiles.values()) { if (t.x - 250 > box[2] + FAR || t.x + 250 < box[0] - FAR || t.z - 250 > box[3] + FAR || t.z + 250 < box[1] - FAR) continue; for (const o of [...t.group.children] as THREE.Mesh[]) { if (done.has(o) || o.name === 'opened') continue; if (o.material === houseMat) houses(t, o); else if (o.material === siteMat) parts(t, o); else if (o.material === veil) { done.add(o); continue } done.add(o); any = true } if (!done.has(t)) { done.add(t); roofs(t); any = true } }
-  for (const g of others) g.traverse(o => { if ((o as THREE.Mesh).isMesh && !done.has(o)) { done.add(o); carve(o as THREE.Mesh); any = true } }); return any
+  const all: THREE.Mesh[] = []; for (const g of others) g.traverse(o => { if ((o as THREE.Mesh).isMesh && !done.has(o)) all.push(o as THREE.Mesh) }); for (const o of all) { done.add(o); if (opened.mark && o.parent?.name === 'mark ' + opened.mark) trim(o); else carve(o); any = true } return any
 }
 /** The houses that are open now, for whoever tests. */
 export const open_ = () => ({ own, at: ownAt, areas, box, made })

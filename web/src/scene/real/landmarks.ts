@@ -4,6 +4,7 @@ import type { Layout } from '../../net'
 import { farTree, foliage } from '../foliage'
 import { glowMat, leafMat, signTexture, solidMat } from '../geo'
 import type { SignAt } from './shapes'
+import { T1, T2 } from './airfield'
 import { ARENAS } from './arenalist'
 import { PUMPS } from './pumps'
 import { GROUPS } from './round'
@@ -73,7 +74,8 @@ export function cuts(tx: number, tz: number) {
 const squares = new Map<string, typeof placed>(); for (const q of placed) for (let a = Math.floor((q.x - 640) / 1000); a <= Math.floor((q.x + 640) / 1000); a++) { const R = Math.max(q.radius, ...(q.cut ?? []).map(c => Math.hypot(c[0], c[1]) + c[2])) + 2; for (let b = Math.floor((q.z - R) / 1000); b <= Math.floor((q.z + R) / 1000); b++) { const k = a + '_' + b, l = squares.get(k); if (l) l.push(q); else squares.set(k, [q]) } }
 const near = (x: number, z: number) => squares.get(Math.floor(x / 1000) + '_' + Math.floor(z / 1000)) ?? []
 /** Does a landmark stand here? Nothing is parked in it. */
-export const taken = (x: number, z: number) => near(x, z).some(q => Math.abs(q.x - x) < 640 && (q.cut ?? [[0, 0, q.radius]]).some(([a, b, r]) => Math.hypot(q.x + a - x, q.z + b - z) < r + 2))
+export const taken = (x: number, z: number) => near(x, z).some(q => Math.abs(q.x - x) < 640 && (q.cut ?? [[0, 0, q.radius]]).some(([a, b, r]) => Math.hypot(q.x + a - x, q.z + b - z) < r + 2)) || x < -24400 && x > -25370 && z < -2620 && z > -5330 && (holds(T1, x, z) || holds(T2, x, z)) // the two terminals
+const holds = (r: number[], x: number, z: number) => { let on = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) on = !on; return on }
 /** Hills under landmarks, the only ground that is not flat: x, z, height, and how far they reach to each eighth of the compass (from south, by west). */
 export const HILLS: { x: number; z: number; h: number; top: number; r: number[] }[] = [{ id: 'jivdani', h: 212, top: 46, r: [335, 300, 390, 440, 460, 450, 440, 400] }, { id: 'gandhi', h: 24, top: 15, r: [70, 72, 66, 70, 78, 84, 80, 74] }].map(q => { const p = placed.find(o => o.id === q.id)!; return { x: p.x, z: p.z, h: q.h, top: q.top, r: q.r } })
 /** The coast of Elephanta island, from OpenStreetMap: x, z, x, z in world metres. */
@@ -120,7 +122,7 @@ export class Landmarks {
     if (woods.length) { const geo = farTree('#8fa663'), o = new THREE.InstancedMesh(geo, q.seen ? clear(foliage()) : foliage(), woods.length), M = new THREE.Matrix4(), e = new THREE.Euler(), r = new THREE.Quaternion(), c = new THREE.Vector3(), s = new THREE.Vector3(); woods.forEach(([x, y, z, h], i) => o.setMatrixAt(i, M.compose(c.set(x, y - .35 * h, z), r.setFromEuler(e.set(0, x * 7 + z, 0)), s.set(h, h * .85, h)))); o.receiveShadow = true; o.computeBoundingSphere(); g.add(o); dead.push(() => { geo.dispose(); o.dispose() }) }
     for (const [part, mat] of [['solid', solidMat], ['glow', glowMat], ['leaf', leafMat]] as const) { const geo = m.parts[part]; if (geo) { const o = new THREE.Mesh(geo, q.seen && part === 'solid' ? clear(mat) : mat); o.castShadow = part !== 'glow'; o.receiveShadow = true; g.add(o); dead.push(() => geo.dispose()) } }
     for (const s of signs) { const map = signTexture(s.text, s.bg, s.ink, 512, Math.max(32, Math.round(512 * s.h / s.w))), mt = new THREE.MeshStandardMaterial({ map, roughness: .85, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .28 }), geo = new THREE.PlaneGeometry(s.w, s.h), o = new THREE.Mesh(geo, mt); o.position.set(...s.p); o.rotation.y = s.face; g.add(o); dead.push(() => { map.dispose(); mt.dispose(); geo.dispose() }) }
-    g.position.set(q.x, 0, q.z); g.rotation.y = q.turn; g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.group.add(g); g.updateMatrixWorld(true); arrive(g); this.up.set(q.id, { g, dead })
+    g.name = 'mark ' + q.id; g.position.set(q.x, 0, q.z); g.rotation.y = q.turn; g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }); this.group.add(g); g.updateMatrixWorld(true); arrive(g); this.up.set(q.id, { g, dead })
   }
   dispose() { this.gone = true; for (const u of this.up.values()) u.dead.forEach(f => f()); this.up.clear(); this.group.clear() }
 }

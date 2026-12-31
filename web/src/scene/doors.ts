@@ -9,6 +9,7 @@ import { civics, type Centre } from './civics'
 import { CLUBS } from './clubdata'
 import { CRAFTS } from './craftdata'
 import { booked, booking } from './booking'
+import { stately } from './stately'
 import { restOf, shedOf, siteOf } from './rest'
 
 // The houses of worship, the schools and the colleges that one can go into: every building of the map that carries the name of one. Their doors are worked out here from what the city has loaded anyway, and their rooms are made when somebody opens one (inside/make.ts). Nothing about them is stored, and nothing is asked from the server.
@@ -43,9 +44,11 @@ function strays(t: Tile): Room[] {
 }
 /** The rooms of one tile, or nothing while they are still to be found: `may` says whether there is time for that now. */
 export function shopsOf(t: Tile, may: boolean): Room[] | null { const out = known.get(t); return out?.done && (out.far || !may) ? out : may && trades ? of(t) : null }
+/** The rooms of the buildings that are drawn by hand. */
+const drawn = [...famous, ...stately]
 /** All of them that lie within `far` metres, as far as the city around is loaded. */
 export function halls(x: number, z: number, far: number): Room[] {
-  const out = famous.filter(r => Math.hypot(r.cx - x, r.cz - z) < far + r.r); for (const t of tiles.values()) if (Math.abs(t.x - x) < 250 + far && Math.abs(t.z - z) < 250 + far) for (const r of of(t, far < 300)) if (Math.hypot(r.cx - x, r.cz - z) < far + r.r) out.push(r); return out
+  const out = drawn.filter(r => Math.hypot(r.cx - x, r.cz - z) < far + r.r); for (const t of tiles.values()) if (Math.abs(t.x - x) < 250 + far && Math.abs(t.z - z) < 250 + far) for (const r of of(t, far < 300)) if (Math.hypot(r.cx - x, r.cz - z) < far + r.r) out.push(r); return out
 }
 byDoor.near = (x, z, far) => { let best: Room | null = null, d = far; for (const r of halls(x, z, far)) { const e = (within(r.outline, x, z) ? 0 : Math.hypot(x - r.x, z - r.z)) + (r.hall?.hid ? 1.5 : 0); if (e < d) { d = e; best = r } } return best && { r: best, d } }
 /** The front that somebody on foot stands before: for a shop its whole width counts, for other houses the door. */

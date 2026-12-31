@@ -5,7 +5,7 @@ import { busy, centreOf, venue, VENUES, type Venue } from './venues'
 import { hallRoom } from './worship'
 
 // Which houses of the map belong to the city itself: police stations, courts, post offices, fire stations, ward and other offices, libraries. The name on the board says it. Small, and without three.js: the tests read this file too.
-export type Civic = 'police' | 'court' | 'post' | 'fire' | 'ward' | 'library' | Venue
+export type Civic = 'police' | 'court' | 'post' | 'fire' | 'ward' | 'library' | 'airport' | Venue
 /** The least room such a place needs, in square metres, and which picture one sees through its glass (real/fronts.ts). */
 const LEAST: Record<Venue, number> = { cinema: 170, stage: 110, feast: 75, museum: 70, market: 90, centre: 150, works: 70, club: 42 }, PIC: Record<Venue, string> = { cinema: 'c', stage: 'z', feast: 'z', museum: 'a', market: 'g', centre: 'f', works: 'v', club: 'x' }
 type House = { h: number; x0: number; z0: number; x1: number; z1: number; r: ArrayLike<number>; sort?: number }
@@ -52,5 +52,6 @@ export function civics<H extends House>(boards: Board[], houses: H[], X: number,
 export function open_(k: Civic, h: number, day: number) {
   const up = (a: number, w: number) => Math.exp(-(((h - a) / w) ** 2)), from = (a: number, b: number) => Math.max(0, Math.min(1, (h - a) / .6, (b - h) / .6)), sunday = day === 0
   if (VENUES.includes(k)) return busy(k as Venue, h, day)
+  if (k === 'airport') return .35 + .45 * up(8.5, 2.6) + .45 * up(20, 3)
   return k === 'police' ? .3 + .35 * up(12, 3) + .4 * up(19.5, 3) : k === 'fire' ? .45 + .3 * up(11, 4) : k === 'court' ? sunday || day === 6 ? 0 : from(10, 17.8) * (.6 + .4 * up(12, 1.6)) : k === 'post' ? sunday ? 0 : from(9, 17.4) * (.45 + .5 * up(11.5, 1.6)) : k === 'ward' ? sunday ? 0 : from(9.6, 18) * (.5 + .45 * up(12, 1.8)) : from(8, 21) * (.35 + .4 * up(11, 2) + .5 * up(18, 2)) * (sunday ? .7 : 1)
 }
