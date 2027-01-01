@@ -3,6 +3,9 @@ import { api, areaAt, get, hour, loadMe, now, select, set, spotOf, toast, useSto
 import { hired } from '../scene/lift'
 import { fare } from '../scene/road'
 import { whereIs } from '../where'
+import { call, greet, own, useFolk } from '../play/folk'
+import { mine as self } from '../play/line'
+import { find, playing } from '../play/now'
 import { ago, Go, Icon, usd } from './ui'
 import { clock, Cost, Flags, lasting, Log } from './Log'
 import { Slide } from './slide'
@@ -22,7 +25,7 @@ function useLive(id: string) { const [, tick] = useState(0); useEffect(() => { c
 function line(h: any) {
   const d = h.data, who = (i: string) => world.agents.get(i)?.name.split(' ')[0] ?? 'someone'
   switch (h.type) {
-    case 'say': return <>Said to {who(d.to)}: “{d.text}”</>
+    case 'say': return <>Said to {d.to ? who(d.to) : 'a visitor'}: “{d.text}”</>
     case 'attempt': return d.ok ? <><b>Succeeded:</b> {d.name}</> : <><b>Tried and failed:</b> {d.name}. {d.reason}</>
     case 'thing_added': return <><b>Built</b> {d.thing.name}</>
     case 'money': return d.why ? <>{d.from === h.agent ? 'Paid' : 'Money moved'}: {rs(d.amount)}, {d.why}</> : null
@@ -48,7 +51,7 @@ const at = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
 function Meter({ a }: { a: Agent }) { const kind = hired(a); if (kind === 'scooter') return null; whereIs(a, now(), at); return <span className="meter" title="Rupees on the meter: the rates of Mumbai since September 2026."><b>₹{fare(kind, at.walked, hour())}</b> {(at.walked / 1000).toFixed(1)} km</span> }
 
 export function AgentPanel({ id }: { id: string }) {
-  const [p, load] = useProfile(id), a = useLive(id), me = useStore(s => s.me), follow = useStore(s => s.follow), want = useStore(s => s.tab), l = useStore(s => s.layout), [tab, setTab] = useState('life')
+  const [p, load] = useProfile(id), a = useLive(id), me = useStore(s => s.me), follow = useStore(s => s.follow), want = useStore(s => s.tab), l = useStore(s => s.layout), [tab, setTab] = useState('life'), plays = useStore(s => playing(s)), near = useFolk(s => s.near), calls = useFolk(s => s.busy)
   const mine = !!p?.private
   useEffect(() => { setTab(want || (get().me?.agents.includes(id) ? 'talk' : 'life')) }, [id, want])
   // One piece scrolls: what somebody does now, the tabs, which stay in sight, and what stands below them. A chat opens at its newest message, everything else at its beginning.
@@ -75,6 +78,7 @@ export function AgentPanel({ id }: { id: string }) {
         <dt>Feels</dt><dd>{a.mood}{a.why && <small className="why">{a.why}</small>}</dd>
         <dt>Next</dt><dd>{a.stopped ? 'Nothing: stopped by the people who run the city' : next.length ? next.join(', then ') : 'Decides in a moment'}</dd></dl>
         <p className="tags"><em className="slim">{calling(a)}</em><em className={a.ai ? 'ai' : ''}>{a.ai === 'practice' ? 'Practice mind' : a.ai ? 'AI mind' : 'Free routines'}</em>{mine && <em title="Real dollars of your AI key that this agent has used">{usd(p.private.cost)} used</em>}<Flags c={{ stopped: !!a.stopped, hidden: !!p?.private?.hidden, homeless: !!a.homeless, debt: p?.private?.debt ?? 0, health: p?.private?.health }} /></p></div>
+      {plays && <div className="row beside">{a.act.kind === 'along' && a.act.with === self.id || near === id ? <button className="soft" onClick={() => greet(id)}><Icon n="people" s={17} /> Talk to {a.name.split(' ')[0]}</button> : <button className="soft" onClick={() => find(id)}><Icon n="way" s={17} /> Show me the way</button>}{own(id) && a.act.kind !== 'along' && <button className="soft" disabled={calls} onClick={() => void call(id)}><Icon n="wave" s={17} /> Call {a.name.split(' ')[0]} to you</button>}</div>}
       <nav role="tablist" ref={bar}>{tabs.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</nav>
       <div className="tabbed">
         {tab === 'life' && <Life a={a} p={p} mine={mine} />}

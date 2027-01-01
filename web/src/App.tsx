@@ -21,6 +21,7 @@ import { Replay } from './panels/Replay'
 import { Story } from './panels/Story'
 import { Play } from './panels/Play'
 import { play, Walk, walk } from './panels/Walk'
+import { FolkSheet } from './panels/Folk'
 import { MateSheet, Players, useMeeting } from './panels/Mates'
 import { Icon, Made } from './panels/ui'
 import { Needs3d } from './panels/No3d'
@@ -81,7 +82,7 @@ function City() {
       {status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
     </div>
     {!replay && !director && <Events seat={visit} go={flyPlace} at={eye} />}{sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
-    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'self' && <Play />}{dialog === 'life' && <LifeSheet />}{dialog === 'learn' && <Courses />}{dialog === 'firm' && <FirmSheet />}{dialog === 'players' && <Players />}{dialog === 'mate' && <MateSheet />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}{dialog === 'paper' && <Paper go={flyPlace} />}
+    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'self' && <Play />}{dialog === 'life' && <LifeSheet />}{dialog === 'learn' && <Courses />}{dialog === 'firm' && <FirmSheet />}{dialog === 'players' && <Players />}{dialog === 'mate' && <MateSheet />}{dialog === 'folk' && <FolkSheet />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}{dialog === 'paper' && <Paper go={flyPlace} />}
     {story && <Story id={story} />}{Speed && <Suspense><Speed /></Suspense>}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </>

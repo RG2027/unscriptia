@@ -30,6 +30,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         self.batch = []
         self.rt = {}  # per agent, not saved: next_think, busy, last
         self.talks = {}  # agent id: the talk it is in
+        self.ties = None  # what people have to do with those who play (api/ties.py)
         self.tasks = set()
         self.asked = set()  # (event, agent): who has already made up their mind about an event
         self.trips = {}  # how long the way to an event is, from about here
@@ -140,7 +141,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
                 do, then = q["do"], q.get("then") if isinstance(q.get("then"), dict) else None
                 text = {"walk": lambda: q["label"], "act": lambda: q["label"], "clock": lambda: q["label"], "set_off_late": lambda: "go to work", "sorry": lambda: f"say sorry to {name(q['to'])}", "sleep": lambda: "sleep at home", "wage": lambda: "collect the wages", "restock": lambda: "fill the shelves",
                         "buy": lambda: f"{'eat' if q.get('eat') else 'buy something'} at {place(q['seller'])}", "talk": lambda: f"talk with {name(q['to'])}", "give": lambda: f"give {name(q['to'])} some money",
-                        "seek": lambda: f"find {name(q['step']['to'])}", "meet": lambda: "meet a friend, as promised", "build": lambda: f"finish: {q['name'].lower()}", "discharge": lambda: "leave the hospital", "bedside": lambda: "sit with a friend",
+                        "seek": lambda: f"find {name(q['step']['to'])}", "meet": lambda: "meet a friend, as promised", "met": lambda: "find out where they are", "helps": lambda: "work at the stall", "buys": lambda: "buy something there", "parted": lambda: "go home", "build": lambda: f"finish: {q['name'].lower()}", "discharge": lambda: "leave the hospital", "bedside": lambda: "sit with a friend",
                         "khichdi": lambda: "eat a free plate", "ambulance": lambda: "go to hospital", "freed": lambda: "walk free again", "ticket": lambda: f"buy a ticket to {layout.AREA[q['to']]['platform']['name']}",
                         "platform": lambda: "go to the platform", "board": lambda: f"take the train to {layout.AREA[q['to']]['platform']['name']}", "ride": lambda: f"get on the train to {layout.AREA[q['to']]['platform']['name']}",
                         "metro": lambda: f"take the metro to {layout.AREA[q['via']]['platform']['name']}", "metro_wait": lambda: "wait for the metro", "metro_ride": lambda: "get on the metro", "metro_down": lambda: f"get off at {layout.AREA[q['via']]['platform']['name']}",
@@ -763,6 +764,19 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
     def start_wait(self, a, target, d):
         self.stand(a, self.r.uniform(15, 35), "thinking things over")
 
+    # --- with those who play (api/ties.py) ---
+    def do_met(self, a, q, rest):
+        self.ties.met(a, q) if self.ties else self.decide(a)
+
+    def do_parted(self, a, q, rest):
+        self.ties.parted(a, q) if self.ties else self.decide(a)
+
+    def do_helps(self, a, q, rest):
+        self.ties.begins(a, q) if self.ties else self.decide(a)
+
+    def do_buys(self, a, q, rest):
+        self.ties.buys(a, q) if self.ties else self.decide(a)
+
     def do_act(self, a, q, rest):
         self.act(a, q["kind"], q["label"], q["seconds"], rest, q.get("spot"), q.get("anim"), q.get("place"), thing=q.get("thing"))
         if q["kind"] in ("sit", "look"):
@@ -788,7 +802,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         if ferry.over(*self.pos(o)[:2]):  # on a boat, or on the other side of the harbour
             return False
         return (o["id"] not in self.talks and not o.get("hidden") and (o["act"]["kind"] in OPEN_TO_TALK and not matches.gate_of(*self.pos(o)[:2]) or (
-            o["act"]["kind"] == "walk" and not o["act"].get("by") and not any(q["do"] in ("talk", "build", "sleep", "caught", "freed", "bedside") or q.get("seller") in layout.TABLES for q in o["queue"]))) and not o["stopped"])
+            o["act"]["kind"] == "walk" and not o["act"].get("by") and not any(q["do"] in ("talk", "build", "sleep", "caught", "freed", "bedside", "met", "helps", "buys") or q.get("seller") in layout.TABLES for q in o["queue"]))) and not o["stopped"])
 
     def start_talk(self, a, target, d):
         o = referee.find_agent(self.s, target, a["id"])

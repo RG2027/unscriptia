@@ -29,6 +29,8 @@ const still = () => (stage.city?.children ?? []).filter(o => !MOVES.test(o.name)
 function look(x: number, y: number, z: number, now = false) { const t = performance.now(); if (!now && Math.hypot(x - seenAt.x, z - seenAt.z) < .8 && Math.abs(y - seenAt.y) < 1 && t - seenAt.t < 700) return; seenAt = { x, y, z, t }; const high = y > 1.1 && lifted(x, z, y); list = stage.city ? around(stage.city, still(), x, y, z, high ? o => thin(o) || o.material === stoneMat && o.parent?.parent?.name === 'tiles' /* a footbridge of the map that crosses the one of the station is no wall across it */ : thin) : [] }
 /** Is there something solid at this point of the air? Only near him. */
 export const solid = (x: number, y: number, z: number) => push(list, [x, z], .16, y - .12, y + .12)
+/** Puts somebody who stands beside him out of a wall or a stall. */
+export const aside = (p: [number, number], y: number) => push(list, p, .24, y + .35, y + 1.5)
 /** The top of whatever stands at a point, below `top`: a bench, a wall. */
 export const floorHere = (x: number, z: number, top: number) => floorOf(list, x, z, top)
 /** The floor under a point for somebody who stood at height `was`, or null where there is none for him. */

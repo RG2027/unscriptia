@@ -65,7 +65,7 @@ async def watch(stats, stop, at=None):
                 pass
 
 
-async def plays(i, stats, stop):
+async def plays(i, stats, stop, talks):
     """One who plays as a browser does: he walks without a rest among ten others, and hands over his life once a minute."""
     look = dict(form="man", height=1, build=1, skin="#b5794c", hair="short", hairColor="#1d1716", top="shirt", topColor="#2f7f94", bottom="trousers", bottomColor="#2f4a74", shoes="#3c2a20")
     async with httpx.AsyncClient(base_url=BASE, timeout=60, transport=httpx.AsyncHTTPTransport(local_address=f"127.0.0.{10 + i}")) as c:
@@ -78,11 +78,21 @@ async def plays(i, stats, stop):
 
             async def hear():
                 async for m in ws:
+                    if m[:9] == '{"hello":':
+                        people.extend(a for a in json.loads(m)["hello"]["agents"].values() if a["act"]["kind"] not in ("walk", "sleep", "rough", "hospital", "jail"))
                     stats["heard"] += len(m) * (m[:5] in ('{"w":', '{"nea'))
-            ear, n = asyncio.create_task(hear()), 0
+            ear, n, people = asyncio.create_task(hear()), 0, []
             while not stop.is_set():
                 x = 2000 * (i // 10) + 20 * math.sin(n / 9 + i)
-                await ws.send(json.dumps(dict(p=[round(x, 2), round(i % 10 * 3 + n % 7 / 5, 2), 0, round(n % 6 / 2, 2), "", ""])))
+                z, a = i % 10 * 3 + n % 7 / 5, people[i % len(people)] if talks.is_set() and people else None
+                if a:
+                    x, z = a["act"]["x"] + 1 + n % 5 / 5, a["act"]["z"] + 1
+                await ws.send(json.dumps(dict(p=[round(x, 2), round(z, 2), 0, round(n % 6 / 2, 2), "", ""])))
+                if a and n % 12 == i % 12:  # a question every six seconds
+                    q = await c.post("/api/play/folk", json=dict(key=key, life=life, do="talk", who=a["id"], say=("hello", "how", "work", "news", "eat", "dream")[n // 12 % 6]))
+                    stats["asked"] += 1
+                    stats["told"] += q.status_code == 200
+                    assert q.status_code in (200, 400, 409), q.text
                 if n % 120 == 4 * i % 120:
                     (await c.post("/api/play/save", json=dict(key=key, life=life))).raise_for_status()
                 n += 1
@@ -118,8 +128,9 @@ async def main(seconds):
     (c3, m3), took = usage(pid), time.time() - t0
     print(f"{there} agents, 50 viewers: CPU {(c3 - c2) / took * 100:.1f}% of one core, memory {m3:.0f} MB")
     print(f"each viewer: {stats['hello'] / 1000:.0f} kB at the start, then {(stats['bytes'] - b0) / 50 / took:.0f} bytes per second before compression")
-    more, seen = dict(bytes=0, messages=0, hello=0, heard=0, said=0), [asyncio.create_task(watch(dict(bytes=0, messages=0, hello=0), stop, [2000 * (k % 3), 10])) for k in range(20)]
-    seen += [asyncio.create_task(plays(i, more, stop)) for i in range(30)]
+    talks = asyncio.Event()
+    more, seen = dict(bytes=0, messages=0, hello=0, heard=0, said=0, asked=0, told=0), [asyncio.create_task(watch(dict(bytes=0, messages=0, hello=0), stop, [2000 * (k % 3), 10])) for k in range(20)]
+    seen += [asyncio.create_task(plays(i, more, stop, talks)) for i in range(30)]
     await asyncio.sleep(15)
     on = len(httpx.get(BASE + "/api/players").json()["players"])
     h0, s0, t0, (c4, _) = more["heard"], more["said"], time.time(), usage(pid)
@@ -127,6 +138,12 @@ async def main(seconds):
     (c5, m5), took = usage(pid), time.time() - t0
     print(f"{on} players in three crowds, all on their feet, 20 more viewers look at them: CPU {(c5 - c4) / took * 100:.1f}% of one core, memory {m5:.0f} MB")
     print(f"each player: says {(more['said'] - s0) / 30 / took:.1f} words a second, hears {(more['heard'] - h0) / 30 / took:.0f} bytes per second of the others")
+    talks.set()
+    await asyncio.sleep(3)
+    t0, (c6, _), a0, g0 = time.time(), usage(pid), more["asked"], more["told"]
+    await asyncio.sleep(seconds)
+    (c7, m7), took = usage(pid), time.time() - t0
+    print(f"the same 30 each ask one of the people something every six seconds: {more['asked'] - a0} questions, {more['told'] - g0} answers, CPU {(c7 - c6) / took * 100:.1f}% of one core, memory {m7:.0f} MB")
     stop.set()
     assert on == 30 and not [r for r in await asyncio.gather(*jobs, *seen, return_exceptions=True) if isinstance(r, Exception)]
     kill(pid)

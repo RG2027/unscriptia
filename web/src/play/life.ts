@@ -72,6 +72,8 @@ export const weak = (l: Life) => l.health < WEAK || l.food <= 0 || l.rest <= 0
 export function eat(l: Life, what: string, price: number, filling: number, where: string): Life | null {
   const out = pay(l, price, `Had ${what}${where ? ` at ${where}` : ''}.`); return out && { ...out, food: clamp(out.food + filling), told: '' }
 }
+/** Something eaten that is paid for already. */
+export const fed = (l: Life, filling: number): Life => ({ ...l, food: clamp(l.food + filling), told: '' })
 /** Temples and gurudwaras feed whoever has nothing, once a day. */
 export const plate = (l: Life, where: string): Life => note({ ...l, food: clamp(l.food + 45), fed: l.day, told: '' }, `A free plate of food${where ? ` at ${where}` : ''}.`)
 /** A shift of a trade: the wage by what somebody has learned and how long they have done it. */

@@ -19,7 +19,7 @@ import { indoors, roomAt, roomOf } from './rooms'
 import { whereIs, type Spot } from '../where'
 export { whereIs }
 
-function bubbleTexture(name: string, text: string) {
+export function bubbleTexture(name: string, text: string) {
   const cv = document.createElement('canvas'), g = cv.getContext('2d')!, S = 2, max = 330
   const font = `600 ${21 * S}px "Figtree Variable", sans-serif`; g.font = font
   const lines: string[] = []; let line = ''
@@ -75,7 +75,8 @@ function Person({ id }: { id: string }) {
   const shown = useRef({ bench: '', row: 0, seat: 0, off: null as [number, number] | null, key: '', w: 1, h: 1, turn: a.act.face, first: true, walked: 0, away: false, lies: false, up: 0, ask: 0, room: null as string | null, within: false, sits: false, swing: 0, eye: '', met: '', greet: 0, see: 0, near: null as string | null, rest: Math.floor(Math.random() * 8) })
   useEffect(() => () => { fig.dispose(); sprite.material.map?.dispose(); sprite.material.dispose(); seen.delete(id); flatSeen.delete(id); lain.delete(id) }, [])
   useFrame((_, raw) => {
-    const A = world.agents.get(id); if (!A) return; if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
+    const A = world.agents.get(id); if (!A) return; if (A.act.kind === 'along' && A.act.with && !get().replay) { group.current.visible = false; shown.current.first = true; return } // Along.tsx draws him
+    if (!shown.current.first && shown.current.away && (++shown.current.rest & 7) && get().sel !== id) return // who is far out of view is looked after now and then
     const dt = Math.min(raw, .1), act = A.act, bus = act.by === 'bus' ? road.bus(MARK + id) : null, car = act.by === 'auto' || act.by === 'cab' || act.by === 'bike' || act.by === 'car' ? road.car(MARK + id) : null, t = aboard.on && (act.ride || bus || car) ? aboard.t : now(), S = shown.current; whereIs(A, t, spot)
     // Who is in a room is seen by those who look into it, also in bed, and by nobody in the street.
     if (S.first || ++S.ask % 6 === 0 || S.near !== indoors.on) { S.near = indoors.on; S.room = act.ride || act.by || act.up ? null : roomAt(spot.x, spot.z, act.floor)?.id ?? null; S.within = act.kind !== 'walk' && !!act.place && !!get().layout?.places[act.place]?.trade; if (!S.room && indoors.host && act.kind !== 'walk' && indoors.host(id, act.place, doing(act))) S.room = indoors.on; fig.dress(S.room && S.room === indoors.on ? roomOf(S.room)?.hall?.what ?? null : null) } const lies = (act.pose === 'lie' || S.lies) && !!S.room && S.room === indoors.on, asleep = act.kind === 'sleep' && !lies || (act.kind === 'film' || S.within) && !S.room || S.room !== indoors.on; group.current.visible = !asleep

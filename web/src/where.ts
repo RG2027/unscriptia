@@ -6,9 +6,12 @@ import { onMetro } from './scene/tube'
 
 // Where people are. No three.js here: the 3D city and the flat map (light/) both read this file.
 export type Spot = { x: number; z: number; face: number; walked: number; speed: number; /** Height of the bridge below a train. */ y?: number; /** How high the feet are, on the stairs or the platform of a metro, or in it. */ h?: number }
+/** Who goes along with a player, and where the 3D city draws him now: behind that player (scene/Along.tsx). */
+export const led = new Map<string, { x: number; z: number; turn: number; y: number; speed: number }>()
 /** Where someone is right now. The server sends only the path and its start time. */
 export function whereIs(a: Agent, t: number, out: Spot) {
   const act = a.act; out.h = act.up
+  if (act.kind === 'along') { const q = led.get(a.id); if (q) { out.x = q.x; out.z = q.z; out.h = q.y; out.face = q.turn; out.speed = q.speed; return out } }
   if (act.ride && (act.ride.metro || act.ride.steps)) { const q = onMetro(act, t); if (q) { out.x = q.x; out.z = q.z; out.h = q.h; out.face = q.face; out.walked = q.walked; out.speed = q.speed; return out } }
   if (act.ride?.ferry) { const q = onFerry(get().layout!, act, t); out.x = q.x; out.z = q.z; out.h = q.h; out.face = q.face; out.speed = 0; return out }
   if (act.ride?.queue !== undefined) { const q = onLine(get().layout!, act.ride.queue, Math.min(t, act.until)); out.x = q.x; out.z = q.z; out.h = .06; out.face = q.face; out.walked = q.walked; out.speed = q.speed; return out }

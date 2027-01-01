@@ -33,6 +33,7 @@ from ..world.prices import rs
 from .guards import RateLimit, bad, clean
 from .lives import Lives, No
 from .players import Players
+from .ties import Ties
 
 REPLAY = ("walk", "act", "say", "mood", "thing_added", "thing_changed", "weather", "bond", "job")
 
@@ -216,6 +217,7 @@ def create_app(config=None):
     planes = Flights(c, hub, engine)
     lives = Lives(store, lambda: engine.hour)
     players = Players(hub, lives)
+    ties = Ties(engine, lives, players)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -230,8 +232,10 @@ def create_app(config=None):
                 players.beat()
             if n % 40 == 0:  # every ten seconds: the clock, how many people watch and how many play
                 lives.tick(0 if engine.s["paused"] else 10)
+                ties.tick()
                 if n % 120 == 0:
                     lives.flush()
+                    ties.keep()
                 text = json.dumps(dict(v=hub.count(), p=len(players.on), now=round(engine.t, 2)))
                 for q in list(hub.viewers):
                     hub.put(q, text)
@@ -289,11 +293,12 @@ def create_app(config=None):
         engine.commit()
         engine.snapshot()
         lives.flush()
+        ties.keep()
         store.set_meta("clock", engine.t)
         store.close()
 
     app = FastAPI(title="Unscriptia", lifespan=awake, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.engine, app.state.hub, app.state.store, app.state.gateway, app.state.files, app.state.lives, app.state.players = engine, hub, store, gateway, files, lives, players
+    app.state.engine, app.state.hub, app.state.store, app.state.gateway, app.state.files, app.state.lives, app.state.players, app.state.ties = engine, hub, store, gateway, files, lives, players, ties
     own_host = urlsplit(c.origin).netloc
 
     def same_site(headers):
@@ -752,6 +757,21 @@ def create_app(config=None):
         out = handed(u, body) or doing(lives.do, u["id"], body.get("key"), body)
         players.dress(u["id"])
         return out
+
+    @app.post("/api/play/folk")
+    async def folk(u=Depends(user), body=Depends(played)):
+        """What a player does with the people of the city. Every answer is ready-made: no model is asked, whoever they belong to."""
+        limit("folk" + u["id"], 30, 60, "One thing after the other.")
+        if engine.s["paused"]:
+            raise HTTPException(400, "The city is paused.")
+        if out := handed(u, body):
+            return out
+        do, key, who = body.get("do"), body.get("key"), body.get("who")
+        deeds = dict(talk=lambda: ties.talk(u["id"], key, who, body.get("say")), give=lambda: ties.give(u["id"], key, who, body.get("n")), buy=lambda: ties.buy(u["id"], key, who), help=lambda: ties.help(u["id"], key, who),
+                     hire=lambda: ties.hire(u["id"], key, who), along=lambda: ties.along(u["id"], key, who), part=lambda: ties.part(u["id"], key, who), call=lambda: ties.call(u["id"], key, who))
+        if not isinstance(do, str) or do not in deeds:
+            raise HTTPException(422, "That was not understood.")
+        return doing(deeds[do])
 
     @app.get("/api/players")
     async def who_plays(id: str | None = None):

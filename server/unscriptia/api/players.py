@@ -28,6 +28,7 @@ class Player:
         self.cell, self.row, self.card, self.version = None, None, "", 0
         self.moved = self.seen = False
         self.heard = None  # has he been told whether anybody sees him?
+        self.street = None  # where he was last under the open sky, on his own feet
 
     def wears(self, card):
         if (card := pack(card)) != self.card:
@@ -39,6 +40,7 @@ class Players:
     def __init__(self, hub, lives):
         self.hub, self.lives = hub, lives
         self.on, self.at, self.knows = {}, {}, {}  # by the queue of the connection: the player, the cell that is looked at, and whom the viewer has been shown
+        self.gone_ = lambda pid, p: None  # somebody has stopped playing (ties.py)
         lives.tell, lives.near, lives.serves = self.tell, self.near, self.serves
 
     # --- what the connections say ---
@@ -88,6 +90,8 @@ class Players:
         p.x, p.z = v[0], v[1]
         p.what = v[4] if isinstance(v[4], str) and len(v[4]) <= 20 and all(c.isalpha() or c == " " for c in v[4]) else ""
         p.place = place_of(v[5])
+        if not p.place:
+            p.street = (p.x, p.z)
         p.row = pack([p.id, *(round(n, 2) for n in v[:4]), p.what, p.place, *(round(n, 2) for n in v[6:])])
         p.cell = self.at[q] = (p.x // CELL, p.z // CELL)
         p.moved = True
@@ -111,6 +115,7 @@ class Players:
             self.forget(q)
             if last:
                 self.lives.stop(p.user)
+                self.gone_(p.id, p)
 
     def gone(self, q):
         self.knows.pop(q, None)

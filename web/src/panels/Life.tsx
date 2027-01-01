@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { get, now, phone, set, useStore } from '../net'
+import { get, now, phone, set, useStore, world } from '../net'
 import { foot } from '../scene/foot'
 import { rs } from '../rupees'
 import { crowd, full, LEVELS, MATES, rate, share, TRADES, value, WAGE, wages } from '../play/firm'
 import { others } from '../play/others'
 import { leave as alone } from '../play/together'
 import { townHour } from '../scene/road'
-import { anew, beat, firm, guide, KEYS, lesson, playing, stopWork, take, useNow } from '../play/now'
+import { bye, company, greet, hearts, LEVEL, own, useFolk } from '../play/folk'
+import { anew, beat, find, firm, guide, KEYS, lesson, playing, stopWork, take, useNow } from '../play/now'
 import { walk } from './Walk'
 import { Icon, Sheet } from './ui'
 
@@ -28,6 +29,8 @@ function Busy() {
 }
 /** With whom he goes along. */
 function Along() { const id = useNow(s => s.along), o = others.get(id); return id ? <div className="goal"><i><Icon n="people" s={18} /></i><span><b>With {o?.who.name ?? 'your friend'}</b><small>{o ? 'You follow by yourself' : 'Looking for them'}</small></span><button aria-label="Go your own way" title="Go your own way" onClick={() => { alone(); useNow.setState({ along: '' }) }}><Icon n="close" s={16} /></button></div> : null }
+/** People of the city who go along with him. */
+function Friends() { useNow(s => s.life); return <>{company().map(a => <div className="goal" key={a.id}><i><Icon n="people" s={18} /></i><button className="name" onClick={() => greet(a.id)}><b>{a.name}</b><small>Goes along with you</small></button><button aria-label={`Part from ${a.name}`} title="Go your own way" onClick={() => void bye(a.id)}><Icon n="close" s={16} /></button></div>)}</> }
 /** Somebody offers to share a business. */
 function Asked() {
   const ask = useNow(s => s.ask); useEffect(() => { if (!ask) return; const i = setTimeout(() => useNow.setState({ ask: null }), 85000); return () => clearTimeout(i) }, [ask])
@@ -41,7 +44,7 @@ export function LifeBar() {
   return <><div className="life">
     <button className="lifebar" aria-label={`${rs(life.money)}, food ${Math.round(life.food)}, rest ${Math.round(life.rest)}, health ${Math.round(life.health)} of 100. Open your life`} title="Your life" onClick={() => set({ dialog: 'life' })}>
       <span><b>{rs(life.money)}</b><small>Day {life.day}</small></span>{BARS.map(([k, icon]) => <span key={k} className={'gauge ' + k + (life[k] < 25 ? ' low' : '')}><Icon n={icon} s={15} /><i className="fill"><i style={{ width: `${life[k]}%` }} /></i></span>)}</button>
-    <Asked /><Along /><Goal /><Carried /><Busy />
+    <Asked /><Along /><Friends /><Goal /><Carried /><Busy />
     {!busy && offers.slice(0, 3).map((o, i) => <button key={o.id} className={'offer' + (o.no ? ' not' : '')} onClick={() => take(o)}>{KEYS[i] ? <kbd>{KEYS[i]}</kbd> : <Icon n={o.icon} s={18} />}<span><b>{o.text}</b>{o.no ? <small>{o.no}</small> : o.n ? <small>{o.n > 0 ? '+' : ''}{rs(o.n)}{o.at && ` · ${o.at}`}</small> : o.at && <small>{o.at}</small>}</span></button>)}
   </div>
   <div className={'nightfall' + (dark ? ' on' : '')} aria-live="polite"><p>{dark}</p></div>
@@ -55,6 +58,7 @@ export function LifeSheet() {
     <div className="gauges">{BARS.map(([k, icon, name]) => <span key={k} className={'gauge ' + k + (l[k] < 25 ? ' low' : '')}><Icon n={icon} s={17} /><small>{name}</small><i className="fill"><i style={{ width: `${l[k]}%` }} /></i><small>{Math.round(l[k])}</small></span>)}</div>
     <p className="hint">Time passes only while you play. Eat, sleep and earn: whoever has an empty stomach or no sleep gets weak, then ill, and can die.</p>
     {on && data && <><h3>Show me the way to the nearest</h3><div className="row wants">{WANTS.map(([w, icon, name]) => <button key={w} className="soft" onClick={() => guide(w)}><Icon n={icon} s={17} /> {name}</button>)}{l.room && <button className="soft" onClick={() => guide('home')}><Icon n="home" s={17} /> My home</button>}</div></>}
+    {on && <Known />}
     <h3>Home</h3><p>{l.room ? `A rented room${l.room.area ? ` in ${l.room.area}` : ''}, ${rs(400)} for each night you sleep there.` : `None yet. Walk to the door of a house with homes and rent a room: ${rs(400)} a night. A bench costs nothing, and the back pays for it.`}</p>
     <h3>Business</h3>{l.firm ? <p><b>{l.firm.name}</b>, {LEVELS[l.firm.level].is}{l.firm.area && ` in ${l.firm.area}`}. {full(l.firm) ? 'The till is full.' : `${rs(l.firm.till)} in the till.`}</p> : <p>None yet. With {rs(6000)} you can open a stall of your own, and it can grow into a company.</p>}{on && <div className="row"><button className="soft" onClick={() => set({ dialog: 'firm' })}><Icon n="shop" s={17} /> {l.firm ? 'Look after it' : 'Open a business'}</button>{l.firm && <button className="soft" onClick={() => guide('firm')}><Icon n="way" s={17} /> Show the way</button>}</div>}
     <h3>Work</h3>{trades.length ? <ul className="plain">{trades.slice(0, 6).map(([t, n]) => <li key={t}><b>{t[0].toUpperCase() + t.slice(1)}</b> {n} {n === 1 ? 'shift' : 'shifts'}{n < 40 && `, a better wage after ${n < 15 ? 15 : 40}`}</li>)}</ul> : <p>No shift so far. Stalls, shops, offices, stations and hospitals all need hands: stand there, and the work is offered.</p>}
@@ -62,6 +66,12 @@ export function LifeSheet() {
     <h3>What happened</h3><ol className="plain lines">{[...l.lines].reverse().slice(0, 30).map((q, i) => <li key={l.lines.length - i}><small>Day {q.day}</small><span>{q.text}</span>{q.n ? <b className={q.n > 0 ? 'plus' : ''}>{q.n > 0 ? '+' : ''}{rs(q.n)}</b> : null}</li>)}</ol>
     <button className="bad" onClick={() => { if (confirm('Begin a new life? Money, home, trades and courses of this one are gone.')) { set({ dialog: null }); void anew() } }}>Begin a new life</button></Sheet>
 }
+/** Whom of the people he knows, the best friends first, and his own agents. */
+function Known() {
+  const ties = useFolk(s => s.ties), me = useStore(s => s.me), ids = [...new Set([...(me?.agents ?? []), ...Object.keys(ties)])].map(id => world.agents.get(id)).filter(a => !!a).sort((a, b) => Number(own(b.id)) - Number(own(a.id)) || (ties[b.id] ?? 0) - (ties[a.id] ?? 0))
+  return <><h3>People you know</h3>{ids.length ? <ul className="list mates">{ids.slice(0, 20).map(a => <li key={a.id}><button onClick={() => find(a.id)}><Icon n="people" /><span><b>{a.name}</b><small>{own(a.id) ? 'Yours' : LEVEL(ties[a.id] ?? 0)} · {a.act.label} · Show the way</small></span></button><Hearts n={ties[a.id] ?? 0} /></li>)}</ul> : <p>Nobody yet. Everybody in the street can be talked to: stand beside somebody, and the button appears.</p>}</>
+}
+export const Hearts = ({ n }: { n: number }) => <span className="hearts" role="img" aria-label={`${hearts(n)} of 5 hearts`}>{[1, 2, 3, 4, 5].map(k => <svg key={k} width="13" height="12" viewBox="0 0 13 12" className={k <= hearts(n) ? 'on' : ''}><path d="M6.500 11.500 1.300 6.300A3.200 3.200 0 0 1 6.500 2.400a3.200 3.200 0 0 1 5.200 3.900Z" /></svg>)}</span>
 /** A business of his own: what to sell and under which name, and later the people, the till and the next step. */
 export function FirmSheet() {
   const { life: l } = useNow(), self = useStore(s => s.self), [kind, setKind] = useState('chai'), [name, setName] = useState(''), f = l.firm, hour = townHour(get().layout!, now()); const first = (self?.name ?? '').split(' ')[0]

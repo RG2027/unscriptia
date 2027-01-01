@@ -8,7 +8,7 @@ from . import feelings, habits, layout, move, prices, streets
 
 NEEDS = ("food", "rest", "company", "purpose")
 DRAIN = dict(food=100 / 11000, rest=100 / 12000, company=100 / 7000, purpose=100 / 12000)
-GAIN = {"sleep": dict(rest=100 / 3600), "sit": dict(rest=100 / 3000), "talk": dict(company=100 / 160), "rough": dict(rest=100 / 7000), "hospital": dict(rest=100 / 3600), "jail": dict(rest=100 / 9000),
+GAIN = {"sleep": dict(rest=100 / 3600), "sit": dict(rest=100 / 3000), "talk": dict(company=100 / 160), "along": dict(company=100 / 600), "rough": dict(rest=100 / 7000), "hospital": dict(rest=100 / 3600), "jail": dict(rest=100 / 9000),
         "work": dict(purpose=100 / 1500), "build": dict(purpose=100 / 300)}
 MEMORIES, LINES, DIARY = 90, 40, 120
 PAPERS = 6  # so many papers of the days before can still be read

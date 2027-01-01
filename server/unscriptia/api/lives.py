@@ -73,6 +73,8 @@ class Lives:
         self.tell = lambda user, what: None  # how a player hears of something (players.py)
         self.near = lambda a, b: True  # do two players stand together? (players.py)
         self.serves = lambda f: 0  # how many of its owners stand behind the counter (players.py)
+        self.helps = lambda i: 0  # how much better it sells because one of the people of the city works there (ties.py)
+        self.ties = lambda user, forget=False: {}  # whom of the people a player knows, and how well (ties.py)
         self.firms = {r["id"]: json.loads(r["data"]) for r in store.all("SELECT id,data FROM firms")}
 
     # --- rows ---
@@ -143,7 +145,7 @@ class Lives:
             raise No("Make your character first.")
         r.update(key=secrets.token_hex(8), plays=True, seen=self.clock())
         self.on[user] = r
-        return dict(self.state(r), key=r["key"], id=r["id"], life=r["life"], self=r["self"])
+        return dict(self.state(r), key=r["key"], id=r["id"], life=r["life"], self=r["self"], ties=self.ties(user))
 
     def stop(self, user):
         if r := self.on.get(user):
@@ -193,7 +195,7 @@ class Lives:
         changed = self.part(r)
         r.update(life={"got": r["seq"]}, news=[], free=0, firm=None, seen=self.clock())
         self.write(r, *changed[0], firms=changed[1])
-        return dict(self.state(r), got=r["seq"])
+        return dict(self.state(r), got=r["seq"], ties=self.ties(user, True))
 
     def forget(self, user):
         """The login is gone, and all of this with it."""
@@ -202,6 +204,7 @@ class Lives:
             self.on.pop(user, None)
             self.write(*[q for q in rows if q["user"] != user], firms=firms)
             self.store.run("DELETE FROM players WHERE user=?", user)
+            self.ties(user, True)
 
     # --- money ---
     def have(self, r):
@@ -387,7 +390,8 @@ class Lives:
         for i in {r["firm"] for r in self.on.values() if r["plays"] and r["firm"] in self.firms}:
             f = self.firms[i]
             _, rate, people, till = LEVELS[f["level"]]
-            n = (rate * TRADES[f["kind"]][1] * min(1, (f["staff"] + self.serves(f)) / people) * (c := crowd(f["kind"], hour)) - f["staff"] * WAGE * (c > 0)) * dt / 60
+            better = self.helps(i)
+            n = (rate * TRADES[f["kind"]][1] * (1 + better) * min(1, (f["staff"] + self.serves(f) + (better > 0)) / people) * (c := crowd(f["kind"], hour)) - f["staff"] * WAGE * (c > 0)) * dt / 60
             if n > 0 and f["till"] < till:
                 n = min(till - f["till"], n)
                 f["till"], f["took"], f["dirty"] = f["till"] + n, f["took"] + n, True

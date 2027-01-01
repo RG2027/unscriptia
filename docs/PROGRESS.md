@@ -1703,3 +1703,22 @@ Whoever presses "Play in the city" over the sea, where the page begins, used to 
 Checked: `server/tests/test_players.py` (33 tests: names, money out of nowhere, a thousand trades by chance that create no rupee, two devices, two browsers over the real line, the same numbers on both sides), `server/tests/mates.mjs` (17 checks: steady steps between two words of the server, a friend followed round a house), and pictures with a second player in the street, a shop, a local, a bus, a rickshaw and on a scooter, on a computer and a phone.
 
 Weak: hunger and health are counted by the browser alone, so somebody who cheats there only cheats himself. Who stands in a bus is not seen from the street. Two friends in a rickshaw see its way a little less than a second apart.
+
+## Level 113: players and agents (1 Jan)
+
+Until now a player and the agents lived side by side. Now they live with each other.
+
+- **A talk.** Whoever stands beside somebody of the city gets the button "Talk to Ravi" (F, or a tap). Eight things can be said: a greeting, how they feel and why, their work, what is new, where to eat (an arrow then shows the way), their friends, their dream, and goodbye. The person stops, turns round and answers in a bubble that everybody near sees. Who is asleep, in a talk, in a rickshaw or in hospital is left alone.
+- **No key is used.** Every answer is a sentence written beforehand and filled in with what everybody may know: the mood, the trade, the newest line of the city's paper, the nearest open kitchen and its price. A stranger can never spend the AI money of an owner, whatever he does.
+- **Friends.** From 0 to 10, and a step at most once a day of the city for each kind of thing: a talk, a gift, buying at their stall, a shift there, a walk. With three they are friends. "Your life" lists whom one knows and shows the way, also while they walk on.
+- **Side by side.** A friend, or an agent of one's own, goes along for a quarter of an hour: beside the player, round corners, through doors, into the same train, bus, taxi or rickshaw on the free seat. Two at a time. Others see them together.
+- **Called.** One's own agents come from wherever they are, by the trains and rickshaws of the city.
+- **Trade.** The stalls that agents have built sell to players, and the money is the agent's. A shift there is paid like any other, and brings the stall four more things to sell. For ₹300 somebody of the city stands five minutes behind a player's stall, which then sells half as much again. Hungry people of the city buy there too.
+
+**Nobody is hurt by it.** An agent that belongs to somebody else can be talked to, helped, paid and given things, and nothing else: only the owner takes it along, calls or hires it. No player can take money, goods or a home from anybody. Somebody can be held up for at most two and a half minutes an hour, then goes on to wherever he was going, and with money for the way home if he has none. A gift is at most ₹5,000 a day to one person, and only what was earned.
+
+**The load.** Who goes along is drawn by each browser on its own, from where the player is (`play/beside.ts`, `scene/Along.tsx`): the server writes his place down only every hundred metres. The rest is one short question and one short answer, at most thirty a minute for one login. Measured in our own copy (`server/tests/load.py`): 63 agents, 50 viewers and 30 players on their feet, with 20 more looking on, take 4.2% of one processor core; when each of the 30 also asks somebody something every six seconds, 5.2%, and no more memory.
+
+Checked: `server/tests/test_ties.py` (13 tests), `server/tests/folk.mjs` (50 checks: he keeps up at 20, 60 and 144 pictures a second, stands still when the other does, does not go through the corner of a house), and pictures on a computer and a phone, upright and lying: the talk, a walk, a rickshaw, a local, a hotel, a stall, a hired hand.
+
+Weak: what people say comes from a few sentences for each question, so whoever talks for long hears some of them again. Who goes along does not step round other people in the street.
