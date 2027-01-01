@@ -1648,3 +1648,21 @@ On the way: whoever came to court after the hearing had been put off sat there u
 Checked: a real city of seven days goes over in `server/tests/test_rupees.py` (every pocket, a crash in the middle, a second start), and the money of a week was watched in a simulation: about the same share goes into food, rent and ways as before, nobody is without a home, and no money appears or is lost.
 
 Weak: prices are typical ones, not those of one shop; the fare of a local goes by the kilometres of the line in rounded slabs.
+
+## Level 110: a life of one's own (1 Jan)
+
+Whoever plays has a life now. He comes with ₹4,000, and on the left of the screen stand his purse and three bars: food, rest, health. Under them stands what can be done at this very spot, with the keys F, G and H.
+
+- **Eat** at any stall, restaurant, cafe or bakery, at the prices of the city. Temples and gurudwaras give a free plate once a day to whoever has nothing.
+- **Work** a shift at any of two thousand places of the city, or behind any shop, office, school or hospital door: ₹300, with the right course ₹450, more after 15 and 40 shifts, and up to ₹1,350 for a doctor. He is seen at it: serving, writing, sweeping, hammering.
+- **Learn** at schools and colleges, lesson by lesson. Some work is only for those who have learned it.
+- **Sleep** in a rented room for ₹400 a night, in a hotel for ₹1,500, or on a bench for nothing but a bad back. A day goes from one sleep to the next.
+- **Pay** for trains, the metro, buses, rickshaws, taxis and the back seat of a scooter, by the meter and the slabs. Without money on a train there is a fine, and debts are paid back out of the next wages.
+- **Grow weak:** an empty stomach or no sleep takes health away. Below 30 there is no running and no jumping. At the end one wakes up in hospital with a bill of ₹1,200, or, without the money for it, this life is over and a new one can begin with the same looks.
+- "Your life" shows the trades, the courses, the home and everything that happened, and an arrow leads to the nearest food, work, doctor or school, or home.
+
+Time passes only while somebody plays. Everything stays in the browser: the server is asked for nothing, and the list of places (25 kB) is loaded only when somebody plays.
+
+Checked: `server/tests/life.mjs` (34 checks: starving, resting, wages, a week of honest work that leaves about ₹1,000 a day, every kind of place, broken lives from a browser), a test that the list of places fits the city, and pictures at 1280, 390 and 844 points.
+
+Weak: what he buys does not reach the tills of the city, and its people do not know how he is.

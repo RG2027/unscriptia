@@ -15,6 +15,7 @@ import { Events, WhatsOn } from './panels/Events'
 import { Mine } from './panels/Mine'
 import { Director } from './panels/Director'
 import { AddAgent, Keys, openAdd, PeopleList, Settings, SignIn } from './panels/Dialogs'
+import { Courses, LifeBar, LifeSheet } from './panels/Life'
 import { Doorway, Places, visit } from './panels/Inside'
 import { Replay } from './panels/Replay'
 import { Story } from './panels/Story'
@@ -69,7 +70,7 @@ function City() {
       </div>
       <Seek /><Mine /><News /><Stops away={!!sel} /><button className="credit" onClick={() => set({ dialog: 'about' })}>© OpenStreetMap contributors</button><Made />
       {sel && !follow && !room && !aboard && <button className="main again" onClick={() => set({ follow: true })}><Icon n="target" s={18} /> Follow {world.agents.get(sel)?.name.split(' ')[0]}</button>}
-      <Doorway /><Walk />{!room && !aboard && !afoot && <div className={'dock' + (sel ? ' away' : '')}>
+      <Doorway /><Walk /><LifeBar />{!room && !aboard && !afoot && <div className={'dock' + (sel ? ' away' : '')}>
         {(!me || me.agents.length < me.room) && <button className="main" onClick={openAdd}><Icon n="plus" s={18} /> Bring someone to Mumbai</button>}
         {!me && <button className="soft show" onClick={start}>Show me around</button>}
         <button className="soft show roomy" onClick={play}><Icon n="walk" s={18} /> Play in the city</button>
@@ -79,7 +80,7 @@ function City() {
       {status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
     </div>
     {!replay && !director && <Events seat={visit} go={flyPlace} at={eye} />}{sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
-    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'self' && <Play />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}{dialog === 'paper' && <Paper go={flyPlace} />}
+    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'self' && <Play />}{dialog === 'life' && <LifeSheet />}{dialog === 'learn' && <Courses />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}{dialog === 'paper' && <Paper go={flyPlace} />}
     {story && <Story id={story} />}{Speed && <Suspense><Speed /></Suspense>}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </>

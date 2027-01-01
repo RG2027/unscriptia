@@ -22,16 +22,20 @@ export function bench(reach = 3) { let best: [number, number, number] | null = n
 export const seat = { on: false, x: 0, z: 0, high: 0 }
 /** Starts one of his deeds. The same one again ends it. */
 export function act(id: string) {
+  if (id.startsWith('job ')) { foot.act = { what: id, until: Infinity }; return } // what his hands do at work, at a meal and in a lesson
   const d = DEEDS.find(q => q.id === id); if (!d || foot.up) return; if (foot.act?.what === id) { foot.act = null; return }
   if (id === 'sit') { const b = foot.y < .6 && !get().room ? bench() : null; seat.on = !!b; if (b) { seat.x = b[0]; seat.z = b[1]; foot.turn = b[2] } }
   foot.act = { what: id, until: d.for ? performance.now() + d.for * 1000 : Infinity }
 }
+/** The keys that do what is offered where he stands (play/now.ts). */
+export const hands = { key: null as ((key: string) => boolean) | null }
 type Way = { walked: number; speed: number; up: number; rain: boolean; bend: number; t: number; dt: number; phase: number }
 /** His body for one frame, in the words of character.ts. */
 export function pose(w: Way): Pose {
   const a = w.speed > .05 ? null : foot.act?.what, base: Pose = { kind: w.speed > .05 ? 'walk' : 'look', speaking: false, mood: 'calm', walked: w.walked, speed: w.speed, t: w.t, dt: w.dt, phase: w.phase, bend: w.bend, rain: w.rain }
   if (w.up > .04) return { ...base, kind: 'rest', anim: 'leap', rain: false }
   if (a === 'wave' || a === 'cheer' || a === 'dance') return { ...base, kind: 'rest', anim: a, mood: 'happy', rain: false }
+  if (a?.startsWith('job ')) return { ...base, kind: 'rest', anim: a.slice(4), rain: false }
   if (a === 'namaste') return { ...base, kind: 'rest', label: 'with folded hands', rain: false }
   if (a === 'phone') return { ...base, kind: 'rest', label: 'on the phone' }
   if (a === 'sit') return seat.on ? { ...base, kind: 'rest', pose: 'sit' } : { ...base, kind: 'rest', anim: 'ground', rain: false }

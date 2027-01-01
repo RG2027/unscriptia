@@ -21,7 +21,7 @@ import { onMetro, tube, tubeNews } from '../scene/tube'
 import { road } from '../scene/road'
 import { choices } from '../scene/ride'
 import { foot, hop, land, leave, sill, solid, stride } from '../scene/foot'
-import { act, DEEDS, ready, seat, view, zoom } from '../scene/play'
+import { act, DEEDS, hands, ready, seat, view, zoom } from '../scene/play'
 import { boxBehind, past, shown, wallBehind } from '../scene/shown'
 import { pace } from '../scene/Pace'
 
@@ -111,7 +111,7 @@ const cam = { d: 3, open: 3, n: 0 }, turned_ = { at: 0 }
 /** The keys of whoever plays: up from the ground, what he does, and how he looks at it. True for a key that means nothing else. */
 function played(e: KeyboardEvent) {
   if (e.key === ' ') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); if (!get().room && !aboard.on) hop(); return true }
-  if (!get().self) return false; if (e.key.toLowerCase() === 'v') { if (!e.repeat) view(!foot.back); return true } const d = DEEDS.find(q => q.key === e.key); if (!d || e.repeat || aboard.on) return false; act(d.id); return true
+  if (!get().self) return false; if (!e.repeat && hands.key?.(e.key)) return true; if (e.key.toLowerCase() === 'v') { if (!e.repeat) view(!foot.back); return true } const d = DEEDS.find(q => q.key === e.key); if (!d || e.repeat || aboard.on) return false; act(d.id); return true
 }
 /** How far a view turns for each point that a finger or the mouse goes. */
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, TURN = .0042, qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler()

@@ -16,9 +16,10 @@ export const foot = {
   /** What the thumb says on a phone: to the left, ahead. */ stick: [0, 0], /** A door that he walks against, for whoever opens it. */ door: null as Room | null, /** The open door of a train that he walks into: the train, the coach, and on which side of it he stands. */ train: null as { id: string; coach: number; side: number } | null, /** The people of the city, where they are now. */ folk: null as Map<string, { x: number; y: number; z: number }> | null, /** What stands in his way, in words. */ why: '', whyAt: 0,
   /** In the air: how high above the floor, and how fast upwards. */ up: 0, lift: 0, /** Which way his body is turned. */ turn: 0, /** How far behind him the camera is, for whoever sees himself. 0: he looks with his own eyes. */ back: 0,
   /** What he does where he stands: until he walks on, or until `until` (performance.now). */ act: null as { what: string; until: number } | null,
+  /** 1, or less for somebody who is weak: he neither runs nor jumps. */ slow: 1,
 }
 /** Up from the ground, once. */
-export const hop = () => { if (!foot.up && !foot.lift && (!foot.act || foot.act.what !== 'sit')) foot.lift = LEAP; foot.act = null }
+export const hop = () => { if (foot.slow === 1 && !foot.up && !foot.lift && (!foot.act || foot.act.what !== 'sit')) foot.lift = LEAP; foot.act = null }
 const TRACK = 'The tracks are not for walking. The footbridge of the station takes you across.'
 const HIGH = 1.62, WIDE = .27, STEP = .44, DROP = 1.3, FALL = 9.8, LEAP = 3.9 /* seventy-eight centimetres high: onto a wall, over no roof */
 let list: ReturnType<typeof around> = [], seenAt = { x: 1e9, z: 0, y: 0, t: 0 }, press = 0, shut: string | null = null, doorSeen = 0
@@ -69,7 +70,7 @@ function pace(dx: number, dz: number) {
 }
 /** Goes on for one frame. f, l: ahead and to the left, -1 to 1. */
 export function stride(dt: number, f: number, l: number, fast: boolean) {
-  sort(2); look(foot.x, foot.y, foot.z); const n = Math.min(1, Math.hypot(f, l)), want = n * (fast ? 5.4 : 2.1); foot.speed += (want - foot.speed) * Math.min(1, dt * 9); const x0 = foot.x, z0 = foot.z
+  sort(2); look(foot.x, foot.y, foot.z); const n = Math.min(1, Math.hypot(f, l)), want = n * (fast && foot.slow === 1 ? 5.4 : 2.1 * foot.slow); foot.speed += (want - foot.speed) * Math.min(1, dt * 9); const x0 = foot.x, z0 = foot.z
   if (n > .05) {
     const s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), k = Math.hypot(f, l), dx = (s * f + c * l) / k, dz = (c * f - s * l) / k, way = foot.speed * dt, m = Math.max(1, Math.ceil(way / .1)); for (let i = 0; i < m; i++) if (!pace(dx * way / m, dz * way / m)) break
     if (foot.y > .6 && !foot.train) foot.train = gap(dt, dx, dz); door(dt, dx, dz)
