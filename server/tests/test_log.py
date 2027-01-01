@@ -1,4 +1,4 @@
-"""The log of an agent: every coin with its other end, the work, the goods and the thought behind it, and the table for Excel."""
+"""The log of an agent: every rupee with its other end, the work, the goods and the thought behind it, and the table for Excel."""
 import csv
 import io
 import json
@@ -55,7 +55,7 @@ def words(*logs):
     return json.loads(r.stdout)
 
 
-def test_every_coin_is_in_the_log_with_its_other_end(site):
+def test_every_rupee_is_in_the_log_with_its_other_end(site):
     c, e = site, site.app.state.engine
     arrive(c)
     uid = e.store.one("SELECT id FROM users")["id"]
@@ -64,7 +64,7 @@ def test_every_coin_is_in_the_log_with_its_other_end(site):
     def month():
         for _ in range(6000):
             e.tick(1.0)
-        e.tick = lambda dt: None  # from here on the city stands still, or it would earn more coins while we count them
+        e.tick = lambda dt: None  # from here on the city stands still, or it would earn more money while we count it
 
     on(c, month)
     assert e.s["seq"] == e.store.one("SELECT MAX(seq) n FROM events")["n"]
@@ -72,7 +72,7 @@ def test_every_coin_is_in_the_log_with_its_other_end(site):
     for aid, a in list(e.s["agents"].items())[:24]:
         a["owner"] = uid  # as if they were ours
         paid = [x for x in whole(c, aid, only="money", size=50) if x["type"] == "money" and x["seq"] > since]
-        assert paid == [x for x in whole(c, aid, size=400) if x["type"] == "money" and x["seq"] > since], "the same coins, whichever list one looks at"
+        assert paid == [x for x in whole(c, aid, size=400) if x["type"] == "money" and x["seq"] > since], "the same money, whichever list one looks at"
         assert before[aid] + sum(-x["data"]["amount"] if x["data"]["out"] else x["data"]["amount"] for x in paid) == a["money"], "nothing came or went without a line"
         for x in (x["data"] for x in paid):
             assert x["who"] and x["who"] != "someone" and x["why"], x
@@ -97,7 +97,7 @@ def test_a_payment_says_who_for_what_and_what_was_thought(site):
         e.emit("money", aid, {"from": "market", "to": aid, "amount": 7, "why": "wages"})
         e.emit("money", aid, {"from": aid, "to": "dadarc_station", "amount": 2, "why": "a train ticket to Thane"})
         e.emit("ticket", aid, {"to": "thane", "from": "dadarc", "name": "Thane", "fare": 2})
-        e.emit("money", bid, {"from": bid, "to": aid, "amount": 5, "why": "a gift"})  # Balu acts, and Asha has five coins more
+        e.emit("money", bid, {"from": bid, "to": aid, "amount": 5, "why": "a gift"})  # Balu acts, and Asha has five rupees more
         e.emit("debt", aid, dict(amount=3, why="a ticket on credit"))
         e.emit("ticket", aid, {"to": "thane", "from": "dadarc", "name": "Thane", "fare": 0})
         e.commit()
@@ -108,8 +108,8 @@ def test_a_payment_says_who_for_what_and_what_was_thought(site):
     assert ticket["data"]["out"] and "Dadar" in ticket["data"]["who"] and gift["data"]["who"] == "Balu More" and not gift["data"]["out"] and owe["data"]["to"] == "Thane"
     said, = words([log["log"], a["money"]])
     heads = [x["head"] for x in said["lines"] if x]
-    assert heads[0] == "Owes 3 coins more: a ticket on credit to Thane" and heads[1] == "Got 5 coins from Balu More: a gift"
-    assert heads[2] == f"Paid 2 coins to {ticket['data']['who']}: a train ticket to Thane" and heads[3] == f"Got 7 coins from {wage['data']['who']}: wages for sewing a shirt at {wage['data']['who']}"
+    assert heads[0] == "Owes ₹3 more: a ticket on credit to Thane" and heads[1] == "Got ₹5 from Balu More: a gift"
+    assert heads[2] == f"Paid ₹2 to {ticket['data']['who']}: a train ticket to Thane" and heads[3] == f"Got ₹7 from {wage['data']['who']}: wages for sewing a shirt at {wage['data']['who']}"
     assert [x["left"] for x in said["lines"][1:4]] == [60, 55, 57]
     every, = words([c.get(f"/api/agents/{aid}/log").json()["log"], a["money"]])
     assert sum("ticket to Thane" in x["head"] for x in every["lines"] if x) == 1, "one ticket, one line"
@@ -158,8 +158,8 @@ def test_the_table_keeps_hindi_and_never_runs_what_people_wrote():
     assert len(set(map(len, rows))) == 1 and [x["What happened"] for x in body[:7]] == ["'" + x for x in reversed(evil)]
     assert not any(x and x[0] in "=+-@" for r in rows for x in r), "nothing in the table is a formula"
     gift, tea = body[-2:]
-    assert (gift["Coins in"], gift["Coins out"], gift["Coins after"], gift["From or to"]) == ("9", "", "25", "Asha")
-    assert (tea["Coins in"], tea["Coins out"], tea["Coins after"], tea["From or to"], tea["What for"]) == ("", "4", "21", "'=cmd|x", "bought tea at राम का ठेला")
+    assert (gift["Rupees in"], gift["Rupees out"], gift["Rupees after"], gift["From or to"]) == ("9", "", "25", "Asha")
+    assert (tea["Rupees in"], tea["Rupees out"], tea["Rupees after"], tea["From or to"], tea["What for"]) == ("", "4", "21", "'=cmd|x", "bought tea at राम का ठेला")
     assert tea["Thought at that time"] == "मला चहा हवा आहे, \"आत्ता\"" and tea["Wanted at that time"] == "'-5 kilos" and "Was doing" in head
 
 

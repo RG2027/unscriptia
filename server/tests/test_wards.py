@@ -40,13 +40,13 @@ def test_an_election_from_the_promise_to_the_seat(make):
     assert any("new councillor" in x["text"] for x in e.s["news"])
 
 
-def test_a_promise_is_kept_while_there_are_coins_and_missed_when_not(make):
+def test_a_promise_is_kept_while_there_is_money_and_missed_when_not(make):
     e, people = town(make, 6)
     w = together(e, people)
     a, b = people[:2]
     e.emit("race", None, dict(ward=w, at=e.t, runs=[dict(who=a["id"], name=a["name"], promise="health")]))
     e.emit("vote", b["id"], {"ward": w, "for": a["id"]})
-    e.s["shops"]["hall"]["till"] = 300
+    e.s["shops"]["hall"]["till"] = 30000
     e.count_votes()
     e.t += 14400
     e.serve(w)
@@ -57,28 +57,28 @@ def test_a_promise_is_kept_while_there_are_coins_and_missed_when_not(make):
     e.do_examined(b, dict(spot=layout.VISIT[place][0], place=place), [])
     assert b["money"] == had, "the doctor is free in this ward"
     before = b["opinions"].get(a["id"], {}).get("score", 0)
-    e.s["shops"]["hall"]["till"] = 20
+    e.s["shops"]["hall"]["till"] = 2000
     e.serve(w)
     assert not wards.kept(e.s, b, "health") and b["opinions"][a["id"]]["score"] < before and any("promise" in x["text"] for x in e.s["news"])
 
 
 def test_the_board_says_who_leads(make):
     e, (a, b, *_) = town(make)
-    a["money"], b["money"], b["loan"] = 500, 400, None
+    a["money"], b["money"], b["loan"] = 50000, 40000, None
     x = e.board()
     assert x["leaders"]["richest"][0]["id"] == a["id"] and len(x["wards"]) == 8 and 0 <= x["days"] < wards.ROUND
     assert all(len(v) <= 10 for v in x["leaders"].values())
-    a["loan"] = dict(kind="car", what="a car", total=80, left=300, missed=0, t=0, thing=None)
+    a["loan"] = dict(kind="car", what="a car", total=40000, left=30000, missed=0, t=0, thing=None)
     assert e.board()["leaders"]["richest"][0]["id"] == b["id"], "debts count"
 
 
 def test_a_round_of_the_city(make):
     e = make()
-    coins = lambda: sum(a["money"] for a in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values())
-    all_ = coins()
+    wealth = lambda: sum(a["money"] for a in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values())
+    all_ = wealth()
     for _ in range(int(11 * 14400)):
         e.tick(1.0)
         if e.s["wards"] and not e.s["race"]:
             break
-    assert e.s["wards"] and coins() == all_
+    assert e.s["wards"] and wealth() == all_
     assert all(1 <= sum(q["n"] for q in w["tally"]) <= w["of"] for w in e.s["wards"].values())

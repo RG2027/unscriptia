@@ -5,6 +5,7 @@ tomorrow, and no rule here leads to harm against oneself.
 """
 from . import layout, life, social, state
 from .feelings import HOUR, level
+from .prices import rs
 
 TURN, PAUSE = 4.6, 20  # how much has to come together before somebody changes, and the town days until the next change
 AGAINST = dict(wary="curious", warm="wary", gentle="blunt", patient="restless", curious="wary", witty="proud", dreamy="restless", honest="proud", proud="gentle", stubborn="patient", blunt="gentle", restless="patient")
@@ -12,23 +13,23 @@ AGAINST = dict(wary="curious", warm="wary", gentle="blunt", patient="restless", 
 LEAN = dict(love=dict(warm=1.1), empathy=dict(gentle=1, warm=.6), amusement=dict(witty=1.1), curiosity=dict(curious=.7), awe=dict(dreamy=.6, curious=.2), nostalgia=dict(dreamy=.8), pride=dict(proud=.6), envy=dict(proud=.7, restless=.2),
             anger=dict(blunt=2.4, stubborn=1.8), fear=dict(wary=1.4), boredom=dict(restless=.3), worry=dict(wary=.5), calm=dict(patient=.2), satisfaction=dict(patient=.1), shame=dict(honest=1.6), loneliness=dict(gentle=.08), admiration=dict(curious=.4))
 # What a day like this makes them want to do tomorrow
-AIMS = dict(early="to leave home earlier", save="to keep my coins together", sorry="to make it good with {who}", voices="to call somebody I like", sleep="to be in bed in time", brave="to go there all the same", again="to do more of what was good today")
+AIMS = dict(early="to leave home earlier", save="to keep my money together", sorry="to make it good with {who}", voices="to call somebody I like", sleep="to be in bed in time", brave="to go there all the same", again="to do more of what was good today")
 BY = dict(anger="sorry", shame="sorry", sadness="voices", loneliness="voices", worry="save", fear="brave", envy="again", boredom="again", confusion="voices", awkwardness="sorry", disgust="again")
 THINK = dict(anger=["I was angry today: {why}. Half of it was my own tiredness.", "{why}. I shouted inside all day. It did not help anybody."], sadness=["{why}. It still sits in my throat.", "A heavy day: {why}. Tomorrow I will not carry it alone."],
              loneliness=["So many people in this city, and I spoke to so few of them.", "It was quiet around me today. I do not have to wait until somebody else begins."], shame=["{why}. I was not proud of myself today.", "I keep thinking of it: {why}. I can do better."],
-             worry=["{why}. I counted my coins twice in my head.", "{why}. Worrying did not change it. Doing something might."], fear=["I was afraid: {why}. Most of the time nothing happens at all.", "{why}. My heart was loud. I got home all the same."],
+             worry=["{why}. I counted my money twice in my head.", "{why}. Worrying did not change it. Doing something might."], fear=["I was afraid: {why}. Most of the time nothing happens at all.", "{why}. My heart was loud. I got home all the same."],
              envy=["{why}. And I? I should look at my own way, not at others'."], boredom=["The same thing all day. I have to make something of my days myself."], confusion=["I did not know what to do today. That is allowed."],
              awkwardness=["{why}. In my head I have now found the right words."], disgust=["{why}. Next time I look first."])
 GOOD = ["{why}. I want more days like this.", "I went over the day, and I kept stopping at one thing: {why}.", "{why}. It is the small things, really."]
-KEPT = dict(early="I was at work in time, as I had planned.", save="I kept my coins together, as I had planned.", sorry="I made it good with {who}, as I had planned.", voices="I did not wait for others today. I called somebody myself.", sleep="I went to bed in time and it helped.",
+KEPT = dict(early="I was at work in time, as I had planned.", save="I kept my money together, as I had planned.", sorry="I made it good with {who}, as I had planned.", voices="I did not wait for others today. I called somebody myself.", sleep="I went to bed in time and it helped.",
             brave="I went there although I was afraid.", again="I did more of what is good for me.")
-LEARNT = dict(early="I am late when I sit over my tea. Now I leave earlier.", save="Coins that I do not count are gone by the evening.", sorry="It is easier to say sorry on the same day.", voices="When I am down, it helps to call somebody.", sleep="After a short night I am angry with people who did nothing.",
+LEARNT = dict(early="I am late when I sit over my tea. Now I leave earlier.", save="Money that I do not count is gone by the evening.", sorry="It is easier to say sorry on the same day.", voices="When I am down, it helps to call somebody.", sleep="After a short night I am angry with people who did nothing.",
               brave="Most of what I am afraid of does not happen.", again="A good day begins with one thing that I look forward to.")
 # What somebody can be afraid of for a long time: how it shows in the reason of a fear, and in words
 FEARS = dict(road=(("on the road", "too fast"), "the traffic on the road"), night=(("late at night", "in the dark"), "empty streets at night"), thief=(("stole", "thief", "theft", "robbed"), "thieves"), police=(("lock-up", "police", "fine"), "the police"), sickness=(("fever", "ill", "hospital", "fainted", "weak"), "falling ill"))
 # Small dreams: something nice, what it costs and where one gets it
-WISHES = [("an umbrella with a wooden handle", 9), ("a small radio for the window sill", 16), ("proper walking shoes", 14), ("a warm shawl for the winter mornings", 11), ("a pot with a money plant", 6), ("a wall clock that is not always late", 10), ("a guitar from the second-hand shop", 24),
-          ("a photo of the family in a real frame", 7), ("a pair of sunglasses like in the films", 9), ("a cricket bat of good willow", 18), ("a table fan that makes no noise", 20), ("a notebook with thick paper", 6), ("a set of steel tiffin boxes", 12), ("a silver chain, very thin", 26)]
+WISHES = [("an umbrella with a wooden handle", 600), ("a small radio for the window sill", 1200), ("proper walking shoes", 1800), ("a warm shawl for the winter mornings", 900), ("a pot with a money plant", 300), ("a wall clock that is not always late", 450), ("a guitar from the second-hand shop", 2800),
+          ("a photo of the family in a real frame", 500), ("a pair of sunglasses like in the films", 450), ("a cricket bat of good willow", 2200), ("a table fan that makes no noise", 1600), ("a notebook with thick paper", 200), ("a set of steel tiffin boxes", 900), ("a silver chain, very thin", 2600)]
 KIND = ["The colour suits you, {other}. Really.", "Your cooking, {other}! I took a second plate.", "You look well rested, {other}.", "Of course I remembered it, {other}."]
 MIXED = {"old": "bold", "slow": "low", "cheap": "sheep", "lazy": "hazy"}  # what was heard, and what was said
 CLEAR = dict(old="{other}, not 'old'! I said 'bold'!", slow="{other}, not 'slow'! I said 'low', the price!", cheap="{other}, not 'cheap'! I said 'sheep', there was one on the road!", lazy="{other}, not 'lazy'! I said 'hazy', the sky!")
@@ -69,7 +70,7 @@ class Growth:
     # --- the evening ---
     def by_evening(self, a):
         """In the evening there is a quiet hour. True if they sit down and go over the day."""
-        if not 20 <= self.hour < 23.5 or a["inner"]["day"] == self.day() or self.r.random() > .5 or a["money"] < 6 or state.needs_at(a, self.t)["food"] < 25:
+        if not 20 <= self.hour < 23.5 or a["inner"]["day"] == self.day() or self.r.random() > .5 or a["money"] < 150 or state.needs_at(a, self.t)["food"] < 25:
             return False
         label, seconds, rest = "going over the day once more", self.r.uniform(5, 9) * self.minute, [dict(do="look_back")]
         seat = a["act"] if a["act"].get("pose") == "sit" and "x" in a["act"] else None
@@ -115,7 +116,7 @@ class Growth:
             return None
         m, kind = self.mem(a["id"]), aim["kind"]
         o = self.s["agents"].get(aim["who"])
-        done = {"early": m.get("in_time") == self.day(), "save": m.get("treat") != self.day() and a["money"] >= 8, "sorry": bool(o) and a["opinions"].get(o["id"], {}).get("score", 0) > aim["score"], "voices": m.get("called") == self.day(),
+        done = {"early": m.get("in_time") == self.day(), "save": m.get("treat") != self.day() and a["money"] >= 300, "sorry": bool(o) and a["opinions"].get(o["id"], {}).get("score", 0) > aim["score"], "voices": m.get("called") == self.day(),
                 "sleep": a["short"] == 0, "brave": m.get("feared") != self.day(), "again": level(a["heart"], "joy", self.t) + level(a["heart"], "satisfaction", self.t) + level(a["heart"], "calm", self.t) > 10}[kind]
         if not done:
             lean["restless"] = round(lean.get("restless", 0) + .12, 2)
@@ -149,25 +150,25 @@ class Growth:
 
     # --- small dreams ---
     def small_dream(self, a):
-        """Every evening a coin or two is put aside in the mind for something nice. Some of it is bought in the end, and some of it is given up."""
+        """Every evening a little is put aside in the mind for something nice. Some of it is bought in the end, and some of it is given up."""
         w = a["inner"]["wish"]
         if not w:
-            if self.r.random() < .12 and a["money"] >= 14:
+            if self.r.random() < .12 and a["money"] >= 500:
                 name, cost = self.r.choice(WISHES)
                 self.inner(a, wish=dict(name=name, cost=cost, saved=0, day=self.day()))
-                self.emit("memory", a["id"], dict(text=f"I saw {name} in a shop today. {cost} coins. One day.", weight=3))
+                self.emit("memory", a["id"], dict(text=f"I saw {name} in a shop today. {rs(cost)}. One day.", weight=3))
             return
-        saved = min(w["cost"], w["saved"] + (0 if a["debt"] or a["money"] < 22 else 1 if a["money"] < 36 else 2))
-        if saved < w["cost"] and self.day() - w["day"] > 14 + w["cost"] // 2:
+        saved = min(w["cost"], w["saved"] + (0 if a["debt"] or a["money"] < 1000 else 60 if a["money"] < 2000 else 150))
+        if saved < w["cost"] and self.day() - w["day"] > 14 + w["cost"] // 120:
             self.inner(a, wish=None)
             self.touch(a, "sadness", 20, f"gave up on {w['name']}")
             return self.emit("memory", a["id"], dict(text=f"I will not get {w['name']}. Other things came first, again and again.", weight=4))
         self.inner(a, wish=dict(w, saved=saved))
 
     def by_wish(self, a):
-        """There are enough coins for it: today is the day. True if they are on their way to the shop."""
+        """There is enough money for it: today is the day. True if they are on their way to the shop."""
         w = a["inner"]["wish"]
-        if not w or w["saved"] < w["cost"] or a["money"] < w["cost"] + 26 or not 11 <= self.hour < 19 or self.r.random() > .3:
+        if not w or w["saved"] < w["cost"] or a["money"] < w["cost"] + 800 or not 11 <= self.hour < 19 or self.r.random() > .3:
             return False
         near = [k for k in layout.AT.get(self.area(a)["id"], ()) if k in layout.VISIT and self.open_now(k)]
         shop = self.nearby(a, near, 200) if near else None
@@ -178,7 +179,7 @@ class Growth:
 
     def do_wish(self, a, q, rest):
         w = a["inner"]["wish"]
-        if w and a["money"] >= w["cost"] + 14:
+        if w and a["money"] >= w["cost"] + 300:
             self.emit("money", a["id"], {"from": a["id"], "to": q["shop"], "amount": w["cost"], "why": f"{w['name']}, saved for a long time"})
             self.inner(a, wish=None)
             self.touch(a, "joy", 40, f"bought {w['name']} at last")
@@ -263,7 +264,7 @@ class Growth:
     def by_fear(self, a):
         """Who is afraid of empty streets is home before they are empty. Who goes all the same sees that nothing happens."""
         x = a["inner"]["fears"].get("night", 0)
-        if x < 30 or not (22 <= self.hour or self.hour < 4) or a["act"].get("place") == "home" or a["homeless"] or a["money"] < 18:  # whoever needs the coins goes out all the same
+        if x < 30 or not (22 <= self.hour or self.hour < 4) or a["act"].get("place") == "home" or a["homeless"] or a["money"] < 500:  # whoever needs the money goes out all the same
             return False
         m = self.mem(a["id"])
         if self.wise(a, "brave") and m.get("dared") != self.day():

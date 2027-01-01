@@ -13,7 +13,8 @@ import time
 from ..api.guards import bad
 from ..mind import prompts, routines
 from ..mind.schemas import Decision, Line, Plan
-from . import bank, body, bolly, career, characters, courts, danger, darshan, feasts, ferry, films, growth, heart, hire, kit, layout, life, matches, move, places, press, referee, rules, saga, shades, social, state, streets, tasks, trouble, wards, weigh, wire
+from . import bank, body, bolly, career, characters, courts, danger, darshan, feasts, ferry, films, growth, heart, hire, kit, layout, life, matches, move, places, press, prices, referee, rules, saga, shades, social, state, streets, tasks, trouble, wards, weigh, wire
+from .prices import rs
 
 log = logging.getLogger("unscriptia")
 DRINK = re.compile(r"\b(chai|tea|coffee|cappuccino|espresso|mocha|latte|juice|lassi|water|sherbet|paani)$")
@@ -43,13 +44,18 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         if not store.one("SELECT 1 FROM events LIMIT 1"):
             store.set_meta("born", "real")
         older = store.meta("born") != "real"  # it began when a part of the city was still drawn by hand
-        self.s = state.upgrade(store.snapshot() or state.new_state(older))
+        if not store.one("SELECT 1 FROM events LIMIT 1"):
+            store.set_meta("purse", "rupees")
+        self.s = state.upgrade(store.snapshot() or state.new_state(older, store.meta("purse") != "rupees"))  # it began when the city still counted in coins
         for ev in store.events(self.s["seq"]):
             state.apply(self.s, ev)
         self.t = max(self.s["t"], float(store.meta("clock", 0)))
         self.saved_seq = self.s["seq"]
         if older and "moved" not in self.s:
             self.move_to_the_real_map()
+        if self.s["rupees"] is None:
+            self.go_over_to_rupees()
+        store.coins = self.s["rupees"]
         if not self.s["agents"] and self.s["seq"] == 0:
             for name, sentence, salt in characters.RESIDENTS:
                 self.add_agent(name, sentence, salt, None, area=layout.MAIN)
@@ -74,6 +80,16 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         self.commit()
         self.snapshot()
         log.warning("moved %d people, %d things and %d tills to the real map%s; the world as it was is in %s", len(data["agents"]), len(data["things"]), len(data["shops"]), f"; no room for {', '.join(lost)}" if lost else "", copy)
+
+    def go_over_to_rupees(self):
+        """Once in the life of a world that still counted in coins, in one event: it is in the log completely or not at all. Nobody loses anything."""
+        had = [a["money"] for a in self.s["agents"].values()]
+        self.emit("rupees", None, dict(shops={k: layout.SHOPS[k][1] for k in self.s["shops"] if k in layout.SHOPS}, entry=prices.ENTRY,
+                                       things={k: prices.of(x["item"], x["price"]) for k, x in self.s["things"].items() if x["item"]}))
+        self.emit("news", None, dict(text=f"From today the city counts in rupees. Every coin became {rs(prices.COIN)}, in every pocket and every till."))
+        self.commit()
+        self.snapshot()
+        log.warning("went over to rupees: %d people, %d coins in their pockets became %s", len(had), sum(had), rs(sum(a["money"] for a in self.s["agents"].values())))
 
     def warm_up(self):
         """Lives the first days quickly. Only free residents exist then, so no model is ever called."""
@@ -122,7 +138,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
             while q:
                 do, then = q["do"], q.get("then") if isinstance(q.get("then"), dict) else None
                 text = {"walk": lambda: q["label"], "act": lambda: q["label"], "clock": lambda: q["label"], "set_off_late": lambda: "go to work", "sorry": lambda: f"say sorry to {name(q['to'])}", "sleep": lambda: "sleep at home", "wage": lambda: "collect the wages", "restock": lambda: "fill the shelves",
-                        "buy": lambda: f"{'eat' if q.get('eat') else 'buy something'} at {place(q['seller'])}", "talk": lambda: f"talk with {name(q['to'])}", "give": lambda: f"give {name(q['to'])} some coins",
+                        "buy": lambda: f"{'eat' if q.get('eat') else 'buy something'} at {place(q['seller'])}", "talk": lambda: f"talk with {name(q['to'])}", "give": lambda: f"give {name(q['to'])} some money",
                         "seek": lambda: f"find {name(q['step']['to'])}", "meet": lambda: "meet a friend, as promised", "build": lambda: f"finish: {q['name'].lower()}", "discharge": lambda: "leave the hospital", "bedside": lambda: "sit with a friend",
                         "khichdi": lambda: "eat a free plate", "ambulance": lambda: "go to hospital", "freed": lambda: "walk free again", "ticket": lambda: f"buy a ticket to {layout.AREA[q['to']]['platform']['name']}",
                         "platform": lambda: "go to the platform", "board": lambda: f"take the train to {layout.AREA[q['to']]['platform']['name']}", "ride": lambda: f"get on the train to {layout.AREA[q['to']]['platform']['name']}",
@@ -189,7 +205,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         p.update({k: v for k, v in (edits or {}).items() if v})
         door = layout.HOMES[home]["door"]
         aid = self.new_id("a")
-        agent = dict(p, id=aid, name=name, sentence=sentence, owner=owner, home=home, money=40, items={}, mood="curious", mode="free",
+        agent = dict(p, id=aid, name=name, sentence=sentence, owner=owner, home=home, money=life.START, items={}, mood="curious", mode="free",
                      goal=p["dream"], thought="", thought_t=self.t, needs=dict(food=74.0, rest=82.0, company=60.0, purpose=55.0), needs_t=self.t,
                      act=dict(kind="look", x=door[0], z=door[1], face=layout.HOMES[home]["face"], pose="stand", anim=None, until=self.t + 2 + self.r.random() * 5,
                               t0=self.t, label="leaving home", place="home"),
@@ -383,7 +399,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
             speed, by = danger.FAST if fast else danger.SLOW, "bike" if seat else "cab" if ride == "taxi" != layout.cab(px, pz) else "auto"
             path, waits = layout.path_between(start, out, self.t, speed, room, here)
             way = layout.length(path)
-            fare = fare if seat else min(hire.coins(ride, way, self.hour), a["money"])
+            fare = fare if seat else min(hire.rupees(ride, way, self.hour), a["money"])
             self.emit("money", a["id"], {"from": a["id"], "to": f"{here['id']}_station", "amount": fare, "why": "the back seat of a scooter" if seat else hire.receipt(ride, way, self.hour)})
             ends = self.on_the_way(a, "ride", fast, rest)
             label, queue, place = f"{'on' if seat else 'in'} a {ride}{', much too fast' if fast else ''}, {label}", ends, None
@@ -438,7 +454,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
             d = math.dist(p, q) * 1.45 + 40 * floors
             if self.bus(a, d):
                 return d / 5.5 + 35
-            return d / speed + 10 if d < 420 or a["money"] < 20 and not self.pillion(a, d) else d / 7 + 25
+            return d / speed + 10 if d < 420 or a["money"] < 350 and not self.pillion(a, d) else d / 7 + 25
         if here is there or layout.meet(here, there, (px, pz), (x, z)):
             return local((px, pz), (x, z))
         stop = lambda area: (area["platform"]["x"], area["platform"]["z"])
@@ -490,8 +506,8 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         """Begin a chosen action. Common ones are pure code."""
         what, target = d["action"], str(d.get("target") or "").strip()
         k, x = state.step_of(a)
-        if k and what in ("buy", "give", "try", "home", "land", "expand", "study") and not self.mem(a["id"]).get("task_try") and (aside := self.price_of(a, x)) > 8:
-            return self.fail(a, f"You are keeping your coins together: you still want to {tasks.say(self.s, x)}, and that costs {aside}.")
+        if k and what in ("buy", "give", "try", "home", "land", "expand", "study") and not self.mem(a["id"]).get("task_try") and (aside := self.price_of(a, x)) > 500:
+            return self.fail(a, f"You are keeping your money together: you still want to {tasks.say(self.s, x)}, and that costs {rs(aside)}.")
         getattr(self, "start_" + what)(a, target, d)
 
     def place_id(self, target):
@@ -611,17 +627,17 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
                 dict(do="act", kind="work", label=f"working at {x['name']}", seconds=self.r.uniform(90, 200), spot=spot, anim="serve", thing=x["id"]), dict(do="hired", thing=x["id"])])
         home, here = layout.HOMES[a["home"]], self.pos(a)[:2]
         base = (home["x"], home["z"])
-        if layout.AREA[home["area"]] is not layout.area_at(*here) and a["money"] < 20:
+        if layout.AREA[home["area"]] is not layout.area_at(*here) and a["money"] < 60:
             base = here  # no money for the way home yet: earn some where you are
         anim, places = layout.JOBS[a["job"]][1], layout.workplaces(a["job"], base)
         area = layout.area_at(*here)
         far = lambda w: layout.PLACES.get(w[0], {}).get("area", area["id"]) != area["id"]
-        if a["money"] < 20 and far(places[0]):  # two tickets would eat the wage: stay in this suburb
+        if a["money"] < 100 and far(places[0]):  # two tickets would eat what is left: stay in this suburb
             places = [w for w in places if not far(w)]
         places = [w for w in places if self.can_work(w[0])] or [w for w in places if "inside" not in layout.PLACES[w[0]]] or places
-        places.sort(key=lambda w: w[0] != a["act"].get("place") or a["act"]["kind"] == "walk" or self.s["shops"][w[2]]["till"] < 3)  # who stands at work takes the next shift there, and does not cross the city for it
-        if not places or a["money"] < 4 and a["unpaid"] >= 2:  # broke, and the own trade does not pay: a day's help wherever there is money in the till
-            paying = [(w, j) for j in layout.JOBS for w in layout.workplaces(j, here) if not far(w) and self.can_work(w[0]) and self.s["shops"][w[2]]["till"] >= 3 and self.free_spot(layout.WORK[w[0]], a)]
+        places.sort(key=lambda w: w[0] != a["act"].get("place") or a["act"]["kind"] == "walk" or self.s["shops"][w[2]]["till"] < life.WAGE)  # who stands at work takes the next shift there, and does not cross the city for it
+        if not places or a["money"] < 150 and a["unpaid"] >= 2:  # broke, and the own trade does not pay: a day's help wherever there is money in the till
+            paying = [(w, j) for j in layout.JOBS for w in layout.workplaces(j, here) if not far(w) and self.can_work(w[0]) and self.s["shops"][w[2]]["till"] >= life.WAGE and self.free_spot(layout.WORK[w[0]], a)]
             if not paying and not places and state.needs_at(a, self.t)["food"] < 30 and self.kitchen(a):
                 return
             places = places or layout.workplaces(a["job"], base)
@@ -648,7 +664,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
             self.mem(a["id"])["last"] = "You worked, but there was no money to pay you."
             self.unpaid(a)
         if a["debt"]:
-            self.pay_back(a, 3)
+            self.pay_back(a, life.WAGE // 2)
         self.slips(a)
         self.decide(a)
 
@@ -694,7 +710,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
     def comes_along(self, a, o, place):
         """Would they come to the same table? They have to be about, near enough, not full, and able to pay; whoever has an AI or a task decides alone."""
         p = layout.PLACES[place]
-        return (o["id"] != a["id"] and not o["ai"] and self.approachable(o) and not state.step_of(o)[0] and o["money"] >= self.s["shops"][place]["price"] + 6 and self.needs(o)["food"] < 88
+        return (o["id"] != a["id"] and not o["ai"] and self.approachable(o) and not state.step_of(o)[0] and o["money"] >= self.s["shops"][place]["price"] + 100 and self.needs(o)["food"] < 88
                 and self.area(o)["id"] == p["area"] and self.travel_time(o, p["x"], p["z"]) < 260 and a["opinions"].get(o["id"], {}).get("score", 0) > -3)
 
     def start_buy(self, a, target, d):
@@ -720,7 +736,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         if not shop or not shop["item"] or shop["stock"] < 1:
             return self.fail(a, "It was sold out.")
         if a["money"] < shop["price"]:
-            return self.fail(a, "You did not have enough coins.")
+            return self.fail(a, "You did not have enough money.")
         item, to = shop["item"], (x["owner"] or "hall") if x else q["seller"]
         if to != a["id"]:
             self.emit("money", a["id"], {"from": a["id"], "to": to, "amount": shop["price"], "why": f"bought {item}"})
@@ -786,7 +802,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         if not o or not self.approachable(o):
             return self.fail(a, "You could not reach that person.")
         if not 0 < d.get("amount", 0) <= a["money"]:
-            return self.fail(a, "You do not have that many coins to give.")
+            return self.fail(a, "You do not have that much money to give.")
         self.approach(a, o, dict(do="give", to=o["id"], amount=d["amount"], words=d.get("words", "")))
 
     def do_seek(self, a, q, rest):
@@ -829,11 +845,11 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
     def do_give(self, a, q, rest):
         o = self.s["agents"].get(q["to"])
         if not o or not self.close(a, o) or a["money"] < q["amount"]:
-            return self.fail(a, "The moment passed and you kept your coins.")
+            return self.fail(a, "The moment passed and you kept your money.")
         self.emit("money", a["id"], {"from": a["id"], "to": o["id"], "amount": q["amount"], "why": "a gift"})
-        self.feel(o, a, 2, f"gave me {q['amount']} coins")
+        self.feel(o, a, 2, f"gave me {rs(q['amount'])}")
         self.shade(o, "surprise", 30, f"a gift from {social.first(a)}", a["id"])
-        self.emit("memory", o["id"], dict(text=f"{a['name']} gave me {q['amount']} coins.", weight=3))
+        self.emit("memory", o["id"], dict(text=f"{a['name']} gave me {rs(q['amount'])}.", weight=3))
         self.do_talk(a, dict(q, words=q["words"] or "This is for you."), [])
 
     def do_talk(self, a, q, rest):
@@ -1011,9 +1027,9 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
     def follow(self, a, words, steps, name, knows, plan=None):
         try:
             steps = referee.outline(plan or dict(possible=True, reason="", steps=steps))
-            coins, wood, minutes = referee.needs(steps, knows, referee.own_land(self.s, a["id"]))
-            if a["money"] < coins:
-                raise referee.Refused(f"It costs {coins} coins and {a['name'].split()[0]} has {a['money']}.")
+            price, wood, minutes = referee.needs(steps, knows, referee.own_land(self.s, a["id"]))
+            if a["money"] < price:
+                raise referee.Refused(f"It costs {rs(price)} and {a['name'].split()[0]} has {rs(a['money'])}.")
             build = next((x for x in steps if x["op"] == "create"), None)
             if build and self.quiet_hours():
                 raise referee.Refused("Building work is not allowed between ten at night and six in the morning.")
@@ -1079,7 +1095,7 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         self.mood(a, "proud", "made something", 45)
         if thing := next((ev[2]["thing"] for ev in events if ev[0] == "thing_added"), None):
             self.new_here(a, f"{social.first(a)} built {made}", thing["id"])
-            self.tip("opening", f"New in {self.area(a)['name']}: {made}", self.area(a)["id"], at=dict(x=thing["x"], z=thing["z"]), who=[a["id"]], fact=f"{a['name']} built {made} in {self.area(a)['name']} with own hands and own coins.", ref=thing["id"])
+            self.tip("opening", f"New in {self.area(a)['name']}: {made}", self.area(a)["id"], at=dict(x=thing["x"], z=thing["z"]), who=[a["id"]], fact=f"{a['name']} built {made} in {self.area(a)['name']} with own hands and own money.", ref=thing["id"])
         self.act(a, "look", "admiring the result", 12, anim="cheer")
 
     # --- deciding ---

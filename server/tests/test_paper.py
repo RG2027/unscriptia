@@ -13,13 +13,13 @@ def test_the_pages_say_what_is_so(make):
     last = e.t - 1440 * e.minute
     e.emit("family", a["id"], dict(family=dict(partner=o["id"], since=round(e.t - 50 * e.minute, 1), kids=[dict(name="Little Tara", born=round(e.t - 20 * e.minute, 1))])))
     e.emit("family", o["id"], dict(family=dict(partner=a["id"], since=round(e.t - 50 * e.minute, 1), kids=[dict(name="Little Tara", born=round(e.t - 20 * e.minute, 1))])))
-    mid = e.announce(dict(name="Azad Maidan", area="csmt", x=-7554.0, z=-468.0), "fair", "A small mela", "Rides", e.t + 300 * e.minute, 200, 3)
+    mid = e.announce(dict(name="Azad Maidan", area="csmt", x=-7554.0, z=-468.0), "fair", "A small mela", "Rides", e.t + 300 * e.minute, 200, 300)
     e.announce(dict(name="Azad Maidan", area="csmt", x=-7554.0, z=-468.0), "fair", "Next week's mela", "Rides", e.t + 3000 * e.minute, 200)
     e.emit("diary", a["id"], dict(day=e.day() - 1, text="I looked at the sea for a long time."))
     p = e.make_up([], last)
     rows = {c["id"]: [r["text"] for r in c["rows"]] for c in p["columns"]}
     assert sum("got married" in x for x in rows["people"]) == 1 and sum("Little Tara was born" in x for x in rows["people"]) == 1, "each notice once"
-    assert any("A small mela" in x and "3 coins" in x for x in rows["today"]) and not any("Next week" in x for x in rows["today"]) and e.s["meetings"][mid]
+    assert any("A small mela" in x and "₹300" in x for x in rows["today"]) and not any("Next week" in x for x in rows["today"]) and e.s["meetings"][mid]
     assert rows["diary"] == [f"\u201cI looked at the sea for a long time.\u201d {a['name']}, {a['job']}"]
     games = matches.between(e.t, e.t + 1420 * e.minute, e.minute, e.config.start_hour)
     assert all(any(m["home"] + " v " + m["away"] in x for x in rows["games"]) for m in games)

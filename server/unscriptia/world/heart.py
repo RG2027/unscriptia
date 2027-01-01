@@ -172,7 +172,7 @@ class Heart:
             self.emit("news", a["id"], dict(text=f"{name} {'had a fight with the boss and walked out of' if way == 'argue' else 'came late once too often and lost the work at'} {place}."))
             self.emit("memory", a["id"], dict(text=f"I lost my work at {place}. I will find something else.", weight=7))
             shops, crowd = self.s["shops"], [o["job"] for o in self.s["agents"].values()]
-            self.change_job(a, max((j for j in layout.JOBS if j != a["job"] and j not in layout.ASKED and life.NEEDED.get(j) in (None, *a["certs"])), key=lambda j: shops[layout.JOBS[j][3]]["till"] / (1 + crowd.count(j)) + self.r.random() * 12))
+            self.change_job(a, max((j for j in layout.JOBS if j != a["job"] and j not in layout.ASKED and life.NEEDED.get(j) in (None, *a["certs"])), key=lambda j: shops[layout.JOBS[j][3]]["till"] / (1 + crowd.count(j)) + self.r.random() * 1200))
         self.start_rest(a, "home" if self.r.random() < .5 else "", {})
         return True
 
@@ -198,7 +198,7 @@ class Heart:
             done = self.ring(a) if self.r.random() < .5 else self.walk_off(a, "sadness", "sitting alone with a heavy heart")
         elif strong("fear", 45) and self.at_home(a, "staying at home, where it is safe", self.r.uniform(60, 120)):
             done = True
-        elif strong("joy", 50) and a["money"] >= (45 if self.wise(a, "save") else 30) and self.r.random() < .4:
+        elif strong("joy", 50) and a["money"] >= (2000 if self.wise(a, "save") else 1000) and self.r.random() < .4:
             done = self.treat(a)
         done = done or self.by_shade(a, feels)
         if done:

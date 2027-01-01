@@ -83,7 +83,7 @@ def live(e, a, stop=lambda a: False, most=40):
 @pytest.mark.parametrize("way,hour", [("elephanta", 9.2), ("mandwa", 9.6)])
 def test_a_trip_there_and_back(make, way, hour):
     e = make()
-    a = mine(e, money=200)
+    a = mine(e, money=20000)
     at_gate(e, a, hour)
     r, before = ferry.ROUTES[way], a["money"]
     paid = []
@@ -106,7 +106,7 @@ def test_a_trip_there_and_back(make, way, hour):
 
 def test_on_the_other_side_nobody_walks_over_the_water(make):
     e = make()
-    a, o = mine(e, money=200), mine(e, "Kiran Test", owner="u2")
+    a, o = mine(e, money=20000), mine(e, "Kiran Test", owner="u2")
     at_gate(e, a, 9.2)
     e.boat_trip(a, "mandwa")
     live(e, a, lambda a: a["act"]["label"].startswith("eating"))
@@ -126,7 +126,7 @@ class Sure(random.Random):
 
 def test_no_boat_on_the_day_of_rest_nor_in_the_monsoon(make):
     e = make()
-    a = mine(e, money=200)
+    a = mine(e, money=20000)
     at_gate(e, a, 9.2, weekday=1)
     assert not e.sails(ferry.ROUTES["elephanta"]) and e.sails(ferry.ROUTES["mandwa"])
     e.real_day = lambda: (7, 1)
@@ -134,17 +134,17 @@ def test_no_boat_on_the_day_of_rest_nor_in_the_monsoon(make):
     e.own_luck = lambda *_: Sure()
     assert not e.by_ferry(a), "nothing sails, so nobody sets off"
     e.do_boat_ticket(a, dict(way="mandwa"), [])
-    assert a["money"] == 200 and not a["queue"]
+    assert a["money"] == 20000 and not a["queue"]
 
 
 def test_who_sets_off(make):
     e = make()
-    a = mine(e, money=200)
+    a = mine(e, money=20000)
     at_gate(e, a, 8.5)
-    a["money"] = 20
+    a["money"] = 1400
     e.own_luck = lambda *_: Sure()
     assert not e.by_ferry(a), "too dear"
-    a["money"] = 200
+    a["money"] = 20000
     assert e.by_ferry(a) and a["queue"][0]["do"] == "boat_ticket" and not e.by_ferry(a), "once a day"
     assert ferry.named("the caves of Elephanta") == "elephanta" and ferry.named("Alibaug") == "mandwa" and ferry.named("Bandra") is None
     a["queue"] = []

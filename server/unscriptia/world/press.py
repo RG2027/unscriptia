@@ -9,13 +9,13 @@ from . import layout, life, paper, social, state
 
 PAPER, TV = "The Lamplight", "Lamplight TV"
 KEPT, OLD = 40, 10 * 60  # stories that the city remembers; after how many town minutes something is no news any more
-PRICE, FEE = 1, 3  # coins for the paper, and what a story brings the one who wrote it
+PRICE, FEE = 6, 300  # rupees for the paper, and what a story brings the one who wrote it
 MOST = 6  # stories in one paper
 WEIGHT = dict(flood=9, fire=9, power=7, local=7, taps=6, vote=8, court=6, police=5, crash=7, wedding=6, match=5, feast=5, film=5, opening=4, promotion=4, portrait=2)
 NIGHT_DESK = "the night desk"
 # What people say to a reporter. The first line is for somebody who has nothing to do with it.
 SAID = dict(
-    flood=("Every year they tell us it was the last time. I keep a pair of old shoes for it.", "I saw a car float. The driver waved, so I waved back.", "We pushed three rickshaws out. Nobody asked for a coin."),
+    flood=("Every year they tell us it was the last time. I keep a pair of old shoes for it.", "I saw a car float. The driver waved, so I waved back.", "We pushed three rickshaws out. Nobody asked for a rupee."),
     fire=("First the smoke, then the shouting, and then everybody carried something.", "The fire engine was here before I had finished my call.", "Tomorrow I am open again. What else should I do?"),
     power=("Without a fan you learn who your neighbours are.", "I have candles, but no matches. My neighbour has matches, but no candles.", "The ice cream had to go, so the children had a party."),
     local=("I let two trains go. On the third I had no choice, I was carried in.", "The boss will not believe me. Please write it in large letters.", "Nobody pushes out of bad will. There is just no room."),
@@ -132,7 +132,7 @@ class Press(paper.Paper):
         if needs["food"] < 32 or needs["rest"] < 25 or not (leads := self.stories("lead")):
             return False
         far = {x["id"]: self.travel_time(a, x["x"], x["z"]) for x in leads}
-        soon = [x for x in leads if x["place"] and far[x["id"]] < 1300 and (self.t - x["t"] + far[x["id"]]) / self.minute < 260 and (a["money"] >= 8 or self.area(a)["id"] == x["area"])]
+        soon = [x for x in leads if x["place"] and far[x["id"]] < 1300 and (self.t - x["t"] + far[x["id"]]) / self.minute < 260 and (a["money"] >= 60 or self.area(a)["id"] == x["area"])]
         if not soon:
             calls = [x for x in leads if WEIGHT[x["kind"]] >= 4 and self.t - x["t"] > 40 * self.minute]
             return bool(calls) and self.on_the_phone(a, max(calls, key=lambda x: (WEIGHT[x["kind"]], x["id"])))
@@ -225,7 +225,7 @@ class Press(paper.Paper):
     def buy_paper(self, a):
         """At the stand of the station. True if there was one left, or if a neighbour shares it."""
         ed, area = self.s["press"]["edition"], self.area(a)["id"]
-        if not ed or ed["day"] != self.day() or a["read"]["paper"] == ed["day"] or a["money"] < 10 or self.hour < 5.3:
+        if not ed or ed["day"] != self.day() or a["read"]["paper"] == ed["day"] or a["money"] < 100 or self.hour < 5.3:
             return False
         got = ed["left"].get(area, 0) > 0
         if got:

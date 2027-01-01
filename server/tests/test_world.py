@@ -36,7 +36,7 @@ def test_free_town_runs_without_any_model(make):
     assert len(e.s["agents"]) == 5 + len(characters.SUBURBANITES) and not [x for x in e.store.events() if x["type"] == "model_reply"]
     kinds = {x["type"] for x in e.store.events()}
     assert {"walk", "act", "say", "ate", "money"} <= kinds
-    assert coins(e.s) == start, "coins must never appear or vanish"
+    assert coins(e.s) == start, "money must never appear or vanish"
     assert all(a["money"] >= 0 for a in e.s["agents"].values()) and all(x["till"] >= 0 and x["stock"] >= 0 for x in e.s["shops"].values())
 
 
@@ -71,13 +71,13 @@ def test_log_is_append_only(make):
 
 
 def build_plan(kind="shop", **k):
-    return dict(possible=True, reason="", name=f"build a {kind}", steps=[step("create", kind=kind, name="The Test", item="pie", amount=4, **k)])
+    return dict(possible=True, reason="", name=f"build a {kind}", steps=[step("create", kind=kind, name="The Test", item="pie", amount=40, **k)])
 
 
 def test_referee_builds_for_the_right_price(make):
     e = make()
     a = next(iter(e.s["agents"].values()))
-    e.emit("money", None, {"from": "hall", "to": a["id"], "amount": 60, "why": "test"})
+    e.emit("money", None, {"from": "hall", "to": a["id"], "amount": 6000, "why": "test"})
     start, before = coins(e.s), a["money"]
     e.follow(a, "open a pie shop", build_plan()["steps"], "open a pie shop", False, build_plan())
     asyncio.run(live(e, 600))
@@ -98,10 +98,10 @@ def test_referee_builds_for_the_right_price(make):
 def test_referee_refuses(make, plan, why):
     e = make()
     a = next(iter(e.s["agents"].values()))
-    e.emit("money", None, {"from": a["id"], "to": "hall", "amount": a["money"] - 5, "why": "test"})
+    e.emit("money", None, {"from": a["id"], "to": "hall", "amount": a["money"] - 500, "why": "test"})
     e.follow(a, "x", plan["steps"], plan["name"], False, plan)
     assert why in attempts(e, a["id"])[-1]["reason"] if e.commit() is None else False
-    assert not e.s["things"] and a["money"] == 5
+    assert not e.s["things"] and a["money"] == 500
 
 
 def test_rules_of_single_steps(make):
@@ -450,10 +450,10 @@ def test_full_tills_pay_the_city(make):
     rich = max((k for k in e.s["shops"] if k != "hall"), key=lambda k: e.s["shops"][k]["till"])
     who = next(iter(e.s["agents"]))
     e.emit("money", None, {"from": who, "to": rich, "amount": e.s["agents"][who]["money"], "why": "test"})
-    e.s["shops"][rich]["till"] += 300
+    e.s["shops"][rich]["till"] += 30000
     e.s["day"] = -1
     e.new_day()
-    assert e.s["shops"][rich]["till"] < 300 and coins(e.s) == before + 300
+    assert e.s["shops"][rich]["till"] < 30000 and coins(e.s) == before + 30000
 
 
 def test_bonds_follow_feelings(make):
@@ -537,7 +537,7 @@ def test_people_really_take_the_train(make):
     """The walk to the platform, the wait and the ride follow the same timetable that the browser draws."""
     e = make()
     a = next(iter(e.s["agents"].values()))
-    a["money"] = 60
+    a["money"] = 6000
     e.start(a, dict(action="walk", target="juhu"))
     assert a["act"]["label"] == "going to buy a ticket to Vile Parle" and a["act"]["next"][:2] == ["buy a ticket to Vile Parle", "walking to Juhu Beach"]
     seen, t0 = [], e.t
@@ -560,7 +560,7 @@ def test_people_really_take_the_train(make):
 def test_a_talk_on_the_platform_only_means_the_next_train(make):
     e = make()
     a = next(iter(e.s["agents"].values()))
-    a["money"] = 60
+    a["money"] = 6000
     e.start(a, dict(action="walk", target="bandstand"))
     while a["act"]["kind"] != "wait":
         e.t = a["act"]["until"]

@@ -2,18 +2,20 @@ import { away, grab } from '../files'
 import { create } from 'zustand'
 import { stop as stopTour } from '../camera/director'
 import { aim, flyAbove, flyPlace } from '../camera/Rig'
-import { get, onlyTaxis, set, toast, type Layout } from '../net'
+import { get, now, onlyTaxis, set, toast, type Layout } from '../net'
+import { rs } from '../rupees'
 import { METRO_EVERY, METRO_REST, metroLineOf, metroRide, piece } from '../scene/metros'
+import { fare as meter, townHour } from '../scene/road'
 import { corridors, DECK, frameOf, LINE, lines, loadLines, metroHalts, sideOf, STAIR } from '../scene/rails'
 import type { Way } from './graph'
 import { PINS } from './pins'
-import { network, plan, rideFare, trainFare, type Net, type Ride, type Train } from './rail'
+import { network, plan, trainFare, type Net, type Ride, type Train } from './rail'
 import type { Ask } from './route.worker'
 import { address, Finder, type Index, type Place } from './search'
 import { far, long, metres, pointAt, steps, type Step } from './words'
 
 // Everything about finding a place and going there, apart from how it looks: the index, the ways, and what is open.
-export type Leg = { mode: 'walk' | 'ride' | 'train'; pts: number[]; s: number[]; length: number; time: number; color: string; title: string; sub: string; steps: Step[]; ride?: Ride; stops?: string[] }
+export type Leg = { mode: 'walk' | 'ride' | 'train'; pts: number[]; s: number[]; length: number; time: number; color: string; title: string; sub: string; steps: Step[]; ride?: Ride; stops?: string[]; /** Rupees on the meter. */ fare?: number }
 export type Kind = 'train' | 'ride' | 'walk'
 export type Plan = { mode: Kind; legs: Leg[]; time: number; length: number; fare: number }
 type Find = {
@@ -83,8 +85,10 @@ function street(from: [number, number], to: [number, number], mode: 'walk' | 'ri
 const near = (x: number, z: number) => finder!.closest(x, z, 32, p => !/flats|building|other/.test(p.kind))?.p.name ?? ''
 function streetLeg(w: Way, mode: 'walk' | 'ride', to: string): Leg {
   const cab = onlyTaxis(w.pts[0], w.pts[1]) ? 'Taxi' : 'Rickshaw'
-  return { mode, pts: w.pts, s: metres(w.pts), length: w.length, time: w.time + (mode === 'ride' ? 60 : 0), color: COLORS[mode], title: `${mode === 'walk' ? 'Walk' : cab} to ${to}`, sub: `${long(w.time + (mode === 'ride' ? 60 : 0))}, ${far(w.length)}${mode === 'ride' ? `, ${rideFare(w.length)} coins` : ''}`, steps: steps(w, mode === 'ride', (x, z, d) => finder!.roadAt(x, z, 30, d), near) }
+  return { mode, pts: w.pts, s: metres(w.pts), length: w.length, time: w.time + (mode === 'ride' ? 60 : 0), ...(mode === 'ride' && { fare: rideFare(w.length, cab) }), color: COLORS[mode], title: `${mode === 'walk' ? 'Walk' : cab} to ${to}`, sub: `${long(w.time + (mode === 'ride' ? 60 : 0))}, ${far(w.length)}${mode === 'ride' ? `, ${rs(rideFare(w.length, cab))}` : ''}`, steps: steps(w, mode === 'ride', (x, z, d) => finder!.roadAt(x, z, 30, d), near) }
 }
+/** What the meter says at the end: the rates of road.ts. */
+const rideFare = (metres: number, cab: string) => meter(cab === 'Taxi' ? 'taxi' : 'auto', metres, townHour(get().layout!, now()))
 const seconds = (m: number) => { const d = m * 1.35; return d < 1600 ? d / 1.3 : d / 5.5 + 180 }
 const gate = (id: string, x: number, z: number) => net!.stations.get(id)!.gates.reduce((p, q) => Math.hypot(q[0] - x, q[1] - z) < Math.hypot(p[0] - x, p[1] - z) ? q : p)
 /** The stations worth trying from a point, with the seconds to get there: the closest ones, two of each line. */
@@ -114,11 +118,11 @@ async function byTrain(a: Place, b: Place): Promise<Plan | string> {
   const g = gate(trip.from, a.x, a.z), h = gate(trip.to, b.x, b.z), name = (id: string) => net!.stations.get(id)!.name + ' Station', way = async (p: [number, number], q: [number, number], to: string) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < 25) return null; const m = d * 1.35 < 1600 ? 'walk' as const : 'ride' as const, w = await street(p, q, m) ?? await street(p, q, m === 'walk' ? 'ride' : 'walk'); if (!w) throw new Error(`No street leads to ${to}.`); return streetLeg(w, m, to) }
   const is = (p: Place, id: string) => p.kind === 'station' && p.name === name(id) // from a station, or to one: the train is at the door
   const [first, last] = await Promise.all([is(a, trip.from) ? null : way([a.x, a.z], g, name(trip.from)), is(b, trip.to) ? null : way(h, [b.x, b.z], b.name)]), legs = [first, ...trip.rides.map(trainLeg), last].filter(q => !!q)
-  return { mode: 'train', legs, time: legs.reduce((s, q) => s + q.time, 120), length: legs.reduce((s, q) => s + q.length, 0), fare: trainFare(net!, trip) + legs.reduce((s, q) => s + (q.mode === 'ride' ? rideFare(q.length) : 0), 0) }
+  return { mode: 'train', legs, time: legs.reduce((s, q) => s + q.time, 120), length: legs.reduce((s, q) => s + q.length, 0), fare: trainFare(net!, trip) + legs.reduce((s, q) => s + (q.fare ?? 0), 0) }
 }
 async function byStreet(a: Place, b: Place, mode: 'walk' | 'ride'): Promise<Plan | string> {
   const line = Math.hypot(a.x - b.x, a.z - b.z); if (line > (mode === 'walk' ? 8000 : 25000)) return mode === 'walk' ? 'Too far to walk.' : 'Too far for a ride. Take the train.';
-  const w = await street([a.x, a.z], [b.x, b.z], mode); if (!w) return mode === 'walk' ? 'No footpath leads there.' : 'No road leads there.'; const leg = streetLeg(w, mode, b.name); return { mode, legs: [leg], time: leg.time, length: leg.length, fare: mode === 'ride' ? rideFare(leg.length) : 0 }
+  const w = await street([a.x, a.z], [b.x, b.z], mode); if (!w) return mode === 'walk' ? 'No footpath leads there.' : 'No road leads there.'; const leg = streetLeg(w, mode, b.name); return { mode, legs: [leg], time: leg.time, length: leg.length, fare: leg.fare ?? 0 }
 }
 let turn = 0
 export async function directions(from: Place | null, to: Place | null) {

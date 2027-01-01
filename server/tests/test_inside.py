@@ -176,7 +176,7 @@ def test_the_floors_of_a_mall_hang_together_by_moving_stairs():
 def test_somebody_goes_up_to_the_film_and_home_again(make):
     e = make(seed=2)
     a = next(iter(e.s["agents"].values()))
-    e.s["agents"][a["id"]]["money"] = 400
+    e.s["agents"][a["id"]]["money"] = 40000
     door, seen = layout.before("phoenix"), []
     e.act(a, "look", "at the mall", 1, spot=door, place="phoenix")
     film = next(i for i, s in PLACES["phoenix_f3"]["shops"].items() if s["sort"] == "lobby")

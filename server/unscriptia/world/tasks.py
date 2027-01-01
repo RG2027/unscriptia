@@ -1,15 +1,17 @@
 """What an owner asks an agent to do. The agent goes after it until it is done, and says so.
 
-The words become a few plain steps, once. From then on code works at them, without any model: go there, earn the coins, wait until the shop opens, try again.
+The words become a few plain steps, once. From then on code works at them, without any model: go there, earn the money, wait until the shop opens, try again.
 Only hunger, sleep and an empty purse come first. When something cannot be done, the owner is told why.
 """
 import math
 import re
 
-from . import kit, layout, life, referee, social, state
+from . import kit, layout, life, prices, referee, social, state
+from .prices import rs
 
 DAYS = {"go": 4, "meet": 5, "eat": 2, "sleep": 2, "rest": 2, "attend": 8, "buy": 6, "give": 8, "work": 6, "try": 4, "agree": 4}  # town days until somebody gives up; anything else takes longer
 LONG = 40
+MOST = 200000  # rupees: more than that is nobody asked to earn or to save
 GIVE_UP = 14  # failures without any progress
 ASK = re.compile(r"^(?:please|pls|hey|hi|ok|okay|now|so|and|then|also|just|try to|try and|can you|could you|will you|would you|i want you to|you should|you must|you have to|you need to|go and|go ahead and|your task is to|your task:?|task:?|kindly|first|next|finally)\b[\s,:]*", re.I)
 STOP = re.compile(r"^(?:stop|cancel|never ?mind|forget (?:it|that|the task|about it)|leave it|drop (?:it|the task)|do whatever you (?:want|like)|be free|ruk ja\w*|rehne do|chhod do)\b", re.I)
@@ -44,8 +46,9 @@ def tidy(words):
 
 
 def number(w, default=0):
-    m = re.search(r"\b(\d{1,4})\b", w)
-    return min(2000, int(m[1])) if m else next((WORDS_FOR[x] for x in re.findall(r"[a-z]+", w) if x in WORDS_FOR), default)
+    """The first number of a wish. 1,500 and ₹1500 are one number, and whoever still speaks of coins means a hundred rupees for each."""
+    m = re.search(r"(?<![\d.])(\d{1,3}(?:,\d{2,3})+|\d{1,6})(?!\d)( coins?\b)?", w)
+    return min(MOST, int(m[1].replace(",", "")) * (prices.COIN if m[2] else 1)) if m else next((WORDS_FOR[x] for x in re.findall(r"[a-z]+", w) if x in WORDS_FOR), default)
 
 
 def called(raw):
@@ -144,8 +147,8 @@ def one(s, a, raw, at):
     if has(r"have (?:a |one |some )?(?:child|children|baby|kids?)|start a family|raise a family"):
         return [q("child")] if (a["family"] or {}).get("partner") else [q("marry"), q("child")]
     if m := has(rf"(?:host|hold|organi[sz]e|throw|arrange|plan|put on|give) (?:an? |the |some )?(?:[\w-]+ ){{0,3}}(?:{HOLD})"):
-        price = number((re.search(r"(?:entry|ticket|price|fee|for)[^\d]{0,14}\d+(?= ?(?:coins?|each|a head|per))|(?:entry|ticket|price|fee)[^\d]{0,14}\d+", w) or [""])[0])
-        return [q("host", place_in(re.split(r"\b(?:at|in|on|near)\b", w, maxsplit=1)[-1], at) if re.search(r"\b(?:at|in|on|near)\b", w) else "", min(price, 20), text=raw[:100], name=called(raw))]
+        price = number((re.search(r"(?:entry|ticket|price|fee|for)[^\d]{0,14}\d+(?= ?(?:coins?|rupees?|rs|each|a head|per))|(?:entry|ticket|price|fee)[^\d]{0,14}\d+", w) or [""])[0])
+        return [q("host", place_in(re.split(r"\b(?:at|in|on|near)\b", w, maxsplit=1)[-1], at) if re.search(r"\b(?:at|in|on|near)\b", w) else "", min(price, 2000), text=raw[:100], name=called(raw))]
     if has(r"(?:buy|get|own|purchase) (?:yourself |you |me )?(?:an? |the |some |your (?:own )?|my )?(?:\w+ )?(?:flat|house|apartment|home|1 ?bhk|2 ?bhk)"):
         return [q("home", area_in(w) or "")]
     if has(r"(?:buy|get|own|purchase|invest in) (?:an? |the |some )?(?:piece of |plot of )?(?:\w+ )?(?:land|plot|property|zameen)"):
@@ -163,12 +166,12 @@ def one(s, a, raw, at):
         o = who()
         if o and n:
             return [q("give", o["id"], n)]
-    if has(r"(?:earn|make|kama\w*)") and (n or has(r"money|coins|rich")) and not has(r"friends?"):
-        return [q("earn", "", n or 30)]
-    if has(r"(?:save|collect|gather|have|jama)") and (n or has("save (?:some |up )?(?:money|coins)")) and (has(r"coins?|money|rupees|savings?") or has("save")):
-        return [q("save", "", n or 60)]
+    if has(r"(?:earn|make|kama\w*)") and (n or has(r"money|coins|rupees|paise|paisa|rich")) and not has(r"friends?"):
+        return [q("earn", "", n or 1500)]
+    if has(r"(?:save|collect|gather|have|jama)") and (n or has("save (?:some |up )?(?:money|coins|rupees)")) and (has(r"coins?|money|rupees|savings?") or has("save")):
+        return [q("save", "", n or 3000)]
     if has(r"get rich|become rich|be rich|become a millionaire"):
-        return [q("save", "", 120)]
+        return [q("save", "", 12000)]
     course = life.course_named(w)
     if has(r"learn|study|enrol\w*|course|degree|diploma|certificate|seekh\w*|padh\w*|train as|go to (?:school|college)|graduate|get educated|attend (?:school|college|classes)") and not has(r"open|start"):
         j = job_in(w)
@@ -284,8 +287,8 @@ def say(s, k):
     place = lambda p: "home" if p == "home" else s["things"].get(p, {}).get("name") or layout.PLACES.get(p, {}).get("name", "there")
     area = lambda i: f" in {layout.AREA[i]['name']}" if i in layout.AREA else ""
     return {"go": lambda: "go home" if t == "home" else f"go to {place(t)}", "meet": lambda: f"meet {name(t)}" if t else "talk to somebody", "friend": lambda: f"become friends with {name(t)}" if t else f"make {n or 1} friend{'s' if n > 1 else ''}",
-            "eat": lambda: (f"eat at {place(t)}" if t and t != "table" else "go out to eat" if t else "eat something") + (f" with {name(k['mate'])}" if k.get("mate") else ""), "sleep": lambda: "sleep", "rest": lambda: f"rest at {place(t)}" if t else "rest", "buy": lambda: "watch a film" if t == "film ticket" else f"buy {f'{n} ' if n > 1 else ''}{t}", "give": lambda: f"give {name(t)} {n} coins",
-            "earn": lambda: f"earn {n} coins", "save": lambda: f"save up {n} coins", "work": lambda: f"work {n} shifts" if n > 1 else "work a shift", "debt": lambda: "pay back my debts", "job": lambda: f"work as a {t}",
+            "eat": lambda: (f"eat at {place(t)}" if t and t != "table" else "go out to eat" if t else "eat something") + (f" with {name(k['mate'])}" if k.get("mate") else ""), "sleep": lambda: "sleep", "rest": lambda: f"rest at {place(t)}" if t else "rest", "buy": lambda: "watch a film" if t == "film ticket" else f"buy {f'{n} ' if n > 1 else ''}{t}", "give": lambda: f"give {name(t)} {rs(n)}",
+            "earn": lambda: f"earn {rs(n)}", "save": lambda: f"save up {rs(n)}", "work": lambda: f"work {n} shifts" if n > 1 else "work a shift", "debt": lambda: "pay back my debts", "job": lambda: f"work as a {t}",
             "learn": lambda: f"finish the course {life.COURSES[t][0]}", "build": lambda: f"{'open' if k.get('item') else 'build'} {k.get('name') or kit.a(t)}", "home": lambda: f"buy a flat{area(t)}", "land": lambda: f"buy land{area(t)}", "expand": lambda: "make my business bigger",
             "marry": lambda: f"marry {name(t)}" if t else "get married", "child": lambda: "have a child", "host": lambda: f"hold {k.get('name') or 'an event'}", "attend": lambda: (f"go to {k['name'] or 'the event'}" if "name" in k else f"go to {EVENT_SAY.get(t, 'a ' + t)}" if t else "go to an event") + (" and play" if k.get("play") else ""), "try": lambda: (k.get("text") or "try it")[:80]}[k["kind"]]()
 
@@ -373,7 +376,7 @@ class Tasks:
         return bool(x.get("made"))
 
     def price_of(self, a, x):
-        """The coins that this step needs in the hand."""
+        """The money that this step needs in the hand."""
         kind, t, n = x["kind"], x["target"], x["amount"]
         area = t if t in layout.AREA else layout.HOMES[a["home"]]["area"]
         if kind == "build":
@@ -383,7 +386,7 @@ class Tasks:
         if kind == "land":
             return life.land_price(area)
         if kind == "expand":
-            return 40 * max((p.get("level", 1) for p in self.s["things"].values() if p["owner"] == a["id"] and p["item"]), default=1)
+            return life.BIGGER * max((p.get("level", 1) for p in self.s["things"].values() if p["owner"] == a["id"] and p["item"]), default=1)
         if kind == "learn":
             return life.COURSES[t][3]
         if kind == "job" and (c := life.NEEDED.get(t)) and c not in a["certs"]:
@@ -393,17 +396,17 @@ class Tasks:
         if kind == "save":
             return n
         if kind == "buy":
-            return min((p["price"] for p in (*self.s["shops"].values(), *self.s["things"].values()) if p["item"] == t), default=5)
+            return min((p["price"] for p in (*self.s["shops"].values(), *self.s["things"].values()) if p["item"] == t), default=100)
         if kind == "eat":
-            return 4
+            return 150
         if kind == "debt":
-            return a["debt"] + 3
+            return a["debt"] + 100
         if kind == "marry":
             o = self.s["agents"].get(t)
-            return max(0, life.WEDDING - (o["money"] if o else 10))
+            return max(0, life.WEDDING - (o["money"] if o else 1000))
         if kind == "child":
             o = self.partner(a)
-            return max(0, 52 - (o["money"] if o else 0))
+            return max(0, life.HOUSEHOLD + 200 - (o["money"] if o else 0))
         if kind == "attend" and (m := self.s["meetings"].get(t)):
             return 0 if a["id"] in m["guests"] else self.cost_to_go(a, m, x.get("play", False))
         if kind == "host":
@@ -411,7 +414,7 @@ class Tasks:
         return 0
 
     def saving(self, a):
-        """The coins that are put aside: for a task, or for a plan of one's own. No tax is due on them."""
+        """The money that is put aside: for a task, or for a plan of one's own. No tax is due on it."""
         x = state.step_of(a)[1]
         out = self.price_of(a, x) if x else 0
         return max(out, a["project"]["coins"] if a["project"] else 0)
@@ -440,11 +443,11 @@ class Tasks:
             self.task_over(a, k, "failed", hopeless)
             return False
         needs, kind = self.needs(a), x["kind"]
-        if needs["rest"] < 9 or needs["food"] < 20 and kind != "eat" and (a["money"] >= 2 or self.plate_due(a)):
+        if needs["rest"] < 9 or needs["food"] < 20 and kind != "eat" and (a["money"] >= 30 or self.plate_due(a)):
             return False
         if self.t < m.get("task_wait", 0):
             return False
-        lacks = self.price_of(a, x) + max(self.way(a, x), 0 if kind in ("save", "eat", "buy", "give", "debt") or "name" in x and kind == "attend" else 4) - a["money"]
+        lacks = self.price_of(a, x) + max(self.way(a, x), 0 if kind in ("save", "eat", "buy", "give", "debt") or "name" in x and kind == "attend" else 100) - a["money"]
         if kind in ("earn", "work") or lacks > 0:
             return self.earn_for_task(a, needs)
         m["task_try"] = True
@@ -455,7 +458,7 @@ class Tasks:
         return True
 
     def way(self, a, x):
-        """What the trip costs: nobody sets out to find that the coins for the ticket back are missing."""
+        """What the trip costs: nobody sets out to find that the money for the ticket back is missing."""
         t, here = x["target"], self.area(a)
         if x["kind"] == "go" and t in layout.PLACES:
             there, times = layout.AREA[layout.PLACES[t]["area"]], 1
@@ -463,10 +466,10 @@ class Tasks:
             there, times = self.area(self.s["agents"][t]), 2
         else:
             return 0
-        return 0 if there is here else times * layout.RAIL.fare(here["id"], there["id"]) + 6
+        return 0 if there is here else times * layout.RAIL.fare(here["id"], there["id"]) + 50
 
     def earn_for_task(self, a, needs):
-        """Coins first. People work from early to late for something they want, but they do sleep."""
+        """Money first. People work from early to late for something they want, but they do sleep."""
         if not 5 <= self.hour < 23 or needs["rest"] < 14:
             return False
         self.start_work(a, "", {})
@@ -608,8 +611,8 @@ class Tasks:
     def court(self, a, o):
         """Time together makes friends: a talk, and now and then a small present."""
         mine, yours = social.score(a, o), social.score(o, a)
-        if yours <= mine and a["money"] >= 30 and self.r.random() < .35:
-            return self.reach(a, o, dict(do="give", to=o["id"], amount=2, words="I thought of you when I saw this."))
+        if yours <= mine and a["money"] >= 1500 and self.r.random() < .35:
+            return self.reach(a, o, dict(do="give", to=o["id"], amount=100, words="I thought of you when I saw this."))
         return self.chat(a, o, "friend")
 
     def task_give(self, a, k, x):
@@ -621,7 +624,7 @@ class Tasks:
 
     def task_debt(self, a, k, x):
         self.pay_back(a)
-        self.stand(a, 6, "counting the coins again")
+        self.stand(a, 6, "counting the money again")
 
     def task_job(self, a, k, x):
         t = x["target"]
@@ -705,7 +708,7 @@ class Tasks:
         on = [m for m in self.s["meetings"].values() if (m["id"] == kind if sent else (not kind or m["kind"] == kind or kind in m["name"].lower()) and m["by"] != a["id"] and a["id"] not in m["guests"]) and self.t + self.travel_time(a, m["x"], m["z"]) < m["until"] - 10 * self.minute]
         now = [m for m in on if m["at"] - self.t - self.trip(a, m) < 55 * self.minute]
         if not now:
-            return self.earn_for_task(a, self.needs(a)) if on and all(a["money"] < self.cost_to_go(a, m, play) + (0 if sent else 4) for m in on) else False
+            return self.earn_for_task(a, self.needs(a)) if on and all(a["money"] < self.cost_to_go(a, m, play) + (0 if sent else 100) for m in on) else False
         paid = [m for m in now if a["money"] >= self.cost_to_go(a, m, play)]
         if not paid:
             return self.earn_for_task(a, self.needs(a))

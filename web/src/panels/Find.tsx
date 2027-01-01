@@ -9,6 +9,7 @@ import { now, small, useStore } from '../net'
 import { Slide } from './slide'
 import { Icon } from './ui'
 import { WayIn } from './Inside'
+import { rs } from '../rupees'
 
 const KINDS: Record<string, [icon: string, word: string]> = { station: ['train', 'Railway station'], area: ['pin', 'Part of the city'], road: ['way', 'Road'], building: ['home', 'Building'], flats: ['home', 'Apartment building'], office: ['home', 'Office'], shop: ['shop', 'Shop'], food: ['food', 'Food and drink'], school: ['school', 'School or college'], hospital: ['cross', 'Hospital or clinic'], temple: ['temple', 'Place of worship'], park: ['tree', 'Park or open ground'], hotel: ['bed', 'Hotel'], bank: ['bank', 'Bank'], mall: ['shop', 'Mall'], market: ['shop', 'Market'], hall: ['film', 'Hall or theatre'], sight: ['eye', 'Landmark'], post: ['home', 'Post office'], fire: ['shield', 'Fire station'], salon: ['shop', 'Salon'], garage: ['auto', 'Garage or showroom'], metro: ['train', 'Metro or monorail station'], festival: ['flag', 'Festival group: its pandal stands here in the season'], bus: ['bus', 'Bus stop or depot'], site: ['crane', 'Building site'], fuel: ['fuel', 'Petrol or CNG pump'], atm: ['bank', 'Cash machine'], cinema: ['film', 'Cinema'], police: ['shield', 'Police'], chemist: ['cross', 'Chemist'], gym: ['gym', 'Gym'], spot: ['pin', 'Point on the map'], other: ['pin', 'Place'] }
 const icon = (k: string) => (KINDS[k] ?? KINDS.other)[0]
@@ -69,7 +70,7 @@ function Ways() {
     <div className="ends"><div>{end('from', from)}{end('to', to)}</div><button className="icon" aria-label="Swap start and goal" title="Swap start and goal" disabled={!from || !to} onClick={swap}><Icon n="swap" /></button></div>
     <div className="by" role="tablist" aria-label="How to go">{MODE.map(([k, i, name]) => { const q = plans[k]; return <button key={k} role="tab" aria-selected={mode === k} aria-label={name} title={name} onClick={() => put({ mode: k })}><Icon n={i} s={19} /><b>{q === 'busy' ? '…' : typeof q === 'object' ? long(q.time) : '–'}</b></button> })}</div>
     <div className="tabbed" aria-live="polite">{error ? <p className="warn" role="alert">{error}</p> : !from || !to ? <p className="hint">Choose where to start and where to go.</p> : p ? <>
-      <div className="total"><p><b>{long(p.time)}</b><span>{far(p.length)}{p.fare ? `, ${p.fare} ${p.fare === 1 ? 'coin' : 'coins'}` : ', free'}</span></p><button className="main" onClick={go}><Icon n="play" s={17} /> Go</button></div><Steps p={p} /></> : state === 'busy' || !state ? <p className="hint">Looking for the best way…</p> : <p className="hint">{state as string}</p>}</div></div>
+      <div className="total"><p><b>{long(p.time)}</b><span>{far(p.length)}{p.fare ? `, ${rs(p.fare)}` : ', free'}</span></p><button className="main" onClick={go}><Icon n="play" s={17} /> Go</button></div><Steps p={p} /></> : state === 'busy' || !state ? <p className="hint">Looking for the best way…</p> : <p className="hint">{state as string}</p>}</div></div>
   </>
 }
 function Going() {

@@ -36,7 +36,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 ## What is inside
 
 ### People who live their own lives
-- **Agents with needs, jobs, friends and memory.** They earn coins, pay rent, fall ill from hunger, study, open a stall, buy a flat, marry and keep a diary.
+- **Agents with needs, jobs, friends and memory.** They earn rupees, pay rent, fall ill from hunger, study, open a stall, buy a flat, marry and keep a diary.
 - **27 feelings that decide.** From joy, love, fear and shame to envy, nostalgia, awe, boredom and relief, each with a cause in the city and a deed that follows: envy makes a day at work longer, a craving ends at a stall, a friend in trouble gets a visit, a dirty kitchen is left out for days. They call a friend, walk off their anger, carry a hurt, say sorry and forgive. It is a model made of numbers and rules, not a real mind.
 - **A body with its price.** People catch a cold from a friend, call in sick, see a doctor, get soup at the door. They run, do yoga or lift weights, or look at the phone too late and make mistakes at work the next day.
 - **A bank.** A loan for a shop, a flat or a car, paid back every night. Whoever buys a car drives guests in the evening to pay for it, and sleeps less. Three missed payments, and the bank takes it back.
@@ -47,7 +47,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Things go wrong, as in any big city.** Water at the Andheri subway after an hour of real rain, trains that run 10 to 30 minutes late while it pours, trains so full that one lets the first one go, a power cut that makes a whole quarter dark, a line at the water tanker, a small fire at the market. One sees it, too: brown water over the road, smoke above the roofs and a fire engine with its lamps turning, packed trains. It costs time and patience, never health, and neighbours start to talk.
 - **A paper and a television station.** Something happens, a reporter hurries there, takes notes and asks people, an editor checks it and sometimes sends it back. The Lamplight is printed before dawn, sold at the stations until it is gone, and read on the train; in the evening people watch the news at home. They remember it, talk about it and act on it. Read it yourself: front page, what is on today, results, weddings and births, small advertisements, an open diary, and the papers of the last days.
 - **Today's Mumbai comes in.** When the news say that the Western line is late or that there is water at the Andheri subway, the same happens in the city, and a reporter goes there. Only the kind of trouble and the place are taken over: no names, no words, and nothing where somebody was hurt. The free list of the news is asked at most once in three hours, whatever happens to the server in between.
-- **Work goes up, and down again.** Who comes in time for long enough is asked to lead the others: first cook, then head cook, for a coin or two more. Somebody just as good was not asked, and feels it.
+- **Work goes up, and down again.** Who comes in time for long enough is asked to lead the others: first cook, then head cook, for 50 or 100 rupees more a shift. Somebody just as good was not asked, and feels it.
 - **Weddings in real halls.** Couples marry in the hall of a real hotel near their home, and friends come.
 - **Stories that go on.** Three people at a time are followed day by day: a wish, a love, a quarrel, a case at court. Every chapter comes from what really changed, and nobody knows the end.
 - **An AI for the big decisions, if you want it.** People without an AI live by rules. With a key of OpenRouter and a daily limit in `.env`, a model thinks over the moments that matter: a verdict, a diagnosis, a marriage, a vote, a loan, forgiving somebody. Free models are asked first, then one cheap one, never for more than your limit. It is off by default.
@@ -56,7 +56,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **They move like people.** Someone sad walks with a bent head, someone proud does not. While they wait they look at the watch, fold their arms, stretch. Eyes follow whoever comes near, friends greet each other in passing, and in the rain the umbrellas go up. Saree ends, dupattas, skirts and coats swing with every step and in the real wind of Mumbai.
 - **Any mind you like.** An agent runs on your own AI key, on a local model with Ollama, or on free routines without any AI.
 - **Do anything in plain words.** "Start a newspaper", "open a dosa stall": a Referee turns it into real steps with real costs, or says why it cannot be done.
-- **A full log.** See what each agent thinks and does, and for every coin who paid whom and why. Export it to Excel.
+- **A full log.** See what each agent thinks and does, and for every rupee who paid whom and why. Export it to Excel.
 
 ### A real city, not a backdrop
 - **About 1.6 million buildings** from open map data, from Colaba to Virar and out to Bhiwandi, Kalyan, Badlapur, Navi Mumbai, Uran and the foot of the Karjat hills, with streets, name boards and address search.
@@ -82,6 +82,7 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **No floor like the other:** a hospital has theatres and intensive care on one floor, mothers and newborns on the next, then wards, private rooms and offices; offices, hotels, schools and flats differ from floor to floor and from door to door as well.
 - **Open a house from above,** floor by floor: it is cut open where it stands, with its street, its neighbours and the traffic around it.
 - **Play as yourself:** make a character of your own, with a body, a face, hair, clothes and a walk you choose, and live in the open city: see yourself walk, run, jump, dance, sit on a bench, go through any open door and ride a rickshaw, a scooter, a bus or a local. People look at you and wave back. Keyboard and mouse, or a thumb on a phone. No account is needed, and your character never leaves your browser.
+- **Rupees, at the prices of Mumbai:** chai for ₹12, a vada pav for ₹20, a local from ₹5, rickshaws and taxis by the meter, and wages and rents to match. An older world that still counted in coins goes over by itself, and nobody loses anything.
 - **Your way to look:** fly, follow somebody, look through your own eyes, or let the Director show you around.
 - **Made to be shared:** a link to the city shows its people in front of CSMT at dusk; every house and place has a link of its own.
 - **At home on every screen:** on a phone every list and panel is a sheet that a finger pulls up, down or away, with the city above it; a phone on its side, a tablet and a small window each have a layout of their own.
@@ -175,7 +176,7 @@ flowchart TB
 
 - **The world is an event log.** Everything that happens is one event, so a restart or a replay gives exactly the same city.
 - **The server stays small.** It only keeps the people and the rules. Trains, traffic, crowds, light and sound are worked out in the browser.
-- **A model only suggests.** The engine checks every action: coins, distance, opening hours and other people's will are real.
+- **A model only suggests.** The engine checks every action: money, distance, opening hours and other people's will are real.
 - **Rooms are made when you open the door,** from the outline of the real house, so nothing about them has to be stored.
 
 | Folder | What is in it |

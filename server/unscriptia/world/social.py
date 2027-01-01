@@ -8,11 +8,12 @@ import math
 
 from ..mind import prompts, routines
 from ..mind.schemas import Night
-from . import characters, kit, layout, life, referee, state
+from . import characters, kit, layout, life, prices, referee, state
 from .feelings import level
+from .prices import rs
 
 FRIENDS, CLOSE, RIVALS = 4, 8, -4
-ORDERS = 80  # what the city puts into an empty till every morning: eight to eleven shifts
+ORDERS = 8000  # what the city puts into an empty till every morning: some twenty shifts
 LATE = 22  # town minutes someone waits before giving up
 SLOTS = [(8.5, "at half past eight"), (13.0, "at one"), (17.9, "at sunset"), (20.0, "at eight tonight")]
 SUITS = {"warm": {"gentle", "honest", "dreamy", "wary"}, "witty": {"curious", "warm", "blunt", "restless"}, "patient": {"stubborn", "restless", "dreamy"},
@@ -258,7 +259,7 @@ class Social:
                 self.emit("project", a["id"], dict(project=dict(kind=kind, name=name, item="", text="", coins=life.COURSES[target][3] if kind == "course" else coins, target=target, since=self.t)))
                 self.emit("memory", a["id"], dict(text=f"I decided to save for {name}." + (f" {why}" if why else ""), weight=3))
             each = {w[1]: str(i) for i, w in enumerate(wish)}
-            if len(each) < 2 or not self.think_over("save", a, "You want to save for something bigger. For what?", {i: f"{n}, {wish[int(i)][2]} coins" for n, i in each.items()}, dict(you=self.about_them(a)),
+            if len(each) < 2 or not self.think_over("save", a, "You want to save for something bigger. For what?", {i: f"{n}, {rs(wish[int(i)][2])}" for n, i in each.items()}, dict(you=self.about_them(a)),
                                                     lambda choice, why: save(int(choice) if choice else self.r.randrange(len(wish)), why)):
                 save(self.r.randrange(len(wish)))
             return
@@ -276,23 +277,23 @@ class Social:
         if name in names:
             return
         self.emit("project", a["id"], dict(project=dict(kind=kind, name=name[:40], item=item, text=text, coins=kit.KIT[kind][1], since=self.t)))
-        self.emit("memory", a["id"], dict(text=f"I decided to save {kit.KIT[kind][1]} coins for {name}.", weight=3))
+        self.emit("memory", a["id"], dict(text=f"I decided to save {rs(kit.KIT[kind][1])} for {name}.", weight=3))
 
     def pursue(self, a):
         """Start building when the money is there. True if it began."""
         p = a.get("project")
         if p and p["kind"] in ("course", "flat", "expand", "land", "car"):
             return self.pursue_wish(a, p)
-        if not p or a["money"] < p["coins"] + 8 or not 7 <= self.hour < 20:
+        if not p or a["money"] < p["coins"] + 500 or not 7 <= self.hour < 20:
             return False
         self.emit("project", a["id"], dict(project=None))
-        step = dict(op="create", kind=p["kind"], name=p["name"], person="", target="", text=p["text"], item=p["item"], amount=3 if p["item"] else 0, color="", minutes=0)
+        step = dict(op="create", kind=p["kind"], name=p["name"], person="", target="", text=p["text"], item=p["item"], amount=prices.of(p["item"]) if p["item"] else 0, color="", minutes=0)
         self.follow(a, f"build {p['name']}", [step], f"build {kit.a(p['kind'])}", False)
         return True
 
     # --- work ---
     def unpaid(self, a):
-        """No coins for an honest shift. That is somebody's fault, or a reason to leave."""
+        """No money for an honest shift. That is somebody's fault, or a reason to leave."""
         self.emit("unpaid", a["id"], {})
         place = a["act"].get("place")
         mate = next((o for o in self.s["agents"].values() if o["id"] != a["id"] and o["job"] == a["job"] and o["act"].get("place") == place), None)
@@ -303,7 +304,7 @@ class Social:
         if a["unpaid"] < shifts or self.t - a["job_t"] < days * 1440 * self.minute or self.gateway.can_think(a["id"]):
             return
         shops, crowd = self.s["shops"], [o["job"] for o in self.s["agents"].values()]
-        best = max((j for j in layout.JOBS if j != a["job"] and j not in layout.ASKED and life.NEEDED.get(j) in (None, *a["certs"])), key=lambda j: shops[layout.JOBS[j][3]]["till"] / (1 + crowd.count(j)) + self.r.random() * 12)
+        best = max((j for j in layout.JOBS if j != a["job"] and j not in layout.ASKED and life.NEEDED.get(j) in (None, *a["certs"])), key=lambda j: shops[layout.JOBS[j][3]]["till"] / (1 + crowd.count(j)) + self.r.random() * 1200)
         self.change_job(a, best)
 
     def change_job(self, a, job):
@@ -316,7 +317,7 @@ class Social:
 
     # --- the city's own books ---
     def new_day(self):
-        """Every morning the Ward Office spends what it collected, so coins keep going round."""
+        """Every morning the Ward Office spends what it collected, so money keeps going round."""
         if self.day() <= self.s["day"]:
             return
         self.emit("new_day", None, dict(day=self.day()))
@@ -324,19 +325,19 @@ class Social:
             enough = 60 if x["item"] == "wood" else 8
             if x["item"] and x["stock"] < enough:
                 self.emit("item", None, dict(to=k, item=x["item"], qty=enough - x["stock"]))
-        for k, x in self.s["shops"].items():  # a full till pays its share, or coins would sleep in shops where nobody works
-            if k != "hall" and x["till"] > 120:
-                self.emit("money", None, {"from": k, "to": "hall", "amount": (x["till"] - 100) // 2, "why": "city dues"})
+        for k, x in self.s["shops"].items():  # a full till pays its share, or money would sleep in shops where nobody works
+            if k != "hall" and x["till"] > 12000:
+                self.emit("money", None, {"from": k, "to": "hall", "amount": (x["till"] - 10000) // 2, "why": "city dues"})
         till = lambda k: self.s["shops"][k]["till"]
-        short = sum(ORDERS - till(k) for k in self.s["shops"] if k != "hall" and till(k) < 60) + 120 - (till("hall") - 90)
-        for k in sorted((k for k in self.s["shops"] if k != "hall" and till(k) > 75), key=till, reverse=True):  # places where money only lies about lend it to those where people work for it
+        short = sum(ORDERS - till(k) for k in self.s["shops"] if k != "hall" and till(k) < 6000) + 12000 - (till("hall") - 9000)
+        for k in sorted((k for k in self.s["shops"] if k != "hall" and till(k) > 7500), key=till, reverse=True):  # places where money only lies about lend it to those where people work for it
             if short <= 0:
                 break
-            n = min(short, (till(k) - 65) // 2)
+            n = min(short, (till(k) - 6500) // 2)
             short -= n
             self.emit("money", None, {"from": k, "to": "hall", "amount": n, "why": "city dues"})
-        spare = till("hall") - 90
-        for k in sorted((k for k in self.s["shops"] if k != "hall" and till(k) < 60), key=till):  # the emptiest first: somebody there waits for wages
+        spare = till("hall") - 9000
+        for k in sorted((k for k in self.s["shops"] if k != "hall" and till(k) < 6000), key=till):  # the emptiest first: somebody there waits for wages
             n = min(spare, ORDERS - till(k))
             spare -= n
             if n > 0:
@@ -398,6 +399,6 @@ class Social:
             tail = some + ["others"] if len(met) > 3 else some
             parts.append(f"Talked with {', '.join(tail[:-1])}{' and ' if len(tail) > 1 else ''}{tail[-1]}.")
         mood = {"tired": ["My feet hurt."], "lonely": ["It was a quiet day, too quiet."], "restless": ["Tomorrow has to be different."], "proud": ["A day to remember."], "sad": ["I will sleep on it."], "happy": ["I would not change a thing."]}
-        end = self.r.choice(mood.get(a["mood"], []) + ["Nothing broke today.", "The sea was still there in the evening.", "Tomorrow, again.", f"{a['money']} coins left.", "I can still hear the trains.", "Someone nearby is cooking with too much garlic."]
+        end = self.r.choice(mood.get(a["mood"], []) + ["Nothing broke today.", "The sea was still there in the evening.", "Tomorrow, again.", f"{rs(a['money'])} left.", "I can still hear the trains.", "Someone nearby is cooking with too much garlic."]
                             + (["It rained."] if self.s["weather"] == "rain" else ["Fog all day."] if self.s["weather"] == "fog" else []) + ([f"Still saving for {a['project']['name']}."] * 3 if a.get("project") else []))
         return " ".join((parts or ["Worked, ate, walked by the sea."]) + [end])[:420]

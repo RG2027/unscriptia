@@ -1,41 +1,44 @@
 """A whole life: health and death, courses, marriage and children, a flat, land and a business.
 
-Everything is paid with coins that somebody earned, and everything that matters is an event. No model is ever asked here.
+Everything is paid with money that somebody earned, and everything that matters is an event. No model is ever asked here.
 """
 import re
 
-from . import bank, layout, social, state
+from . import bank, layout, prices, social, state
+from .prices import rs
 
 # --- health ---
 FAINT, NIGHT, ROUGH = 34, 12, 8  # what a faint costs, what a night at home gives back, and what a night on a bench takes
 WEAK = 45  # below this the owner is warned
 GRACE_OLD, GRACE_NEW = 12, 6  # town days in which nobody dies: for those who lived here before these rules, and for newcomers
 
-# --- courses: name, where it is taught, lessons, coins for each, the trades it is for ---
+# --- courses: name, where it is taught, lessons, rupees for each, the trades it is for ---
 COURSES = {
-    "cooking": ("Cooking", "school", 3, 4, ("cook", "street cook", "chaiwala", "bhel seller", "hotel keeper")),
-    "tailoring": ("Tailoring", "school", 3, 4, ("tailor",)),
-    "woodwork": ("Woodwork", "school", 3, 4, ("carpenter",)),
-    "gardening": ("Gardening", "school", 2, 3, ("gardener", "fruit seller")),
-    "driving": ("Driving licence", "school", 3, 5, ("taxi driver", "boatman")),
-    "service": ("Public service", "school", 3, 4, ("sweeper", "porter", "watchman", "traffic police", "dabbawala", "fisher")),
-    "computers": ("Computer course", "college", 5, 6, ("programmer",)),
-    "accounts": ("Accounts", "college", 4, 5, ("clerk", "bookseller", "paper seller")),
-    "teaching": ("Teacher training", "college", 5, 5, ("teacher", "student")),
-    "nursing": ("Nursing", "college", 5, 6, ("nurse",)),
-    "medicine": ("Medicine", "college", 9, 8, ("doctor",)),
-    "arts": ("Art and stage", "college", 4, 5, ("street painter", "singer", "writer", "projectionist", "film extra", "reporter", "editor")),
-    "acting": ("Acting", "college", 4, 5, ("actor", "director")),
-    "law": ("Law", "college", 6, 6, ("lawyer", "judge")),
-    "business": ("Business", "college", 4, 6, ()),
+    "cooking": ("Cooking", "school", 3, 400, ("cook", "street cook", "chaiwala", "bhel seller", "hotel keeper")),
+    "tailoring": ("Tailoring", "school", 3, 400, ("tailor",)),
+    "woodwork": ("Woodwork", "school", 3, 400, ("carpenter",)),
+    "gardening": ("Gardening", "school", 2, 300, ("gardener", "fruit seller")),
+    "driving": ("Driving licence", "school", 3, 500, ("taxi driver", "boatman")),
+    "service": ("Public service", "school", 3, 400, ("sweeper", "porter", "watchman", "traffic police", "dabbawala", "fisher")),
+    "computers": ("Computer course", "college", 5, 600, ("programmer",)),
+    "accounts": ("Accounts", "college", 4, 500, ("clerk", "bookseller", "paper seller")),
+    "teaching": ("Teacher training", "college", 5, 500, ("teacher", "student")),
+    "nursing": ("Nursing", "college", 5, 600, ("nurse",)),
+    "medicine": ("Medicine", "college", 9, 800, ("doctor",)),
+    "arts": ("Art and stage", "college", 4, 500, ("street painter", "singer", "writer", "projectionist", "film extra", "reporter", "editor")),
+    "acting": ("Acting", "college", 4, 500, ("actor", "director")),
+    "law": ("Law", "college", 6, 600, ("lawyer", "judge")),
+    "business": ("Business", "college", 4, 600, ()),
 }
 FOR_JOB = {j: c for c, x in COURSES.items() for j in x[4]}
 NEEDED = {"actor": "acting", "doctor": "medicine", "nurse": "nursing", "teacher": "teaching", "programmer": "computers", "taxi driver": "driving", "lawyer": "law", "judge": "law"}  # nobody may do this work untrained
-WAGE, SKILLED = 7, 10
+START = 4000  # what a newcomer has in the pocket
+WAGE, SKILLED, RISE = 300, 450, 50  # for one shift; three or four make a day. A day of them is what ordinary work really brings in Mumbai, a little above the legal minimum
 
 # --- property ---
-WEDDING, CHILD_COST = 20, 2
+WEDDING, CHILD_COST = 3000, 100
 SELL_BACK = .6
+BIGGER, HOUSEHOLD = 4000, 5000  # to make a stall or a shop bigger, for each step; and what two need together before a child comes
 MOST_KIDS, MOST_PEOPLE = 3, 90
 YEAR = 1440  # town minutes: a child is a year older every town day
 ADULT = 18
@@ -52,14 +55,14 @@ def adult(a):
 
 
 def flat_price(area):
-    """Dear in the old city, cheaper with every station."""
+    """The booking money for a flat: dear in the old city, less with every station. The housing scheme of this city pays the rest, which nobody here could save."""
     a = layout.AREA[area]
     far = min(1.0, abs(a["platform"]["x"]) / 45000 + abs(a["platform"]["z"]) / 90000)
-    return int(round((170 - 90 * far) / 5) * 5)
+    return int(round((17000 - 9000 * far) / 500) * 500)
 
 
 def land_price(area):
-    return int(round(flat_price(area) * .4 / 5) * 5)
+    return int(round(flat_price(area) * .4 / 500) * 500)
 
 
 def training(a):
@@ -88,7 +91,7 @@ class Life:
         if self.s["life"] is not None:
             return
         until = round(self.t + GRACE_OLD * 1440 * self.minute, 1)
-        self.emit("life", None, dict(agents={a["id"]: dict(certs=[FOR_JOB[a["job"]]] if a["job"] in FOR_JOB else [], money=max(a["money"], 40), safe=until) for a in self.s["agents"].values()}))
+        self.emit("life", None, dict(agents={a["id"]: dict(certs=[FOR_JOB[a["job"]]] if a["job"] in FOR_JOB else [], money=max(a["money"], START), safe=until) for a in self.s["agents"].values()}))
         if self.t:
             self.emit("news", None, dict(text="New in Mumbai: schools and colleges, flats for sale, weddings, festivals. And from now on, whoever does not look after themselves can die."))
 
@@ -175,7 +178,7 @@ class Life:
         if not 7 <= self.hour < 21:
             return self.fail(a, "Schools and colleges open from seven to nine in the evening.")
         if a["money"] < fee:
-            return self.fail(a, f"A lesson of {name} costs {fee} coins, and you only have {a['money']}.")
+            return self.fail(a, f"A lesson of {name} costs {rs(fee)}, and you only have {a['money']}.")
         place = self.school_for(a, course)
         where = layout.PLACES[place]["name"]
         self.go(a, place, f"going to a lesson at {where}", lambda spot: [dict(do="enrol", course=course, spot=spot, place=place)])
@@ -183,7 +186,7 @@ class Life:
     def do_enrol(self, a, q, rest):
         name, _, lessons, fee, _ = COURSES[q["course"]]
         if a["money"] < fee:
-            return self.fail(a, f"A lesson of {name} costs {fee} coins, and you only have {a['money']}.")
+            return self.fail(a, f"A lesson of {name} costs {rs(fee)}, and you only have {a['money']}.")
         self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": fee, "why": f"a lesson: {name.lower()}"})
         done = a["study"]["done"] if a["study"] and a["study"]["course"] == q["course"] else 0
         self.act(a, "study", f"learning {name.lower()} at {layout.PLACES[q['place']]['name']}, lesson {done + 1} of {lessons}", 45 * self.minute * self.r.uniform(.8, 1.2) / 3, [dict(do="lesson", course=q["course"])], q["spot"], anim="write", place=q["place"])
@@ -207,7 +210,7 @@ class Life:
 
     def wage_of(self, a, anywhere=False):
         """Those who learned their trade earn more in it. A day's help elsewhere pays the plain wage."""
-        return (SKILLED if training(a) else WAGE) + a["rank"] if not anywhere else WAGE
+        return (SKILLED if training(a) else WAGE) + RISE * a["rank"] if not anywhere else WAGE
 
     # --- a home of one's own ---
     def start_home(self, a, target, d=None):
@@ -218,7 +221,7 @@ class Life:
             return self.fail(a, "You own your flat already.")
         price = flat_price(area) - (int(a["flat"]["price"] * SELL_BACK) if a["flat"] else 0)
         if a["money"] < price:
-            return self.fail(a, f"A flat in {layout.AREA[area]['name']} costs {price} coins, and you have {a['money']}.")
+            return self.fail(a, f"A flat in {layout.AREA[area]['name']} costs {rs(price)}, and you have {a['money']}.")
         home = self.free_home(area) if moves else a["home"]
         if home is None or layout.HOMES[home]["area"] != area:
             return self.fail(a, f"No flat is free in {layout.AREA[area]['name']}.")
@@ -226,7 +229,7 @@ class Life:
 
     def do_deed(self, a, q, rest):
         if a["money"] < q["price"]:
-            return self.fail(a, "You did not have enough coins any more.")
+            return self.fail(a, "You did not have enough money any more.")
         self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": q["price"], "why": "a flat"})
         self.emit("flat", a["id"], dict(flat=dict(price=q["full"], t=round(self.t, 1)), home=q["home"]))
         mate, where = self.partner(a), layout.AREA[layout.HOMES[q["home"]]["area"]]["name"]
@@ -258,13 +261,13 @@ class Life:
             return self.fail(a, f"No land is for sale in {layout.AREA[area]['name']}.")
         price = land_price(area)
         if a["money"] < price:
-            return self.fail(a, f"Land in {layout.AREA[area]['name']} costs {price} coins, and you have {a['money']}.")
+            return self.fail(a, f"Land in {layout.AREA[area]['name']} costs {rs(price)}, and you have {a['money']}.")
         p = layout.PLOTS[free[0]]
         self.walk(a, *p["door"], "going to see a piece of land", [dict(do="plot", plot=free[0], price=price)])
 
     def do_plot(self, a, q, rest):
         if str(q["plot"]) in self.s["land"] or a["money"] < q["price"]:
-            return self.fail(a, "Somebody else was quicker, or the coins were gone.")
+            return self.fail(a, "Somebody else was quicker, or the money was gone.")
         where = layout.AREA[layout.PLOTS[q["plot"]]["area"]]["name"]
         self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": q["price"], "why": "a piece of land"})
         self.emit("land", a["id"], dict(plot=q["plot"], owner=a["id"], price=q["price"]))
@@ -286,9 +289,9 @@ class Life:
             return self.fail(a, f"{x['name']} is as big as it can get.")
         if level == 2 and "business" not in a["certs"]:
             return self.fail(a, "To run something that big you need the business course.")
-        cost = 40 * level
+        cost = BIGGER * level
         if a["money"] < cost:
-            return self.fail(a, f"It costs {cost} coins to make {x['name']} bigger, and you have {a['money']}.")
+            return self.fail(a, f"It costs {rs(cost)} to make {x['name']} bigger, and you have {a['money']}.")
         self.walk(a, round(x["door"][0] + .9, 2), x["door"][1], f"going to {x['name']} with plans", [
             dict(do="act", kind="build", label=f"making {x['name']} bigger", seconds=12 * self.minute, spot=dict(x=round(x["door"][0] + .9, 2), z=x["door"][1], face=x["face"], pose="stand"), anim="hammer", thing=x["id"]), dict(do="bigger", thing=x["id"], cost=cost)])
 
@@ -304,13 +307,13 @@ class Life:
         self.act(a, "look", "admiring the result", 12, anim="cheer")
 
     def customers(self):
-        """Every morning: what ordinary people bought yesterday in the shops that agents own. The coins come from the city's till, so none are made."""
+        """Every morning: what ordinary people bought yesterday in the shops that agents own. The money comes from the city's till, so none is made. One thing on the shelf stands for a whole tray where it is cheap: nobody lives on three cups of tea a day."""
         for x in list(self.s["things"].values()):
             if not x["item"] or x["stock"] < 1 or x["owner"] not in self.s["agents"]:
                 continue
             level = x.get("level", 1)
             n = min(x["stock"], 1 + level + self.r.randrange(level + 1))
-            pay = min(n * min(x["price"], 4), self.s["shops"]["hall"]["till"] - 30)
+            pay = min(n * max(150, min(x["price"], 400)), self.s["shops"]["hall"]["till"] - 3000)
             if pay > 0:
                 self.emit("item", x["owner"], {"from": x["id"], "to": None, "item": x["item"], "qty": n})
                 self.emit("money", x["owner"], {"from": "hall", "to": x["owner"], "amount": pay, "why": f"customers of {x['name']}"})
@@ -318,7 +321,7 @@ class Life:
     def hiring(self, a):
         """A bigger business nearby that needs a hand and can pay."""
         here = self.area(a)["id"]
-        open_ = [x for x in self.s["things"].values() if x.get("level", 1) > 1 and x["owner"] in self.s["agents"] and x["owner"] != a["id"] and x["area"] == here and x["stock"] < 14 * x["level"] and self.s["agents"][x["owner"]]["money"] >= 25]
+        open_ = [x for x in self.s["things"].values() if x.get("level", 1) > 1 and x["owner"] in self.s["agents"] and x["owner"] != a["id"] and x["area"] == here and x["stock"] < 14 * x["level"] and self.s["agents"][x["owner"]]["money"] >= 2500]
         return self.r.choice(open_) if open_ else None
 
     def do_hired(self, a, q, rest):
@@ -329,7 +332,7 @@ class Life:
         self.emit("money", a["id"], {"from": boss["id"], "to": a["id"], "amount": WAGE, "why": "wages"})
         self.emit("item", a["id"], dict(to=x["id"], item=x["item"], qty=5))
         if a["debt"]:
-            self.pay_back(a, 3)
+            self.pay_back(a, WAGE // 2)
         self.decide(a)
 
     # --- family ---
@@ -356,7 +359,7 @@ class Life:
         if any({x["from"], x["to"]} == {a["id"], o["id"]} and x.get("kind") == "marry" and x["state"] == "open" for x in self.s["offers"].values()):
             return self.stand(a, 20, "waiting for an answer")
         if a["money"] + o["money"] < WEDDING:
-            return self.fail(a, f"A wedding costs {WEDDING} coins, and together you do not have that yet.")
+            return self.fail(a, f"A wedding costs {rs(WEDDING)}, and together you do not have that yet.")
         if not self.approachable(o):
             return self.fail(a, f"{o['name']} was busy or asleep.")
         self.approach(a, o, dict(do="propose", to=o["id"]))
@@ -427,8 +430,8 @@ class Life:
             return "The house is full."
         if self.t - a["family"]["since"] < 2 * 1440 * self.minute or kids and self.t - kids[-1]["born"] < 3 * 1440 * self.minute:
             return "It is too soon."
-        if a["money"] + o["money"] < 50 or min(a["health"], o["health"]) < 50 or a["homeless"] or o["homeless"]:
-            return "First you both need health, a home and 50 coins together."
+        if a["money"] + o["money"] < HOUSEHOLD or min(a["health"], o["health"]) < 50 or a["homeless"] or o["homeless"]:
+            return f"First you both need health, a home and {rs(HOUSEHOLD)} together."
         if any(x["state"] == "open" and x.get("kind") == "child" and a["id"] in (x["from"], x["to"]) for x in self.s["offers"].values()):
             return "The question is still open."
         return ""
@@ -482,7 +485,7 @@ class Life:
 
     # --- what people without an AI wish for ---
     def wishes(self, a):
-        """Bigger things to save for, besides a stall or a bench: (kind, name, coins, target)."""
+        """Bigger things to save for, besides a stall or a bench: (kind, name, rupees, target)."""
         out, area = [], layout.HOMES[a["home"]]["area"]
         own = FOR_JOB.get(a["job"])
         if own and own not in a["certs"]:
@@ -492,7 +495,7 @@ class Life:
             out.append(("flat", "a flat of my own", flat_price(area), area))
         biz = [x for x in self.s["things"].values() if x["owner"] == a["id"] and x["item"]]
         if biz and biz[0].get("level", 1) == 1:
-            out += [("expand", f"a bigger {biz[0]['name']}", 40, biz[0]["id"])] * 2
+            out += [("expand", f"a bigger {biz[0]['name']}", BIGGER, biz[0]["id"])] * 2
         if a["flat"] and not any(x["owner"] == a["id"] for x in self.s["land"].values()):  # first a home, then land
             out.append(("land", "a piece of land", land_price(area), area))
         if not a["car"] and not a["homeless"] and 7 * sum(bool(o["car"]) or (o["project"] or {}).get("kind") == "car" for o in self.s["agents"].values()) < len(self.s["agents"]) and {"restless", "proud", "dreamy", "stubborn"} & set(a["traits"]):
@@ -509,19 +512,19 @@ class Life:
             self.emit("project", a["id"], dict(project=None))
             return False
         if kind == "car" and "driving" not in a["certs"]:  # first the licence
-            if a["money"] < COURSES["driving"][3] + 12 or not 7 <= self.hour < 20 or self.mem(a["id"]).get("lesson_day") == self.day():
+            if a["money"] < COURSES["driving"][3] + 600 or not 7 <= self.hour < 20 or self.mem(a["id"]).get("lesson_day") == self.day():
                 return False
             self.mem(a["id"])["lesson_day"] = self.day()
             self.start_study(a, "driving")
             return True
-        if a["money"] < p["coins"] + 8 or not 7 <= self.hour < 20:
+        if a["money"] < p["coins"] + 500 or not 7 <= self.hour < 20:
             return False
         if kind == "car":
             self.buy_car(a)
             return True
         if kind == "course":
             place = self.school_for(a, p["target"])
-            if layout.PLACES[place]["area"] != self.area(a)["id"] and a["money"] < 40:
+            if layout.PLACES[place]["area"] != self.area(a)["id"] and a["money"] < 500:
                 return False
             self.start_study(a, p["target"])
             return True
@@ -531,6 +534,6 @@ class Life:
 
     def romance(self, a, o):
         """After a good talk, two people without an AI who are very close may ask each other."""
-        if a["ai"] or a["project"] and a["project"]["kind"] == "flat" or self.may_marry(a, o) or a["money"] + o["money"] < WEDDING + 20 or social.suits(a, o) < 0 or self.r.random() > .3:
+        if a["ai"] or a["project"] and a["project"]["kind"] == "flat" or self.may_marry(a, o) or a["money"] + o["money"] < WEDDING + 1000 or social.suits(a, o) < 0 or self.r.random() > .3:
             return
         self.emit("offer", a["id"], dict(id=self.new_id("o"), to=o["id"], text=f"{a['name']} asks: will you marry me?", kind="marry"))

@@ -25,7 +25,7 @@ def test_the_meter_has_the_rates_of_the_city():
     assert hire.rupees("rickshaw", 800, 12) == hire.rupees("rickshaw", 1500, 12) == 27 and hire.rupees("taxi", 1500, 12) == 33
     assert hire.rupees("rickshaw", 5500, 12) == round(27 + 4 * 18.22) == 100 and hire.rupees("taxi", 5500, 12) == round(33 + 4 * 21.90)
     assert hire.rupees("taxi", 5500, 2) == round((33 + 4 * 21.90) * 1.25) and hire.rupees("taxi", 5500, 5) == hire.rupees("taxi", 5500, 12)
-    assert hire.coins("rickshaw", 1000, 12) == 3 and hire.coins("rickshaw", 5500, 12) == 10
+    assert hire.rupees("rickshaw", 1000, 12) == 27, "rupees on the meter are rupees in the pocket"
     page = (ROOT / "web" / "src" / "scene" / "road.ts").read_text(encoding="utf-8")
     auto, taxi = re.search(r"RATES = \{ auto: \[([\d.]+), ([\d.]+)\], taxi: \[([\d.]+), ([\d.]+)\]", page).groups()[:2], re.search(r"taxi: \[([\d.]+), ([\d.]+)\]", page).groups()
     assert tuple(map(float, auto)) == hire.RATES["rickshaw"] and tuple(map(float, taxi)) == hire.RATES["taxi"], "the same meter on the page and in the city"
@@ -60,7 +60,7 @@ def at_rank(e, a, taxi=False, off=60):
 def test_one_walks_to_the_stand_waits_and_pays_what_the_meter_says(make, taxi):
     e = make()
     a = mine(e)
-    a["money"] = 80
+    a["money"] = 8000
     r, far = at_rank(e, a, taxi)
     e.t += ((18.5 - e.hour) % 24) * 60 * e.minute
     e.waved_off = lambda *_: False
@@ -79,8 +79,8 @@ def test_one_walks_to_the_stand_waits_and_pays_what_the_meter_says(make, taxi):
         e.do_walk(a, queue[0], queue[1:])
     assert any("walking to the" in x and "stand" in x.lower() for x in seen) and any(x.startswith("in the line at the") for x in seen) and a["act"]["by"] == "auto", seen
     metres, kind = layout.length(a["act"]["path"]), "taxi" if taxi else "rickshaw"
-    assert len(paid) == 1 and paid[0]["amount"] == hire.coins(kind, metres, 18.5) and paid[0]["why"] == hire.receipt(kind, metres, 18.5), "paid once, what the meter says"
-    assert a["money"] == 80 - paid[0]["amount"]
+    assert len(paid) == 1 and paid[0]["amount"] == hire.rupees(kind, metres, 18.5) and paid[0]["why"] == hire.receipt(kind, metres, 18.5), "paid once, what the meter says"
+    assert a["money"] == 8000 - paid[0]["amount"]
 
 
 def test_a_driver_says_no_once_and_only_to_a_short_way_in_the_rush(make):
@@ -96,5 +96,5 @@ def test_a_driver_says_no_once_and_only_to_a_short_way_in_the_rush(make):
 def test_who_takes_a_taxi_in_the_suburbs(make):
     e = make()
     a = mine(e)
-    poor, rich = [e.cab_for(dict(id=f"a{k}", money=m), -30000, 0) for k in range(8) for m in (40,)], [e.cab_for(dict(id=f"a{k}", money=150), -30000, 0) for k in range(8)]
+    poor, rich = [e.cab_for(dict(id=f"a{k}", money=m), -30000, 0) for k in range(8) for m in (2000,)], [e.cab_for(dict(id=f"a{k}", money=9000), -30000, 0) for k in range(8)]
     assert set(poor) == {"rickshaw"} and rich.count("taxi") == 2 and e.cab_for(a, -9000, 0) == "taxi"

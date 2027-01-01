@@ -82,7 +82,7 @@ class Shades:
         return [k for k in shops if k != off] or shops if off else shops
 
     def paid_work(self, a, before):
-        if before < 8:
+        if before < 150:
             self.shade(a, "relief", 30, "the wages came just in time")
         else:
             self.shade(a, "satisfaction", 26, "an honest day's work is done", odds=.25)
@@ -197,8 +197,8 @@ class Shades:
         return self.speak(a, o, ASKS) if o else self.stay(a, "look", "going through it all once more, step by step", 15)
 
     def out_of_craving(self, a, o, why):
-        shops = [k for k in self.food_places(a) if (self.s["shops"].get(k) or self.s["things"][k])["price"] <= a["money"] - 10]
-        if not shops or self.wise(a, "save") and a["money"] < 40:
+        shops = [k for k in self.food_places(a) if (self.s["shops"].get(k) or self.s["things"][k])["price"] <= a["money"] - 200]
+        if not shops or self.wise(a, "save") and a["money"] < 2000:
             return False
         self.mem(a["id"])["treat"] = self.day()
         self.start_eat(a, self.nearby(a, shops, 60), {})
@@ -227,8 +227,8 @@ class Shades:
         self.emit("memory", o["id"], dict(text=f"{a['name']} was there for me when things were hard." + (f" They said: \u201c{why}\u201d" if why else ""), weight=4))
         if said in ("rest", "talk", "work"):  # good advice helps a little
             self.emit("boost", o["id"], dict(need=dict(rest="rest", talk="company", work="purpose")[said], value=14))
-        if o["money"] < 8 and a["money"] > 34:
-            self.emit("money", a["id"], {"from": a["id"], "to": o["id"], "amount": 5, "why": "help in a hard time"})
+        if o["money"] < 300 and a["money"] > 2500:
+            self.emit("money", a["id"], {"from": a["id"], "to": o["id"], "amount": 500, "why": "help in a hard time"})
         if q.get("words"):
             return self.do_talk(a, q, [])
         self.decide(a)

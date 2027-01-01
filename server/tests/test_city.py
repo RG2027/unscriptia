@@ -18,7 +18,7 @@ from unscriptia.api.app import create_app
 from unscriptia.config import ROOT, Config
 from unscriptia.mind import prompts, routines
 from unscriptia.store.db import Store
-from unscriptia.world import characters, layout, move, railway, rules, service, state, streets
+from unscriptia.world import characters, layout, move, prices, railway, rules, service, state, streets
 
 REAL = layout.AREAS
 PEOPLE = len(characters.RESIDENTS) + len(characters.SUBURBANITES)
@@ -210,14 +210,14 @@ def test_by_night_one_waits_for_the_first_train(make):
     x = layout.RAIL.catch("malad", "churchgate", late)
     assert 3.4 < (x["opens"] / railway.HOUR + 8) % 24 < 6 and layout.RAIL.hold("malad", "churchgate", late) == x["leaves"] - late and layout.RAIL.hold("malad", "churchgate", clock(10)) == 0
     assert layout.RAIL.stranded("churchgate", "asangaon", clock(23)) and not layout.RAIL.stranded("andheri", "malad", clock(12))
-    a = person(e, "malad", money=60)
+    a = person(e, "malad", money=6000)
     assert e.travel_time(a, *[layout.AREA["churchgate"]["platform"][k] for k in "xz"]) < 2 * 3600
 
 
 def test_somebody_on_a_train_of_the_old_timetable_still_arrives(make):
     """Saved cities know trains that no longer run: who sits in one gets out where and when it was meant, and who waits for one takes the next."""
     e = make()
-    a = person(e, "goregaon", money=60)
+    a = person(e, "goregaon", money=6000)
     freeze(e, a)
     door = layout.AREA["andheri"]["doors"][1][0]
     e.emit("act", a["id"], dict(kind="ride", x=door["x"], z=door["z"], face=0, pose="stand", anim=None, until=round(e.t + 20, 2), label="on the Churchgate Slow to Andheri", place="train", ride=dict(line="CS", k=3, off=2.0),
@@ -261,7 +261,7 @@ def test_trains_and_changes_join_every_pair_of_stations():
             most = max(most, rides)
             young = {layout.AREA[a]["corr"], layout.AREA[b]["corr"]} & set("TU")  # from the Trans-Harbour line and that to Uran it takes one train more
             assert here == b and rides <= 4 + bool(young), (a, b, way)
-            assert 2 <= layout.RAIL.fare(a, b) <= 7 and layout.RAIL.fare(a, b) == layout.RAIL.fare(b, a)
+            assert 5 <= layout.RAIL.fare(a, b) <= 60 and layout.RAIL.fare(a, b) == layout.RAIL.fare(b, a)
     assert most >= 2
 
 
@@ -273,7 +273,7 @@ def test_running_times_on_central_and_harbour_are_real():
 @pytest.mark.parametrize("start, goal, through", [("virar", "panvel", {"dadar2", "dadarc", "kurla"}), ("churchgate", "asangaon", {"dadar2", "dadarc"}), ("panvel", "titwala", {"kurla"})])
 def test_a_long_way_with_changes_on_one_ticket(make, start, goal, through):
     e = make()
-    a = person(e, start, money=60) if start != "panvel" else person(e, "panvel", money=60)
+    a = person(e, start, money=6000) if start != "panvel" else person(e, "panvel", money=6000)
     e.start(a, dict(action="walk", target=f"{goal}_station"))
     run(e, a, lambda: a["ticket"])
     assert a["ticket"]["from"] == start and a["ticket"]["to"] == goal and any(x["type"] == "money" and x["agent"] == a["id"] and x["data"]["amount"] == layout.RAIL.fare(start, goal) and "train ticket" in x["data"]["why"] for x in e.store.events())
@@ -374,7 +374,7 @@ def test_a_train_moves_without_jumps():
 
 def test_a_trip_by_ticket_and_train_through_the_suburbs(make):
     e = make()
-    a = person(e, "goregaon", money=60)
+    a = person(e, "goregaon", money=6000)
     freeze(e, a)
     e.start(a, dict(action="walk", target="virar_station"))
     till = e.s["shops"]["goregaon_station"]["till"]
@@ -393,58 +393,58 @@ def test_no_money_no_train_and_whoever_dodges_is_fined(make):
     e.start(a, dict(action="walk", target="virar_station"))
     assert "costs" in e.mem(a["id"])["last"] and a["act"]["kind"] == "look"
     here, there = layout.AREA["malad"], layout.AREA["kandivali"]
-    a["money"] = 4
+    a["money"] = 400
     e.to_platform(a, here, there, dict(x=there["tickets"][0]["x"], z=there["tickets"][0]["z"], label="out", queue=[], place=None), dodge=True)
     run(e, a, lambda: a["record"])
-    assert a["record"][-1]["what"] == "ticket" and a["money"] == 0 and a["debt"] == 6
+    assert a["record"][-1]["what"] == "ticket" and a["money"] == 0 and a["debt"] == rules.FINES["ticket"] - 400 + sum(x["data"]["amount"] for x in e.store.events() if x["type"] == "money" and x["data"]["from"] == a["id"] and x["data"]["why"] != "a fine")
     assert "ticket" in {x["data"].get("what") for x in e.store.events() if x["type"] == "offence"} and not a["record"][-1]["jail"]
 
 
 def test_far_ways_are_done_by_rickshaw_when_the_money_is_there(make):
     e = make()
-    a = person(e, "goregaon", money=60)
+    a = person(e, "goregaon", money=6000)
     e.start(a, dict(action="walk", target="goregaon_office"))
-    assert a["act"]["by"] == "auto" and a["money"] < 60 and a["act"]["speed"] > 5
-    b = person(e, "malad", money=5)
+    assert a["act"]["by"] == "auto" and a["money"] < 6000 and a["act"]["speed"] > 5
+    b = person(e, "malad", money=300)
     e.start(b, dict(action="walk", target="malad_office"))
-    assert not b["act"].get("by") and b["money"] == 5
+    assert not b["act"].get("by") and b["money"] == 300
 
 
-def test_who_counts_the_coins_takes_the_bus(make):
+def test_who_counts_the_money_takes_the_bus(make):
     e = make()
     places = [(x, p, q) for x in layout.AREAS for p in layout.PLACES.values() for q in layout.PLACES.values() if p["area"] == q["area"] == x["id"] and math.dist((p["x"], p["z"]), (q["x"], q["z"])) > 1100]
     area, home, there = next(w for w in places if layout.bus_way(w[0], (w[1]["x"], w[1]["z"]), (w[2]["x"], w[2]["z"]), e.t, 5.5))
     goal, (stop, end, *_) = (there["x"], there["z"]), layout.bus_way(area, (home["x"], home["z"]), (there["x"], there["z"]), e.t, 5.5)
-    a = person(e, area["id"], money=30)
+    a = person(e, area["id"], money=2000)
     a["act"].update(kind="idle", x=home["x"], z=home["z"])
     e.walk(a, *goal, "going far", [], None)
-    assert not a["act"].get("by") and a["act"]["label"] == f"walking to the bus stop {stop[0]}, going far" and math.dist(a["act"]["path"][-1], stop[1:]) < .1 and a["money"] == 30
+    assert not a["act"].get("by") and a["act"]["label"] == f"walking to the bus stop {stop[0]}, going far" and math.dist(a["act"]["path"][-1], stop[1:]) < .1 and a["money"] == 2000
     until = a["act"]["until"]
     run(e, a, lambda: e.t >= until + .5)
     act = a["act"]
-    assert act["by"] == "bus" and 28 <= a["money"] < 30 and act["label"] == f"in a bus to {end[0]}, going far" and act["waits"][0] == [0, 7.0]
+    assert act["by"] == "bus" and a["money"] == 2000 - prices.BUS and act["label"] == f"in a bus to {end[0]}, going far" and act["waits"][0] == [0, 7.0]
     assert math.dist(act["path"][0], stop[1:]) < 18 and math.dist(act["path"][-1], end[1:]) < 18 and 30 < layout.length([*act["lead"], act["path"][0]]) < 60  # from one real stop to another
     until = act["until"]
     assert until - e.t > layout.length(act["path"]) / 5.5  # it stands for a while first
     assert a["queue"][0]["do"] == "walk"
     run(e, a, lambda: e.t >= until + .5)
-    assert math.dist(e.pos(a)[:2], end[1:]) < 60 and a["money"] >= 28
+    assert math.dist(e.pos(a)[:2], end[1:]) < 60 and a["money"] >= 2000 - 2 * prices.BUS
     # at night no bus runs, and a short way is done on foot
-    assert e.bus(a, 800) == 0 and e.bus(dict(a, money=60), 5000) == 0 and e.bus(dict(a, money=5), 5000) == 0
+    assert e.bus(a, 800) == 0 and e.bus(dict(a, money=6000), 5000) == 0 and e.bus(dict(a, money=30), 5000) == 0
 
 
-def test_who_has_few_coins_takes_the_back_seat_of_a_scooter(make):
+def test_who_has_little_money_takes_the_back_seat_of_a_scooter(make):
     e = make()
-    a = person(e, "goregaon", money=15)
-    assert e.pillion(a, 700) == 1 and e.pillion(a, 1500) == 0 and e.pillion(a, 300) == 0 and e.pillion(dict(a, money=40), 700) == 0 and e.pillion(dict(a, money=5), 700) == 0
+    a = person(e, "goregaon", money=1000)
+    assert e.pillion(a, 700) == 15 and e.pillion(a, 1500) == 0 and e.pillion(a, 300) == 0 and e.pillion(dict(a, money=4000), 700) == 0 and e.pillion(dict(a, money=30), 700) == 0
     lane, spots = layout.STREETS["goregaon"], [(p["x"], p["z"]) for p in layout.PLACES.values() if p["area"] == "goregaon"]
     start, goal = next((p, q) for p in spots for q in spots if 500 < layout.length(lane.path(p, q)[0]) < 900 and lane.nearest(p, True)[0] < 8 and lane.drive_length(p, q) > 400)
     a["act"].update(kind="idle", x=start[0], z=start[1])
     e.walk(a, *goal, "going to eat", [], None)
     act = a["act"]
-    assert act["by"] == "bike" and act["label"] == "on a scooter, going to eat" and a["money"] == 14 and a["queue"][0]["do"] == "walk"
+    assert act["by"] == "bike" and act["label"] == "on a scooter, going to eat" and a["money"] == 985 and a["queue"][0]["do"] == "walk"
     run(e, a, lambda: e.t >= act["until"] + .5)
-    assert a["money"] == 14 and math.dist(e.pos(a)[:2], goal) < 60
+    assert a["money"] == 985 and math.dist(e.pos(a)[:2], goal) < 60
 
 
 def test_a_bus_keeps_to_roads_that_are_wide_enough():
@@ -469,7 +469,7 @@ def test_vehicles_never_drive_on_platforms_or_footbridges(make, tmp_path):
         lane = layout.STREETS[area]
         for i in range(0, lane.rail, max(1, lane.rail // (4 if layout.AREA[area]["corr"] == "W" else 1))):
             e = make(folder=tmp_path / f"{area}{i}")
-            a = person(e, area, money=60)
+            a = person(e, area, money=6000)
             a["act"].update(kind="idle", x=lane.p[i][0], z=lane.p[i][1])
             assert math.dist(e.pos(a)[:2], lane.p[i]) < .1
             goal = max(((p["x"], p["z"]) for p in layout.PLACES.values() if p["area"] == area and "floor" not in p), key=lambda q: math.dist(q, lane.p[i]))
@@ -505,7 +505,7 @@ def test_a_rickshaw_pulls_over_when_the_owner_speaks(make):
     stopped = 0
     for seconds in (3, 9, 15, 24, 33):
         e = make()
-        a = person(e, "goregaon", money=60)
+        a = person(e, "goregaon", money=6000)
         e.start(a, dict(action="walk", target="goregaon_office"))
         t0, end = e.t, a["act"]["until"]
         run(e, a, lambda: e.t > t0 + seconds)
@@ -528,7 +528,7 @@ def test_a_rickshaw_pulls_over_when_the_owner_speaks(make):
 
 def test_the_owner_is_heard_before_a_plan_to_rest(make):
     e = make()
-    a = person(e, "goregaon", money=60)
+    a = person(e, "goregaon", money=6000)
     e.act(a, "ride", "on a train", 3)
     a["queue"] = [dict(do="act", kind="sit", label="sitting around", dur=200)]
     e.tell(a["id"], "go home")
@@ -545,21 +545,21 @@ def test_the_law_reads_plain_words(words, kind):
 
 def test_a_thief_is_caught_fined_and_locked_up(make):
     e = make()
-    a = person(e, "andheri", money=9)
+    a = person(e, "andheri", money=900)
     freeze(e, a)
     before = sum(x["money"] for x in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values())
     e.start(a, dict(action="try", words="steal mangoes from the market"))
     run(e, a, lambda: a["act"]["kind"] == "jail")
-    assert a["money"] == 0 and a["debt"] == 6 and a["record"][-1]["jail"] and a["act"]["place"] == layout.POLICE["andheri"] == "police_andheri"
+    assert a["money"] == 0 and a["debt"] == 600 and a["record"][-1]["jail"] and a["act"]["place"] == layout.POLICE["andheri"] == "police_andheri"
     assert any("police caught Farida" in n["text"] for n in e.s["news"]) and a["act"]["next"] == ["walk free again"]
     assert not e.approachable(a)
     run(e, a, lambda: a["act"]["kind"] != "jail", 2400)
-    assert before == sum(x["money"] for x in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values()), "a fine moves coins, it does not burn them"
+    assert before == sum(x["money"] for x in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values()), "a fine moves money, it does not burn it"
 
 
 def test_no_building_at_night(make):
     e = make(start_hour=23)
-    a = person(e, "andheri", money=200)
+    a = person(e, "andheri", money=20000)
     e.follow(a, "build a bench", [dict(op="create", kind="bench", name="Night Bench", person="", target="", text="", item="", amount=0, color="", minutes=0)], "build a bench", False)
     assert "not allowed between ten at night" in e.mem(a["id"])["last"] and not e.s["things"]
 
@@ -570,26 +570,26 @@ def test_unpaid_rent_becomes_debt_and_costs_the_room(make):
     a = person(e, "vasai", money=0)
     for _ in range(4):
         e.rent(a)
-    assert a["debt"] == 20 and a["homeless"]
+    assert a["debt"] == 4 * rules.RENT and a["homeless"]
     e.start_sleep(a, "", {})
     freeze(e, a)
     run(e, a, lambda: a["act"]["kind"] == "rough", 3000)
     assert a["act"]["place"] == "vasai_station"
-    a["money"] = 40
+    a["money"] = 4000
     e.rent(a)
-    assert a["debt"] == 0 and not a["homeless"] and a["money"] == 40 - 20 - rules.RENT
+    assert a["debt"] == 0 and not a["homeless"] and a["money"] == 4000 - 5 * rules.RENT
 
 
 def test_hunger_ends_in_hospital_with_a_bill(make):
     e = make()
-    a = person(e, "borivali2", money=5)
+    a = person(e, "borivali2", money=500)
     a["needs"]["food"], a["needs_t"], a["empty_since"] = 0.0, e.t, e.t - 3000
     a["act"]["until"] = e.t
     run(e, a, lambda: a["act"]["kind"] == "faint", 5)
     run(e, a, lambda: a["act"]["kind"] == "hospital", 900)
     assert a["act"]["place"] == layout.CLINIC["borivali2"]
     run(e, a, lambda: a["act"]["kind"] not in ("hospital", "faint", "walk"), 3000)
-    assert a["debt"] == 7 and a["money"] == 0 and state.needs_at(a, e.t)["food"] > 40 and a["empty_since"] is None
+    assert a["debt"] == 700 and a["money"] == 0 and state.needs_at(a, e.t)["food"] > 40 and a["empty_since"] is None
 
 
 def test_the_free_plate_comes_once_a_day(make):
@@ -633,8 +633,8 @@ def test_the_old_town_moves_to_the_real_map_once(make, tmp_path):
     assert len({a["home"] for a in s["agents"].values()}) == len(s["agents"])
     for i, a in was["agents"].items():
         b = s["agents"][i]
-        assert b["money"] == max(a["money"], 40), "the new life starts with at least the money that a new person brings"
-        assert all(b[k] == a[k] for k in ("name", "items", "debt", "owner", "job", "memories", "opinions", "skills", "born", "look"))
+        assert b["money"] == 100 * max(a["money"], 40), "the new life starts with at least the money that a new person brings, and a coin is a hundred rupees"
+        assert all(b[k] == a[k] for k in ("name", "items", "owner", "job", "opinions", "skills", "born", "look")) and b["memories"] == prices.retold(a["memories"]) and b["debt"] == 100 * a["debt"]
         assert a["home"] < 120 or b["home"] == a["home"] - 120, "who lived on the real map stays in the same room"
         home, act = layout.HOMES[b["home"]], b["act"]
         assert a["home"] >= 120 or home["area"] == move.AREA[move._old_home(a["home"])]
@@ -646,7 +646,7 @@ def test_the_old_town_moves_to_the_real_map_once(make, tmp_path):
         assert o["x"] > -1050 or (o["x"], o["z"]) == (x["x"], x["z"]), "what stood on the real map did not move"
     new = sum(layout.SHOPS[k][3] for k in layout.SHOPS if k not in was["shops"])
     help_ = sum(max(0, 40 - a["money"]) for a in was["agents"].values())
-    assert coins(s) == coins(was) + new + help_ + sum(a["money"] for a in late) and set(s["shops"]) == set(layout.SHOPS)
+    assert coins(s) == 100 * (coins(was) + help_) + new + sum(a["money"] for a in late) and set(s["shops"]) == set(layout.SHOPS)
     ids = list(was["agents"])
     assert s["agents"][ids[2]]["act"]["place"] == layout.POLICE["churchgate"] and s["agents"][ids[1]]["ticket"] is None and s["meetings"]["m1"]["place"] == "forest" and s["things"]["x9"]["kind"] == "pavilion"
     asyncio.run(live(e, 3000))
@@ -911,7 +911,7 @@ def test_the_browser_shows_the_same_trains_and_the_real_metro_buses_and_aircraft
 
 def test_who_is_out_goes_home_before_the_last_train(make):
     e = make()
-    a = person(e, "virar", money=60)
+    a = person(e, "virar", money=6000)
     spot = layout.AREA["dadar2"]["doors"][1][0]
     a["act"] = dict(a["act"], kind="look", x=spot["x"], z=spot["z"], path=None)
     a.update(owl=0.0, homeless=False)

@@ -1,6 +1,6 @@
 """What goes wrong in a big city: water in the streets after heavy rain, a packed local, a power cut, no water in the taps, a small fire.
 
-Everybody gets home in the end. Trouble costs time, shoes and patience, and it brings neighbours together; it takes nobody's health and nobody's coins.
+Everybody gets home in the end. Trouble costs time, shoes and patience, and it brings neighbours together; it takes nobody's health and nobody's money.
 The places where the water stands are those that Mumbai knows from every monsoon. It only happens while it really rains there (outside.py).
 """
 from . import layout, railway, state

@@ -26,7 +26,7 @@ class Weigh:
     def about_them(self, a):
         """What a question says about somebody: only what the city made up itself."""
         n = state.needs_at(a, self.t)
-        return dict(name=a["name"], work=a["title"] or a["job"], nature=a["traits"], dream=a["dream"], coins=a["money"], debt=a["debt"], health=round(a["health"]), rested=round(n["rest"]), married=bool((a["family"] or {}).get("partner")),
+        return dict(name=a["name"], work=a["title"] or a["job"], nature=a["traits"], dream=a["dream"], rupees=a["money"], debt=a["debt"], health=round(a["health"]), rested=round(n["rest"]), married=bool((a["family"] or {}).get("partner")),
                     feels=[f"{f}: {why}" for f, _, why in levels(a, self.t)[:3]], lately=[m["text"] for m in a["memories"][-4:]])
 
     def think_over(self, kind, a, question, options, facts, done, others=()):
@@ -108,5 +108,5 @@ class Weigh:
         if m.get("asked_me") != offer["id"]:
             m["asked_me"] = offer["id"]
             return self.ask_ahead(("marry", offer["id"]), "marry", a, f"{o['name']} asks you to marry them. What is your answer?", dict(yes="yes", no="no, not now"),
-                                  dict(you=self.about_them(a), they=self.about_them(o), what_you_think_of_them=round(a["opinions"].get(o["id"], {}).get("score", 0), 1), coins_of_both=a["money"] + o["money"]), others=(o,))
+                                  dict(you=self.about_them(a), they=self.about_them(o), what_you_think_of_them=round(a["opinions"].get(o["id"], {}).get("score", 0), 1), rupees_of_both=a["money"] + o["money"]), others=(o,))
         return False

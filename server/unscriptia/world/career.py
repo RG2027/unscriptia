@@ -1,4 +1,4 @@
-"""Work goes up: who comes in time and does it well for long enough is asked to lead the others, and earns a coin or two more.
+"""Work goes up: who comes in time and does it well for long enough is asked to lead the others, and earns 50 or 100 rupees more a shift.
 
 Once a week the bosses look at their people. Whoever has a trade of their own has no boss and nobody above: they grow by their shop instead (bank.py).
 """

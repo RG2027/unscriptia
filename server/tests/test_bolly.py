@@ -63,7 +63,7 @@ def test_a_film_runs_from_the_idea_to_the_last_day(make):
     for p in people[:6]:
         e.do_cut(p, dict(film=f["id"]), [])
     f = e.s["films"][f["id"]]
-    assert f["days"] == 5 and a["money"] > 60, "a day on the set is paid"
+    assert f["days"] == 5 and a["money"] > 6000, "a day on the set is paid"
     e.t += 4 * 1440 * e.minute
     e.film_day()
     assert e.s["films"][f["id"]]["stage"] == "cutting" and sum(a["screen"][k] for k in ("small", "big", "lead")) == 1
@@ -111,7 +111,7 @@ def test_nobody_else_s_agent_is_pushed_into_the_films(make):
 def test_who_has_to_be_there_goes(make, stage):
     e, people, f = a_film(make)
     a = people[1]
-    a["job"], a["ill"], a["money"] = "actor", None, 60
+    a["job"], a["ill"], a["money"] = "actor", None, 6000
     if stage == "shooting":
         e.movie(f, stage="shooting", cast=[[a["id"], a["name"], "lead", "hero"]])
     at_hour(e, 9.5)

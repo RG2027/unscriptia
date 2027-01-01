@@ -10,7 +10,7 @@ from pathlib import Path
 from . import layout, streets
 
 RATES = {"rickshaw": (27, 18.22), "taxi": (33, 21.90)}  # the same as in web/src/scene/road.ts
-COIN = 10  # so many rupees on the meter are a coin
+KEEPS = 300  # whoever has less than this left after the ride walks
 RANKS = [dict(name=n, x=x, z=z, taxi=bool(t), share=bool(s)) for n, x, z, t, s in json.loads(Path(__file__).with_name("ranks.json").read_text(encoding="utf-8"))]
 NEAR, AT, KERB = 150, 7, 45  # metres: so far one walks to a stand, so close one is there, and so far a stand may lie from a street that people here can walk
 
@@ -31,13 +31,9 @@ def rupees(kind, metres, hour):
     return round((first + max(0, metres / 1000 - 1.5) * more) * (1.25 if hour < 5 else 1))
 
 
-def coins(kind, metres, hour):
-    return max(1, round(rupees(kind, metres, hour) / COIN))
-
-
 def receipt(kind, metres, hour):
-    """What stands in the log beside the coins."""
-    return f"{'a taxi' if kind == 'taxi' else 'an auto-rickshaw'}, {metres / 1000:.1f} km, {rupees(kind, metres, hour)} rupees on the {'night ' if hour < 5 else ''}meter"
+    """What stands in the log beside the amount."""
+    return f"{'a taxi' if kind == 'taxi' else 'an auto-rickshaw'}, {metres / 1000:.1f} km on the {'night ' if hour < 5 else ''}meter"
 
 
 def called(rank):
@@ -54,14 +50,14 @@ class Hire:
 
     def cab_for(self, a, x, z):
         """Rickshaw or taxi: in the old city there are only taxis. In the suburbs a few who can afford it like their taxi better."""
-        return "taxi" if layout.cab(x, z) == "taxi" or a["money"] >= 90 and sum(map(ord, a["id"])) % 4 == 0 else "rickshaw"
+        return "taxi" if layout.cab(x, z) == "taxi" or a["money"] >= 5000 and sum(map(ord, a["id"])) % 4 == 0 else "rickshaw"
 
     def rickshaw(self, a, area, path_length):
-        """The fare in coins, if this way is long enough and the coins are there."""
+        """The fare, if this way is long enough and the money is there."""
         if path_length < 420 or self.trouble(area["id"], "flood"):  # no rickshaw drives into the water
             return 0
-        fare = coins(self.cab_for(a, *self.pos(a)[:2]), path_length, self.hour)
-        return fare if a["money"] >= fare + 16 else 0
+        fare = rupees(self.cab_for(a, *self.pos(a)[:2]), path_length, self.hour)
+        return fare if a["money"] >= fare + KEEPS else 0
 
     def in_line(self, a, kind, x, z):
         """The stand where somebody waits for this ride before he gets in: (stand, minutes in the line). None if he hails one in the street, or has stood in the line already."""

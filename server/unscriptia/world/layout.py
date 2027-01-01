@@ -9,7 +9,7 @@ import json
 import math
 from pathlib import Path
 
-from . import metro, railway, streets
+from . import metro, prices, railway, streets
 
 MAP = "mumbai"  # a saved world belongs to one map
 MAIN = "churchgate"  # where a new world begins, and the first choice of whoever arrives
@@ -376,6 +376,13 @@ for _k, _q in _load("doors.json")["places"].items():
 for _k, _q in _CIVIC["places"].items():
     _add_civic(_k, _q)
 MAX_HOMES = len(HOMES)
+# The map says how dear a shop is, from 1 to 20. Here that becomes rupees.
+_dear = {}
+for _i, _p, *_ in SHOPS.values():
+    _dear.setdefault(_i, []).append(_p)
+_usual = {i: sorted(p)[len(p) // 2] for i, p in _dear.items()}
+for _k, (_i, _p, _s, _t) in SHOPS.items():
+    SHOPS[_k] = (_i, prices.of(_i, _p, _usual[_i]) if _i else 0, _s, _t * prices.COIN)
 AT = {}  # the shops of each part of the city, without those upstairs
 for _k in SHOPS:
     if "floor" not in PLACES.get(_k, {}):

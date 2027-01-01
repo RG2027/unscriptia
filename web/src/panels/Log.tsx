@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, get, now, toast, dayName } from '../net'
 import { Go, Icon, usd } from './ui'
 import { meanwhile, purse, table, tell, WHY, type Entry } from './logwords'
+import { rs } from '../rupees'
 
 /** What the server tells an owner, or the admin, about one agent. */
 export type Card = {
@@ -28,7 +29,7 @@ export function Cost({ c, spending }: { c: Card; spending: { why: string; calls:
 /** What stood behind a payment: the thought of that moment, or what the agent was doing, and what is left. Only what was written down then. */
 function Behind({ d, left }: { d: any; left?: number }) {
   const did = meanwhile(d)
-  return <>{d.thought && <span className="then">Thought at {clock(d.then)}: “{d.thought}”</span>}{d.goal && <span className="then">{d.thought ? 'Wanted' : `Wanted at ${clock(d.then)}`}: {d.goal}</span>}{did && <span className="then">At that time: {did}</span>}{left !== undefined && <span className="then">{left} coins after this</span>}</>
+  return <>{d.thought && <span className="then">Thought at {clock(d.then)}: “{d.thought}”</span>}{d.goal && <span className="then">{d.thought ? 'Wanted' : `Wanted at ${clock(d.then)}`}: {d.goal}</span>}{did && <span className="then">At that time: {did}</span>}{left !== undefined && <span className="then">{rs(left)} after this</span>}</>
 }
 /** The log of one agent, newest first. It keeps up with the city, asks only for what is new, and loads older pages on request. `save`: the name for the file, for who may keep a copy of the whole log. */
 export function Log({ path, head, seen, save }: { path: string; head?: boolean; seen?: (d: any) => void; save?: string }) {
@@ -45,10 +46,10 @@ export function Log({ path, head, seen, save }: { path: string; head?: boolean; 
   useEffect(() => { src.current = path + money; top.current = 0; setD((x: any) => x?.agent && path.includes(x.agent.id) ? x : null); setRows([]); setMore(null); fresh(); const t = setInterval(() => { if (!document.hidden) fresh() }, 4000); return () => { clearInterval(t); src.current = '' } }, [fresh, path, money])
   /** Reads the log to its beginning, piece by piece and without haste, and writes the table on this computer. */
   const keep = async () => {
-    const all: Entry[] = []; let x: any, before = 0, coins = 0; setRead(1)
+    const all: Entry[] = []; let x: any, before = 0, rupees = 0; setRead(1)
     try {
-      do { x = await api(`${path}?size=400${before ? `&before=${before}` : ''}`); if (!before) coins = x.agent.money; all.push(...x.log); before = x.more ?? 0; setRead(all.length || 1); if (before) await new Promise(r => setTimeout(r, 550)) } while (before)
-      const a = document.createElement('a'), now_ = new Date(); a.href = URL.createObjectURL(new Blob([table(all, coins, dayOf, clock)], { type: 'text/csv;charset=utf-8' })); a.download = `${(save ?? '').trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'agent'}-log-${now_.getFullYear()}-${String(now_.getMonth() + 1).padStart(2, '0')}-${String(now_.getDate()).padStart(2, '0')}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      do { x = await api(`${path}?size=400${before ? `&before=${before}` : ''}`); if (!before) rupees = x.agent.money; all.push(...x.log); before = x.more ?? 0; setRead(all.length || 1); if (before) await new Promise(r => setTimeout(r, 550)) } while (before)
+      const a = document.createElement('a'), now_ = new Date(); a.href = URL.createObjectURL(new Blob([table(all, rupees, dayOf, clock)], { type: 'text/csv;charset=utf-8' })); a.download = `${(save ?? '').trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'agent'}-log-${now_.getFullYear()}-${String(now_.getMonth() + 1).padStart(2, '0')}-${String(now_.getDate()).padStart(2, '0')}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000)
       toast(`Saved ${all.length.toLocaleString('en')} entries. The file opens in Excel.`)
     } finally { setRead(0) }
   }
@@ -58,8 +59,8 @@ export function Log({ path, head, seen, save }: { path: string; head?: boolean; 
     {head && <NowNext c={d.agent} />}<Cost c={d.agent} spending={d.spending} />
     {save !== undefined && <div className="keep"><Go className="soft" run={keep}>Export log</Go><small>{read ? `Reading the log: ${read.toLocaleString('en')} entries` : 'The whole log as a table for Excel (CSV)'}</small></div>}
     <div className="chips tight" role="group" aria-label="Show only">{KINDS.map(([k, n]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</button>)}</div>
-    {!list.length && <p className="hint">{!rows.length && !err ? 'Looking it up…' : money ? 'No coins have changed hands yet.' : 'Nothing of this kind on this page.'}</p>}
-    <ol>{list.map(({ e, w }) => { const n = dayOf(e.t), sep = n !== day; day = n; return <li key={e.seq} className={w!.kind + (w!.coins ? w!.coins > 0 ? ' in' : ' out' : '')}>{sep && <h4>{dayName(n)}, day {n}</h4>}<time title={new Date(e.ts * 1000).toLocaleString('en')}>{clock(e.t)}</time><div><p>{w!.head}</p>{w!.more?.map((m, i) => <span className="then" key={i}>{m}</span>)}{money && <Behind d={e.data} left={left?.get(e.seq)} />}</div></li> })}</ol>
+    {!list.length && <p className="hint">{!rows.length && !err ? 'Looking it up…' : money ? 'No money has changed hands yet.' : 'Nothing of this kind on this page.'}</p>}
+    <ol>{list.map(({ e, w }) => { const n = dayOf(e.t), sep = n !== day; day = n; return <li key={e.seq} className={w!.kind + (w!.rupees ? w!.rupees > 0 ? ' in' : ' out' : '')}>{sep && <h4>{dayName(n)}, day {n}</h4>}<time title={new Date(e.ts * 1000).toLocaleString('en')}>{clock(e.t)}</time><div><p>{w!.head}</p>{w!.more?.map((m, i) => <span className="then" key={i}>{m}</span>)}{money && <Behind d={e.data} left={left?.get(e.seq)} />}</div></li> })}</ol>
     {more && rows.length > 0 && <Go className="soft wide" run={async () => { const at = src.current, x = await ask({ before: more }); if (src.current !== at) return; setRows(r => [...r, ...x.log]); setMore(x.more); if (!x.log.length) toast('That is the beginning of this life.') }}>Show older</Go>}
   </div>
 }

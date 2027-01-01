@@ -5,13 +5,14 @@ import { api, get, rewind, select, set, toast, useStore, dayName } from '../net'
 import { Turn } from './Dialogs'
 import { Icon } from './ui'
 import { JOB } from './words'
+import { rs } from '../rupees'
 
 const first = (n: string) => n.split(' ')[0], KIND: Record<string, string> = { close: 'Closest friend', friends: 'Friend', rivals: 'Rival' }
 /** One milestone in plain words: what happened, more about it, and its colour. */
 export function told(e: any, name: string) {
   const d = e.data, me = first(name)
   switch (e.type) {
-    case 'thing_added': return [`${me} built ${d.thing.name}`, d.thing.text ? `The sign says: “${d.thing.text}”` : `A ${d.thing.kind}, paid with coins ${me} had saved.`, 'made']
+    case 'thing_added': return [`${me} built ${d.thing.name}`, d.thing.text ? `The sign says: “${d.thing.text}”` : `A ${d.thing.kind}, paid with money ${me} had saved.`, 'made']
     case 'attempt': return [`${me} tried to ${d.name.toLowerCase()}`, `It failed. ${d.reason}`, 'failed']
     case 'skill_added': return [`${me} worked out how to ${d.skill.name.toLowerCase()}`, 'Others can learn it now.', 'made']
     case 'bond': return d.kind === 'friends' ? [`${me} and ${d.name} became friends`, '', 'warm'] : d.kind === 'close' ? [`${d.name} became one of the closest people in ${me}’s life`, '', 'warm'] : d.kind === 'rivals' ? [`${me} and ${d.name} fell out`, '', 'failed'] : d.was === 'rivals' ? [`${me} and ${d.name} made peace`, '', 'warm'] : [`${me} and ${d.name} drifted apart`, '', '']
@@ -20,8 +21,8 @@ export function told(e: any, name: string) {
     case 'job': return [`${me} gave up being a ${d.was}`, `New work: ${(JOB[d.job] ?? d.job).toLowerCase()}.`, '']
     case 'meeting': return [d.kind === 'wedding' ? `${d.name}` : `${me} called people together`, `“${d.text}”`, 'made']
     case 'became': return [`${me} has slowly changed: less ${d.was}, more ${d.now}`, 'It came out of many days, one by one.', 'made']
-    case 'cert': return [`${me} finished a course: ${d.name}`, 'Every lesson was paid with coins from work.', 'made']
-    case 'flat': return d.flat ? [`${me} bought a flat`, `It cost ${d.flat.price} coins. No more rent.`, 'made'] : [`${me} had to sell the flat`, '', 'failed']
+    case 'cert': return [`${me} finished a course: ${d.name}`, 'Every lesson was paid with money from work.', 'made']
+    case 'flat': return d.flat ? [`${me} bought a flat`, `Booked with ${rs(d.flat.price)}. No more rent.`, 'made'] : [`${me} had to sell the flat`, '', 'failed']
     case 'land': return d.owner ? [`${me} bought a piece of land`, '', 'made'] : null
     case 'family': { const f = d.family, kid = f?.kids?.[f.kids.length - 1]; return !f?.partner ? [`${me} lives alone again`, '', 'failed'] : kid && Math.abs(kid.born - e.t) < 5 ? [`${kid.name} was born`, '', 'warm'] : Math.abs((f.since ?? 0) - e.t) < 5 ? [`${me} got married`, '', 'warm'] : null }
     case 'guest': return [`${me} went to ${d.name}`, '', '']

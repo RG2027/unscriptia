@@ -1,25 +1,26 @@
 """The rules of the city, and what happens to those who break them: tickets, roads, rent, hunger, the police.
 
-The code decides, never a model. Every fine, bill and coin is an event.
+The code decides, never a model. Every fine, bill and payment is an event.
 """
 import math
 import re
 
-from . import ferry, layout, life, social, state, wards
+from . import ferry, layout, life, prices, social, state, wards
+from .prices import rs
 
 RULES = [
-    ("Money", "Everybody earns their own coins. There is rent to pay every night, and nobody gets free money."),
-    ("Rent", "Unpaid rent becomes debt. With more than 18 coins of debt you lose your room and sleep on a station bench until it is paid."),
+    ("Money", "Everybody earns their own rupees. There is rent to pay every night, and nobody gets free money."),
+    ("Rent", "Unpaid rent becomes debt. With more than ₹1,500 of debt you lose your room and sleep on a station bench until it is paid."),
     ("Food", "Without food you grow weak and slow. After about four hours with an empty stomach you faint and wake up in hospital, with a bill."),
     ("Health", "Fainting and nights on a bench cost health, food and nights at home bring it back. At zero a life is over. Nobody dies in their first six days in the city, which is one real day, and there is a warning before."),
-    ("Schools and colleges", "A lesson costs 3 to 8 coins. Whoever finishes the course for their trade earns 10 coins a shift instead of 7. Doctors, nurses, teachers, programmers and drivers need theirs."),
-    ("Homes and land", "A flat costs 80 to 170 coins, dearest in the south, and ends the rent. Land is cheaper, and building on your own land saves the city fee."),
-    ("Business", "Open a stall or a shop, fill it by working there, and ordinary people buy from it every day. Bigger ones cost 40 and 80 coins and give work to others."),
-    ("Family", "Two grown-ups who are the closest of friends may marry. A wedding costs 20 coins. Children cost 2 coins a day and leave home when they are grown."),
+    ("Schools and colleges", "A lesson costs ₹300 to ₹800. Whoever finishes the course for their trade earns ₹450 a shift instead of ₹300, and three shifts make a full day. Doctors, nurses, teachers, programmers and drivers need theirs."),
+    ("Homes and land", "A flat is booked through the housing scheme of this city with ₹8,000 to ₹17,000, dearest in the south; the scheme pays the rest, and only the upkeep is left of the rent. Land is leased for less, and building on your own plot saves the city fee."),
+    ("Business", "Open a stall or a shop, fill it by working there, and ordinary people buy from it every day. Bigger ones cost ₹4,000 and ₹8,000 and give work to others."),
+    ("Family", "Two grown-ups who are the closest of friends may marry. A wedding costs ₹3,000. Children cost ₹100 a day and leave home when they are grown."),
     ("Events", "Festivals, cricket and fairs are free. Parties and tournaments have an entry. Go if you like, stay away if you cannot pay."),
-    ("Trains", "Buy a ticket at the window before you board. Without one, the ticket checker takes a fine of 10 coins."),
-    ("Roads", "Cross on the zebra, and only when the signal has stopped the traffic. The fine is 3 coins."),
-    ("Rickshaws", "Long ways inside a suburb can be done by auto-rickshaw, in the old city south of Mahim and Sion by taxi. The meter has the real rates of the city, a coin for ten rupees and a quarter more after midnight, and is paid before the ride. Whoever is near a stand waits there in the line. The bus goes from one real bus stop to another, costs 1 or 2 coins and is slower, and for a shorter way the back seat of a scooter costs 1."),
+    ("Trains", "Buy a ticket at the window before you board. Without one, the ticket checker takes a fine of ₹500. A ticket costs ₹5 to ₹30, as on the real second class."),
+    ("Roads", "Cross on the zebra, and only when the signal has stopped the traffic. The fine is ₹200."),
+    ("Rickshaws", "Long ways inside a suburb can be done by auto-rickshaw, in the old city south of Mahim and Sion by taxi. The meter has the real rates of the city, a quarter more after midnight, and is paid before the ride. Whoever is near a stand waits there in the line. The bus goes from one real bus stop to another, costs ₹10 and is slower, and for a shorter way the back seat of a scooter costs 1."),
     ("Stealing, cheating and violence", "The police come at once. You give back what you took, pay a fine and sit in the lock-up."),
     ("Noise", "No building work between ten at night and six in the morning."),
     ("Shops", "Shops close at eleven at night and open at six. Only the tea on the platforms goes on. The malls, Phoenix Marketcity among them, are open from eleven in the morning to ten at night."),
@@ -28,9 +29,9 @@ RULES = [
 ]
 IN_SHORT = ("City rules, the same for everyone: earn your own money; rent is due every night and unpaid rent becomes debt, then you lose your room; without food you faint and get a hospital bill; "
             "buy a ticket before a train; cross at the zebra on the signal; no building noise from 22 to 6; hunger and nights on a bench cost health, and at zero you die; stealing, cheating or violence always brings the police, a fine and the lock-up.")
-RENT, EVICT = 5, 18
+RENT, COUPLE, UPKEEP, EVICT = 400, 250, 80, 1500  # a night: a room for one, half a room for each of two, and what a flat of one's own needs; and the debt with which one loses it
 STARVE = 240  # town minutes without any food before somebody faints
-FINES = dict(ticket=10, crossing=3, theft=15, violence=20, damage=15, fraud=15, litter=2, noise=5)
+FINES = dict(ticket=500, crossing=200, theft=1500, violence=2000, damage=1500, fraud=1500, litter=200, noise=500)
 JAIL = dict(theft=180, violence=300, damage=120, fraud=180)  # town minutes
 WORDS = dict(ticket="travelling without a ticket", crossing="crossing the road on a red signal", theft="stealing", violence="hurting somebody", damage="breaking things", fraud="cheating people",
              litter="throwing rubbish on the street", noise="making noise at night")
@@ -80,11 +81,11 @@ class Law:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "a fine"})
         if fine > paid:
             self.owe(a, fine - paid, "a fine")
-        self.emit("memory", a["id"], dict(text=f"I was caught {WORDS[what]}. It cost me {fine} coins{' and I had to sit in the lock-up' if jail else ''}. Never again.", weight=6 if jail else 4))
+        self.emit("memory", a["id"], dict(text=f"I was caught {WORDS[what]}. It cost me {rs(fine)}{' and I had to sit in the lock-up' if jail else ''}. Never again.", weight=6 if jail else 4))
         if jail or what == "ticket" and not a["ai"] and self.r.random() < .4:
             self.file_case(a, what, "", .82 if jail else .7, paid)
         self.mood(a, *(("sad", "sat in the lock-up", 45) if jail else ("worried", "had to pay a fine", 25)))
-        self.mem(a["id"])["last"] = f"You were caught {WORDS[what]} and fined {fine} coins."
+        self.mem(a["id"])["last"] = f"You were caught {WORDS[what]} and fined {rs(fine)}."
         if jail:
             self.emit("news", a["id"], dict(text=f"The police caught {a['name']} {WORDS[what]}."))
             self.tip("police", f"The police caught somebody {WORDS[what]} in {self.area(a)['name']}", self.area(a)["id"], who=[a["id"]])
@@ -122,7 +123,7 @@ class Law:
         self.emit("debt", a["id"], dict(amount=n, why=why))
 
     def pay_back(self, a, most=None):
-        n = min(a["debt"], max(0, a["money"] - 3), most if most is not None else a["debt"])
+        n = min(a["debt"], max(0, a["money"] - 100), most if most is not None else a["debt"])
         if n > 0:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": n, "why": "paying off debt"})
             self.emit("debt", a["id"], dict(amount=-n, why="paid back"))
@@ -137,21 +138,21 @@ class Law:
         self.pay_back(a)
         if not a["homeless"]:
             mate = self.partner(a)
-            due = 1 if a["flat"] or mate and mate["home"] == a["home"] and mate["flat"] else 3 if mate and mate["home"] == a["home"] else RENT - wards.kept(self.s, a, "rent")  # a couple shares one rent, and a flat of one's own only needs looking after
+            due = UPKEEP if a["flat"] or mate and mate["home"] == a["home"] and mate["flat"] else COUPLE if mate and mate["home"] == a["home"] else RENT - 80 * wards.kept(self.s, a, "rent")  # a couple shares one rent, and a flat of one's own only needs looking after
             paid = min(due, a["money"])
             if paid:
-                self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "rent" if due > 1 else "upkeep of the flat"})
+                self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "rent" if due > UPKEEP else "upkeep of the flat"})
             if paid < due:
                 self.owe(a, due - paid, "rent")
-                self.emit("memory", a["id"], dict(text=f"I could not pay the rent. I owe {a['debt']} coins now.", weight=4))
+                self.emit("memory", a["id"], dict(text=f"I could not pay the rent. I owe {rs(a['debt'])} now.", weight=4))
             if a["debt"] > EVICT and a["flat"]:
                 self.lose_flat(a)
             elif a["debt"] > EVICT:
                 self.emit("room", a["id"], dict(homeless=True))
                 self.emit("news", a["id"], dict(text=f"{a['name']} could not pay the rent and lost the room."))
-                self.emit("memory", a["id"], dict(text=f"I lost my room. I owe {a['debt']} coins. Tonight I sleep on a station bench.", weight=8))
+                self.emit("memory", a["id"], dict(text=f"I lost my room. I owe {rs(a['debt'])}. Tonight I sleep on a station bench.", weight=8))
         self.instalment(a)
-        tax = max(0, a["money"] - 45 - self.saving(a)) // 4
+        tax = max(0, a["money"] - 4500 - self.saving(a)) // 4
         if tax:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": tax, "why": "city tax"})
 
@@ -204,7 +205,7 @@ class Law:
         if by := self.doctor_at(a["act"].get("place") or layout.CLINIC[self.area(a)["id"]], a):
             self.emit("memory", a["id"], dict(text=f"{by['name']} looked after me in hospital.", weight=5))
             self.thanked(by, a, "weakness")
-        bill = 12
+        bill = 1200
         paid = min(bill, a["money"])
         if paid:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "the hospital bill"})
@@ -212,8 +213,8 @@ class Law:
             self.owe(a, bill - paid, "the hospital bill")
         if self.hurt(a, life.FAINT, "Fainted from hunger."):
             return
-        self.emit("memory", a["id"], dict(text=f"I fainted from hunger and woke up in hospital. The bill was {bill} coins. I must earn and eat in time.", weight=7))
-        self.mem(a["id"])["last"] = "You fainted from hunger and were in hospital. The bill was 12 coins."
+        self.emit("memory", a["id"], dict(text=f"I fainted from hunger and woke up in hospital. The bill was {rs(bill)}. I must earn and eat in time.", weight=7))
+        self.mem(a["id"])["last"] = "You fainted from hunger and were in hospital. The bill was ₹1,200."
         self.mood(a, "worried", "was in hospital", 40)
         self.stand(a, 8, "leaving the hospital")
 
@@ -259,7 +260,7 @@ class Law:
                 self.owe(a, fare, "a ticket on credit")
                 self.emit("ticket", a["id"], {"to": there["id"], "from": here["id"], "name": name, "fare": 0})
                 return self.to_platform(a, here, there, then)
-            return self.fail(a, f"The ticket to {name} costs {fare} coins, and you only have {a['money']}.")
+            return self.fail(a, f"The ticket to {name} costs {rs(fare)}, and you only have {a['money']}.")
         spot = self.free_spot(here["tickets"], a) or self.r.choice(here["tickets"])
         self.walk(a, spot["x"], spot["z"], f"going to buy a ticket to {name}", [dict(do="ticket", to=there["id"], spot=spot, then=then)])
 
@@ -267,7 +268,7 @@ class Law:
         here, there = self.area(a), layout.AREA[q["to"]]
         name, fare = there["platform"]["name"], layout.RAIL.fare(here["id"], there["id"])
         if a["money"] < fare:
-            return self.fail(a, f"The ticket to {name} costs {fare} coins, and you only have {a['money']}.")
+            return self.fail(a, f"The ticket to {name} costs {rs(fare)}, and you only have {a['money']}.")
         till = f"{here['id']}_station"
         self.emit("money", a["id"], {"from": a["id"], "to": till, "amount": fare, "why": f"a train ticket to {name}"})
         self.emit("ticket", a["id"], {"to": there["id"], "from": here["id"], "name": name, "fare": fare})
@@ -360,9 +361,9 @@ class Law:
 
     def snack(self, a):
         """Trains take real hours, stomachs do not: on a long ride the vendors in the train sell something to eat."""
-        if state.needs_at(a, self.t)["food"] < 45 and a["money"] >= 3 and self.t - a["act"]["t0"] > 240:
+        if state.needs_at(a, self.t)["food"] < 45 and a["money"] >= 40 and self.t - a["act"]["t0"] > 240:
             till = f"{self.area(a)['id']}_station"
-            self.emit("money", a["id"], {"from": a["id"], "to": till, "amount": 3, "why": "a vada pav on the train"})
+            self.emit("money", a["id"], {"from": a["id"], "to": till, "amount": 20, "why": "a vada pav on the train"})
             self.emit("ate", a["id"], dict(item="vada pav", value=45))
 
     def do_arrive(self, a, q, rest):
@@ -379,10 +380,10 @@ class Law:
     # --- long ways inside a suburb ---
     def pillion(self, a, path_length):
         """The fare for the back seat of a scooter: a shorter way than one takes the bus for, when a rickshaw is too dear."""
-        return 1 if 420 <= path_length < 1000 and 8 <= a["money"] < 24 and not self.trouble(self.area(a)["id"], "flood") else 0
+        return prices.pillion(path_length) if 420 <= path_length < 1000 and 40 <= a["money"] < 1500 and not self.trouble(self.area(a)["id"], "flood") else 0
 
     def bus(self, a, path_length):
-        """The fare, for those who count their coins, on a way of a kilometre or more, while the buses run."""
-        if path_length < 1000 or not 8 <= a["money"] < 45 or not 5 <= self.hour < 23 or self.trouble(self.area(a)["id"], "flood"):
+        """The fare, for those who count their money, on a way of a kilometre or more, while the buses run."""
+        if path_length < 1000 or not 40 <= a["money"] < 2500 or not 5 <= self.hour < 23 or self.trouble(self.area(a)["id"], "flood"):
             return 0
-        return 1 if path_length < 3000 else 2
+        return prices.BUS

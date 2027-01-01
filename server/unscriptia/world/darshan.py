@@ -12,7 +12,7 @@ from . import state
 TEMPLE = json.loads(Path(__file__).with_name("darshan.json").read_text(encoding="utf-8"))
 RATE, WAY, NAME = TEMPLE["rate"], TEMPLE["way"], "Siddhivinayak"
 HALL = "hall"
-OFFERING = 4  # coins: flowers, a coconut and a box of sweets
+OFFERING = 200  # rupees: flowers, a coconut and a box of sweets
 
 
 def hours(day):
@@ -66,7 +66,7 @@ class Darshan:
     def by_darshan(self, a):
         """On a Tuesday many go there; whoever has a heavy heart goes more easily, on other days too. True if they go."""
         m, day, needs = self.mem(a["id"]), self.day(), state.needs_at(a, self.t)
-        if m.get("darshan") == day or not 4.5 <= self.hour < 18.5 or a["ill"] or a["homeless"] or a["study"] or a["money"] < 25 or needs["food"] < 60 or needs["rest"] < 45:
+        if m.get("darshan") == day or not 4.5 <= self.hour < 18.5 or a["ill"] or a["homeless"] or a["study"] or a["money"] < 800 or needs["food"] < 60 or needs["rest"] < 45:
             return False
         m["darshan"] = day
         heavy = a.get("mood") in ("worried", "sad", "wary", "hopeful")

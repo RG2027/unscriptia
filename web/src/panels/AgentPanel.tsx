@@ -7,6 +7,7 @@ import { ago, Go, Icon, usd } from './ui'
 import { clock, Cost, Flags, lasting, Log } from './Log'
 import { Slide } from './slide'
 import { calling, JOB } from './words'
+import { rs } from '../rupees'
 
 function useProfile(id: string) {
   const [p, setP] = useState<any>(null), mine = useStore(s => s.mine), me = useStore(s => s.me)
@@ -24,7 +25,7 @@ function line(h: any) {
     case 'say': return <>Said to {who(d.to)}: “{d.text}”</>
     case 'attempt': return d.ok ? <><b>Succeeded:</b> {d.name}</> : <><b>Tried and failed:</b> {d.name}. {d.reason}</>
     case 'thing_added': return <><b>Built</b> {d.thing.name}</>
-    case 'money': return d.why ? <>{d.from === h.agent ? 'Paid' : 'Coins moved'}: {d.amount} coins, {d.why}</> : null
+    case 'money': return d.why ? <>{d.from === h.agent ? 'Paid' : 'Money moved'}: {rs(d.amount)}, {d.why}</> : null
     case 'ate': return <>Ate {d.item}</>
     case 'skill_added': return <><b>Invented a skill:</b> {d.skill.name}</>
     case 'meeting': return <><b>Announced:</b> {d.name || d.text}</>
@@ -44,7 +45,7 @@ function line(h: any) {
 
 const at = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
 /** What the meter of his rickshaw or taxi says now. It ticks with the way, as the panel is drawn anew twice a second. */
-function Meter({ a }: { a: Agent }) { const kind = hired(a); if (kind === 'scooter') return null; whereIs(a, now(), at); return <span className="meter" title="Rupees on the meter: the rates of Mumbai since September 2026. Ten rupees are a coin."><b>₹{fare(kind, at.walked, hour())}</b> {(at.walked / 1000).toFixed(1)} km</span> }
+function Meter({ a }: { a: Agent }) { const kind = hired(a); if (kind === 'scooter') return null; whereIs(a, now(), at); return <span className="meter" title="Rupees on the meter: the rates of Mumbai since September 2026."><b>₹{fare(kind, at.walked, hour())}</b> {(at.walked / 1000).toFixed(1)} km</span> }
 
 export function AgentPanel({ id }: { id: string }) {
   const [p, load] = useProfile(id), a = useLive(id), me = useStore(s => s.me), follow = useStore(s => s.follow), want = useStore(s => s.tab), l = useStore(s => s.layout), [tab, setTab] = useState('life')
@@ -97,9 +98,9 @@ function Life({ a, p, mine }: any) {
     <dl><dt>Dream</dt><dd>To {a.dream.replace(/^to /i, '')}</dd><dt>Past</dt><dd>{a.backstory}</dd><dt>Nature</dt><dd>{a.traits.join(', ')}</dd>
       {v && <><dt>Family</dt><dd>{v.partner ? <>Married to <button className="name" onClick={() => select(v.partner.id)}>{v.partner.name}</button></> : 'Single'}{v.kids.length > 0 && <>, {v.kids.length === 1 ? 'one child' : v.kids.length + ' children'}: {v.kids.map((k: any) => `${k.name}, ${k.age}`).join('; ')}</>}</dd>
         <dt>Home</dt><dd>{a.homeless ? 'Lost the room, sleeps at the station' : v.flat ? `Owns a flat in ${v.flat}` : 'Rents a room'}{v.land.length > 0 && `, owns land in ${[...new Set(v.land)].join(' and ')}`}</dd>
-        {v.car && <><dt>Car</dt><dd>A car of their own, {v.car.fares} {v.car.fares === 1 ? 'guest' : 'guests'} driven</dd></>}{v.loan && <><dt>Bank loan</dt><dd>For {v.loan.what}: {v.loan.left} of {v.loan.total} coins left, {v.loan.rate} every night{v.loan.missed > 0 && `, ${v.loan.missed} missed`}</dd></>}
+        {v.car && <><dt>Car</dt><dd>A car of their own, {v.car.fares} {v.car.fares === 1 ? 'guest' : 'guests'} driven</dd></>}{v.loan && <><dt>Bank loan</dt><dd>For {v.loan.what}: {rs(v.loan.left)} of {rs(v.loan.total)} left, {rs(v.loan.rate)} every night{v.loan.missed > 0 && `, ${v.loan.missed} missed`}</dd></>}
         {(v.certs.length > 0 || v.studying) && <><dt>Learned</dt><dd>{v.certs.join(', ')}{v.studying && `${v.certs.length ? '. ' : ''}Now: ${v.studying}`}</dd></>}</>}
-      {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.level > 1 && <small> {x.level > 2 ? 'big' : 'grown'} business</small>}{x.item && <small> sells {x.item} for {x.price}, {x.stock} left</small>}</span>)}</dd></>}
+      {!!p?.made?.length && <><dt>Made</dt><dd>{p.made.map((x: any) => <span key={x.id} className="made"><i style={{ background: x.color }} />{x.name}{x.level > 1 && <small> {x.level > 2 ? 'big' : 'grown'} business</small>}{x.item && <small> sells {x.item} for {rs(x.price)}, {x.stock} left</small>}</span>)}</dd></>}
       {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
     {p?.case && <p className="case"><b>{p.case.role === 'judge' ? 'Judge in' : p.case.role === 'lawyer' ? 'Lawyer in' : 'In court:'}</b> {p.case.title}, about {p.case.what}. {p.case.court}, {clock(p.case.at, true)}.</p>}
     {p?.heart && <Heart h={p.heart} name={a.name.split(' ')[0]} />}{p?.inner && <Inner n={p.inner} name={a.name.split(' ')[0]} />}{p?.body && <Body b={p.body} name={a.name.split(' ')[0]} />}
@@ -135,7 +136,7 @@ function Inner({ n, name }: { n: Learnt; name: string }) {
     {n.learnt.length > 0 && <ul>{n.learnt.map(x => <li key={x}>“{x}”</li>)}</ul>}
     {n.was && <p>Has slowly changed: less {n.was.was}, more {n.was.now}.</p>}
     {n.fears.length > 0 && <p>Afraid of {n.fears.join(' and ')}.</p>}{n.doubts.length > 0 && <p>Does not quite trust {n.doubts.join(', ')} at the moment.</p>}
-    {n.wish && <p>Saves for {n.wish.name}: {n.wish.saved} of {n.wish.cost} coins.</p>}</section>
+    {n.wish && <p>Saves for {n.wish.name}: {rs(n.wish.saved)} of {rs(n.wish.cost)}.</p>}</section>
 }
 function Past({ p, id }: any) {
   if (!p) return <p className="hint">Looking it up…</p>
@@ -153,7 +154,7 @@ function Talk({ p, id, load }: any) {
       {q.inbox.map((m: any, i: number) => <p key={i} className={m.who}>{m.text}</p>)}
       {q.waiting && <p className="agent wait">…</p>}
     </div>
-    {!q.inbox.length && <div className="chips">{(q.mind.connections.length ? ['Make a friend', 'Open a dosa stall', 'Learn computers'] : ['Make a friend', 'Earn 40 coins, then open a tea stall', 'Go to a party']).map(c => <button key={c} onClick={() => tell(id, c, load)}>{c}</button>)}</div>}
+    {!q.inbox.length && <div className="chips">{(q.mind.connections.length ? ['Make a friend', 'Open a dosa stall', 'Learn computers'] : ['Make a friend', 'Earn 1500 rupees, then open a tea stall', 'Go to a party']).map(c => <button key={c} onClick={() => tell(id, c, load)}>{c}</button>)}</div>}
   </div>
 }
 /** The line to write in. It stays at the foot of the panel, however far the chat is scrolled. */
@@ -176,10 +177,10 @@ function Mind({ p }: any) {
   const q = p.private
   return <>
     {q.mind.connections.length > 0 && <blockquote>{q.thought || 'No thoughts yet.'}</blockquote>}
-    <dl><dt>Wants</dt><dd>{q.goal || 'Nothing in particular'}</dd><dt>Purse</dt><dd>{q.money} coins{Object.entries(q.items).map(([k, v]) => `, ${v} ${k}`)}</dd></dl>
+    <dl><dt>Wants</dt><dd>{q.goal || 'Nothing in particular'}</dd><dt>Purse</dt><dd>{rs(q.money)}{Object.entries(q.items).map(([k, v]) => `, ${v} ${k}`)}</dd></dl>
     {q.health < 45 && <p className="warn">{p.name.split(' ')[0]} is not well: {q.health} of 100. {now() < q.safe ? 'The city looks after newcomers, so nobody dies yet. ' : 'At zero this life is over. '}Food, a shift of work and a night at home help.</p>}
     <div className="needs"><label title="Falls after fainting from hunger and nights on a bench. At zero a life is over.">health<meter min={0} max={100} low={45} high={70} optimum={100} value={q.health} /></label>{Object.entries(q.needs as Record<string, number>).map(([k, v]) => <label key={k}>{k}<meter min={0} max={100} low={30} high={60} optimum={100} value={v} /></label>)}</div>
-    {(q.promise || q.project || q.plan) && <><h3>Plans</h3><ul className="mem">{q.promise && <li>Meets {q.promise.name} at {q.promise.place}, {clock(q.promise.at, true)}</li>}{q.project && <li>Saves {q.project.coins} coins for {q.project.name}</li>}{q.plan && <li>{q.plan}</li>}</ul></>}
+    {(q.promise || q.project || q.plan) && <><h3>Plans</h3><ul className="mem">{q.promise && <li>Meets {q.promise.name} at {q.promise.place}, {clock(q.promise.at, true)}</li>}{q.project && <li>Saves {rs(q.project.coins)} for {q.project.name}</li>}{q.plan && <li>{q.plan}</li>}</ul></>}
     {q.hurts.length > 0 && q.health < 100 && <><h3>What cost health</h3><ul className="mem">{[...q.hurts].reverse().map((h: any, i: number) => <li key={i}>{h.why} {clock(h.t, true)}, {Math.round(h.left)} left</li>)}</ul></>}
     <h3>People</h3>{q.people.length ? <ul className="folk">{q.people.map((o: any) => <li key={o.id}><b>{o.name}</b><span className={o.score > 0 ? 'good' : o.score < 0 ? 'ill' : ''}>{o.score > 0 ? '+' : ''}{o.score}</span>{o.note && <small>{o.note}</small>}</li>)}</ul> : <p className="hint">They have not met anyone yet.</p>}
     {q.diary.length > 0 && <><h3>Diary</h3><ul className="mem">{[...q.diary].reverse().map((d: any) => <li key={d.day}><b>Day {d.day}.</b> {d.text}</li>)}</ul></>}

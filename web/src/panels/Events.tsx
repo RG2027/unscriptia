@@ -8,6 +8,7 @@ import { LINE } from '../scene/tracks'
 import { clock } from './Log'
 import { Slide } from './slide'
 import { Go, Icon } from './ui'
+import { rs } from '../rupees'
 
 const KIND: Record<string, string> = { gathering: 'Gathering', cricket: 'Gully cricket', tournament: 'Tournament', party: 'Party', wedding: 'Wedding', festival: 'Festival', fair: 'Fair', match: 'Match', stadium: 'Match in the stadium', exercise: 'Morning exercise', games: 'Carrom and chess', talk: 'Talk', music: 'Music', stories: 'Stories' }
 /** Where somebody can take part, or only watch. */
@@ -83,7 +84,7 @@ function Row({ seat, m, t, area, go, open, toggle, people, mine, load }: { seat?
     <div className="t"><b>{title(m)}</b><em className={on ? 'now' : ''}>{on ? `${wait(m.until - t)} left` : `in ${wait(m.at - t)}`}</em></div>
     <span>{KIND[m.kind] ?? 'Event'}, {clock(m.at)} to {clock(m.until)}</span><span>{where}</span>
     {runs_ && <span className="score">Score {runs_}</span>}
-    <span>{m.kind === 'tournament' ? `Playing costs ${m.price} coins, watching is free. Prize: the entry money and up to 24 coins` : m.price ? `Entry ${m.price} coins` : 'Free'}{on || here.length || way.length ? `. ${here.length} here${way.length ? `, ${way.length} on the way` : ''}` : ''}</span>
+    <span>{m.kind === 'tournament' ? `Playing costs ${rs(m.price)}, watching is free. Prize: the entry money and up to ${rs(2400)}` : m.price ? `Entry ${rs(m.price)}` : 'Free'}{on || here.length || way.length ? `. ${here.length} here${way.length ? `, ${way.length} on the way` : ''}` : ''}</span>
     {busy.map(id => <span key={id} className="mineat"><b>{world.agents.get(id)?.name.split(' ')[0]}</b> {doing(id)}</span>)}
     <p className="do"><button className="soft" aria-label={`Go there: ${title(m)}`} onClick={() => { if (phone) openEvents(false); const a = arena(m); if (a) go(a.x, a.z); else go(m.x, m.z) }}><Icon n="pin" s={16} /> Go there</button>{seat && arena(m) && <button className="soft" aria-label={`Take a seat: ${title(m)}`} onClick={() => { if (phone) openEvents(false); seat(arena(m)!) }}><Icon n="stadium" s={16} /> Take a seat</button>}<button className="soft" aria-expanded={open} aria-label={`${people.length ? 'Send somebody' : 'More'}: ${title(m)}`} onClick={toggle}>{people.length ? 'Send…' : 'More'}<Icon n={open ? 'up' : 'down'} s={16} /></button></p>
     {open && <div className="more"><p>{m.text && m.text !== title(m) ? m.text + '. ' : ''}{host && <>Held by <button className="name" onClick={() => select(host.id)}>{host.name}</button>. </>}{here.length > 0 && <>Here: {here.slice(0, 5).map(a => a.name.split(' ')[0]).join(', ')}{here.length > 5 ? ` and ${here.length - 5} more` : ''}.</>}</p>

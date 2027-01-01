@@ -9,6 +9,7 @@ import re
 
 from ..api.guards import bad
 from . import layout, life, matches, social, state
+from .prices import rs
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"newyear": "New Year", "ganpati": "Ganeshotsav", "diwali": "Diwali", "holi": "Holi", "eid": "Eid", "christmas": "Christmas", "navratri": "Navratri", "sankranti": "Makar Sankranti", "gudipadwa": "Gudi Padwa",
@@ -132,7 +133,7 @@ class Feasts:
         mid = self.new_id("m")
         self.emit("meeting", by, dict(id=mid, kind=kind, name=name[:48], text=text[:120], at=round(at, 1), until=round(at + minutes * self.minute, 1), price=price, place=ground.get("hall") or place_of(ground), where=called(ground), x=ground["x"], z=ground["z"], **(extra or {})))
         if news:
-            self.emit("news", by, dict(text=f"{name}: {called(ground)}, {self.time_of(at)}{f', entry {price} coins' if price else ''}."))
+            self.emit("news", by, dict(text=f"{name}: {called(ground)}, {self.time_of(at)}{f', entry {rs(price)}' if price else ''}."))
         return mid
 
     def time_of(self, t):
@@ -163,11 +164,11 @@ class Feasts:
                 if fest != "newyear" and (ground := self.free_ground([area])):
                     self.announce(ground, "festival", f"{name} at {called(ground)}", f"{name}, everybody is welcome", self.ahead(at), hours, news=area == areas[0])
         if fest == "newyear":
-            self.host_party(areas, "New Year party", 8)
+            self.host_party(areas, "New Year party", 500)
         elif day % 3 == 0:
-            self.host_party(areas[self.r.randrange(min(4, len(areas))):], "", 5)
+            self.host_party(areas[self.r.randrange(min(4, len(areas))):], "", 300)
         if day % 7 == 0 and (ground := self.free_ground(areas, 24)):
-            self.announce(ground, "tournament", f"The {layout.AREA[ground['area']]['name']} Cup", "Cricket tournament. The winning side shares the prize", self.ahead(15.5), 210, 4)
+            self.announce(ground, "tournament", f"The {layout.AREA[ground['area']]['name']} Cup", "Cricket tournament. The winning side shares the prize", self.ahead(15.5), 210, 100)
         if day % 7 == 3 and (ground := self.free_ground(["charniroad", *areas], 18)):
             self.announce(ground, "fair", f"Mela at {called(ground)}", "A fair with rides and food", self.ahead(12), 480)
 
@@ -202,13 +203,13 @@ class Feasts:
 
     def host_party(self, areas, name, price):
         """Somebody with some money puts on a party, pays for the music and keeps the tickets."""
-        hosts = [a for a in self.s["agents"].values() if not a["ai"] and not a["owner"] and a["money"] >= 50 and not a["homeless"] and not a["stopped"]]
+        hosts = [a for a in self.s["agents"].values() if not a["ai"] and not a["owner"] and a["money"] >= 3500 and not a["homeless"] and not a["stopped"]]
         host = max(hosts, key=lambda a: (layout.HOMES[a["home"]]["area"] in areas[:3], a["money"]), default=None)
         ground = self.free_ground([layout.HOMES[host["home"]]["area"]] if host else []) or self.free_ground(areas)
         if not ground:
             return
         if host:
-            self.emit("money", host["id"], {"from": host["id"], "to": "hall", "amount": 12, "why": "music and lights for a party"})
+            self.emit("money", host["id"], {"from": host["id"], "to": "hall", "amount": 1200, "why": "music and lights for a party"})
         name = name or (f"{social.first(host)}'s party" if host else "Open-air party")
         self.announce(ground, "party", name, f"{name}. Music till late", self.ahead(20), 240, price, host and host["id"])
 
@@ -246,7 +247,7 @@ class Feasts:
             on.append(x["stadium"])
             what = f"Cricket, {a['overs']} overs a side" if a["sport"] == "cricket" else a["sport"].capitalize()
             self.announce(dict(name=a["name"], area=a["area"], x=a["gate"][0], z=a["gate"][1]), "stadium", f"{x['home']} v {x['away']}", f"{what}, at {a['name']}", x["at"], (x["until"] + 40 - x["at"]) / self.minute,
-                          6 if x["stadium"] == "wankhede" else 3, extra=dict(match=x["key"]), news=x["stadium"] == "wankhede")
+                          500 if x["stadium"] == "wankhede" else 200, extra=dict(match=x["key"]), news=x["stadium"] == "wankhede")
 
     def match_of(self, m):
         return matches.match(*m["match"], self.minute, self.config.start_hour)
@@ -263,14 +264,14 @@ class Feasts:
             here = [self.s["agents"][g] for g in m["players"] if g in self.s["agents"]]
             if m["kind"] == "tournament" and here:
                 side = self.r.sample(here, max(1, len(here) // 2))
-                share = min(m["price"] * len(here) + 24, max(0, self.s["shops"]["hall"]["till"] - 20)) // len(side)
+                share = min(m["price"] * len(here) + 2400, max(0, self.s["shops"]["hall"]["till"] - 2000)) // len(side)
                 for a in side:
                     if share:
                         self.emit("money", a["id"], {"from": "hall", "to": a["id"], "amount": share, "why": "prize money"})
-                    self.emit("memory", a["id"], dict(text=f"We won {m['name']}. My share was {share} coins.", weight=6))
+                    self.emit("memory", a["id"], dict(text=f"We won {m['name']}. My share was {rs(share)}.", weight=6))
                     self.mood(a, "proud", f"won {m['name']}", 40)
                 self.emit("news", None, dict(text=f"{', '.join(social.first(a) for a in side[:3])}{' and others' if len(side) > 3 else ''} won {m['name']}."))
-            if m.get("match") and m["price"] > 3:
+            if m.get("match") and m["price"] > 300:
                 self.emit("news", None, dict(text=f"{m['where']}: {matches.story(x := self.match_of(m), x['until'])}."))
                 self.tip("match", f"{m['where']}: {matches.story(x, x['until'])}", layout.area_at(m["x"], m["z"])["id"], fact=f"{matches.story(x, x['until'])}. The people went home singing, at least half of them.")
             self.emit("meeting_over", None, dict(id=m["id"]))
@@ -284,8 +285,8 @@ class Feasts:
         here, there = self.area(a), layout.AREA[layout.PLACES[m["place"]]["area"]]
         return self.entry(a, m, play) + (0 if here is there else (1 if (a["ticket"] or {}).get("to") == there["id"] else 2) * layout.RAIL.fare(here["id"], there["id"]))  # there and back
 
-    def could_join(self, a, m, spare=10):
-        """Is there still time, and are the coins there?"""
+    def could_join(self, a, m, spare=200):
+        """Is there still time, and is the money there?"""
         return a["id"] not in m["guests"] and self.t + self.travel_time(a, m["x"], m["z"]) < m["until"] - 20 * self.minute and a["money"] >= self.cost_to_go(a, m, False) + spare
 
     def outing(self, a):
@@ -298,7 +299,7 @@ class Feasts:
                 continue  # cheap to know, before the way is worked out
             early = m["at"] - self.t - self.travel_time(a, m["x"], m["z"])
             far = layout.PLACES[m["place"]]["area"] != self.area(a)["id"]
-            if early > 12 * self.minute or not self.could_join(a, m, 12 if far or m["price"] else 0):
+            if early > 12 * self.minute or not self.could_join(a, m, 200 if far or m["price"] else 0):
                 continue
             self.asked.add((m["id"], a["id"]))  # everybody decides once about every event
             friend = any(self.s["agents"][g]["id"] in a["opinions"] and a["opinions"][g]["score"] >= 4 for g in (m.get("couple") or [m["by"]]) if g in self.s["agents"])
@@ -326,7 +327,7 @@ class Feasts:
 
     def trip(self, a, m, start=None):
         """The seconds it takes somebody to get to an event, with the train and the time at the stations."""
-        at, goal, poor = start or self.pos(a)[:2], (m["x"], m["z"]), a["money"] < 20
+        at, goal, poor = start or self.pos(a)[:2], (m["x"], m["z"]), a["money"] < 500
         if step := layout.stairs(at, goal):  # by the moving stairs, and on from there
             on, off, up = step
             return self.trip(a, dict(m, x=on["x"], z=on["z"]), at) + 10 * abs(up) + self.trip(a, m, (off["x"], off["z"]))
@@ -396,7 +397,7 @@ class Feasts:
         play = kind in WATCHES and (a["id"] in m["players"] or len(m["players"]) < SIDE) and (q["play"] if q.get("play") is not None else host == a["id"] or kind != "match" and a["money"] >= self.entry(a, m, True) and self.r.random() < .7)
         if price := self.entry(a, m, play):
             if a["money"] < price:
-                return self.fail(a, f"The entry is {price} coins, and you only have {a['money']}.")
+                return self.fail(a, f"The entry is {rs(price)}, and you only have {a['money']}.")
             self.emit("money", a["id"], {"from": a["id"], "to": host, "amount": price, "why": f"tickets: {m['name']}"})
         fest = self.s["festival"]
         label, anim = (WATCHES if kind in WATCHES and not play else DOES).get(kind, DOES["gathering"]).format(fest["name"] if fest else "together"), "cheer" if kind in ("party", "tournament", "match", "festival", "cricket") else "wave" if kind == "exercise" else None
@@ -469,11 +470,11 @@ class Feasts:
         early = (int(self.config.start_hour * 60 + m["at"] / self.minute) // 60 - 1) % 24 < 9
         if early and wait > 120 * self.minute and self.travel_time(a, *(door := tuple(layout.HOMES[a["home"]]["door"]))) * 1.25 + (270 + 45) * self.minute + self.trip(a, m, door) > m["at"] - self.t:  # home, some sleep, and there
             return "no", "Too far from home for such an early hour"
-        if a["money"] < cost + (6 if wait > 150 * self.minute else 0):  # a long wait costs a meal
+        if a["money"] < cost + (100 if wait > 150 * self.minute else 0):  # a long wait costs a meal
             if left < 480 * self.minute:
-                return "no", f"Too few coins: it costs {cost} with the trip and a meal, and there are {a['money']}" if a["money"] >= cost else f"Too few coins: it costs {cost} with the trip, and there are {a['money']}"
-            return "earn", f"{asleep}{f'It costs {cost} coins and there are' if cost else 'Has only'} {a['money']}{'' if cost else ' coins'}: will work first, and may be late"
-        return "ok", f"{asleep}Can be there at {self.time_of(max(m['at'], self.t + trip))}{f', costs {cost} coins with the trip' if cost else ''}"
+                return "no", f"Too little money: it costs {rs(cost)} with the trip and a meal, and there is {rs(a['money'])}" if a["money"] >= cost else f"Too little money: it costs {rs(cost)} with the trip, and there is {rs(a['money'])}"
+            return "earn", f"{asleep}{f'It costs {rs(cost)} and there is' if cost else 'Has only'} {rs(a['money'])}: will work first, and may be late"
+        return "ok", f"{asleep}Can be there at {self.time_of(max(m['at'], self.t + trip))}{f', costs {rs(cost)} with the trip' if cost else ''}"
 
     def outings_of(self, a):
         """The last events that the owner sent somebody to, and what came of it, the newest first."""
@@ -525,7 +526,7 @@ class Feasts:
         name = q["name"] if not (bad(q["name"]) or self.leaks(a, q["name"], 5)) else f"{social.first(a)}'s event"
         kind = kind_of(f"{q['name']} {q['text']}")
         at = self.t + 150 * self.minute if 8 <= self.hour < 19 else self.ahead(17.5)
-        self.announce(ground, kind, name, text, at, 210, max(0, min(20, q["price"])), a["id"])
+        self.announce(ground, kind, name, text, at, 210, max(0, min(2000, q["price"])), a["id"])
         self.emit("memory", a["id"], dict(text=f"I am putting on {name} at {called(ground)}, {self.time_of(at)}.", weight=5))
         self.mood(a, "hopeful", "looks forward to the event")
         self.act(a, "look", "telling everybody about it", 12, anim="wave")

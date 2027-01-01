@@ -9,6 +9,7 @@ import random
 from pathlib import Path
 
 from . import hire, layout, state
+from .prices import rs
 
 ROUTES = {r["id"]: r for r in json.loads(Path(__file__).with_name("ferries.json").read_text(encoding="utf-8"))}
 STAGE, PACE = 1.12, 1.35  # metres: how high a landing stage lies; metres a second on foot
@@ -74,7 +75,7 @@ class Ferry:
         """A free day, a full purse, and the sea: a trip. True if they go."""
         m, day, needs = self.mem(a["id"]), self.day(), state.needs_at(a, self.t)
         free = day % 7 == 0 or day % 7 == 6 or self.feast_of(day)[0] and self.feast_of(day)[1] is None
-        if m.get("ferry") == day or not 6 <= self.hour < 12 or a["ill"] or a["homeless"] or a["study"] or a["money"] < 60 or needs["food"] < 45 or needs["rest"] < 45:
+        if m.get("ferry") == day or not 6 <= self.hour < 12 or a["ill"] or a["homeless"] or a["study"] or a["money"] < 1500 or needs["food"] < 45 or needs["rest"] < 45:
             return False
         m["ferry"] = day
         dice = self.own_luck(a, "sea")
@@ -92,21 +93,21 @@ class Ferry:
         return True
 
     def boat_fare(self, r):
-        """Coins to pay before one gets in."""
-        return max(1, round(r["fare"] / hire.COIN))
+        """What one pays before one gets in."""
+        return r["fare"]
 
     def do_boat_ticket(self, a, q, rest):
         r = ROUTES[q["way"]]
         fare, where, b = self.boat_fare(r), r["ends"][1], self.boat(r)
         if not self.sails(r) or not b or b["leaves"] - self.t > 180 * self.minute:
             return self.fail(a, f"No more boats go to {where} today.")
-        if a["money"] < fare * (1 if r["both"] else 2) + 6:
-            return self.fail(a, f"The boat to {where} and back costs {fare * (1 if r['both'] else 2)} coins, and you only have {a['money']}.")
+        if a["money"] < fare * (1 if r["both"] else 2) + 100:
+            return self.fail(a, f"The boat to {where} and back costs {rs(fare * (1 if r['both'] else 2))}, and you only have {rs(a['money'])}.")
         self.pay_boat(a, r)
         self.act(a, "look", f"buying a ticket for the boat to {where}", 9, [dict(do="to_stage", way=r["id"])], q.get("spot"), anim="serve", place=GATE)
 
     def pay_boat(self, a, r):
-        self.emit("money", a["id"], {"from": a["id"], "to": GATE, "amount": min(self.boat_fare(r), a["money"]), "why": f"the boat to {r['ends'][1]}{' and back' if r['both'] else ''}, {r['fare']} rupees"})
+        self.emit("money", a["id"], {"from": a["id"], "to": GATE, "amount": min(self.boat_fare(r), a["money"]), "why": f"the boat to {r['ends'][1]}{' and back' if r['both'] else ''}"})
 
     def on_foot(self, a, path, label, queue, up=None, place=None):
         """A way that no street of the city knows, with a height at every point. The browser moves the person along it."""
@@ -149,8 +150,8 @@ class Ferry:
 
     def sea_snack(self, a):
         """A boat takes hours, and somebody always comes round with something to eat."""
-        if state.needs_at(a, self.t)["food"] < 55 and a["money"] >= 3:
-            self.emit("money", a["id"], {"from": a["id"], "to": GATE, "amount": 3, "why": "tea and wafers on the boat"})
+        if state.needs_at(a, self.t)["food"] < 55 and a["money"] >= 60:
+            self.emit("money", a["id"], {"from": a["id"], "to": GATE, "amount": 40, "why": "tea and wafers on the boat"})
             self.emit("ate", a["id"], dict(item="wafers", value=40))
 
     def do_ashore(self, a, q, rest):
@@ -170,8 +171,8 @@ class Ferry:
         if step and self.boat(r, self.t + 25 * self.minute + foot, back=True)["leaves"] - self.t - foot > 240 * self.minute:  # the last boats of the day do not wait
             return self.do_to_stage(a, dict(way=r["id"], back=True), [])
         spot = dict(x=x, z=z, face=round(self.r.uniform(-math.pi, math.pi), 3), pose="stand")
-        if step == 1 and a["money"] >= self.boat_fare(r) * (not r["both"]) + 5:
-            self.emit("money", a["id"], {"from": a["id"], "to": GATE, "amount": 4, "why": r["eats"]})
+        if step == 1 and a["money"] >= self.boat_fare(r) * (not r["both"]) + 250:
+            self.emit("money", a["id"], {"from": a["id"], "to": GATE, "amount": 180, "why": r["eats"]})
             self.emit("ate", a["id"], dict(item=r["eats"], value=60))
         words, minutes, anim = ((f"looking at {r['sees']}", 30, None), (f"eating {r['eats']}", 20, "eat"), ("taking pictures of the sea", 12, "camera"))[step]
         done = [dict(do="far_side", way=r["id"], step=step + 1)] if step < 2 else [dict(do="to_stage", way=r["id"], back=True)]

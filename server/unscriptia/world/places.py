@@ -8,7 +8,7 @@ from .feelings import HOUR
 BASKET = ("vegetables", "fresh fish")
 DISH = {"vegetables": ["a pot of bhaji", "dal with a lot of vegetables", "pulao from the whole basket"], "fresh fish": ["fish curry", "fried bombil", "fish with rice"]}
 LOST = ["an umbrella", "a tiffin box", "a scarf", "a bunch of keys", "a pair of glasses", "a purse with two photos in it"]
-RICH = 45  # with fewer coins nobody sits down to dinner at a hotel
+RICH = 2500  # with less money nobody sits down to dinner at a hotel
 
 
 class Places:
@@ -27,7 +27,7 @@ class Places:
             x, z = layout.HOMES[a["home"]]["door"]
             self.walk(a, x, z, "going home to cook", [dict(do="cook", item=basket)], "home")
             return True
-        if not basket and (7 <= self.hour < 11 or 16.5 <= self.hour < 20) and a["money"] >= 14 and m.get("market", -9) + 2 <= day and needs["food"] > 30 and not a["homeless"] and self.r.random() < .1:
+        if not basket and (7 <= self.hour < 11 or 16.5 <= self.hour < 20) and a["money"] >= 500 and m.get("market", -9) + 2 <= day and needs["food"] > 30 and not a["homeless"] and self.r.random() < .1:
             m["market"] = day
             if (k := self.venue(a, "market")) and self.s["shops"][k]["stock"] > 0:
                 self.start_buy(a, k, {})

@@ -8,9 +8,10 @@ from . import layout, social, state, wards
 from .weigh import CURE
 from .feelings import HOUR, level
 from .habits import BAD, HABITS, HEAVY, ILLS, SPORT
+from .prices import rs
 
 DAY = 24 * HOUR
-FEE = 3  # a doctor and the medicine
+FEE = 300  # a doctor and the medicine
 
 
 def speed(a, t):
@@ -22,13 +23,13 @@ def speed(a, t):
 def stress(a, t):
     """From 0 to 100: worry, shame, anger, debts, an angry boss and short nights. Exercise helps."""
     h = a["heart"]
-    n = .5 * level(h, "worry", t) + .3 * level(h, "shame", t) + .3 * level(h, "anger", t) + .3 * level(h, "fear", t) + min(25, a["debt"] * 1.5) + max(0, 50 - a["boss"]) * .5 + 12 * min(3, a["short"]) + (15 if a["homeless"] else 0) - .15 * (a["fit"] - 40) - .5 * level(h, "calm", t)
+    n = .5 * level(h, "worry", t) + .3 * level(h, "shame", t) + .3 * level(h, "anger", t) + .3 * level(h, "fear", t) + min(25, a["debt"] * .012) + max(0, 50 - a["boss"]) * .5 + 12 * min(3, a["short"]) + (15 if a["homeless"] else 0) - .15 * (a["fit"] - 40) - .5 * level(h, "calm", t)
     return state.clamp(n)
 
 
 def told(a, t, clinic):
     """For a model, and only when somebody is ill."""
-    return f"{ill_words(a, t)}: slow and weak for a while. " + ("You have medicine; rest." if a["ill"]["seen"] else f"A doctor at {clinic} costs {FEE} coins.")
+    return f"{ill_words(a, t)}: slow and weak for a while. " + ("You have medicine; rest." if a["ill"]["seen"] else f"A doctor at {clinic} costs {rs(FEE)}.")
 
 
 def ill_words(a, t):
@@ -134,13 +135,13 @@ class Body:
         m["ill_next"] = self.t + 4 * HOUR
         name, day = ILLS[ill["what"]][0], self.day()
         place = layout.CLINIC[self.area(a)["id"]]
-        if not ill["seen"] and a["money"] >= FEE + 4 and 7 <= self.hour < 20 and ill["what"] != "headache" and self.r.random() < (.75 if ill["what"] in ("fever", "back") else .4):
+        if not ill["seen"] and a["money"] >= FEE + 150 and 7 <= self.hour < 20 and ill["what"] != "headache" and self.r.random() < (.75 if ill["what"] in ("fever", "back") else .4):
             return self.to_doctor(a, place) or True
         if a["shift"] != day and day % 7 and 5 <= self.hour < 13:  # work waits
-            tough = a["money"] < 12 or a["debt"] > 0 or self.r.random() < .15 + .3 * bool({"stubborn", "proud", "restless"} & set(a["traits"]))
+            tough = a["money"] < 500 or a["debt"] > 0 or self.r.random() < .15 + .3 * bool({"stubborn", "proud", "restless"} & set(a["traits"]))
             if tough and ill["what"] != "fever":
                 self.emit("ill", a["id"], dict(ill=dict(ill, until=round(ill["until"] + .5 * DAY, 1))))
-                self.emit("memory", a["id"], dict(text=f"I went to work with {name}. " + ("I need the coins." if a["money"] < 12 or a["debt"] else "I do not like to stay away."), weight=3))
+                self.emit("memory", a["id"], dict(text=f"I went to work with {name}. " + ("I need the money." if a["money"] < 500 or a["debt"] else "I do not like to stay away."), weight=3))
                 m["ill_next"] = self.t + 10 * HOUR
                 return False  # the usual day, with a sore body
             self.call_in_sick(a, name)
@@ -200,7 +201,7 @@ class Body:
             return self.decide(a)
         fee = 0 if wards.kept(self.s, a, "health") else FEE
         if a["money"] < fee:
-            return self.fail(a, f"The doctor and the medicine cost {FEE} coins, and you have {a['money']}.")
+            return self.fail(a, f"The doctor and the medicine cost {rs(FEE)}, and you have {rs(a['money'])}.")
         name, by = ILLS[ill["what"]][0], self.doctor_at(q["place"], a)
         if fee:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": fee, "why": f"a doctor and medicine for {name}"})

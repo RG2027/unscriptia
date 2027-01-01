@@ -29,6 +29,7 @@ from ..store.bucket import Files
 from ..store.db import Store, check_password, hash_password
 from ..world import bank, body, characters, courts, feasts, feelings, growth, habits, heart, layout, life, outside, rules, social, state, tasks, wire
 from ..world.engine import Engine
+from ..world.prices import rs
 from .guards import RateLimit, bad, clean
 
 REPLAY = ("walk", "act", "say", "mood", "thing_added", "thing_changed", "weather", "bond", "job")
@@ -460,7 +461,7 @@ def create_app(config=None):
         out = []
         for k in reversed(a["tasks"][-6:]):
             step = k["steps"][min(k["at"], len(k["steps"]) - 1)]
-            got = f"{step.get('got', 0)} of {step['amount']}" if step["kind"] in ("earn", "work") else f"{min(a['money'], engine.price_of(a, step))} of {engine.price_of(a, step)} coins" if k["state"] == "open" and engine.price_of(a, step) > 0 else ""
+            got = f"{rs(step.get('got', 0))} of {rs(step['amount'])}" if step["kind"] == "earn" else f"{step.get('got', 0)} of {step['amount']}" if step["kind"] == "work" else f"{rs(min(a['money'], engine.price_of(a, step)))} of {rs(engine.price_of(a, step))}" if k["state"] == "open" and engine.price_of(a, step) > 0 else ""
             out.append(dict(id=k["id"], text=k["text"], state=k["state"], now=k is now, steps=[tasks.say(engine.s, x) for x in k["steps"]], at=k["at"], got=got, why=k["why"] or (engine.mem(a["id"]).get("task_why", "") if k is now else ""), t=k["t"], over=k.get("over")))
         return out
 
@@ -476,17 +477,17 @@ def create_app(config=None):
         if len(out) < 2 and a["act"]["kind"] not in ("sleep", "rough", "jail", "hospital"):
             needs, hour = state.needs_at(a, engine.t), engine.hour
             if needs["food"] < 45:
-                out.append("find something to eat" if a["money"] > 1 else "earn a few coins for food")
+                out.append("find something to eat" if a["money"] >= 20 else "earn a little money for food")
             elif a["debt"]:
-                out.append(f"earn money to pay back {a['debt']} coins" if private else "earn money")
+                out.append(f"earn money to pay back {rs(a['debt'])}" if private else "earn money")
             elif needs["rest"] < 25 or hour >= 21.5 or hour < 5:
                 out.append("go home to sleep")
-            elif a["money"] < 14:
+            elif a["money"] < 500:
                 out.append("work, because the money is almost gone" if private else "earn money")
             elif private and (k := state.step_of(a)[1]):
                 out.append(tasks.say(engine.s, k))
             elif a["project"]:
-                out.append(f"save coins for {a['project']['name']}")
+                out.append(f"save money for {a['project']['name']}")
             elif not out:
                 out.append("look around and decide")
         elif not out:
@@ -539,7 +540,7 @@ def create_app(config=None):
                 return
             yield past[i]
 
-    def coins(a, e, past):
+    def payment(a, e, past):
         """One payment in full: who the other one was, and for which work or at which stall. All of it was written down when it happened; where nothing was, nothing is said."""
         d = e["data"]
         side = d["to"] if d["from"] == a["id"] else d["from"]
@@ -553,7 +554,7 @@ def create_app(config=None):
         return out
 
     def meant(e, past):
-        """What was on somebody's mind when coins changed hands, and what they were doing."""
+        """What was on somebody's mind when money changed hands, and what they were doing."""
         mind = next((x for x in back(past, e, 180) if x["type"] == "mind" and (x["thought"] or x["goal"])), None)
         did = next((x["label"] for x in back(past, e, 180) if x["type"] != "mind" and x["label"]), "")
         return dict(did=did, **(dict(thought=mind["thought"] or "", goal=mind["goal"] or "", then=mind["t"]) if mind else {}))
@@ -582,7 +583,7 @@ def create_app(config=None):
                 other = engine.s["agents"].get(d.get("to") or d.get("with"))
                 d = dict(text=d.get("text", ""), kind=d.get("kind"), to=other["name"] if other else "someone")
             if k == "money":
-                d = coins(a, e, past)
+                d = payment(a, e, past)
             if k == "debt" and d["why"] == "a ticket on credit":
                 d = dict(d, to=store.right_after(a["id"], e["seq"], "ticket", "name"))
             if k in ("money", "debt"):

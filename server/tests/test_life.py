@@ -8,7 +8,7 @@ from conftest import add_ai, add_user, live
 from test_safety import on_loop, person as client, town  # noqa: F401
 from test_world import coins, replay
 
-from unscriptia.world import feasts, kit, layout, life, state, tasks
+from unscriptia.world import feasts, kit, layout, life, rules, state, tasks
 
 
 def person(e, name="Tara Test", sentence="A calm tailor from Dadar.", owner=None, area="dadar2", money=None):
@@ -36,9 +36,9 @@ def kinds(e, aid, type_):
 # --- tasks ---
 @pytest.mark.parametrize("words,want", [
     ("Go to Juhu Beach.", [("go", "juhu")]), ("please take the train to Andheri", [("go", "andheri_station")]), ("Go home", [("go", "home")]), ("visit the gateway of india", [("go", "gateway")]),
-    ("Earn 50 coins", [("earn", 50)]), ("Save up 120 coins then buy a flat in Virar", [("save", 120), ("home", "virar")]), ("Can you learn cooking?", [("learn", "cooking")]), ("do a computer course", [("learn", "computers")]),
+    ("Earn 50 coins", [("earn", 5000)]), ("Earn ₹1,500", [("earn", 1500)]), ("Save up 12000 rupees then buy a flat in Virar", [("save", 12000), ("home", "virar")]), ("Can you learn cooking?", [("learn", "cooking")]), ("do a computer course", [("learn", "computers")]),
     ("Become a doctor.", [("job", "doctor")]), ("Open a tea stall called Morning Glass", [("build", "stall")]), ("open a bakery", [("build", "shop")]), ("Plant a tree", [("build", "tree")]), ("get married and have a child", [("marry", ""), ("child", "")]),
-    ("Buy two mangoes", [("buy", "mango")]), ("buy a piece of land", [("land", "")]), ("Hold a party with entry 3 coins", [("host", "")]), ("go to a party", [("attend", "party")]), ("play cricket", [("attend", "cricket")]),
+    ("Buy two mangoes", [("buy", "mango")]), ("buy a piece of land", [("land", "")]), ("Hold a party with entry 300 rupees", [("host", "")]), ("go to a party", [("attend", "party")]), ("play cricket", [("attend", "cricket")]),
     ("make two friends", [("friend", 2)]), ("start a big business", [("build", "stall"), ("learn", "business"), ("expand", 3)]), ("Pay back your debts", [("debt", "")]), ("work three shifts", [("work", 3)]),
     ("stop", "stop"), ("never mind", "stop"), ("How are you?", None), ("What do you think of the sea?", None), ("Fly to the moon", None), ("Marry the sea", None), ("I like your hat", None), ("", None)])
 def test_plain_words_become_steps(make, words, want):
@@ -56,14 +56,14 @@ def test_people_are_found_by_name(make):
     other = next(o for o in e.s["agents"].values() if o["resident"])
     first = other["name"].split()[0]
     assert tasks.read(e.s, a, f"Talk to {other['name']}", (0, 0))[0]["target"] == other["id"]
-    steps = tasks.read(e.s, a, f"meet {first} and give {first} 3 coins", (0, 0))
-    assert [k["kind"] for k in steps] == ["meet", "give"] and steps[1]["amount"] == 3 and all(k["target"] in e.s["agents"] for k in steps)
+    steps = tasks.read(e.s, a, f"meet {first} and give {first} 300 rupees", (0, 0))
+    assert [k["kind"] for k in steps] == ["meet", "give"] and steps[1]["amount"] == 300 and all(k["target"] in e.s["agents"] for k in steps)
     assert tasks.read(e.s, a, "become friends with Zzyzx", (0, 0)) is None, "nobody of that name lives here"
 
 
 @pytest.mark.parametrize("words,days,check", [
     ("Go to Juhu Beach", 1, lambda e, a: any(x.get("place") == "juhu" and x["kind"] != "walk" for x in kinds(e, a["id"], "act"))),
-    ("Earn 30 coins", 1, lambda e, a: sum(x["amount"] for x in kinds(e, a["id"], "money") if x["to"] == a["id"] and x["why"] == "wages") >= 30),
+    ("Earn 3000 rupees", 1, lambda e, a: sum(x["amount"] for x in kinds(e, a["id"], "money") if x["to"] == a["id"] and x["why"] == "wages") >= 3000),
     ("Open a tea stall called Two Steps, then buy a book", 2.5, lambda e, a: any(x["name"] == "Two Steps" and x["item"] == "chai" and x["owner"] == a["id"] for x in e.s["things"].values()) and "book" in str(kinds(e, a["id"], "item"))),
     ("Learn cooking", 2.5, lambda e, a: "cooking" in a["certs"]),
     ("Make a friend", 4, lambda e, a: any(b["kind"] in ("friends", "close") for b in kinds(e, a["id"], "bond")))])
@@ -121,7 +121,7 @@ def test_an_ai_works_at_a_task_without_more_model_calls(make, tmp_path):
             aid = add_ai(e, add_user(e), "Lata Test", "A calm tailor.")
             run(e, 3)
             if given:
-                e.tell(aid, "Earn 40 coins, then learn cooking")
+                e.tell(aid, "Earn 4000 rupees, then learn cooking")
             run(e, 7200)
             calls[given] += sum(x["why"] != "talk" for x in kinds(e, aid, "model_reply"))  # talks depend on who comes by
             if given:
@@ -196,13 +196,13 @@ def test_an_older_world_keeps_everybody_when_the_rules_of_life_begin(make, tmp_p
     for a in old["agents"].values():
         for k in ("health", "safe", "hurts", "certs", "study", "flat", "family", "tasks"):
             a.pop(k)
-        a["money"] = min(a["money"], 12)
+        a["money"] = min(a["money"], 1200)
     old["meetings"] = {"m1": dict(id="m1", text="tea", at=e.t + 500, place="maidan", x=1, z=2, by=None)}
     e.store.save_snapshot(old)
     again = make(folder=tmp_path)
     assert set(again.s["agents"]) == set(old["agents"]) and again.s["life"] == pytest.approx(again.t, abs=1)
     for a in again.s["agents"].values():
-        assert a["health"] == 100 and a["money"] >= 40 and a["safe"] >= again.t + life.GRACE_OLD * 14400 - 1 and (life.FOR_JOB[a["job"]] in a["certs"])
+        assert a["health"] == 100 and a["money"] >= 4000 and a["safe"] >= again.t + life.GRACE_OLD * 14400 - 1 and (life.FOR_JOB[a["job"]] in a["certs"])
     run(again, 1200)
     assert make(folder=tmp_path).s["life"] == again.s["life"], "only once"
 
@@ -210,7 +210,7 @@ def test_an_older_world_keeps_everybody_when_the_rules_of_life_begin(make, tmp_p
 # --- courses ---
 def test_a_course_is_paid_lesson_by_lesson_and_raises_the_wage(make):
     e = make()
-    a = person(e, sentence="A quiet person who likes rain.", money=60)
+    a = person(e, sentence="A quiet person who likes rain.", money=6000)
     e.emit("job", a["id"], dict(job="tailor", was=a["job"]))
     a["certs"].clear()
     assert e.wage_of(a) == life.WAGE
@@ -218,7 +218,7 @@ def test_a_course_is_paid_lesson_by_lesson_and_raises_the_wage(make):
     name, _, lessons, fee, _ = life.COURSES["tailoring"]
     for n in range(lessons):
         e.do_enrol(a, dict(course="tailoring", spot=layout.VISIT["dadar2_school" if "dadar2_school" in layout.VISIT else "maidan"][0], place="dadar2_school" if "dadar2_school" in layout.PLACES else "maidan"), [])
-        assert a["money"] == 60 - fee * (n + 1)
+        assert a["money"] == 6000 - fee * (n + 1)
         e.do_lesson(a, dict(course="tailoring"), [])
     assert a["certs"] == ["tailoring"] and a["study"] is None and e.wage_of(a) == life.SKILLED and e.wage_of(a, True) == life.WAGE
     assert e.s["shops"]["hall"]["till"] == hall + fee * lessons
@@ -232,7 +232,7 @@ def test_some_trades_need_their_course(make):
     e.start_job(a, "doctor", {})
     assert a["job"] == "sweeper" and "Medicine" in e.mem(a["id"])["last"]
     for course, x in life.COURSES.items():
-        assert life.course_named(x[0]) == course and all(j in layout.JOBS for j in x[4]) and x[2] * x[3] <= 80
+        assert life.course_named(x[0]) == course and all(j in layout.JOBS for j in x[4]) and x[2] * x[3] <= 8000
     assert set(life.FOR_JOB) == set(layout.JOBS), "every trade can be learned"
 
 
@@ -246,14 +246,14 @@ def close(e, a, o):
 @pytest.mark.parametrize("sentence,ok", [("A calm tailor.", True), ("A 34 year old nurse.", True), ("A 15 year old student.", False), ("A schoolgirl who paints.", False), ("A teenager with a guitar.", False), ("A boy who sells tea.", False), ("a kid from Dadar", False), ("aged 17, loves cricket", False)])
 def test_only_grown_ups_marry(make, sentence, ok):
     e = make()
-    a, o = person(e, "Asha Test", sentence, money=60), person(e, "Omar Test", money=60)
+    a, o = person(e, "Asha Test", sentence, money=6000), person(e, "Omar Test", money=6000)
     close(e, a, o)
     assert (e.may_marry(a, o) == "") is ok and (e.may_marry(o, a) == "") is ok
 
 
 def test_a_family_from_the_question_to_grown_children(make):
     e = make()
-    a, o = person(e, "Asha Test", money=80), person(e, "Omar Test", "A patient cook.", money=80)
+    a, o = person(e, "Asha Test", money=8000), person(e, "Omar Test", "A patient cook.", money=8000)
     assert "well enough" in e.may_marry(a, o)
     close(e, a, o)
     start, people = coins(e.s), len(e.s["agents"])
@@ -276,7 +276,7 @@ def test_a_family_from_the_question_to_grown_children(make):
     grown = next(x for x in e.s["agents"].values() if x["name"].startswith(kid["name"]))
     assert life.adult(grown) and grown["owner"] is None and not grown["ai"]
     e.commit()
-    assert coins(e.s) == start + 40, "somebody new brings 40 coins, like everybody"
+    assert coins(e.s) == start + life.START, "somebody new brings as much as everybody"
     e.die(a, "A test.")
     assert o["family"]["partner"] is None and o["money"] > 0 and replay_ok(e)
 
@@ -289,7 +289,7 @@ def replay_ok(e):
 def test_a_question_about_marriage_costs_the_other_owner_nothing(make):
     e = make()
     aid = add_ai(e, add_user(e), "Lata Test", "A calm tailor.")
-    o = person(e, "Omar Test", money=80)
+    o = person(e, "Omar Test", money=8000)
     run(e, 400)
     a, n = e.s["agents"][aid], len(kinds(e, aid, "model_reply"))
     close(e, a, o)
@@ -307,25 +307,25 @@ def test_a_flat_ends_the_rent_and_is_sold_when_debts_grow(make):
     area = layout.HOMES[a["home"]]["area"]
     e.start_home(a, "")
     assert not a["flat"] and "costs" in e.mem(a["id"])["last"]
-    give(e, a, life.flat_price(area) + 20)
+    give(e, a, life.flat_price(area) + 2000)
     start = coins(e.s)
     e.do_deed(a, dict(home=a["home"], price=life.flat_price(area), full=life.flat_price(area)), [])
-    assert a["flat"] and a["money"] == 20
+    assert a["flat"] and a["money"] == 2000
     e.t += 7200
     e.rent(a)
-    assert a["money"] == 19, "only the upkeep"
-    e.emit("debt", a["id"], dict(amount=30, why="a test"))
+    assert a["money"] == 2000 - rules.UPKEEP, "only the upkeep"
+    e.emit("debt", a["id"], dict(amount=3000, why="a test"))
     give(e, a, 0)
     e.rent(a)
     assert a["flat"] is None and not a["homeless"] and coins(e.s) == start
     prices = {k: life.flat_price(k) for k in layout.AREA}
-    assert prices["churchgate"] == max(prices.values()) and min(prices.values()) >= 75 and prices["virar"] < prices["bandra2"]
+    assert prices["churchgate"] == max(prices.values()) and min(prices.values()) >= 7500 and prices["virar"] < prices["bandra2"]
 
 
 def test_nobody_builds_on_land_of_others(make):
     from unscriptia.world import referee
     e = make()
-    a, o = person(e, "Asha Test", money=100), person(e, "Omar Test", money=100)
+    a, o = person(e, "Asha Test", money=10000), person(e, "Omar Test", money=10000)
     area = e.area(a)["id"]
     i = next(i for i, p in enumerate(layout.PLOTS) if p["area"] == area)
     e.do_plot(a, dict(plot=i, price=life.land_price(area)), [])
@@ -339,22 +339,22 @@ def test_nobody_builds_on_land_of_others(make):
 
 def test_a_bigger_business_gives_work_to_others(make):
     e = make()
-    a, o = person(e, "Asha Test", money=200), person(e, "Omar Test", money=10)
+    a, o = person(e, "Asha Test", money=20000), person(e, "Omar Test", money=1000)
     spot = next(p for p in layout.PLOTS if p["area"] == e.area(a)["id"])
-    thing = dict(id="x1", kind="stall", name="Asha's", owner=a["id"], maker=a["name"], text="", color="#fff", site="plot", spot=layout.PLOTS.index(spot), x=spot["x"], z=spot["z"], face=0, door=spot["door"], area=spot["area"], item="chai", price=3, stock=6, members=[a["id"]], t=0)
+    thing = dict(id="x1", kind="stall", name="Asha's", owner=a["id"], maker=a["name"], text="", color="#fff", site="plot", spot=layout.PLOTS.index(spot), x=spot["x"], z=spot["z"], face=0, door=spot["door"], area=spot["area"], item="chai", price=300, stock=6, members=[a["id"]], t=0)
     e.emit("thing_added", a["id"], dict(thing=thing))
     x, start = e.s["things"]["x1"], coins(e.s)
-    e.do_bigger(a, dict(thing="x1", cost=40), [])
-    assert x["level"] == 2 and a["money"] == 160
+    e.do_bigger(a, dict(thing="x1", cost=4000), [])
+    assert x["level"] == 2 and a["money"] == 16000
     e.start_expand(a, "")
     assert "business course" in e.mem(a["id"])["last"]
     assert e.hiring(o) is x and e.hiring(a) is None
     e.do_hired(o, dict(thing="x1"), [])
     e.commit()
-    ride = sum(q["data"]["amount"] for q in e.store.events() if q["type"] == "money" and q["agent"] == o["id"] and "scooter" in q["data"]["why"])  # who has few coins may leave on the back seat of one
-    assert o["money"] == 17 - ride and ride <= 1 and a["money"] == 153 and x["stock"] == 11
+    ride = sum(q["data"]["amount"] for q in e.store.events() if q["type"] == "money" and q["agent"] == o["id"] and "scooter" in q["data"]["why"])  # who has little money may leave on the back seat of one
+    assert o["money"] == 1300 - ride and ride <= 15 and a["money"] == 15700 and x["stock"] == 11
     e.customers()
-    assert a["money"] > 153 and x["stock"] < 11 and coins(e.s) == start, "ordinary people buy, and the city's till pays for them"
+    assert a["money"] > 15700 and x["stock"] < 11 and coins(e.s) == start, "ordinary people buy, and the city's till pays for them"
 
 
 # --- events ---
@@ -367,7 +367,7 @@ def test_the_calendar_brings_festivals_on_their_real_day(make):
     e.calendar()
     assert e.s["festival"]["id"] == "newyear"
     party = next(m for m in e.s["meetings"].values() if m["kind"] == "party")
-    assert party["name"] == "New Year party" and party["price"] == 8 and (party["x"], party["z"]) in [(g["x"], g["z"]) for v in layout.GROUNDS.values() for g in v]
+    assert party["name"] == "New Year party" and party["price"] == 500 and (party["x"], party["z"]) in [(g["x"], g["z"]) for v in layout.GROUNDS.values() for g in v]
     e.real_day = lambda: (3, 3)
     e.t = e.s["festival"]["until"] + 1
     e.calendar()
@@ -376,14 +376,14 @@ def test_the_calendar_brings_festivals_on_their_real_day(make):
 
 def test_a_party_is_for_those_who_can_pay(make):
     e = make()
-    host, rich, poor = person(e, "Asha Test", money=60), person(e, "Omar Test", money=40), person(e, "Pia Test", money=3)
-    mid = e.announce(layout.GROUNDS["churchgate"][0], "party", "Asha's party", "Dance", e.t - 1, 240, 8, host["id"])
+    host, rich, poor = person(e, "Asha Test", money=6000), person(e, "Omar Test", money=4000), person(e, "Pia Test", money=300)
+    mid = e.announce(layout.GROUNDS["churchgate"][0], "party", "Asha's party", "Dance", e.t - 1, 240, 800, host["id"])
     m, start = e.s["meetings"][mid], coins(e.s)
     for a in (rich, poor):
         e.do_guest(a, dict(event=mid), [])
-    assert m["guests"] == [rich["id"]] and rich["money"] == 32 and host["money"] == 68 and poor["money"] == 3 and "entry" in e.mem(poor["id"])["last"]
+    assert m["guests"] == [rich["id"]] and rich["money"] == 3200 and host["money"] == 6800 and poor["money"] == 300 and "entry" in e.mem(poor["id"])["last"]
     e.do_guest(rich, dict(event=mid), [])
-    assert rich["money"] == 32, "the entry is paid once"
+    assert rich["money"] == 3200, "the entry is paid once"
     assert not e.could_join(poor, m) and coins(e.s) == start
     e.t = m["until"] + 1
     e.events_over()
@@ -392,15 +392,15 @@ def test_a_party_is_for_those_who_can_pay(make):
 
 def test_a_tournament_pays_its_winners(make):
     e = make()
-    team = [person(e, f"{n} Test", money=30) for n in ("Asha", "Omar", "Pia", "Raj")]
-    mid = e.announce(layout.GROUNDS["churchgate"][0], "tournament", "A cup", "Cricket", e.t - 1, 200, 4)
+    team = [person(e, f"{n} Test", money=3000) for n in ("Asha", "Omar", "Pia", "Raj")]
+    mid = e.announce(layout.GROUNDS["churchgate"][0], "tournament", "A cup", "Cricket", e.t - 1, 200, 400)
     start = coins(e.s)
     for a in team:
         e.do_guest(a, dict(event=mid), [])
-    assert [a["money"] for a in team] == [26] * 4
+    assert [a["money"] for a in team] == [2600] * 4
     e.t += 201 * e.minute
     e.events_over()
-    won = [a for a in team if a["money"] > 26]
+    won = [a for a in team if a["money"] > 2600]
     assert len(won) == 2 and coins(e.s) == start and "won A cup" in e.s["news"][-1]["text"]
 
 
@@ -419,7 +419,7 @@ def test_the_owner_sees_tasks_health_and_why_somebody_died(town):
     me, other = client(app, "asha"), client(app, "omar")
     aid = me.post("/api/agents", json=dict(name="Vani Test", sentence="A calm tailor.", salt=1, dream="to rest", backstory="Came by train.", connections=[], area="")).json()["id"]
     e = app.state.engine
-    assert me.post(f"/api/agents/{aid}/tell", json=dict(text="Earn 40 coins, then learn cooking")).status_code == 200
+    assert me.post(f"/api/agents/{aid}/tell", json=dict(text="Earn 4000 rupees, then learn cooking")).status_code == 200
 
     def later():
         for _ in range(60):
@@ -431,11 +431,11 @@ def test_the_owner_sees_tasks_health_and_why_somebody_died(town):
     on_loop(app, later)
     mine, seen = me.get(f"/api/agents/{aid}").json(), other.get(f"/api/agents/{aid}").json()
     task = mine["private"]["tasks"][0]
-    assert task["state"] == "open" and task["steps"] == ["earn 40 coins", "finish the course Cooking"] and task["got"].endswith("of 40")
+    assert task["state"] == "open" and task["steps"] == ["earn ₹4,000", "finish the course Cooking"] and task["got"].endswith("of ₹4,000")
     assert mine["private"]["health"] == 30 and mine["private"]["hurts"][0]["why"] == "A test." and mine["life"]["partner"] is None
     assert "private" not in seen and "learn cooking" not in json.dumps(seen) and "health" not in json.dumps(seen["life"]) and seen["life"]["certs"] == ["Tailoring"]
     card = me.get("/api/mine").json()
-    assert card["agents"][0]["health"] == 30 and card["agents"][0]["task"] == "earn 40 coins" and card["gone"] == []
+    assert card["agents"][0]["health"] == 30 and card["agents"][0]["task"] == "earn ₹4,000" and card["gone"] == []
     log = me.get(f"/api/agents/{aid}/log").json()["log"]
     assert any(x["type"] == "task" and x["data"]["state"] == "open" for x in log) and any(x["type"] == "health" for x in log)
     on_loop(app, lambda: (e.die(e.s["agents"][aid], "A test."), e.commit()))

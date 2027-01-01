@@ -53,15 +53,15 @@ def test_nobody_changes_overnight_and_only_one_trait_at_a_time(make):
 
 def test_a_small_dream_is_saved_for_bought_or_given_up(make):
     e, (a, *_) = ready(make, 14)
-    a["inner"]["wish"] = dict(name="a warm shawl", cost=11, saved=11, day=e.day() - 6)
+    a["inner"]["wish"] = dict(name="a warm shawl", cost=1100, saved=1100, day=e.day() - 6)
     e.r.random = lambda: .1
     assert e.by_wish(a)
-    money, coins = a["money"], sum(x["money"] for x in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values())
+    money, wealth = a["money"], sum(x["money"] for x in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values())
     shop = next(iter(e.s["shops"]))
     e.do_wish(a, dict(do="wish", shop=shop), [])
-    assert a["money"] == money - 11 and a["inner"]["wish"] is None and feels(e, a, "joy") > 20
-    assert coins == sum(x["money"] for x in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values()), "no coin comes from nowhere"
-    a["inner"]["wish"], a["money"] = dict(name="a guitar", cost=24, saved=2, day=e.day() - 40), 5
+    assert a["money"] == money - 1100 and a["inner"]["wish"] is None and feels(e, a, "joy") > 20
+    assert wealth == sum(x["money"] for x in e.s["agents"].values()) + sum(x["till"] for x in e.s["shops"].values()), "no rupee comes from nowhere"
+    a["inner"]["wish"], a["money"] = dict(name="a guitar", cost=2400, saved=200, day=e.day() - 40), 500
     e.small_dream(a)
     assert a["inner"]["wish"] is None and feels(e, a, "sadness") > 10
 

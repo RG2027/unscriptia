@@ -2,6 +2,7 @@
 import math
 
 from ..world import layout
+from ..world.prices import rs
 
 GREET = ["Morning, {other}." , "Good to see you, {other}.", "{other}! You are out early.", "Ah, {other}. Walk slower, will you?", "Hello, {other}. Busy day?"]
 WELCOME = ["You are new here, {other}! I am {me}. Welcome to Mumbai.", "So you are {other}. I am {me}, from down the lane. Have you eaten?", "New face! I am {me}. If you need anything, {other}, ask me first.",
@@ -24,7 +25,7 @@ TALK = {
     "cook": ["Bun, butter, chai. The rest is decoration.", "That table has heard forty years of arguments.", "No outside philosophy, please. Order first."],
     "street cook": ["Extra green chutney? You are brave.", "Office crowd eats standing, laughing, late.", "The secret is the garlic. Do not tell anyone."],
     "bhel seller": ["Sweet, spicy or both? Both is the answer.", "Eat it fast, before it goes soft.", "The crows here are better thieves than anyone."],
-    "fruit seller": ["Squeeze with your eyes, not your fingers.", "Two coins a mango. It smells like more.", "Marigolds sell out before any festival."],
+    "fruit seller": ["Squeeze with your eyes, not your fingers.", "Sixty rupees a mango. It smells like more.", "Marigolds sell out before any festival."],
     "carpenter": ["Teak listens. Plywood argues.", "Measure twice, then once more.", "Wood is getting scarce at the works."],
     "hotel keeper": ["Every guest wants the sea view. I have four.", "The lift is resting today.", "Somebody left one shoe again. Always one."],
     "bookseller": ["Someone put the poems under Cooking again.", "I sold a book and it came back with notes.", "Quiet people read the loudest books."],
@@ -56,12 +57,12 @@ TALK = {
     "student": ["I have read this page nine times.", "The exam is soon. Do not ask how soon.", "I study best next to snacks."],
     "programmer": ["It works on my machine.", "I fixed one thing. Two others woke up.", "Have you tried turning it off and on?"],
     "writer": ["I wrote one good line today. I may keep it.", "Careful, or I will put you in a story.", "The first page is easy. It is the second one."],
-    "singer": ["The sea keeps time better than any drummer.", "Somebody threw a coin. Somebody else threw a slipper.", "High notes before breakfast are a crime."],
+    "singer": ["The sea keeps time better than any drummer.", "Somebody threw a ten rupee note. Somebody else threw a slipper.", "High notes before breakfast are a crime."],
     "tailor": ["Nobody ever has two equal shoulders.", "It will be ready on Thursday. Some Thursday.", "I can tell your mood from your collar."],
     "traffic police": ["A horn is not a brake.", "I waved at forty taxis. One waved back.", "Everyone is late, so nobody is."],
     "watchman": ["Nothing happened today. That means I did it well.", "The cat comes at two. We nod.", "I know every shadow on this road."],
     "tired": ["I could sleep standing in a local train.", "One more hour and then home."], "hungry": ["I have been thinking about vada pav since noon.", "Is the café still open?"],
-    "poor": ["Coins are thin this week.", "I should take another shift."],
+    "poor": ["Money is thin this week.", "I should take another shift."],
     "thing": ["Have you seen {thing}? It is really there now.", "Somebody built {thing}. I walked past twice to be sure."],
 }
 FRIEND = ["Good, it is you.", "There you are, {other}. Sit with me a minute.", "{other}! I saved you the good half of the wall.", "I was hoping you would come this way."]
@@ -79,7 +80,7 @@ BYE = ["Well, back to it.", "Take care of yourself.", "See you around, {other}."
 ASK = {
     "work": ["How is work, {other}?", "Busy day at work, {other}?", "What is new at work?"],
     "food": ["Have you eaten, {other}?", "You look hungry. Did you eat?"],
-    "dream": ["What do you really want, {other}?", "If you had all the coins in the city, what then?", "Are you happy with just this, {other}?"],
+    "dream": ["What do you really want, {other}?", "If you had all the money in the city, what then?", "Are you happy with just this, {other}?"],
     "rest": ["Did you sleep at all, {other}?", "You look tired. Are you?"],
     "made": ["Is it true that you made {thing}?", "I saw {thing}. Was that you, {other}?"],
     "third": ["What do you think of {third}?", "Have you met {third}, {other}?", "Between us: {third}. Yes or no?"],
@@ -153,13 +154,13 @@ def line(r, s, a, other, turn, last, hour, needs, bond=""):
         keys += ["news", "news_trouble" if kind in ("flood", "fire", "power", "local", "taps", "crash") else "news_court" if kind in ("court", "police", "vote") else "news_people"]
     keys += ["tired"] if needs["rest"] < 35 else []
     keys += ["hungry"] if needs["food"] < 35 else []
-    keys += ["poor"] if a["money"] < 8 else []
+    keys += ["poor"] if a["money"] < 150 else []
     made = [x["name"] for x in s["things"].values()]
     keys += ["thing"] * 2 if made else []
     p = a.get("project")
     if p and r.random() < .3:
         left = p["coins"] - a["money"]
-        text = f"I am saving for {p['name']}. {left} coins to go." if left > 0 else f"I have the coins for {p['name']}. Now I only need the courage."
+        text = f"I am saving for {p['name']}. {rs(left)} to go." if left > 0 else f"I have the money for {p['name']}. Now I only need the courage."
         if text not in {l["text"] for l in a["lines"][-6:]}:
             return text
     said = {l["text"] for l in a["lines"][-12:]}
@@ -211,11 +212,11 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
         shops = layout.shops_in(mall)
         if r.random() < .7:  # mostly on the same floor
             shops = [k for k in shops if layout.PLACES[k]["inside"] == mall] or shops
-        goods = [k for k in shops if (x := s["shops"].get(k)) and x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"] - 16]
+        goods = [k for k in shops if (x := s["shops"].get(k)) and x["item"] in layout.FUN and x["stock"] > 0 and x["price"] <= a["money"] - 300]
         meals = [k for k in shops if k in food_places]
         seats = [k for k in (mall, *shops) if k in layout.SITS]
-        films = [k for k in layout.shops_in(mall) if (x := s["shops"].get(k)) and x["item"] == "film ticket" and x["stock"] > 0 and x["price"] <= a["money"] - 16] if hour < 20.5 and needs["food"] > 45 and needs["rest"] > 40 else []
-        pick = r.choices(("look", "buy", "eat", "sit", "film"), (3, 1.6 if goods else 0, 1.6 if meals and needs["food"] < 80 and a["money"] > 14 else 0, 1.2 if seats else 0, .9 if films else 0))[0]
+        films = [k for k in layout.shops_in(mall) if (x := s["shops"].get(k)) and x["item"] == "film ticket" and x["stock"] > 0 and x["price"] <= a["money"] - 300] if hour < 20.5 and needs["food"] > 45 and needs["rest"] > 40 else []
+        pick = r.choices(("look", "buy", "eat", "sit", "film"), (3, 1.6 if goods else 0, 1.6 if meals and needs["food"] < 80 and a["money"] > 300 else 0, 1.2 if seats else 0, .9 if films else 0))[0]
         if pick == "film":
             return dict(action="buy", target=films[0])
         if pick == "buy":
@@ -226,13 +227,13 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
             return dict(action="rest", target=r.choice(seats))
         return dict(action="walk", target=r.choice(shops or [layout.building(mall)]))
     # What is in another suburb costs two tickets and half a day. Whoever cannot pay, is hungry or would come back in the night does not think of it.
-    away = needs["food"] > 55 and 6 <= hour < 15 and a["money"] > 18
+    away = needs["food"] > 55 and 6 <= hour < 15 and a["money"] > 200
     can = lambda area: away or area == here["id"]
     meetings = [m for m in s["meetings"].values() if m["at"] <= t < m["until"] and not m["price"] and a["id"] not in m["guests"] and can(layout.PLACES[m["place"]]["area"])] if t is not None else []
     tables = [k for k in food_places if k in layout.TABLES]  # lunch or dinner out, before one is really hungry
     odds = [("work", (5 if working else .6) * (1.5 if a.get("project") else 1)), ("walk", 2.4), ("rest", 1.6), ("talk", (1.8 + (100 - needs["company"]) / 16) if free_people else 0),
-            ("outing", .5 if away and a["money"] > 30 else 0), ("mall", 1.3 if away and hour >= 9 and a["money"] > 40 else 0), ("visit", 1.5 if s["things"] else 0), ("meeting", 1.2 if meetings else 0), ("buy", min(3, (a["money"] - 30) / 25) if a["money"] > 30 and not a.get("project") else 0),
-            ("dine", 1.6 if tables and needs["food"] < 78 and a["money"] > 20 and (12 <= hour < 15 or 19 <= hour < 23) else 0)]
+            ("outing", .5 if away and a["money"] > 400 else 0), ("mall", 1.3 if away and hour >= 9 and a["money"] > 900 else 0), ("visit", 1.5 if s["things"] else 0), ("meeting", 1.2 if meetings else 0), ("buy", min(3, (a["money"] - 800) / 700) if a["money"] > 800 and not a.get("project") else 0),
+            ("dine", 1.6 if tables and needs["food"] < 78 and a["money"] > 400 and (12 <= hour < 15 or 19 <= hour < 23) else 0)]
     things = [k for k, x in s["things"].items() if can(x["area"])]
     odds = [o for o in odds if (o[0] != "visit" or things) and (o[0] != "meeting" or meetings)]
     pick = r.choices([o[0] for o in odds], [o[1] for o in odds])[0]
@@ -243,7 +244,7 @@ def choose(r, s, a, needs, hour, free_people, food_places, new=False, hungry_pla
     if pick == "walk":
         return dict(action="walk", target=near(r, a, s, layout.STROLL, 60))
     if pick == "dine":
-        friends = [p for p in free_people if a["opinions"].get(p, {}).get("score", 0) > 2 and s["agents"][p]["money"] > 14]
+        friends = [p for p in free_people if a["opinions"].get(p, {}).get("score", 0) > 2 and s["agents"][p]["money"] > 300]
         return dict(action="eat", target=near(r, a, s, tables, 80), **({"mate": r.choice(friends)} if friends else {}))
     if pick == "outing":  # by train to another part of the city, more often to a near one
         far = layout.RAIL.hops(here["id"])
@@ -284,4 +285,4 @@ def obey(command, people):
     for k, p in layout.PLACES.items():
         if k in c or any(w in c for w in p["name"].lower().split() if len(w) > 4):
             return dict(action="walk", target=k), f"I am on my way to {p['name']}."
-    return None, "I did not understand that. Until I have an AI, say it plainly: go to a place, meet someone, earn or save coins, buy something, learn a trade, open a stall, buy a flat, get married, go to a party."
+    return None, "I did not understand that. Until I have an AI, say it plainly: go to a place, meet someone, earn or save money, buy something, learn a trade, open a stall, buy a flat, get married, go to a party."

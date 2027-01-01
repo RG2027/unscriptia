@@ -14,7 +14,7 @@ ONE = ["Monsoon", "Kholi", "Local", "Signal", "Platform", "Chawl", "Midnight", "
 TWO = {"a love story": ["Hearts", "Letters", "for Two", "Promises"], "a comedy": ["Uncles", "Trouble", "Number Nine", "Gone Wrong"], "a thriller": ["Shadows", "Without a Witness", "After Twelve", "Secrets"],
        "a family drama": ["Sisters", "Inheritance", "Homecoming", "Dinner"], "an action film": ["Express", "Fire", "Rescue", "Ka Boss"], "a cricket film": ["Eleven", "Last Over", "Innings", "Captain"]}
 ROLES = (("lead", "lead"), ("lead", "second lead"), ("big", "best friend"), ("big", "villain"), ("small", "tea seller in the second act"), ("small", "neighbour with the loud voice"))
-PAY = dict(lead=16, big=11, small=7, director=14)  # for one day on the set
+PAY = dict(lead=3000, big=1800, small=900, director=2500)  # for one day on the set
 CAST, SHOOT, CUT, RUN = 2, 4, 2, 8  # days of each stage
 KEPT = 8
 OUTSIDE = ("promenade", "gateway", "bandstand", "carter", "juhu", "dadar_beach", "phool", "causeway", "forest")  # where one may film in the open, besides the Film City
@@ -98,13 +98,13 @@ class Bollywood:
         if len(dreamers) >= ACTORS or self.r.random() > .55:
             return
         crowd = [a["job"] for a in everyone]
-        folk = [a for a in free if a not in dreamers and not a["project"] and not a["study"] and a["money"] >= 14 and a["debt"] == 0 and not a["rank"] and not (a["family"] or {}).get("kids")
+        folk = [a for a in free if a not in dreamers and not a["project"] and not a["study"] and a["money"] >= 1000 and a["debt"] == 0 and not a["rank"] and not (a["family"] or {}).get("kids")
                 and a["job"] not in (*layout.ASKED, "doctor", "nurse", "teacher", "lawyer", "director") and (crowd.count(a["job"]) > 1 or a["job"] in ("film extra", "singer")) and self.t - a["job_t"] > 5 * 1440 * self.minute]
         if folk:
             pull = lambda a: 4 * (a["job"] in ("film extra", "singer")) + 2 * bool(re.search(r"film|stage|star|sing|act", a["dream"], re.I)) + len({"restless", "witty", "curious", "dreamy"} & set(a["traits"])) + level(a["heart"], "boredom", self.t) / 25
             a = max(folk, key=lambda a: (pull(a) + self.r.random() * 2, a["id"]))
             if not self.think_over("film", a, "You have a secret wish: to be in the films. Do you go to an acting school and give up your work later, or stay with what you have?",
-                                   dict(yes="go to the acting school", no="stay with the work I have"), dict(you=self.about_them(a), school="four lessons, 5 coins each", chances="most stay in small roles"),
+                                   dict(yes="go to the acting school", no="stay with the work I have"), dict(you=self.about_them(a), school="four lessons, ₹500 each", chances="most stay in small roles"),
                                    lambda choice, _: choice != "no" and self.dares(a)):
                 self.dares(a)
 
@@ -214,23 +214,23 @@ class Bollywood:
         for f in self.film_at("shooting"):
             part = next((c for c in f["cast"] if c[0] == a["id"]), None)
             if (part or f["director"][0] == a["id"]) and self.in_time(a, f["place"], CALL, 16) and f["worked"].get(a["id"]) != day:
-                if a["money"] < 12 and self.area(a)["id"] != self.area_of(f["place"]) and self.s["shops"]["hall"]["till"] > 40 and self.mem(a["id"]).get("fare") != day:
+                if a["money"] < 150 and self.area(a)["id"] != self.area_of(f["place"]) and self.s["shops"]["hall"]["till"] > 4000 and self.mem(a["id"]).get("fare") != day:
                     self.mem(a["id"])["fare"] = day
-                    self.emit("money", a["id"], {"from": "hall", "to": a["id"], "amount": 8, "why": f"the way to the set of {f['title']}"})
+                    self.emit("money", a["id"], {"from": "hall", "to": a["id"], "amount": 150, "why": f"the way to the set of {f['title']}"})
                 words = f"on the way to the shooting of {f['title']}"
                 self.go(a, f["place"], words, lambda spot: [dict(do="scene", film=f["id"], spot=dict(spot, pose="stand"))])
                 return True
         if needs["food"] < 32:  # on the set there is something to eat, elsewhere there is not
             return False
         for f in self.film_at("casting"):
-            if self.in_time(a, WINDOW, 9, 18) and a["id"] not in f["heard"] and a["id"] != f["director"][0] and self.wants_a_role(a, f) and a["money"] >= 8:
+            if self.in_time(a, WINDOW, 9, 18) and a["id"] not in f["heard"] and a["id"] != f["director"][0] and self.wants_a_role(a, f) and a["money"] >= 100:
                 if self.mem(a["id"]).get("tried") != (f["id"], day):
                     self.mem(a["id"])["tried"] = (f["id"], day)
                     self.go(a, WINDOW, f"on the way to the audition for {f['title']}", lambda spot: [dict(do="act", kind="wait", label=f"in line for the audition, saying the lines of {f['title']} under the breath", seconds=self.r.uniform(15, 50) * self.minute, spot=spot, place=WINDOW),
                                                                                                     dict(do="audition", film=f["id"], spot=dict(spot, pose="stand"))])
                     return True
         m = self.mem(a["id"])
-        if a["money"] >= 16 and (16 <= self.hour < 21 or day % 7 == 0 and self.hour >= 11) and m.get("cinema") != day and (new := [f for f in self.film_at("running") if a["id"] not in m.get("films", ())]):
+        if a["money"] >= 700 and (16 <= self.hour < 21 or day % 7 == 0 and self.hour >= 11) and m.get("cinema") != day and (new := [f for f in self.film_at("running") if a["id"] not in m.get("films", ())]):
             m["cinema"] = day
             f = max(new, key=lambda f: f["day"])
             fame = max((self.s["agents"][c[0]]["screen"]["fame"] for c in f["cast"] if c[0] in self.s["agents"]), default=0)
@@ -301,7 +301,7 @@ class Bollywood:
         part = next((c for c in f["cast"] if c[0] == a["id"]), None)
         f = self.movie(f, worked={**f["worked"], a["id"]: self.day()}, days=f["days"] + bool(part))
         pay = PAY[part[2] if part else "director"]
-        till = WINDOW if self.s["shops"][WINDOW]["till"] >= pay + 5 else "hall"
+        till = WINDOW if self.s["shops"][WINDOW]["till"] >= pay + 500 else "hall"
         if self.s["shops"][till]["till"] >= pay:
             self.emit("money", a["id"], {"from": till, "to": a["id"], "amount": pay, "why": f"a day on the set of {f['title']}"})
         self.emit("boost", a["id"], dict(need="purpose", value=30))
@@ -336,9 +336,9 @@ class Bollywood:
         return self.r.choice(GOOD if good else BAD) + (f". {f['cast'][0][1]} plays the {f['cast'][0][3]}" if star else ""), "happy" if good else "tired"
 
     def cinema_pays(self, cinema, title):
-        """One coin of every ticket goes to the people who made the film."""
-        if any(f["title"] == title for f in self.film_at("running")) and self.s["shops"].get(cinema, {}).get("till", 0) > 6:
-            self.emit("money", None, {"from": cinema, "to": WINDOW, "amount": 1, "why": f"the share of {title}"})
+        """A part of every ticket goes to the people who made the film."""
+        if any(f["title"] == title for f in self.film_at("running")) and self.s["shops"].get(cinema, {}).get("till", 0) > 600:
+            self.emit("money", None, {"from": cinema, "to": WINDOW, "amount": 60, "why": f"the share of {title}"})
 
     def posters(self):
         """For the page: all films of the city, the newest first."""

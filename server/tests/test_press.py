@@ -15,7 +15,7 @@ def paper(make, seed=5, hour=11):
 def hired(e, a, job):
     if a["job"] != job:
         e.change_job(a, job)
-    a["money"] = max(a["money"], 40)
+    a["money"] = max(a["money"], 4000)
     return a
 
 
@@ -50,12 +50,12 @@ def test_a_reporter_goes_there_asks_and_the_editor_lets_it_out(make):
         if e.stories("desk"):
             break
     assert any("taking pictures" in s for s in seen) and any("asking people" in s for s in seen) and any("typing the story" in s for s in seen)
-    story, coins = e.stories("desk")[0], a["money"]
+    story, had = e.stories("desk")[0], a["money"]
     e.t, e.press_at = e.t + 13 * e.minute, 0
     e.act(ed, "look", "at the desk", 100)
     e.press()
     out, = e.stories("out")
-    assert out["id"] == story["id"] and out["editor"][0] == ed["id"] and "says" in out["text"] and a["money"] == coins + press.FEE
+    assert out["id"] == story["id"] and out["editor"][0] == ed["id"] and "says" in out["text"] and a["money"] == had + press.FEE
     assert any(n["text"].startswith(press.TV) for n in e.s["news"])
 
 
@@ -75,7 +75,7 @@ def test_the_editor_sends_a_story_back_once(make):
 def test_the_paper_is_printed_once_sold_and_gone(make):
     e, people = paper(make, hour=3)
     a = people[0]
-    a["money"] = 50
+    a["money"] = 5000
     x = e.tip("wedding", "Two people are getting married", e.area(a)["id"], fact="Two people are getting married.")
     e.told(x, stage="out", text="…", by=[None, "our own desk"], editor=[None, press.NIGHT_DESK])
     e.t += 1.5 * 600
@@ -89,12 +89,12 @@ def test_the_paper_is_printed_once_sold_and_gone(make):
     e.t += 3 * 600
     area = e.area(a)["id"]
     ed["left"][area] = 1
-    assert e.buy_paper(a) and a["money"] == 50 - press.PRICE and ed["left"][area] == 0 and ed["sold"] == 1 and x["id"] in a["read"]["seen"]
+    assert e.buy_paper(a) and a["money"] == 5000 - press.PRICE and ed["left"][area] == 0 and ed["sold"] == 1 and x["id"] in a["read"]["seen"]
     assert any("getting married" in m["text"] for m in a["memories"]) and not e.buy_paper(a), "nobody buys it twice"
     o = next(o for o in people[1:] if o["id"] != a["id"])
-    o["money"] = 50
+    o["money"] = 5000
     ed["left"][e.area(o)["id"]] = 0
-    assert e.buy_paper(o) and o["money"] == 50 and ed["sold"] == 1, "a neighbour shares it"
+    assert e.buy_paper(o) and o["money"] == 5000 and ed["sold"] == 1, "a neighbour shares it"
 
 
 def test_whoever_knows_from_the_news_is_not_surprised(make):

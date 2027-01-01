@@ -29,7 +29,7 @@ IDEAS = {
     "projectionist": ["build a stage for open-air films", "hold a film evening on the beach"], "taxi driver": ["form a taxi drivers club", "open a repair workshop"],
 }
 SAYS = ["I keep thinking about {goal}. Do you think it can work?", "Have you been to {place} today? It felt different.",
-        "If you had a hundred coins, what would you do first?", "People here notice more than they say.",
+        "If you had a hundred thousand rupees, what would you do first?", "People here notice more than they say.",
         "I could use a hand soon. Would you come if I asked?", "You look like someone with a plan.",
         "I used to be sure about things. This city changed that.", "Tell me one thing nobody here knows about you.",
         "That is fair. I had not seen it that way.", "Then we should try it, before one of us gets sensible."]

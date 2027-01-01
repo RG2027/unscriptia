@@ -36,7 +36,7 @@ def test_each_place_has_its_door_its_goods_and_its_people():
             assert k in layout.VENUES and len(layout.VISIT[k]) == 8 and len(layout.WORK[k]) == 2 and all(math.dist((s["x"], s["z"]), (p["x"], p["z"])) < 37 for s in (*layout.VISIT[k], *layout.WORK[k])), k
             continue
         item, price, stock, till = layout.SHOPS[k]
-        assert (k in layout.TABLES) == (p["trade"] in "rcqk") and item in (layout.FOOD if k in layout.TABLES else layout.FUN) and 1 < price < 16 and stock and till, k
+        assert (k in layout.TABLES) == (p["trade"] in "rcqk") and item in (layout.FOOD if k in layout.TABLES else layout.FUN) and (10 <= price <= 7000 or item == "gold chain") and stock and till, k
         assert len(layout.VISIT[k]) >= 4 and len(layout.WORK[k]) == 1 and all(math.dist((s["x"], s["z"]), (p["x"], p["z"])) < 37 for s in (*layout.VISIT[k], *layout.WORK[k])), k
         assert any(w[0] == k == w[2] for q in layout.ALSO.values() for w in q), k
         assert not any(c.isdigit() and i > 40 for i, c in enumerate(p["name"])) and p["name"].strip()
@@ -73,7 +73,7 @@ def test_a_friend_comes_to_the_hospital(make):
     for i, x in enumerate((a, b, c)):
         spot = layout.VISIT["dadarc_dine"][i]
         x["act"] = dict(x["act"], kind="look", x=spot["x"], z=spot["z"], path=None, place=None, until=e.t + 1e6)
-        x["needs"], x["needs_t"], x["money"], x["queue"] = dict(food=80.0, rest=90.0, company=60.0, purpose=80.0), e.t, 30, []
+        x["needs"], x["needs_t"], x["money"], x["queue"] = dict(food=80.0, rest=90.0, company=60.0, purpose=80.0), e.t, 3000, []
     for x, y in ((a, b), (b, a)):
         e.feel(x, y, 9)
     assert social.bond(e.s, a["id"], b["id"])
@@ -102,7 +102,7 @@ def test_people_eat_out_and_shop_in_the_streets(make):
     p, spot = layout.PLACES[k], layout.VISIT["dadarc_dine"][0]
     e.t += (13 - e.hour) % 24 * 60 * e.minute
     a["act"] = dict(a["act"], kind="look", x=spot["x"], z=spot["z"], path=None, place=None, until=e.t + .5)
-    a["needs"], a["needs_t"], a["money"] = dict(food=40.0, rest=90.0, company=80.0, purpose=80.0), e.t, 60
+    a["needs"], a["needs_t"], a["money"] = dict(food=40.0, rest=90.0, company=80.0, purpose=80.0), e.t, 6000
     assert k in e.food_places(a) and set(e.food_places(a)) <= {x for x in e.s["shops"] if layout.PLACES[x]["area"] == p["area"]} | set(e.s["things"])
     before, till = a["money"], e.s["shops"][k]["till"]
     e.host_party = lambda *q: None  # on New Year's Day somebody with money gives a party, and it may be this one
@@ -116,14 +116,14 @@ def test_people_eat_out_and_shop_in_the_streets(make):
     assert a["money"] == before - price and e.s["shops"][k]["till"] >= till and state.needs_at(a, e.t)["food"] > 60
 
 
-def test_who_has_coins_thinks_of_dinner(make):
+def test_who_has_money_thinks_of_dinner(make):
     """In the evening, not only when hungry."""
     import random
     e = make(5)
     a = next(iter(e.s["agents"].values()))
     spot = layout.VISIT["dadarc_dine"][0]
     a["act"] = dict(a["act"], kind="look", x=spot["x"], z=spot["z"], path=None)
-    a["money"], a["debt"] = 60, 0
+    a["money"], a["debt"] = 6000, 0
     foods, needs = [k for k in layout.AT["dadarc"] if layout.SHOPS[k][0] in layout.FOOD], dict(food=62, rest=80, company=80, purpose=80)
     picks = Counter(q["target"] for i in range(600) if (q := routines.choose(random.Random(i), e.s, a, needs, 20.0, [], foods))["action"] == "eat")
     assert picks and set(picks) <= set(layout.TABLES)
@@ -138,13 +138,13 @@ def test_two_friends_come_to_the_same_table(make):
     for i, x in enumerate((a, b)):
         spot = layout.VISIT[k][i]
         x["act"] = dict(x["act"], kind="look", x=spot["x"], z=spot["z"], path=None, place=None, until=e.t + 1e6)
-        x["needs"], x["needs_t"], x["money"], x["queue"] = dict(food=45.0, rest=90.0, company=40.0, purpose=80.0), e.t, 60, []
+        x["needs"], x["needs_t"], x["money"], x["queue"] = dict(food=45.0, rest=90.0, company=40.0, purpose=80.0), e.t, 6000, []
     steps = tasks.read(e.s, a, f"Have dinner with {b['name']}", e.pos(a)[:2])
     assert steps == [dict(steps[0], kind="eat", target="table", mate=b["id"])] and b["name"] in tasks.say(e.s, steps[0])
     assert e.comes_along(a, b, k)
-    b["money"] = 3
+    b["money"] = layout.SHOPS[k][1] - 1
     assert not e.comes_along(a, b, k), "nobody is asked to a table they cannot pay for"
-    b["money"] = 60
+    b["money"] = 6000
     e.start_eat(a, k, dict(mate=b["id"]))
     met = False
     for _ in range(300):
@@ -174,7 +174,7 @@ def test_who_stands_at_work_stays_for_the_next_shift(make):
     k = next(k for k, p in DOORS.items() if p["trade"] == "f" and p["area"] == "grantroad" or p["trade"] == "f")
     e.t += (14 - e.hour) % 24 * 60 * e.minute
     spot = layout.WORK[k][0]
-    a["job"], a["money"] = "tailor", 50
+    a["job"], a["money"] = "tailor", 5000
     a["act"] = dict(a["act"], kind="look", x=spot["x"], z=spot["z"], path=None, place=k)
     e.start_work(a, "", {})
     assert layout.act_at(a["act"]) == (spot["x"], spot["z"])

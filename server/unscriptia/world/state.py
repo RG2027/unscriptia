@@ -4,7 +4,7 @@ The state is plain JSON and is always the sum of the events, so replay and resta
 """
 import copy
 
-from . import feelings, habits, layout, move, streets
+from . import feelings, habits, layout, move, prices, streets
 
 NEEDS = ("food", "rest", "company", "purpose")
 DRAIN = dict(food=100 / 11000, rest=100 / 12000, company=100 / 7000, purpose=100 / 12000)
@@ -14,12 +14,13 @@ MEMORIES, LINES, DIARY = 90, 40, 120
 PAPERS = 6  # so many papers of the days before can still be read
 
 
-def new_state(older=False):
-    """An empty world. Older ones began with the shops of the old town as well."""
+def new_state(older=False, coins=False):
+    """An empty world. Older ones began with the shops of the old town as well, and counted in coins: see _rupees."""
+    less = prices.COIN if coins else 1
     return dict(seq=0, t=0.0, agents={}, things={}, skills={}, offers={}, meetings={}, news=[], bonds={}, dates={}, day=0,
-                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, late={}, press=dict(stories={}, edition=None), sagas={}, films={},
+                life=None, festival=None, land={}, gone={}, wards={}, race={}, cases={}, troubles={}, late={}, press=dict(stories={}, edition=None), sagas={}, films={}, rupees=None if coins else 0,
                 weather="clear", air=None, paused=False,
-                shops={k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in {**layout.SHOPS, **(move.SHOPS if older else {})}.items()})
+                shops={**{k: dict(item=i, price=p, stock=s, till=t // less) for k, (i, p, s, t) in layout.SHOPS.items()}, **({k: dict(item=i, price=p, stock=s, till=t) for k, (i, p, s, t) in move.SHOPS.items()} if older else {})})
 
 
 def upgrade(s):
@@ -27,12 +28,12 @@ def upgrade(s):
     s.setdefault("bonds", {})
     s.setdefault("dates", {})
     s.setdefault("day", 0)
-    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("late", {}), ("press", dict(stories={}, edition=None)), ("sagas", {}), ("films", {})):
+    for k, v in (("life", None), ("festival", None), ("land", {}), ("gone", {}), ("air", None), ("wards", {}), ("race", {}), ("cases", {}), ("troubles", {}), ("late", {}), ("press", dict(stories={}, edition=None)), ("sagas", {}), ("films", {}), ("rupees", None)):
         s.setdefault(k, v)
     for m in s["meetings"].values():
         _planned(m)
     for k, (item, price, stock, till) in layout.SHOPS.items():  # areas that were built later
-        s["shops"].setdefault(k, dict(item=item, price=price, stock=stock, till=till))
+        s["shops"].setdefault(k, dict(item=item, price=price, stock=stock, till=till if s["rupees"] is not None else till // prices.COIN))
     for a in s["agents"].values():
         _slow(a)
     return s
@@ -258,7 +259,7 @@ def _say(s, a, d, t, ev):
 
 
 def _money(s, a, d, t, ev):
-    """Move coins between agents, tills and shops. Nothing is made or lost."""
+    """Move money between agents, tills and shops. Nothing is made or lost."""
     n = d["amount"]
     why = d.get("why") or ""
     if why == "wages" and a:
@@ -652,6 +653,49 @@ def _moved(s, a, d, t, ev):
     s["moved"] = t
 
 
+def _rupees(s, a, d, t, ev):
+    """The city goes over from coins to rupees. Everybody keeps what it was worth: a coin is a hundred rupees, in every pocket, till, debt and plan. What is sold gets the price of today."""
+    n = prices.COIN
+    for a in s["agents"].values():
+        a["money"] *= n
+        a["debt"] *= n
+        if a["loan"]:
+            a["loan"] = dict(a["loan"], total=a["loan"]["total"] * n, left=a["loan"]["left"] * n)
+        if a["flat"]:
+            a["flat"] = dict(a["flat"], price=a["flat"]["price"] * n)
+        if a["project"]:
+            a["project"] = dict(a["project"], coins=a["project"]["coins"] * n)
+        if w := a["inner"].get("wish"):
+            a["inner"]["wish"] = dict(w, cost=w["cost"] * n, saved=w["saved"] * n)
+        for k in a["tasks"]:
+            for x in k["steps"]:
+                if x["kind"] in ("earn", "save", "give", "host"):
+                    x["amount"] *= n if x["kind"] != "host" else d["entry"]
+                    x["got"] = x.get("got", 0) * n
+        a["queue"] = prices.worth(a["queue"])
+        for k in ("memories", "diary", "lines", "plan", "goal", "thought", "intent", "why", "act", "project", "tasks", "heart", "inner"):
+            if k in a:
+                a[k] = prices.retold(a[k])
+    for x in s["gone"].values():
+        x.update(money=x["money"] * n, debt=x["debt"] * n)
+    for k, x in s["shops"].items():
+        x.update(till=x["till"] * n, price=d["shops"].get(k, x["price"]))
+    for k, x in s["things"].items():
+        x["price"] = d["things"].get(k, x["price"])
+    for x in s["land"].values():
+        x["price"] *= n
+    for m in s["meetings"].values():
+        m["price"] = m.get("price", 0) * d["entry"]
+    for c in s["cases"].values():
+        c["claim"] *= n
+    for q in s["sagas"].values():
+        if q["kind"] in ("feet", "wish"):
+            q["mark"] *= n
+    for k in ("news", "press", "sagas", "cases", "offers"):
+        s[k] = prices.retold(s[k])
+    s["rupees"] = ev["seq"]
+
+
 def _weather(s, a, d, t, ev):
     s["weather"] = d["weather"]
     s["air"] = {k: d[k] for k in ("much", "temp", "wind")} if "temp" in d else None  # only the real weather has them
@@ -661,7 +705,7 @@ def _paused(s, a, d, t, ev):
     s["paused"] = d["paused"]
 
 
-_WORLD = {"movie", "saga", "story", "edition", "trouble", "trouble_over", "late", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
+_WORLD = {"rupees", "movie", "saga", "story", "edition", "trouble", "trouble_over", "late", "case", "race", "elected", "ward", "moved", "weather", "paused", "news", "thing_changed", "thing_removed", "meeting_over", "money", "item", "date", "date_over", "new_day", "festival", "life", "land", "forgotten", "meeting"}
 _HANDLERS = {n[1:]: f for n, f in list(globals().items())
              if n.startswith("_") and callable(f) and n not in ("_settle", "_slow", "_planned")}
 

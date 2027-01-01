@@ -75,13 +75,18 @@ export function plan(net: Net, starts: Map<string, number>, goals: Map<string, n
   const end = best as { id: string; r: number; cost: number }, rides: Ride[] = []; let id = end.id; const m = rounds[end.r].get(id)!; for (let r = end.r; r > 0; r--) { const u = rounds[r].get(id)!.up!; rides.unshift(u.ride); id = u.id }
   return { rides, from: id, to: end.id, time: m.time + UP + goals.get(end.id)!, cost: end.cost }
 }
-/** The ticket, by the rule of the city: server/unscriptia/world/railway.py. The metro sells its own. */
+/** Up to so many kilometres, rupees: the second class of the railway, as in server/unscriptia/world/prices.py; metro line 1; and the other lines of the metro. */
+const RAIL = [[10, 5], [35, 10], [65, 15], [90, 20], [115, 25], [1e9, 30]], FIRST = [[2, 10], [5, 20], [8, 30], [1e9, 40]], METRO = [[3, 10], [12, 20], [18, 30], [24, 40], [30, 50], [36, 60], [1e9, 70]]
+const slab = (table: number[][], km: number) => table.find(q => km <= q[0])![1]
+/** The tickets for a way: one for the railway, whatever one changes, and one for each line of the metro. */
 export function trainFare(net: Net, trip: Trip) {
-  let n = 0, more = 0; for (const r of trip.rides) { const ids = net.rows[r.train.row].ids, d = Math.abs(ids.indexOf(r.train.stops[r.a][0]) - ids.indexOf(r.train.stops[r.b][0])); if (r.train.row[0] === 'M') more += Math.min(5, 1 + Math.ceil(d / 3)); else n += d }
-  return (n ? Math.min(7, 2 + Math.floor(n / 3)) : 0) + more
+  let km = 0, more = 0; for (const r of trip.rides) {
+    const row = r.train.row, S = (i: number) => net.stations.get(r.train.stops[i][0])!; let far = 0
+    for (let i = r.a; i < r.b; i++) far += row[0] === 'M' ? Math.hypot(S(i).x - S(i + 1).x, S(i).z - S(i + 1).z) * 1.06 / 1000 : Math.abs(S(i).v - S(i + 1).v) * (row === 'W' ? 1.06 : 1) / 1000
+    if (row[0] === 'M') more += slab(row === 'M1' ? FIRST : METRO, far); else km += far
+  }
+  return (km ? slab(RAIL, km) : 0) + more
 }
-/** The meter of the rickshaw: server/unscriptia/world/rules.py. */
-export const rideFare = (metres: number) => Math.min(6, 1 + Math.round(metres / 500))
 /** Seconds until this train opens its doors at a stop, seen from now. */
 export const due = (t: Train, stop: number, now: number) => {
   if (t.runs) { const D = t.day!, from = now - t.stops[stop][2] + 3, d = Math.floor(from / D), s = from - d * D, r = t.runs.find(q => q[0] >= s); return Math.max(0, (r ? d * D + r[0] : (d + 1) * D + t.runs[0][0]) - from) }

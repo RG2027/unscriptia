@@ -8,7 +8,7 @@ def town(make, n=6, **more):
     people = list(e.s["agents"].values())[:n]
     for a in people:
         a["needs"] = dict(food=80.0, rest=80.0, company=60.0, purpose=60.0)
-        a["needs_t"], a["money"], a["heart"], a["traits"] = e.t, 60, dict(v={}, keep=[]), ["curious"]
+        a["needs_t"], a["money"], a["heart"], a["traits"] = e.t, 6000, dict(v={}, keep=[]), ["curious"]
     return e, people
 
 

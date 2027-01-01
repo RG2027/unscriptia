@@ -56,7 +56,7 @@ Sweet, spicy or both? Both is the answer. | मीठा, तीखा या �
 Eat it fast, before it goes soft. | जल्दी खाओ, नहीं तो नरम पड़ जाएगी। | पटकन खा, नाहीतर मऊ पडेल.
 The crows here are better thieves than anyone. | यहाँ के कौवों से बड़ा चोर कोई नहीं। | इथल्या कावळ्यांपेक्षा मोठा चोर कोणी नाही.
 Squeeze with your eyes, not your fingers. | आँखों से दबाओ, उँगलियों से नहीं। | डोळ्यांनी दाबून बघ, बोटांनी नाही.
-Two coins a mango. It smells like more. | दो सिक्के का एक आम। ख़ुशबू तो ज़्यादा की है। | दोन नाण्यांना एक आंबा. वास तर जास्तीचा येतोय.
+Sixty rupees a mango. It smells like more. | साठ रुपये का एक आम। ख़ुशबू तो ज़्यादा की है। | साठ रुपयांना एक आंबा. वास तर जास्तीचा येतोय.
 Marigolds sell out before any festival. | हर त्योहार से पहले गेंदा ख़त्म हो जाता है। | प्रत्येक सणाआधी झेंडू संपतो.
 Teak listens. Plywood argues. | सागवान बात सुनता है। प्लाईवुड बहस करता है। | सागवान ऐकतं. प्लायवुड वाद घालतं.
 Measure twice, then once more. | दो बार नापो, फिर एक बार और। | दोनदा मोजा, मग अजून एकदा.
@@ -119,7 +119,7 @@ I wrote one good line today. I may keep it. | आज एक अच्छी ल�
 Careful, or I will put you in a story. | सँभलकर, नहीं तो अगली कहानी में आपका नाम होगा। | जपून, नाहीतर पुढच्या गोष्टीत तुमचं नाव असेल.
 The first page is easy. It is the second one. | पहला पन्ना आसान है। मुश्किल दूसरा है। | पहिलं पान सोपं असतं. अवघड दुसरं.
 The sea keeps time better than any drummer. | समुंदर हर तबलची से बेहतर ताल देता है। | समुद्र कोणत्याही तबलजीपेक्षा चांगला ताल धरतो.
-Somebody threw a coin. Somebody else threw a slipper. | किसी ने सिक्का फेंका। किसी और ने चप्पल। | कोणीतरी नाणं फेकलं. दुसऱ्याने चप्पल.
+Somebody threw a ten rupee note. Somebody else threw a slipper. | किसी ने दस का नोट फेंका। किसी और ने चप्पल। | कोणीतरी दहाची नोट फेकली. दुसऱ्याने चप्पल.
 High notes before breakfast are a crime. | नाश्ते से पहले ऊँचे सुर लगाना जुर्म है। | नाश्त्याआधी वरचे सूर लावणं गुन्हा आहे.
 Nobody ever has two equal shoulders. | किसी के भी दोनों कंधे बराबर नहीं होते। | कोणाचेही दोन्ही खांदे सारखे नसतात.
 It will be ready on Thursday. Some Thursday. | गुरुवार को मिल जाएगा। किसी न किसी गुरुवार को। | गुरुवारी मिळेल. कुठल्यातरी गुरुवारी.
@@ -134,7 +134,7 @@ I could sleep standing in a local train. | लोकल में खड़े-�
 One more hour and then home. | एक घंटा और, फिर घर। | अजून एक तास, मग घर.
 I have been thinking about vada pav since noon. | दोपहर से दिमाग़ में बस वड़ा पाव है। | दुपारपासून डोक्यात फक्त वडापाव आहे.
 Is the café still open? | कैफ़े अभी खुला है क्या? | कॅफे अजून उघडा आहे का?
-Coins are thin this week. | इस हफ़्ते जेब हल्की है। | या आठवड्यात खिसा हलका आहे.
+Money is thin this week. | इस हफ़्ते जेब हल्की है। | या आठवड्यात खिसा हलका आहे.
 I should take another shift. | एक और शिफ़्ट करनी पड़ेगी। | अजून एक शिफ्ट करावी लागेल.
 Have you seen {thing}? It is really there now. | {thing} देखा? अब सच में बन गया। | {thing} बघितलं का? आता खरंच झालंय.
 Somebody built {thing}. I walked past twice to be sure. | किसी ने {thing} बना दिया। यक़ीन करने के लिए दो बार देखना पड़ा। | कोणीतरी {thing} बांधलं. खात्री करायला दोनदा बघावं लागलं.
@@ -181,7 +181,7 @@ What is new at work? | काम पर नया क्या है? | का�
 Have you eaten, {other}? | खाना हुआ, {other}? | जेवण झालं का, {other}?
 You look hungry. Did you eat? | भूख लगी दिख रही है। कुछ खाया? | भूक लागलेली दिसतेय. काही खाल्लं का?
 What do you really want, {other}? | सच में क्या चाहिए आपको, {other}? | तुम्हाला खरंच काय हवंय, {other}?
-If you had all the coins in the city, what then? | अगर शहर के सारे सिक्के आपके हों, तो क्या? | शहरातली सगळी नाणी तुमची झाली, तर काय?
+If you had all the money in the city, what then? | अगर शहर का सारा पैसा आपका हो, तो क्या? | शहरातला सगळा पैसा तुमचा झाला, तर काय?
 Are you happy with just this, {other}? | बस इतने में ख़ुशी है, {other}? | एवढ्यातच आनंद आहे का, {other}?
 Did you sleep at all, {other}? | नींद हुई भी या नहीं, {other}? | झोप झाली का नाही, {other}?
 You look tired. Are you? | थकान दिख रही है। सच में है? | थकवा दिसतोय. खरंच आहे का?
@@ -223,8 +223,8 @@ I do not know {third} well enough to complain. | {third} से इतनी ज
 Twice before breakfast. I am proud of it. | नाश्ते से पहले ही दो बार। मुझे गर्व है। | नाश्त्याआधीच दोनदा. मला अभिमान आहे.
 I love it. My ears need a day off. | बहुत पसंद आया। बस कानों को एक दिन की छुट्टी चाहिए। | खूप आवडलं. फक्त कानांना एक दिवस सुट्टी हवी.
 I took the train the wrong way and it was still nice. | उल्टी दिशा की ट्रेन पकड़ ली, फिर भी मज़ा आया। | उलट्या दिशेची गाडी पकडली, तरी मजा आली.
-I am saving for {name}. {n} coins to go. | {name} के लिए बचत चल रही है। बस {n} सिक्के और। | {name}साठी बचत चालू आहे. अजून {n} नाणी.
-I have the coins for {name}. Now I only need the courage. | {name} के लिए सिक्के जमा हो गए। अब बस हिम्मत चाहिए। | {name}साठी नाणी जमली. आता फक्त हिंमत हवी.
+I am saving for {name}. {n} to go. | {name} के लिए बचत चल रही है। बस {n} और। | {name}साठी बचत चालू आहे. अजून {n} हवे.
+I have the money for {name}. Now I only need the courage. | {name} के लिए पैसे जमा हो गए। अब बस हिम्मत चाहिए। | {name}साठी पैसे जमले. आता फक्त हिंमत हवी.
 {other}! I was looking for you. | {other}! आपको ही ढूँढ रही थी मेरी नज़र। | {other}! माझी नजर तुम्हालाच शोधत होती.
 There you are, {other}. Do you have a minute? | अरे {other}, एक मिनट है? | सापडलात, {other}. एक मिनिट आहे का?
 Hello, {other}. I hoped I would find you. | नमस्ते, {other}। अच्छा हुआ, मुलाक़ात हो गई। | नमस्कार, {other}. बरं झालं, भेट झाली.

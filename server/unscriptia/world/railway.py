@@ -17,6 +17,7 @@ import itertools
 import math
 
 from ..config import Config
+from . import prices
 from .service import SERVICE
 
 DAY = 14400  # seconds of a town day, HOUR those of a town hour
@@ -301,11 +302,12 @@ class Railway:
             r.rail = self
         self.metro, self.foot = metro, foot or {}
         self.hubs = HUBS | set(self.walks) | set(self.foot) | {a for a, at in more if len(at) > 1}
-        # Neighbours along the lines, for the fare.
-        self.next = {a: {} for a in self.order}
-        for r in [self.order[:len(stations)], [a for a, _ in c], [a for a, _ in h], *([a for a, _ in q] for q in on.values())]:
-            for a, b in zip(r, r[1:]):
+        # Neighbours along the lines, and the metres between them, for the fare.
+        self.next, self.metres = {a: {} for a in self.order}, {}
+        for r in [[(a, v * 1.06) for a, v in stations], c, h, *on.values()]:  # the Western line is measured straight from south to north, and its track is a little longer
+            for (a, u), (b, v) in zip(r, r[1:]):
                 self.next[a][b] = self.next[b][a] = 1
+                self.metres[a, b] = self.metres[b, a] = abs(u - v)
         for a, b, _ in changes:
             self.next[a][b] = self.next[b][a] = 0
         for a in self.foot:
@@ -380,8 +382,27 @@ class Railway:
                         heapq.heappush(todo, (d + w, b))
         return best
 
+    @functools.lru_cache(None)
+    def reach(self, here):
+        """How many kilometres of rail lead to every other station by the shortest way, and whether the metro is a part of it."""
+        out, todo = {}, [(0.0, here, 0.0, False)]
+        while todo:
+            way, a, km, metro = heapq.heappop(todo)
+            if a in out:
+                continue
+            out[a] = km, metro
+            for b in self.next[a]:
+                if b not in out:
+                    under = a in self.foot and b in self.foot
+                    far = self.metres.get((a, b), 0) / 1000  # a change on foot is no part of it
+                    heapq.heappush(todo, (way + (14 if under else far), b, km + far, metro or under))  # who pays twice takes the metro only where it saves a long way round
+        return out
+
+    @functools.lru_cache(None)
     def fare(self, here, there):
-        return min(7, 2 + self.hops(here)[there] // 3)
+        """Second class, as the railway asks for it by the kilometre, and the ticket of the metro on top if it is on the way."""
+        km, metro = self.reach(here)[there]
+        return (next(n for far, n in prices.TRAIN if km <= far) if km or not metro else 0) + prices.METRO * metro
 
     def stranded(self, here, there, t):
         """Would somebody who sets out at t wait for hours on the way?"""

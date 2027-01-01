@@ -38,7 +38,7 @@ def tuesday(e, a, hour, weekday=2, at=None):
         e.t += 1440 * e.minute
     x, z = at or darshan.WAY[-1]
     a["act"] = dict(kind="look", x=x, z=z, face=0, pose="stand", until=e.t, t0=e.t, label="", place=None)
-    a["queue"], a["needs_t"], a["money"] = [], e.t, max(a["money"], 60)
+    a["queue"], a["needs_t"], a["money"] = [], e.t, max(a["money"], 6000)
     a["needs"].update(food=95.0, rest=95.0)
 
 

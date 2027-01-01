@@ -1,9 +1,9 @@
 """Eight wards, their elections, and what a councillor does with the seat. And the lists of the richest, the best known, the best liked and the fittest.
 
-Every tenth day of the city is election day. People stand up with a promise, hold a speech, and the others go to vote. The city pays for what was promised as long as it has the coins; a broken promise is remembered. No model is asked: whoever has an AI is
+Every tenth day of the city is election day. People stand up with a promise, hold a speech, and the others go to vote. The city pays for what was promised as long as it has the money; a broken promise is remembered. No model is asked: whoever has an AI is
 neither made a candidate nor sent to vote.
 """
-from . import layout, life, social, state
+from . import kit, layout, life, social, state
 
 ROUND, STAND, SPEAK = 10, 7, 8  # a term in days; the days of the round on which people stand up and speak; the last day of the round is election day
 OPEN, SHUT = 8, 18
@@ -21,7 +21,7 @@ WARDS = {
 WARD = {area: w for w, (_, areas) in WARDS.items() for area in areas.split()}
 # what is promised, in words, and what it does while it is kept
 PROMISES = {
-    "health": "a doctor and medicine for free", "rent": "a rent that is one coin lower", "food": "a free plate for the hungry, twice as often",
+    "health": "a doctor and medicine for free", "rent": "a rent that is ₹80 a night lower", "food": "a free plate for the hungry, twice as often",
     "green": "new trees, benches and flowers", "music": "an evening of music every third day", "work": "orders for the shops of the ward, so that wages are paid",
 }
 
@@ -44,9 +44,9 @@ def fame(s, a):
 
 
 def worth(s, a):
-    """Everything somebody has, in coins, and what they owe taken off."""
-    own = sum(20 + 25 * x.get("level", 1) for x in s["things"].values() if x["owner"] == a["id"] and x["item"]) + sum(x["price"] for x in s["land"].values() if x["owner"] == a["id"])
-    return round(a["money"] + (a["flat"] or {}).get("price", 0) + (45 if a["car"] else 0) + own - a["debt"] - (a["loan"] or {}).get("left", 0))
+    """Everything somebody has, in rupees, and what they owe taken off."""
+    own = sum(2000 + 2500 * x.get("level", 1) for x in s["things"].values() if x["owner"] == a["id"] and x["item"]) + sum(x["price"] for x in s["land"].values() if x["owner"] == a["id"])
+    return round(a["money"] + (a["flat"] or {}).get("price", 0) + (4500 if a["car"] else 0) + own - a["debt"] - (a["loan"] or {}).get("left", 0))
 
 
 def leaders(s, n=10):
@@ -54,7 +54,7 @@ def leaders(s, n=10):
     A = [a for a in s["agents"].values() if not a.get("hidden")]
     liked = {a["id"]: sum(max(0, o["opinions"].get(a["id"], {}).get("score", 0)) for o in A) for a in A}
     top = lambda f, unit: [dict(id=a["id"], name=a["name"], n=x, unit=unit) for a in sorted(A, key=lambda a: (-f(a), a["name"]))[:n] if (x := f(a)) > 0]
-    return dict(richest=top(lambda a: worth(s, a), "coins"), famous=top(lambda a: fame(s, a), "points"), liked=top(lambda a: round(liked[a["id"]]), "hearts"), fittest=top(lambda a: round(a["fit"]), "of 100"))
+    return dict(richest=top(lambda a: worth(s, a), "rupees"), famous=top(lambda a: fame(s, a), "points"), liked=top(lambda a: round(liked[a["id"]]), "hearts"), fittest=top(lambda a: round(a["fit"]), "of 100"))
 
 
 class Wards:
@@ -71,7 +71,7 @@ class Wards:
     def needs_of(self, folk):
         """What would help the people of a ward most, the most wanted first."""
         t = self.t
-        n = dict(health=2.5 * sum(bool(a["ill"]) or a["health"] < 80 for a in folk), rent=1.3 * sum(a["debt"] > 0 or not a["flat"] and a["money"] < 15 for a in folk), food=1.4 * sum(a["money"] < 8 for a in folk),
+        n = dict(health=2.5 * sum(bool(a["ill"]) or a["health"] < 80 for a in folk), rent=1.3 * sum(a["debt"] > 0 or not a["flat"] and a["money"] < 600 for a in folk), food=1.4 * sum(a["money"] < 300 for a in folk),
                  green=.45 * sum(bool({"gentle", "patient", "dreamy"} & set(a["traits"])) for a in folk), music=.5 * sum(state.needs_at(a, t)["company"] < 35 for a in folk), work=1.5 * sum(a["unpaid"] > 0 for a in folk))
         return sorted(n, key=lambda k: (-n[k] - self.r.random(), k))
 
@@ -108,7 +108,7 @@ class Wards:
     # --- voting ---
     def choice(self, a, runs):
         """Whom somebody votes for: themselves, a friend, or whoever promises what they need."""
-        need = dict(health=2.5 * bool(a["ill"]) + (a["health"] < 80), rent=2.5 * (a["debt"] > 0) + 1.5 * (a["money"] < 15 and not a["flat"]), food=3 * (a["money"] < 8), green=1.5 * bool({"gentle", "patient", "dreamy"} & set(a["traits"])),
+        need = dict(health=2.5 * bool(a["ill"]) + (a["health"] < 80), rent=2.5 * (a["debt"] > 0) + 1.5 * (a["money"] < 600 and not a["flat"]), food=3 * (a["money"] < 300), green=1.5 * bool({"gentle", "patient", "dreamy"} & set(a["traits"])),
                     music=1.5 * bool({"warm", "witty", "restless"} & set(a["traits"])), work=3 * (a["unpaid"] > 0))
         told = {k["who"] for k in a["heart"]["keep"] if k["kind"] == "hurt"}
         best = lambda q: (100 if q["who"] == a["id"] else 0) + a["opinions"].get(q["who"], {}).get("score", 0) + need[q["promise"]] - 5 * (q["who"] in told) + self.r.random() * 1.6
@@ -173,12 +173,12 @@ class Wards:
 
     # --- the seat ---
     def serve(self, ward):
-        """A day in office: the promise costs the city something, and is only kept while there are coins."""
+        """A day in office: the promise costs the city something, and is only kept while there is money."""
         w = self.s["wards"][ward]
         a = self.s["agents"].get(w["who"])
         if not a:
             return
-        dry = self.s["shops"]["hall"]["till"] < 60
+        dry = self.s["shops"]["hall"]["till"] < 6000
         since, what = self.day() - w["day"], w["promise"]
         if dry != bool(w["dry"]):
             self.emit("ward", None, dict(ward=ward, dry=dry))
@@ -190,20 +190,21 @@ class Wards:
         if what == "work":
             tills = sorted((k for k in areas if f"{k}_station" in self.s["shops"]), key=lambda k: self.s["shops"][f"{k}_station"]["till"])[:3]
             for k in tills:
-                self.emit("money", None, {"from": "hall", "to": f"{k}_station", "amount": 4, "why": f"orders of the councillor of {WARDS[ward][0]}"})
+                self.emit("money", None, {"from": "hall", "to": f"{k}_station", "amount": 400, "why": f"orders of the councillor of {WARDS[ward][0]}"})
         elif what == "music" and since % 3 == 1 and (ground := self.free_ground([layout.HOMES[a["home"]]["area"], *areas])):
-            self.emit("money", None, {"from": "hall", "to": a["id"], "amount": 3, "why": "musicians for the ward"})
+            self.emit("money", None, {"from": "hall", "to": a["id"], "amount": 1500, "why": "musicians for the ward"})
             self.announce(ground, "music", f"Ward evening with {social.first(a)}", "Songs for everybody, as promised", self.ahead(19), 150, by=a["id"], news=False)
         elif what == "green" and since % 3 == 1 and not a["project"] and not a["ai"]:
-            kind, coins, name = self.r.choice((("tree", 5, "ward tree"), ("bench", 6, "ward bench"), ("flowers", 5, "ward flowers")))
-            self.emit("money", None, {"from": "hall", "to": a["id"], "amount": coins, "why": f"a {name} for {WARDS[ward][0]}"})
-            self.emit("project", a["id"], dict(project=dict(kind=kind, name=f"{social.first(a)}'s {name}", item="", text="", coins=coins, since=self.t)))
+            kind, name = self.r.choice((("tree", "ward tree"), ("bench", "ward bench"), ("flowers", "ward flowers")))
+            costs = kit.KIT[kind][1]
+            self.emit("money", None, {"from": "hall", "to": a["id"], "amount": costs, "why": f"a {name} for {WARDS[ward][0]}"})
+            self.emit("project", a["id"], dict(project=dict(kind=kind, name=f"{social.first(a)}'s {name}", item="", text="", coins=costs, since=self.t)))
 
     def broke(self, ward, a):
-        """The city has no coins for it. People hold it against the one who promised."""
+        """The city has no money for it. People hold it against the one who promised."""
         w = self.s["wards"][ward]
         self.emit("ward", None, dict(ward=ward, broken=True))
-        self.emit("news", a["id"], dict(text=f"No coins left for {PROMISES[w['promise']]} in {WARDS[ward][0]}. People ask {social.first(a)} about the promise."))
+        self.emit("news", a["id"], dict(text=f"No money left for {PROMISES[w['promise']]} in {WARDS[ward][0]}. People ask {social.first(a)} about the promise."))
         self.touch(a, "shame", 26, "cannot keep the promise")
         for o in self.voters(ward):
             if o is not a and w["votes"].get(o["id"]) == a["id"]:

@@ -8,6 +8,7 @@ import zlib
 
 from . import layout, life, social
 from .feelings import HOUR, level
+from .prices import rs
 
 COURTS = {k: q for k, q in layout.CIVIC.items() if q["hears"]}
 SERVES = {(h, a): k for k, q in COURTS.items() for h in q["hears"] for a in q["serves"]}
@@ -15,13 +16,13 @@ DAY = 24 * HOUR
 HEARS = dict(theft="magistrate", damage="magistrate", fraud="magistrate", name="magistrate", violence="sessions", ticket="ticket", wages="work", room="rent", family="family", bank="civil", deal="civil", appeal="appeal")
 WHAT = dict(theft="stealing", damage="breaking things", fraud="cheating people", violence="hurting somebody", ticket="travelling without a ticket", wages="unpaid wages", room="a lost room", family="a divorce", bank="what the bank took back",
             name="bad words in public", deal="a deal")
-# What happens to everybody in a big city now and then: kind, against whom, about what, how good the proof is, and the coins.
-TROUBLE = [("room", "the landlord", "a roof that has leaked since June", .6, 8), ("room", "the landlord", "a deposit that never came back", .62, 12), ("deal", "the contractor", "a kitchen that was paid for and never finished", .6, 12),
-           ("deal", "the power company", "a bill for three flats instead of one", .66, 9), ("deal", "the removal men", "a cupboard that arrived in four pieces", .55, 7), ("deal", "a phone shop", "a phone that stopped working on the second day", .6, 9),
-           ("deal", "the builder", "a lift that was promised and is a staircase", .5, 10), ("room", "the landlord", "a rent that went up in the middle of the year", .58, 6)]
+# What happens to everybody in a big city now and then: kind, against whom, about what, how good the proof is, and the rupees.
+TROUBLE = [("room", "the landlord", "a roof that has leaked since June", .6, 800), ("room", "the landlord", "a deposit that never came back", .62, 1200), ("deal", "the contractor", "a kitchen that was paid for and never finished", .6, 1200),
+           ("deal", "the power company", "a bill for three flats instead of one", .66, 900), ("deal", "the removal men", "a cupboard that arrived in four pieces", .55, 700), ("deal", "a phone shop", "a phone that stopped working on the second day", .6, 900),
+           ("deal", "the builder", "a lift that was promised and is a staircase", .5, 1000), ("room", "the landlord", "a rent that went up in the middle of the year", .58, 600)]
 POLICE = ("theft", "damage", "fraud", "violence", "ticket")  # here the city itself goes to court
 WEIGHTY = dict.fromkeys(HEARS, True) | dict(ticket=False)  # nobody writes about a missing ticket
-FEE, SITTING, LATE = 6, 25, 2  # a lawyer's fee; how many town minutes a case takes once it is called; how often a case is put off because somebody did not come
+FEE, SITTING, LATE = 600, 25, 2  # a lawyer's fee; how many town minutes a case takes once it is called; how often a case is put off because somebody did not come
 KEPT = 40  # decided cases that the city remembers
 WINS, YEARS = 5, 14  # what makes a judge of a lawyer: cases won, and days at the bar
 # Invented on purpose, so that nothing here is said about a real judge or lawyer.
@@ -80,7 +81,7 @@ class Courts:
         if not court:
             return False
         law, state = self.counsel(a, court), kind in POLICE
-        fee = FEE if a["money"] >= 20 else 0
+        fee = FEE if a["money"] >= 1500 else 0
         if fee:
             self.emit("money", a["id"], {"from": a["id"], "to": law[0] or "hall", "amount": fee, "why": "a lawyer"})
         c = dict(id=self.new_id("c"), kind=kind, about=about or WHAT[kind], a=None if state else a["id"], b=a["id"] if state else against, one="The city" if state else a["name"], other=a["name"] if state else other, court=court,
@@ -114,7 +115,7 @@ class Courts:
         elif a["homeless"]:
             why = dict(kind="room", other="the landlord", proof=.55, claim=0)
         elif rival and level(a["heart"], "anger", self.t) + 14 * -a["opinions"][rival["id"]]["score"] > 60:
-            why = dict(kind="name", other=rival["name"], proof=.45, claim=8, against=rival["id"])
+            why = dict(kind="name", other=rival["name"], proof=.45, claim=800, against=rival["id"])
         else:
             return False
         if self.r.random() > spine:
@@ -122,7 +123,7 @@ class Courts:
         court = SERVES[HEARS[why["kind"]], layout.HOMES[a["home"]]["area"]]
         p = layout.PLACES[court]
         step = dict(do="file", why=why)
-        if self.travel_time(a, p["x"], p["z"]) > 700 or a["money"] < 6 and self.area(a)["id"] != p["area"]:
+        if self.travel_time(a, p["x"], p["z"]) > 700 or a["money"] < 50 and self.area(a)["id"] != p["area"]:
             self.act(a, "sit" if a["act"].get("pose") == "sit" and "x" in a["act"] else "look", "filing a case on the phone, form by form", 25 * self.minute, [step], spot=a["act"] if a["act"].get("pose") == "sit" and "x" in a["act"] else None)
             return True
         self.go(a, court, f"going to the {p['name']} to file a case", lambda spot: [dict(do="act", kind="wait", label=f"at the filing counter of the {p['name']}", seconds=25 * self.minute, spot=spot, place=court), step])
@@ -139,7 +140,7 @@ class Courts:
         if not c or self.t > c["at"] + 10 * self.minute or a["ill"] and self.r.random() < .5:
             return False
         p = layout.PLACES[c["court"]]
-        way = self.way_to(a, dict(place=c["court"])) + 60
+        way = self.way_to(a, dict(place=c["court"])) * 1.4 + 120  # a train may be late or full, and nobody cuts it fine on such a day
         if self.t < c["at"] - way - 25 * self.minute or c["at"] - self.t > 9 * HOUR:
             return False
         m = self.mem(a["id"])
@@ -160,6 +161,8 @@ class Courts:
         c, w = self.s["cases"].get(q["case"]), self.minute
         if not c or c["over"] or self.t > c["at"] + SITTING * w:
             return self.stand(a, 6, "reading the board of the court twice")
+        if c["at"] - self.t > 9 * HOUR:  # too late: the court has given another date already, and nobody sits there for days
+            return self.stand(a, 6, "reading the new date on the board of the court")
         name = layout.PLACES[c["court"]]["name"]
         label = {"judge": f"on the bench of the {name}: {title(c)}", "lawyer": f"speaking for {c['other'] if c['kind'] in POLICE else c['one']} at the {name}", "party": f"in the court room of the {name}, waiting to be heard"}[q["role"]]
         self.act(a, "court", label, c["at"] + (SITTING + 8) * w - self.t, spot=q["spot"], place=c["court"])
@@ -234,8 +237,8 @@ class Courts:
         if judge:
             self.emit("memory", judge["id"], dict(text=f"I decided the case {title(c)}: {text}.", weight=4))
         # Who lost and does not accept it goes to the High Court, once.
-        if not happy and not c["higher"] and kind != "family" and me["money"] >= 20 and {"stubborn", "proud", "honest"} & set(me["traits"]):
-            if not self.think_over("appeal", me, f"You lost the case {title(c)}. Do you take it to the High Court? That costs {FEE} coins.", dict(yes="go to the High Court", no="let it be"),
+        if not happy and not c["higher"] and kind != "family" and me["money"] >= 1500 and {"stubborn", "proud", "honest"} & set(me["traits"]):
+            if not self.think_over("appeal", me, f"You lost the case {title(c)}. Do you take it to the High Court? That costs {rs(FEE)}.", dict(yes="go to the High Court", no="let it be"),
                                    dict(you=self.about_them(me), case=c["about"], judge_said=text, because=why), lambda choice, _: choice == "yes" and me["money"] >= FEE and me["id"] in s and self.appeal(c, me, won), others=(b if me is a else a,)) and self.r.random() < .4:
                 self.appeal(c, me, won)
 
@@ -248,7 +251,7 @@ class Courts:
         self.emit("memory", me["id"], dict(text=f"I do not accept it. I go to the {layout.PLACES[court]['name']}.", weight=6))
 
     def pay_out(self, who, to, amount, why):
-        """Coins change hands as far as there are any. How many did."""
+        """Money changes hands as far as there is any. How much did."""
         have = self.s["agents"][who]["money"] if who in self.s["agents"] else self.s["shops"][who]["till"]
         n = max(0, min(amount, have))
         if n:
@@ -264,36 +267,36 @@ class Courts:
                 return f"{social.first(b)} is guilty of {WHAT[kind]}; the fine stands, and the time in the lock-up counts" if kind != "ticket" else f"{social.first(b)} is guilty of {WHAT[kind]}, and the fine stands"
             n = self.pay_out("hall", b["id"], c["claim"], "a fine given back")
             self.emit("cleared", b["id"], dict(what=kind))
-            return f"{social.first(b)} is not guilty{f', and gets {n} coins back' if n else ''}"
+            return f"{social.first(b)} is not guilty{f', and gets {rs(n)} back' if n else ''}"
         if kind == "wages":
             if not won:
                 return "the boss owes nothing"
             n = self.pay_out(c["shop"], a["id"], c["claim"], "wages, by order of the court") or self.pay_out("hall", a["id"], c["claim"], "wages, by order of the court")
             self.emit("fair", a["id"], {})
-            return f"the boss pays {n} coins of wages" if n else "the boss has to pay, but the till is empty"
+            return f"the boss pays {rs(n)} of wages" if n else "the boss has to pay, but the till is empty"
         if kind == "room":
             if not won:
                 return "the landlord is right"
             if not a["homeless"]:
                 n = self.pay_out("hall", a["id"], c["claim"], "from the landlord, by order of the court")
-                return f"the landlord pays {n} coins"
+                return f"the landlord pays {rs(n)}"
             if a["debt"]:
                 self.emit("debt", a["id"], dict(amount=-(a["debt"] - a["debt"] // 2), why="the court"))
             self.emit("room", a["id"], dict(homeless=False))
             return f"{social.first(a)} gets the room back, and half of the debt is forgiven"
         if kind == "family":
             rich, poor = (a, b) if a["money"] >= b["money"] else (b, a)
-            n = self.pay_out(rich["id"], poor["id"], min(15, (rich["money"] - poor["money"]) // 3), "a fair share, by order of the court") if won and rich["money"] - poor["money"] > 6 and not rich["owner"] else 0
-            return "they are divorced" + (f", and {social.first(rich)} pays {social.first(poor)} {n} coins" if n else ", and each keeps what they have")
+            n = self.pay_out(rich["id"], poor["id"], min(1500, (rich["money"] - poor["money"]) // 3), "a fair share, by order of the court") if won and rich["money"] - poor["money"] > 600 and not rich["owner"] else 0
+            return "they are divorced" + (f", and {social.first(rich)} pays {social.first(poor)} {rs(n)}" if n else ", and each keeps what they have")
         if kind == "deal":
             n = self.pay_out("hall", a["id"], c["claim"], f"from {c['other']}, by order of the court") if won else 0
-            return f"{c['other']} must pay {n} coins" if won else "nothing has to be paid"
+            return f"{c['other']} must pay {rs(n)}" if won else "nothing has to be paid"
         if kind == "bank":
             n = self.pay_out("hall", a["id"], c["claim"], "a part back, by order of the court") if won else 0
-            return f"the bank gives {n} coins back" if n else "the bank was right"
+            return f"the bank gives {rs(n)} back" if n else "the bank was right"
         n = self.pay_out(b["id"], a["id"], c["claim"], "for bad words, by order of the court") if won else 0
         self.feel(b, a, -1, "took me to court")
-        return f"{social.first(b)} pays {n} coins for bad words" if won else f"nobody has to pay {social.first(a)} for words"
+        return f"{social.first(b)} pays {rs(n)} for bad words" if won else f"nobody has to pay {social.first(a)} for words"
 
     # --- who becomes a lawyer, and who a judge ---
     def bar_council(self):
@@ -313,7 +316,7 @@ class Courts:
                 self.touch(a, "anger", 26, trouble[2])
         reads = [a for a in folk if (a["study"] or {}).get("course") == "law" or "law" in a["certs"]]
         if len(reads) < 2:
-            fit = [a for a in folk if a not in reads and a["job"] not in life.NEEDED and not a["study"] and not a["ill"] and a["money"] >= 12 and self.t - a["job_t"] > 4 * DAY]
+            fit = [a for a in folk if a not in reads and a["job"] not in life.NEEDED and not a["study"] and not a["ill"] and a["money"] >= 700 and self.t - a["job_t"] > 4 * DAY]
             if fit:
                 a = max(fit, key=lambda a: (3 * (a["job"] == "clerk") + 2 * len({"honest", "stubborn", "witty", "patient", "curious"} & set(a["traits"])), a["id"]))
                 self.emit("study", a["id"], dict(study=dict(course="law", done=0)))
@@ -326,7 +329,7 @@ class Courts:
     def reads_law(self, a):
         """Whoever began goes to the lessons: one a day, in the evening."""
         m = self.mem(a["id"])
-        if (a["study"] or {}).get("course") != "law" or m.get("lesson") == self.day() or not 17 <= self.hour < 20 or a["money"] < life.COURSES["law"][3] + 6 or state_of(self, a) < 35:
+        if (a["study"] or {}).get("course") != "law" or m.get("lesson") == self.day() or not 17 <= self.hour < 20 or a["money"] < life.COURSES["law"][3] + 500 or state_of(self, a) < 35:
             return False
         m["lesson"] = self.day()
         self.start_study(a, "law")

@@ -3,6 +3,7 @@
 Nothing here is made up for the paper: every line is taken from the state of the city, so a quiet day has a thin paper. It is worked out once when it is printed, kept with the edition, and only read out after that.
 """
 from . import courts, layout, matches, wards
+from .prices import rs
 
 ROWS, GAMES = 9, 16  # lines in one column at most, and in those about sport
 SKY = dict(clear="Clear sky", cloudy="Clouds", rain="Rain", fog="Fog")
@@ -36,7 +37,7 @@ class Paper:
     def city_count(self):
         """The city in a few numbers, counted when the paper was printed."""
         A, kinds = self.all_seen(), [b["kind"] for b in self.s["bonds"].values()]
-        return [[len(A), "people"], [sum(k != "rivals" for k in kinds), "friendships"], [sum(bool((a["family"] or {}).get("partner")) for a in A) // 2, "couples"], [sum(bool(x["item"]) for x in self.s["things"].values()), "shops of their own"], [round(sum(a["money"] for a in A)), "coins in all pockets"]]
+        return [[len(A), "people"], [sum(k != "rivals" for k in kinds), "friendships"], [sum(bool((a["family"] or {}).get("partner")) for a in A) // 2, "couples"], [sum(bool(x["item"]) for x in self.s["things"].values()), "shops of their own"], [round(sum(a["money"] for a in A)), "rupees in all pockets"]]
 
     # --- the columns: rows of text, the people in it, where and when ---
     def col_today(self, end):
@@ -46,7 +47,7 @@ class Paper:
         for m in self.s["meetings"].values():
             if m["kind"] != "stadium" and self.t < m["until"] and m["at"] < end:
                 where = m.get("where") or layout.PLACES.get(m.get("place"), {}).get("name", "")  # meetings of an old city do not name their ground
-                out.append((m["at"], dict(text=", ".join(q for q in (m["name"] or m["text"], where, f"{m['price']} coins" if m["price"] else "") if q), at=m["at"], **({k: m[k] for k in ("x", "z")} if "x" in m else {}))))
+                out.append((m["at"], dict(text=", ".join(q for q in (m["name"] or m["text"], where, f"{rs(m['price'])}" if m["price"] else "") if q), at=m["at"], **({k: m[k] for k in ("x", "z")} if "x" in m else {}))))
         out += [(end, dict(text=f"In the cinemas: {f['title']}, {f['kind']} by {f['director'][1]}", who=[f["director"][0]])) for f in self.s["films"].values() if f["stage"] == "running"]
         out += [(end, dict(text=f"Actors wanted for {f['title']}, {f['kind']} by {f['director'][1]}. The audition is open to everybody", who=[f["director"][0]], x=f["x"], z=f["z"])) for f in self.s["films"].values() if f["stage"] == "casting"]
         return [r for _, r in sorted(out, key=lambda q: q[0])]
@@ -100,7 +101,7 @@ class Paper:
         if dry:  # one of them each day in turn, not the whole list every morning
             w, q, a = dry[self.day() % len(dry)]
             others = f" {len(dry) - 1} other {'ward waits' if len(dry) == 2 else 'wards wait'} as well." if len(dry) > 1 else ""
-            rows.append(dict(text=f"The city has no coins just now for what {a['name']} promised to {wards.WARDS[w][0]}: {wards.PROMISES[q['promise']]}.{others}", who=[a["id"]]))
+            rows.append(dict(text=f"The city has no money just now for what {a['name']} promised to {wards.WARDS[w][0]}: {wards.PROMISES[q['promise']]}.{others}", who=[a["id"]]))
         return rows
 
     def col_serial(self, last):
@@ -112,7 +113,7 @@ class Paper:
         if not shops:
             return []
         k = self.day() * 4 % len(shops)
-        return [dict(text=f"{x['name']} in {layout.AREA[x['area']]['name']}: {x['item']}, {x['price']} {'coin' if x['price'] == 1 else 'coins'}.", who=[x["owner"]], x=x["x"], z=x["z"]) for x in [*shops[k:], *shops[:k]][:4]]
+        return [dict(text=f"{x['name']} in {layout.AREA[x['area']]['name']}: {x['item']}, {rs(x['price'])}.", who=[x["owner"]], x=x["x"], z=x["z"]) for x in [*shops[k:], *shops[:k]][:4]]
 
     def col_diary(self):
         """One entry of yesterday. Only from those whose diary everybody may read: residents who belong to nobody."""

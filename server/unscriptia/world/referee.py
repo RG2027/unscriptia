@@ -4,9 +4,11 @@ A plan is applied completely or not at all.
 """
 import math
 
-from . import feasts, kit, layout
+from . import feasts, kit, layout, prices
+from .prices import rs
 
 PLACE_WORDS = set(layout.PLACES)
+DEAREST = 5000  # so much may a thing cost in a shop of one's own
 
 
 class Refused(Exception):
@@ -86,26 +88,26 @@ def outline(plan):
 
 
 def needs(steps, knows, land=()):
-    """Coins, wood and minutes for a plan. A known skill halves the time. On land of one's own there is no city fee."""
-    coins = wood = 0
+    """Rupees, wood and minutes for a plan. A known skill halves the time. On land of one's own there is no city fee."""
+    money = wood = 0
     minutes = 4
     for x in steps:
         if x["op"] == "create":
             site, c, w, m, _ = kit.KIT[x["kind"]]
             c -= c // 2 if land and site == "plot" else 0
-            coins, wood, minutes = coins + c, wood + w, minutes + (m // 2 if knows else m)
+            money, wood, minutes = money + c, wood + w, minutes + (m // 2 if knows else m)
         elif x["op"] == "pay":
-            coins += x["amount"]
-    return coins, wood, minutes
+            money += x["amount"]
+    return money, wood, minutes
 
 
 def check(s, a, steps, pos, new_id, pos_of, minute, spot_index=None):
     """Every rule, tested against the world as it is right now. Returns (type, agent, data, private) events."""
     me, out = a["id"], []
     land = own_land(s, me)
-    coins, wood, _ = needs(steps, False, land)
-    if a["money"] < coins:
-        raise Refused(f"It costs {coins} coins and {a['name'].split()[0]} has {a['money']}.")
+    money, wood, _ = needs(steps, False, land)
+    if a["money"] < money:
+        raise Refused(f"It costs {rs(money)} and {a['name'].split()[0]} has {rs(a['money'])}.")
     own_wood = min(wood, a["items"].get("wood", 0))
     if s["shops"]["workshop"]["stock"] < wood - own_wood:
         raise Refused(f"It needs {wood} wood and the workshop is short.")
@@ -139,7 +141,7 @@ def check(s, a, steps, pos, new_id, pos_of, minute, spot_index=None):
             item = (x["item"].lower().split() or [""])[0] if sells else ""
             made = dict(id=new_id("x"), kind=x["kind"], name=x["name"] or f"{first}'s {x['kind']}", owner=me, maker=a["name"], text=x["text"][:80],
                         color=kit.COLORS.get(x["color"].lower(), a["house"]["door"]), site=site, spot=i, x=spot["x"], z=spot["z"], face=spot["face"],
-                        door=spot["door"], area=spot["area"], item=item, price=max(1, min(20, x["amount"] or 3)) if item else 0, stock=6 if item else 0, members=[me], t=s["t"])
+                        door=spot["door"], area=spot["area"], item=item, price=max(1, min(DEAREST, x["amount"] or prices.of(item))) if item else 0, stock=6 if item else 0, members=[me], t=s["t"])
             half = c // 2
             if site == "plot" and i in land:
                 c, half = c - half, 0
@@ -161,7 +163,7 @@ def check(s, a, steps, pos, new_id, pos_of, minute, spot_index=None):
             if x["color"].lower() in kit.COLORS:
                 new["color"] = kit.COLORS[x["color"].lower()]
             if x["amount"] and t["item"]:
-                new["price"] = max(1, min(20, x["amount"]))
+                new["price"] = max(1, min(DEAREST, x["amount"]))
             if not new:
                 raise Refused("Nothing would change.")
             out.append(("thing_changed", me, dict(id=t["id"], set=new), False))
@@ -195,7 +197,7 @@ def check(s, a, steps, pos, new_id, pos_of, minute, spot_index=None):
             if sum(bool(s["agents"].get(m["by"], {}).get("owner")) for m in s["meetings"].values()) >= 8:
                 raise Refused("The town already has enough planned.")
             at = round(s["t"] + max(20, min(720, x["minutes"])) * minute, 1)
-            out += [("meeting", me, dict(id=new_id("m"), text=x["text"] or "a gathering", name=x["name"], kind=feasts.kind_of(f"{x['name']} {x['text']}"), price=min(20, x["amount"]), at=at, until=round(at + 180 * minute, 1),
+            out += [("meeting", me, dict(id=new_id("m"), text=x["text"] or "a gathering", name=x["name"], kind=feasts.kind_of(f"{x['name']} {x['text']}"), price=min(2000, x["amount"]), at=at, until=round(at + 180 * minute, 1),
                                          place=place, x=spot["x"], z=spot["z"]), False),
                     ("news", me, dict(text=f"{a['name']} announced: {x['text'] or 'a gathering'} at {layout.PLACES[place]['name']}."), False)]
         elif op == "move" and x["target"] not in PLACE_WORDS:

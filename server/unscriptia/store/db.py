@@ -13,6 +13,8 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from ..world import prices
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, t REAL NOT NULL, ts REAL NOT NULL, type TEXT NOT NULL,
   agent TEXT, private INTEGER NOT NULL, data TEXT NOT NULL);
@@ -79,6 +81,7 @@ class Store:
         self.db.execute("PRAGMA secure_delete=ON")
         self.db.executescript(SCHEMA)
         self.vault = Vault(secret)
+        self.coins = 0  # the event with which the city went over to rupees, if it ever counted in coins
 
     def close(self):
         self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -111,22 +114,27 @@ class Store:
         for r in self.db.execute("SELECT * FROM events WHERE seq>? ORDER BY seq", (after,)):
             yield dict(seq=r["seq"], t=r["t"], ts=r["ts"], type=r["type"], agent=r["agent"], private=bool(r["private"]), data=json.loads(r["data"]))
 
+    def told(self, r):
+        """What is in an event. Amounts from the time when the city counted in coins are given in rupees, as everywhere else."""
+        d = json.loads(r["data"])
+        return prices.event(r["type"], d) if r["seq"] < self.coins else d
+
     def history(self, agent, private, limit=60):
         rows = self.all("SELECT seq,t,type,data FROM events WHERE agent=? AND (?=1 OR private=0) AND type NOT IN('walk','act','mind','model_reply','owner_msg','memory') "
                         "ORDER BY seq DESC LIMIT ?", agent, int(private), limit)
-        return [dict(r, data=json.loads(r["data"])) for r in rows]
+        return [dict(r, data=self.told(r)) for r in rows]
 
     LOG = ("walk", "act", "mind", "say", "money", "ticket", "offence", "ate", "debt", "room", "model_reply", "job", "attempt", "thing_added", "project", "diary", "date", "stopped", "bond", "health", "task", "cert", "study", "flat", "land", "family", "guest")
 
     def log(self, agent, before=None, limit=60, after=0, money=False):
-        """What an agent did and thought, newest first. For its owner and the people who run the city only. Coins that others paid to them or took from them belong to it too, also when it was the other one who acted.
-        `after`: only what is newer. `money`: only what has to do with coins."""
+        """What an agent did and thought, newest first. For its owner and the people who run the city only. Money that others paid to them or took from them belongs to it too, also when it was the other one who acted.
+        `after`: only what is newer. `money`: only what has to do with money."""
         span, picks, args = (before or 1 << 60, after, limit), [], []
         for where, *key in ([("agent=? AND type='debt'", agent)] if money else [(f"agent=? AND type IN({','.join('?' * len(self.LOG))})", agent, *self.LOG)]) + [(f"type='money' AND json_extract(data,'$.{side}')=?", agent) for side in ("from", "to")]:
             picks.append(f"SELECT * FROM (SELECT seq FROM events WHERE {where} AND seq<? AND seq>? ORDER BY seq DESC LIMIT ?)")
             args += [*key, *span]
         rows = self.all(f"SELECT seq,t,ts,type,agent,data FROM events WHERE seq IN({' UNION '.join(picks)}) ORDER BY seq DESC LIMIT ?", *args, limit)
-        return [dict(r, data=json.loads(r["data"])) for r in rows]
+        return [dict(r, data=self.told(r)) for r in rows]
 
     def around(self, agent, first, last):
         """What an agent did and thought between two events, oldest first: only the words, not the ways."""
@@ -144,9 +152,9 @@ class Store:
 
     def story(self, agent, limit=400):
         """The public milestones of a life, oldest first, and what was said on the way."""
-        rows = self.all("SELECT t,type,data FROM events WHERE agent=? AND private=0 AND type IN('thing_added','attempt','skill_added','bond','job','meeting','cert','flat','land','family','guest') ORDER BY seq DESC LIMIT ?", agent, limit)
-        said = self.all("SELECT t,type,data FROM events WHERE agent=? AND private=0 AND type='say' ORDER BY seq DESC LIMIT 1500", agent)
-        return [dict(r, data=json.loads(r["data"])) for r in reversed(rows)], [dict(r, data=json.loads(r["data"])) for r in reversed(said)]
+        rows = self.all("SELECT seq,t,type,data FROM events WHERE agent=? AND private=0 AND type IN('thing_added','attempt','skill_added','bond','job','meeting','cert','flat','land','family','guest') ORDER BY seq DESC LIMIT ?", agent, limit)
+        said = self.all("SELECT seq,t,type,data FROM events WHERE agent=? AND private=0 AND type='say' ORDER BY seq DESC LIMIT 1500", agent)
+        return [dict(r, data=self.told(r)) for r in reversed(rows)], [dict(r, data=self.told(r)) for r in reversed(said)]
 
     def seq_at(self, t):
         """The last event at or before a moment. Time only grows, so halving is enough and no index is needed."""
@@ -159,7 +167,7 @@ class Store:
 
     def window(self, start, end, agents, kinds):
         """What everyone was doing at `start`, and what happened from then until `end`. Public events only."""
-        a, b, full = self.seq_at(start), self.seq_at(end), lambda r: dict(r, data=json.loads(r["data"]))
+        a, b, full = self.seq_at(start), self.seq_at(end), lambda r: dict(r, data=self.told(r))
         base = [self.one("SELECT seq,t,type,agent,data FROM events WHERE agent=? AND seq<=? AND type IN('walk','act') ORDER BY seq DESC LIMIT 1", x, a) for x in agents]
         base.append(self.one("SELECT seq,t,type,agent,data FROM events WHERE seq<=? AND seq>? AND type='weather' ORDER BY seq DESC LIMIT 1", a, a - 60000))
         marks = ",".join("?" * len(kinds))

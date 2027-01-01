@@ -21,7 +21,7 @@ def test_every_kind_stands_in_many_parts_of_the_city():
     assert sum(k in layout.VENUES for k in layout.POLICE.values()) == kinds["police"], "the lock-up is in the real station"
 
 
-def someone(make, kind, hour, money=90):
+def someone(make, kind, hour, money=9000):
     """A person of a part of the city that has such a house, at its station."""
     e, (a, b, *_) = ready(make, hour)
     k = next(k for k, v in layout.VENUES.items() if v == kind and f"hotel_{layout.PLACES[k]['area']}" in layout.VENUES and any(h["area"] == layout.PLACES[k]["area"] for h in layout.HOMES))
@@ -37,7 +37,7 @@ def test_a_ticket_at_a_real_cinema_leads_to_a_film(make):
     e, a, _, k = someone(make, "cinema", 18)
     e.start_buy(a, k, {})
     run(e, a, lambda: a["act"]["kind"] == "film")
-    assert a["act"]["place"] == k and a["money"] < 90 and layout.PLACES[k]["name"] in a["act"]["label"]
+    assert a["act"]["place"] == k and a["money"] < 9000 and layout.PLACES[k]["name"] in a["act"]["label"]
 
 
 def test_the_basket_from_the_market_becomes_dinner_at_home(make):

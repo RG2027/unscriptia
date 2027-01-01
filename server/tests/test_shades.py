@@ -15,7 +15,7 @@ def ready(make, hour=18):
     e, people = town(make)
     at_hour(e, hour)
     for p in people:
-        p["needs_t"], p["money"] = e.t, 60
+        p["needs_t"], p["money"] = e.t, 6000
         p["needs"] = dict(food=80.0, rest=80.0, company=60.0, purpose=60.0)
     return e, people
 
@@ -61,11 +61,11 @@ def test_a_hard_time_brings_a_friend(make):
     e.r.random = lambda: .3
     e.mood(a, "sad", "lost the work", 70)
     assert feels(e, b, "empathy") > 20
-    a["money"] = 2
+    a["money"] = 200
     beside(e, b, a)
     before = feels(e, a, "sadness")
     e.do_comfort(b, dict(do="comfort", to=a["id"], words="I am here."), [])
-    assert feels(e, a, "sadness") < before * .7 and a["money"] == 7 and b["money"] == 55 and a["opinions"][b["id"]]["score"] >= 2
+    assert feels(e, a, "sadness") < before * .7 and a["money"] == 700 and b["money"] == 5500 and a["opinions"][b["id"]]["score"] >= 2
     assert e.talks[b["id"]]["opener"] == "I am here."
 
 

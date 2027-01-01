@@ -18,7 +18,7 @@ def test_the_places_and_words_are_there_for_every_kind():
     assert set(trouble.WATER) <= set(layout.AREA) and len(trouble.WATER) >= 10
     assert set(trouble.HEADS) == set(trouble.OVER) == set(trouble.WORRY) == {"flood", *trouble.KINDS} and set(trouble.HEADS) <= set(routines.TALK)
     text = open(trouble.__file__, encoding="utf-8").read().lower()
-    assert not any(w in text for w in ("health\"", "hospitalised", "suicid", '"money"')), "trouble costs time, not health and not coins"
+    assert not any(w in text for w in ("health\"", "hospitalised", "suicid", '"money"')), "trouble costs time, not health and not money"
 
 
 def test_water_stands_only_after_an_hour_of_real_rain(make):

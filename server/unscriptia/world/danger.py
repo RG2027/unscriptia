@@ -17,7 +17,7 @@ REST_DAYS, FEW = 30, 36  # ... but at most one in so many town days, and none wh
 ROAD = "It was an accident at"  # the first words of what is written down then
 CANDLES = 6  # so many people come with a candle
 HOW = dict(crossing=("a car that braked too late", "crossing in front of the cars at {place}"), ride=("a rickshaw that took the corner too fast", "in a rickshaw at {place}"), wheel=("my own car, too fast round the corner", "at the wheel at {place}"))
-REPAIR, TICKET = 6, 12
+REPAIR, TICKET = 800, 1000
 
 
 class Danger:
@@ -140,7 +140,7 @@ class Danger:
 
     def do_patched(self, a, q, rest):
         self.emit("ate", a["id"], dict(item="hospital food", value=52))
-        paid = min(8, a["money"])
+        paid = min(800, a["money"])
         if paid:
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "the hospital bill"})
         if by := self.doctor_at(a["act"].get("place") or layout.CLINIC[self.area(a)["id"]], a):
@@ -159,7 +159,7 @@ class Danger:
             self.hurt(a, n, why)
 
     def driver_pays(self, a):
-        """The police stop whoever drove too fast, and the garage wants its coins."""
+        """The police stop whoever drove too fast, and the garage wants its money."""
         for n, why in ((TICKET, "a fine for driving too fast"), (REPAIR, "a dent in the car")):
             if paid := min(n, a["money"]):
                 self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": why})
@@ -168,7 +168,7 @@ class Danger:
     def by_mortal_fear(self, a):
         """Who feels very weak is afraid to die, and does something about it: a doctor has a look. True if they go."""
         m = self.mem(a["id"])
-        if a["health"] >= 45 or a["ill"] or a["homeless"] or m.get("looked") == self.day() or not 8.5 <= self.hour < 19 or a["money"] < 8:
+        if a["health"] >= 45 or a["ill"] or a["homeless"] or m.get("looked") == self.day() or not 8.5 <= self.hour < 19 or a["money"] < 600:
             return False
         m["looked"] = self.day()
         self.touch(a, "fear", 30, "so weak, and I want to live")
@@ -181,7 +181,7 @@ class Danger:
         return True
 
     def do_looked_at(self, a, q, rest):
-        if paid := min(3, a["money"]):
+        if paid := min(300, a["money"]):
             self.emit("money", a["id"], {"from": a["id"], "to": "hall", "amount": paid, "why": "a visit to the doctor"})
         self.heal(a, 8, "The doctor had a look and knew what to do.")
         self.shade(a, "relief", 30, "the doctor says I will be fine")

@@ -1634,3 +1634,17 @@ Nothing of this is asked from the server and nobody else sees the character: he 
 Checked: `server/tests/play.mjs` (30 checks: four hundred characters by chance, broken ones from a browser, jumps, falls, the camera in rooms and coaches, twenty thousand steps round a table), `server/tests/walk.mjs` as before, and pictures on Low at 1280, 390 and 844 points.
 
 Weak: somebody who stands between the camera and the character can fill the picture for a moment. Two players do not see each other.
+
+## Level 109: rupees (1 Jan)
+
+The city counts in rupees, at the prices of Mumbai. A cutting chai is ₹12, a vada pav ₹20, a masala dosa ₹110, a biryani ₹250, a local from Churchgate to Virar ₹15 second class, the metro from ₹10, the bus ₹10, a rickshaw and a taxi by the meter. A shift brings ₹300, with a course ₹450, and ₹50 or ₹100 more with time; a rented room is ₹400 a night, a ticketless ride ₹500. New people come with ₹4,000.
+
+A coin became a hundred rupees, once, in one event of the log: every pocket, till, debt, loan, plan and wish, and the money of those who have moved away. Nobody lost a rupee. What was written before is told in rupees too: memories, diaries, the log and its export. Goods have the price of today.
+
+What a flat costs is a booking: the housing scheme of this city, which is our own invention, pays the rest. The city's day is four hours long, so wages and rents are for shifts and nights of that length, not for real months.
+
+On the way: whoever came to court after the hearing had been put off sat there until the new date, sometimes for days. They read the new date and go now, and people leave earlier for a hearing, so more of them are in time.
+
+Checked: a real city of seven days goes over in `server/tests/test_rupees.py` (every pocket, a crash in the middle, a second start), and the money of a week was watched in a simulation: about the same share goes into food, rent and ways as before, nobody is without a home, and no money appears or is lost.
+
+Weak: prices are typical ones, not those of one shop; the fare of a local goes by the kilometres of the line in rounded slabs.

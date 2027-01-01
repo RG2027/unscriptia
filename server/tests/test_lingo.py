@@ -24,7 +24,7 @@ def told():
     r = routines
     lists = [r.GREET, r.WELCOME, r.ARRIVED, r.GREET_LATE, *r.TALK.values(), r.FRIEND, r.RIVAL, r.COLD, r.COLD_BYE, r.MET, r.INVITE, r.YES, r.ANSWER, r.BYE, *r.ASK.values(), r.EATEN, r.HUNGRY, r.WANT, r.RESTED, r.WEARY,
              r.MADE, r.GOOD, r.ILL_SAID, r.MEH, r.LOST, *tasks.Tasks.HELLO.values(), heart.SAYS, [heart.SWEET], shades.JOKES, shades.ASKS, shades.PRAISE, shades.COMFORT, shades.NEWS, shades.NEW, growth.KIND, growth.CLEAR.values(), growth.DOUBT, growth.JEALOUS]
-    return {x for q in lists for x in q} | {"This is for you.", "I thought of you when I saw this.", "I am saving for {name}. {n} coins to go.", "I have the coins for {name}. Now I only need the courage."}
+    return {x for q in lists for x in q} | {"This is for you.", "I thought of you when I saw this.", "I am saving for {name}. {n} to go.", "I have the money for {name}. Now I only need the courage."}
 
 
 def test_every_line_has_its_translation():
@@ -47,7 +47,7 @@ def test_the_page_finds_what_they_really_say(make):
     asyncio.run(live(e, 12000))
     assert len(said) > 60
     r = random.Random(3)
-    said += [x.format(other="Zoya", me="Ravi", third="Kabir", thing="The Shade", why=r.choice(list(social.ILL.values())), dream="finish the book", place="Marine Drive, Churchgate", time="at sunset", name="The Good Teak Bench", n=12) for x in sorted(told())]
+    said += [x.format(other="Zoya", me="Ravi", third="Kabir", thing="The Shade", why=r.choice(list(social.ILL.values())), dream="finish the book", place="Marine Drive, Churchgate", time="at sunset", name="The Good Teak Bench", n="₹1,200") for x in sorted(told())]
     lines = sorted(set(said))
     r = subprocess.run(["node", str(Path(__file__).with_name("lingo.mjs"))], input=json.dumps(lines), capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-800:]

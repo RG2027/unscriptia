@@ -21,7 +21,7 @@ def run(e, seconds, dt=1.0, until=None):
             return True
 
 
-def mine(e, name="Vani Test", money=40, owner="u1"):
+def mine(e, name="Vani Test", money=4000, owner="u1"):
     aid = e.add_agent(name, "A calm tailor in a green kurta.", 1, owner, area="churchgate")
     a = e.s["agents"][aid]
     a["money"] = money
@@ -110,34 +110,35 @@ def test_sent_to_play_they_go_play_and_tell_what_they_did(make):
 
 def test_watching_is_not_playing(make):
     e = make()
-    a, m = mine(e, money=5), event(e, "tournament", "Test Cup", at=1, minutes=300, price=4)
+    a, m = mine(e, money=500), event(e, "tournament", "Test Cup", at=1, minutes=300, price=400)
     start = coins(e.s)
-    e.tempted = lambda *_: False  # nobody runs over a red light today: the fine would take the coins
+    e.tempted = lambda *_: False  # nobody runs over a red light today: the fine would take the money
     e.send(a["id"], m["id"], False)
     assert run(e, 4000, .5, lambda: a["id"] in m["guests"])
-    assert a["id"] not in m["players"] and a["money"] == 5 and a["act"]["label"] == "watching the tournament"
+    assert a["id"] not in m["players"] and a["money"] > 400 and a["act"]["label"] == "watching the tournament" and not [x for x in e.store.events() if x["type"] == "money" and x["data"]["from"] == a["id"] and x["data"]["amount"] >= 400]
+    had = a["money"]
     how, _ = e.send(a["id"], m["id"], True)
-    assert run(e, 600, .5, lambda: a["id"] in m["players"]) and a["money"] == 1 and how == "there" and coins(e.s) == start and m["guests"].count(a["id"]) == 1
+    assert run(e, 600, .5, lambda: a["id"] in m["players"]) and a["money"] == had - 400 and how == "there" and coins(e.s) == start and m["guests"].count(a["id"]) == 1
 
 
 def test_only_players_win_the_cup(make):
     e = make()
     team = [mine(e, f"{n} Test", owner=None) for n in ("Asha", "Omar", "Pia")]
-    m = event(e, "tournament", "Test Cup", at=0, price=4)
+    m = event(e, "tournament", "Test Cup", at=0, price=400)
     e.t += 1
     for a in team:
         e.do_guest(a, dict(event=m["id"], play=a is not team[2]), [])
-    assert set(m["players"]) == {team[0]["id"], team[1]["id"]} and team[2]["money"] == 40
+    assert set(m["players"]) == {team[0]["id"], team[1]["id"]} and team[2]["money"] == 4000
     e.t = m["until"] + 1
     e.events_over()
-    assert team[2]["money"] == 40 and max(a["money"] for a in team) > 40
+    assert team[2]["money"] == 4000 and max(a["money"] for a in team) > 4000
 
 
 @pytest.mark.parametrize("change,how,words", [
-    (dict(act="jail"), "no", "police"), (dict(act="hospital"), "no", "ill"), (dict(stopped=True), "no", "Stopped"), (dict(rest=5.0), "no", "sleep"), (dict(money=2), "no", "Too few coins"), (dict(act="sleep"), "ok", "Asleep, but will get up")])
+    (dict(act="jail"), "no", "police"), (dict(act="hospital"), "no", "ill"), (dict(stopped=True), "no", "Stopped"), (dict(rest=5.0), "no", "sleep"), (dict(money=200), "no", "Too little money"), (dict(act="sleep"), "ok", "Asleep, but will get up")])
 def test_it_says_at_once_whether_it_can_work(make, change, how, words):
     e = make()
-    a, m = mine(e), event(e, "party", "Test party", price=8)
+    a, m = mine(e), event(e, "party", "Test party", price=800)
     if "act" in change:
         a["act"]["kind"] = change["act"]
     if "rest" in change:
@@ -163,10 +164,10 @@ def test_too_far_and_too_late(make):
     assert e.send(a["id"], "m00000000")[0] == "no"
 
 
-def test_who_has_too_few_coins_works_for_them_first(make):
+def test_who_has_too_little_money_works_for_it_first(make):
     e = make()
     run(e, 60)
-    a, m = mine(e, money=1), event(e, "party", "Big night", at=600, minutes=240, price=6)
+    a, m = mine(e, money=100), event(e, "party", "Big night", at=600, minutes=240, price=600)
     how, why = e.send(a["id"], m["id"])
     assert how == "earn" and "will work first" in why
     assert run(e, 8390, 1.0, lambda: a["id"] in m["guests"]), a["act"]  # before the party is over
@@ -197,7 +198,7 @@ def test_nobody_sleeps_through_it(make):
 
 def test_whoever_is_expected_does_not_leave_for_another_part_of_the_city(make):
     e = make()
-    a, m = mine(e, money=60), event(e, at=240)
+    a, m = mine(e, money=6000), event(e, at=240)
     far = layout.PLACES["virar_station"]
     e.walk(a, far["x"], far["z"], "off to Virar", [])
     assert a["act"]["kind"] == "walk", "free people go where they like"
@@ -316,7 +317,7 @@ def test_somebody_goes_to_a_match_pays_sits_among_others_and_remembers_the_score
     run(e, 900, 5.0)
     m = next(m for m in e.s["meetings"].values() if m.get("match"))
     run(e, m["at"] - e.t - 700, 5.0)
-    a, b = mine(e, money=60), mine(e, "Biju Test", 60, "u2")
+    a, b = mine(e, money=6000), mine(e, "Biju Test", 6000, "u2")
     assert e.send(a["id"], m["id"])[0] in ("ok", "way") and e.send(b["id"], m["id"])[0] in ("ok", "way")
     sits = lambda p: p["act"]["label"].startswith("watching")
     assert run(e, 2500, 1.0, lambda: sits(a) and sits(b)), (a["act"], b["act"])
@@ -344,7 +345,7 @@ def test_people_without_an_ai_go_to_matches_by_themselves(make):
 def test_whoever_buys_a_ticket_sees_the_film_from_a_seat_and_talks_about_it(make):
     e = make(seed=3)
     run(e, 600, 5.0)
-    a = mine(e, money=60)
+    a = mine(e, money=6000)
     lobby = next(k for k, p in layout.PLACES.items() if p["name"] == "Teesri Ghanti Cinemas")
     halls = films.screens(lobby)
     assert len(halls) == 6
@@ -352,7 +353,7 @@ def test_whoever_buys_a_ticket_sees_the_film_from_a_seat_and_talks_about_it(make
     a["act"].update(x=v["x"], z=v["z"], kind="look", until=e.t)
     a["act"].pop("path", None)
     e.do_buy(a, dict(do="buy", seller=lobby, eat=False, spot=v), [])
-    assert a["money"] == 55 and run(e, 400, 1.0, lambda: a["act"]["kind"] == "film"), a["act"]
+    assert a["money"] == 6000 - layout.SHOPS[lobby][1] and run(e, 400, 1.0, lambda: a["act"]["kind"] == "film"), a["act"]
     assert a["act"]["pose"] == "sit" and a["act"]["place"] in halls and "film ticket" not in {k for k, n in a["items"].items() if n} and not e.approachable(a)
     assert run(e, 1700, 1.0, lambda: a["act"]["kind"] != "film")
     assert any(x["text"].startswith("I saw the film ") for x in a["memories"])

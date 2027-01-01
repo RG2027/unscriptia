@@ -2,7 +2,7 @@
 import pytest
 
 from test_courts import ready as courts_ready
-from unscriptia.world import career, layout, saga, social
+from unscriptia.world import career, layout, life, saga, social
 
 DAY = 14400
 
@@ -27,7 +27,7 @@ def test_who_is_good_for_long_enough_leads_the_others(make):
     worker(e, a, boss=100), worker(e, o, boss=80), worker(e, late, "nurse", boss=60), worker(e, new, "gardener", boss=95, days=0)
     wage = e.wage_of(a)
     review(e)
-    assert career.title(a) == a["title"] == "first cook" and e.wage_of(a) == wage + 1 and e.wage_of(a, True) == 7
+    assert career.title(a) == a["title"] == "first cook" and e.wage_of(a) == wage + life.RISE and e.wage_of(a, True) == life.WAGE
     assert not o["rank"] and any("I had hoped" in m["text"] for m in o["memories"]), "one of a trade at a time, and the other one feels it"
     assert not late["rank"] and not new["rank"]
     e.review()
@@ -65,17 +65,17 @@ def test_a_story_is_told_from_what_really_changes(make):
     e, people = courts_ready(make, seed=5)
     a = people[0]
     a["owner"] = None
-    a["money"] = 10
-    e.emit("project", a["id"], dict(project=dict(name="The Second Glass", coins=40, kind="stall")))
+    a["money"] = 1000
+    e.emit("project", a["id"], dict(project=dict(name="The Second Glass", coins=4000, kind="stall")))
     e.s["sagas"].clear()
     kind, who, name, text, mark = next(q for q in iter(lambda: e.next_saga(set(), set(), set()), None) if q[0] == "wish")
     q = e.saga(dict(id="q1", kind=kind, who=[x["id"] for x in who], title=name, began=e.t, mark=mark, chapters=[]), text)
     b = who[0]
     e.saga_wish(e.s["sagas"]["q1"])
     assert len(e.s["sagas"]["q1"]["chapters"]) == 1, "nothing happened, nothing is told"
-    b["money"] += 9
+    b["money"] += 900
     e.saga_wish(e.s["sagas"]["q1"])
-    assert "9 coins more" in e.s["sagas"]["q1"]["chapters"][-1]["text"]
+    assert "₹900 more" in e.s["sagas"]["q1"]["chapters"][-1]["text"]
     e.emit("project", b["id"], dict(project=None))
     e.saga_wish(e.s["sagas"]["q1"])
     assert e.s["sagas"]["q1"]["over"] and e.sagas()[0]["chapters"][0]["text"].endswith("others.")
@@ -85,7 +85,7 @@ def test_nobody_with_an_owner_or_an_ai_is_followed(make):
     e, people = courts_ready(make, seed=5)
     for a in people:
         a["owner"] = "u1"
-        a["money"], a["debt"] = 0, 30
+        a["money"], a["debt"] = 0, 3000
     assert all(not x["owner"] for q in [e.next_saga(set(), set(), set()) for _ in range(20)] if q for x in q[1])
 
 
@@ -103,14 +103,14 @@ def test_two_friends(make, both, end):
 def test_a_month_of_mornings(make):
     e, people = courts_ready(make, seed=6)
     for n, a in enumerate(e.s["agents"].values()):
-        e.emit("project", a["id"], dict(project=dict(name=f"Stall {n}", coins=60 + n, kind="stall")))
+        e.emit("project", a["id"], dict(project=dict(name=f"Stall {n}", coins=6000 + 100 * n, kind="stall")))
     for k in range(40):
         if k % 9 == 8:
             for q in e.s["sagas"].values():
                 e.emit("project", q["who"][0], dict(project=None))
         e.t += DAY
         for a in people:
-            a["money"] = max(0, a["money"] + e.r.randint(-6, 7))
+            a["money"] = max(0, a["money"] + e.r.randint(-600, 700))
         e.tell_on()
     s = e.s["sagas"].values()
     assert sum(not q["over"] for q in s) <= saga.RUNNING and sum(bool(q["over"]) for q in s) <= saga.KEPT + saga.RUNNING and len(s) > 3

@@ -63,7 +63,7 @@ class Decision(Answer):
     action: Pick(ACTIONS, "wait")
     target: Text(60) = ""
     words: Text(180) = ""
-    amount: Whole(0, 500) = 0
+    amount: Whole(0, 200000) = 0
     next: Text(90) = ""
     task: Text(160) = ""
     remember: Text(160) = ""
@@ -97,7 +97,7 @@ class Step(Answer):
     target: Text(60) = ""
     text: Text(140) = ""
     item: Text(24) = ""
-    amount: Whole(0, 500) = 0
+    amount: Whole(0, 200000) = 0
     color: Text(12) = ""
     minutes: Whole(0, 1440) = 0
 

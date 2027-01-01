@@ -27,12 +27,12 @@ export function Paper({ go }: { go: Go }) {
   return <Sheet title="The morning paper" wide>
     {!p && <p className="hint">{bad ? 'The city does not answer just now.' : d ? 'The first paper with all its pages comes before dawn.' : 'Unfolding the paper…'}</p>}
     {p && <div className="lamp">
-      <div className="mast"><span>{p.sky.real ? `Mumbai at print: ${p.sky.text}` : p.sky.text}</span><h2>The Lamplight</h2><span>Price 1 coin</span></div>
+      <div className="mast"><span>{p.sky.real ? `Mumbai at print: ${p.sky.text}` : p.sky.text}</span><h2>The Lamplight</h2><span>Price ₹6</span></div>
       <p className="date"><button className="quiet" disabled={i >= d!.days.length - 1} aria-label="The paper of the day before" title="The paper of the day before" onClick={() => setDay(d!.days[i + 1])}><Icon n="left" s={16} /></button><b>{dayName(p.day)}, day {p.day} of the city</b><button className="quiet" disabled={i <= 0} aria-label="The next paper" title="The next paper" onClick={() => setDay(d!.days[i - 1])}><Icon n="right" s={16} /></button></p>
       {lead ? <Story s={lead} big /> : <article className="lead"><h3>A quiet night</h3><p>Nothing happened that belongs in a paper. The front page shows the sea.</p></article>}
       <div className="cols">{rest.map(s => <Story key={s.id} s={s} />)}
         {p.columns.map(c => <section key={c.id} className={c.id}><h4>{c.title}</h4>{c.rows.map((r, k) => <p key={k}>{r.at !== undefined && c.id !== 'results' && <time>{clock(r.at)}</time>} <Text text={r.text} who={r.who} /> {c.id !== 'results' && <Spot x={r.x} z={r.z} name={r.text} />}</p>)}</section>)}
-        <section><h4>The city in numbers</h4><p>{p.numbers.filter(n => n[0] > 0).map(([n, what], k) => <span key={what}>{k > 0 && ', '}<b>{n.toLocaleString('en')}</b> {what}</span>)}.</p></section></div>
+        <section><h4>The city in numbers</h4><p>{p.numbers.filter(n => n[0] > 0).map(([n, what], k) => <span key={what}>{k > 0 && ', '}<b>{n.toLocaleString('en-IN')}</b> {what}</span>)}.</p></section></div>
       <p className="hint">Printed once a day before dawn, from what really happened in this city. The paper, its people and the teams are made up.{p.stands > 0 && ` ${p.sold} sold so far, ${p.left} left at ${p.stands} stations.`}</p></div>}
   </Sheet>
 }

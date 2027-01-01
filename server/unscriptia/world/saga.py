@@ -4,6 +4,7 @@ Nothing in them is made up and nothing is pushed. The city looks at a few of its
 Only people who have no owner are followed: what the agents of others think and do in private is nobody's business.
 """
 from . import career, courts, layout, life, social
+from .prices import rs
 
 RUNNING, KEPT, LONG = 3, 10, 30  # stories at a time, finished ones that are kept, and the days after which a story ends open
 CHAPTERS = 24
@@ -51,10 +52,10 @@ class Sagas:
             if c := self.case_of(a):
                 if c["over"] is None and a["id"] in (c["a"], c["b"]):
                     found.append(("law", [a], f"{courts.title(c)}", f"{courts.title(c)}, about {c['about']}. {c['law'][1]} has taken the case, and nobody knows how it ends.", c["id"]))
-            if a["homeless"] or a["debt"] >= 6:
-                found.append(("feet", [a], f"{f} starts again", f"{f} {'has no room any more' if a['homeless'] else 'owes ' + str(a['debt']) + ' coins'} and has {a['money']} coins. {f} says: this is not how it ends.", a["money"]))
-            if (p := a["project"]) and p["coins"] - a["money"] >= 12:  # what is nearly there is no long story
-                found.append(("wish", [a], f"{f} and {theirs(p['name'])}", f"{f} wants one thing: {theirs(p['name'])}. It costs {p['coins']} coins, and there are {a['money']}.", a["money"]))
+            if a["homeless"] or a["debt"] >= 600:
+                found.append(("feet", [a], f"{f} starts again", f"{f} {'has no room any more' if a['homeless'] else 'owes ' + rs(a['debt'])} and has {rs(a['money'])}. {f} says: this is not how it ends.", a["money"]))
+            if (p := a["project"]) and p["coins"] - a["money"] >= 1200:  # what is nearly there is no long story
+                found.append(("wish", [a], f"{f} and {theirs(p['name'])}", f"{f} wants one thing: {theirs(p['name'])}. It costs {rs(p['coins'])}, and there is {rs(a['money'])}.", a["money"]))
             if a["job"] in career.RANKS and a["rank"] < 2 and a["boss"] >= 66 and (self.t - a["job_t"]) / BASE / self.minute > 5:
                 goal = career.RANKS[a["job"]][a["rank"]]
                 found.append(("rise", [a], f"{f} wants to be {goal}", f"{f}, {career.title(a) or a['job']}, comes in time every day and counts. One day they will have to say {goal}.", a["boss"]))
@@ -90,9 +91,9 @@ class Sagas:
             made = next((x for x in self.s["things"].values() if x["owner"] == a["id"] and x["name"] in q["title"]), None)
             return self.saga(q, f"There it is: {made['name']}. {f} walked round it three times and told nobody how long it took." if made else f"{f} has let go of it. Some wishes become others.", True)
         if self.old(q):
-            return self.saga(q, f"{f} still saves. {p['coins'] - now if p['coins'] > now else 0} coins to go. We leave {f} here, and look in again one day.", True)
+            return self.saga(q, f"{f} still saves. {rs(p['coins'] - now if p['coins'] > now else 0)} to go. We leave {f} here, and look in again one day.", True)
         if abs(now - was) >= 4:
-            self.saga(q, f"{now - was} coins more than last time. {max(0, p['coins'] - now)} to go." if now > was else f"A bad day: {was - now} coins less. {p['coins'] - now} to go, and {f} counts again.", mark=now)
+            self.saga(q, f"{rs(now - was)} more than last time. {rs(max(0, p['coins'] - now))} to go." if now > was else f"A bad day: {rs(was - now)} less. {rs(p['coins'] - now)} to go, and {f} counts again.", mark=now)
 
     def saga_love(self, q):
         folk = a, o = pair(self.s, q)
@@ -142,12 +143,12 @@ class Sagas:
         if self.left(q, folk):
             return
         f, was, now = social.first(a), q["mark"], a["money"]
-        if not a["homeless"] and a["debt"] < 3 and now >= 15:
-            return self.saga(q, f"{f} has a room, no debts and {now} coins. The first night {f} slept with the window open.", True)
+        if not a["homeless"] and a["debt"] < 300 and now >= 1500:
+            return self.saga(q, f"{f} has a room, no debts and {rs(now)}. The first night {f} slept with the window open.", True)
         if self.old(q):
             return self.saga(q, f"{f} is still on the way. It is longer than anybody said.", True)
         if abs(now - was) >= 4:
-            self.saga(q, f"A day's work, {now} coins in the pocket{', and still no room' if a['homeless'] else f', {a_debt(a)}'}." if now > was else f"Down to {now} coins. {f} walks instead of taking the train.", mark=now)
+            self.saga(q, f"A day's work, {rs(now)} in the pocket{', and still no room' if a['homeless'] else f', {a_debt(a)}'}." if now > was else f"Down to {rs(now)}. {f} walks instead of taking the train.", mark=now)
 
     def saga_law(self, q):
         a, = folk = pair(self.s, q)
@@ -169,4 +170,4 @@ class Sagas:
 
 
 def a_debt(a):
-    return f"and {a['debt']} of them belong to somebody else" if a["debt"] else "and no debts any more"
+    return f"and {rs(a['debt'])} of it belongs to somebody else" if a["debt"] else "and no debts any more"

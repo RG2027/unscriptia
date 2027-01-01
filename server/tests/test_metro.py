@@ -20,7 +20,7 @@ def test_the_short_way_from_andheri_to_ghatkopar():
     assert len(way) == 1 and way[0]["metro"][0] == -1 and way[0]["to"] == "ghatkopar"
     assert layout.RAIL.ride_time("andheri", "ghatkopar") < 1000, "a quarter of an hour, and not by way of Dadar"
     far = layout.RAIL.way("borivali2", "thane", 1000.0)
-    assert ["metro" in x for x in far] == [False, True, False] and layout.RAIL.fare("andheri", "ghatkopar") == 3
+    assert ["metro" in x for x in far] == [False, True, False] and layout.RAIL.fare("andheri", "ghatkopar") == 30
     assert not [x for x in layout.RAIL.way("dadar2", "churchgate", 1000.0) if "metro" in x]
 
 
@@ -43,7 +43,7 @@ def trip(e, a, start, goal):
     p, q = layout.AREA[start]["platform"], layout.AREA[goal]["platform"]
     spot = layout.VISIT[f"{start}_station"][0]
     a["act"] = dict(a["act"], kind="look", x=spot["x"], z=spot["z"], path=None, ride=None, by=None, place=None, until=e.t)
-    a["needs"], a["needs_t"], a["money"], a["command"], a["ticket"] = dict(food=95.0, rest=95.0, company=90.0, purpose=90.0), e.t, 60, "", None
+    a["needs"], a["needs_t"], a["money"], a["command"], a["ticket"] = dict(food=95.0, rest=95.0, company=90.0, purpose=90.0), e.t, 6000, "", None
     done, emit = [], e.emit
     e.emit = lambda kind, who=None, data=None, *r, **w: (done.append(dict(data, kind=kind if kind == "walk" else data["kind"], t0=e.t)) if kind in ("walk", "act") and who == a["id"] else None, emit(kind, who, data, *r, **w))[1]
     e.walk(a, q["x"], q["z"], "going there", [dict(do="act", kind="look", label="there at last", seconds=50)])
@@ -66,7 +66,7 @@ def test_somebody_takes_it(make, tmp_path, start, goal):
     climbs = [x for x in done if x.get("ride") and x["ride"].get("steps")]
     assert ride["kind"] == "ride" and ride["label"] == "on the metro to " + layout.AREA["andheri" if start == "ghatkopar" else "ghatkopar"]["platform"]["name"], words
     assert len(climbs) == 2 and climbs[0]["ride"]["steps"][-1][2] > 12 and climbs[1]["ride"]["steps"][-1][2] < .2
-    assert a["ticket"] is None and a["money"] < 60
+    assert a["ticket"] is None and a["money"] < 6000
     # every step begins where the last one ended
     for x, y in zip(done, done[1:]):
         if y["kind"] != "walk" and x["kind"] != "walk" and x.get("up") and y.get("up"):

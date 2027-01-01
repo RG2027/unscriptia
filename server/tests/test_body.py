@@ -33,7 +33,7 @@ def test_the_ill_walk_slowly_and_it_always_passes(make):
 def test_a_day_of_fever_is_spent_in_bed_and_work_is_told(make):
     e, (a, *_) = town(make)
     at_hour(e, 9)
-    a["job"], a["money"], a["boss"], a["shift"] = "clerk", 5, 60, None  # no coins for a doctor
+    a["job"], a["money"], a["boss"], a["shift"] = "clerk", 100, 60, None  # no money for a doctor
     a["needs_t"] = e.t
     ill(e, a)
     assert e.ill_day(a) and a["shift"] == e.day() and a["boss"] == 59
