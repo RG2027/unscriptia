@@ -17,6 +17,7 @@ import { DEGREES, EXAM, EXTRA, missing, UNIVERSITY, waits } from '../play/school
 import { AtBank } from './Bank'
 import { AtHome, Due } from './Home'
 import { Certificate } from './Exam'
+import { Calm, LawBar } from './Law'
 import { OnMission } from './Mission'
 import { Ringing } from './Phone'
 import { Owned } from './Shop'
@@ -56,7 +57,7 @@ export function LifeBar() {
   return <><div className="life">
     <div className="lifetop"><button className="lifebar" aria-label={`${rs(life.money)}, food ${Math.round(life.food)}, rest ${Math.round(life.rest)}, health ${Math.round(life.health)} of 100. Open your life`} title="Your life" onClick={() => set({ dialog: 'life' })}>
       <span><b>{rs(life.money)}</b><small>Day {life.day}</small></span>{BARS.map(([k, icon]) => <span key={k} className={'gauge ' + k + (life[k] < 25 ? ' low' : '')}><Icon n={icon} s={15} /><i className="fill"><i style={{ width: `${life[k]}%` }} /></i></span>)}</button><button className="handy" aria-label="Your phone" title="Your phone" onClick={() => set({ dialog: 'phone' })}><Icon n="phone" s={21} /></button></div>
-    <Asked /><Ringing /><Along /><Friends /><OnMission /><Goal /><Carried /><Due /><Busy />
+    <Asked /><LawBar /><Ringing /><Along /><Friends /><OnMission /><Goal /><Carried /><Due /><Busy />
     {!busy && offers.slice(0, 3).map((o, i) => <button key={o.id} className={'offer' + (o.no ? ' not' : '')} onClick={() => take(o)}>{KEYS[i] ? <kbd>{KEYS[i]}</kbd> : <Icon n={o.icon} s={18} />}<span><b>{o.text}</b>{o.no ? <small>{o.no}</small> : o.n ? <small>{o.n > 0 ? '+' : ''}{rs(o.n)}{o.at && ` · ${o.at}`}</small> : o.at && <small>{o.at}</small>}</span></button>)}
   </div>
   <div className={'nightfall' + (dark ? ' on' : '')} aria-live="polite"><p>{dark}</p></div>
@@ -79,6 +80,7 @@ export function LifeSheet() {
     <h3>Business</h3>{l.firms.length ? <ul className="list">{l.firms.map(f => <li key={f.id}><button onClick={() => { firm.choose(f.id); set({ dialog: 'firm' }) }}><Icon n="shop" /><span><b>{f.name}</b><small>{LEVELS[f.level].is[0].toUpperCase() + LEVELS[f.level].is.slice(1)}{f.area && ` in ${f.area}`} · {full(f) ? 'the till is full' : `${rs(f.till)} in the till`}</small></span></button></li>)}</ul> : <p>None yet. With {rs(6000)} you can open a stall of your own, it can grow into a company, and you can have five of them.</p>}{on && <div className="row">{!l.firm && <button className="soft" onClick={() => set({ dialog: 'firm' })}><Icon n="shop" s={17} /> Open a business</button>}<button className="soft" onClick={() => set({ dialog: 'houses' })}><Icon n="work" s={17} /> Companies of the city</button></div>}
     <h3>Work</h3>{trades.length ? <ul className="plain">{trades.slice(0, 6).map(([t, n]) => <li key={t}><b>{t[0].toUpperCase() + t.slice(1)}</b> {n} {n === 1 ? 'shift' : 'shifts'}{n < 40 && `, a better wage after ${n < 15 ? 15 : 40}`}</li>)}</ul> : <p>No shift so far. Stalls, shops, offices, stations and hospitals all need hands: stand there, and the work is offered.</p>}
     {l.degrees.length > 0 && <><h3>Degrees</h3><ul className="plain">{l.degrees.map(d => <li key={d}><b>{DEGREES[d]?.name}</b> {DEGREES[d]?.short}</li>)}</ul></>}{(l.certs.length > 0 || Object.keys(l.study).length > 0) && data && <><h3>Learned</h3><ul className="plain">{Object.entries(l.study).filter(([k]) => data.courses[k]).map(([k, n]) => <li key={k}><b>{data.courses[k][0]}</b> {l.certs.includes(k) ? 'finished' : `${n} of ${data.courses[k][2]} lessons`}</li>)}</ul></>}
+    {on && <Calm />}
     <h3>What happened</h3><ol className="plain lines">{[...l.lines].reverse().slice(0, 30).map((q, i) => <li key={l.lines.length - i}><small>Day {q.day}</small><span>{q.text}</span>{q.n ? <b className={q.n > 0 ? 'plus' : ''}>{q.n > 0 ? '+' : ''}{rs(q.n)}</b> : null}</li>)}</ol>
     <button className="bad" onClick={() => { if (confirm('Begin a new life? Money, the accounts at the bank, home, trades and courses of this one are gone.')) { set({ dialog: null }); void anew() } }}>Begin a new life</button></Sheet>
 }

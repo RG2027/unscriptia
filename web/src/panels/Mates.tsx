@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { api, areaAt, get, set, toast, useStore } from '../net'
 import { FIRMS, MATES } from '../play/firm'
 import { mine } from '../play/line'
+import { useLaw } from '../play/law'
 import { useMission } from '../play/mission'
-import { dial, firm, give, playing, quest, useNow } from '../play/now'
+import { dial, firm, give, law, playing, quest, useNow } from '../play/now'
 import { usePhone } from '../play/phone'
 import { others } from '../play/others'
 import { along, doing, leave, visit } from '../play/together'
@@ -38,6 +39,11 @@ export function Players() {
 }
 const SUMS = [50, 200, 500, 2000, 10000]
 /** Another player beside him: what the two can do together. */
+/** A hand in the pocket of somebody else: a few rupees, and the police if it is noticed or reported. */
+function Pocket({ id, name }: { id: string; name: string }) {
+  const { calm, wanted, case: c } = useLaw(), [sure, setSure] = useState(false), first = name.split(' ')[0]; if (calm || wanted || c) return null
+  return <><h3>A hand in the pocket</h3>{sure ? <div className="sure"><small>At most {rs(400)}, and often nothing. {first} can call the police, has the money back at once, and you come before the judge: a fine, or some minutes in jail.</small><button className="soft small" onClick={() => { set({ dialog: null }); void law({ do: 'steal', to: id }) }}>Try it</button><button className="soft small" onClick={() => setSure(false)}>Better not</button></div> : <button className="soft" onClick={() => setSure(true)}>Reach into {first}'s pocket</button>}</>
+}
 /** A mission in hand can be done together. */
 function Invite({ id, name }: { id: string; name: string }) {
   const m = useMission(s => s.on); if (!m || m.kind === 'lost' || m.crew.length > 3 || m.crew.some(c => c.id === id)) return null; const ask = async () => { if (await quest({ do: 'ask', to: id })) { set({ dialog: null }); toast(`${name} has been asked to come along.`) } }
@@ -53,6 +59,7 @@ export function MateSheet() {
     <h3>Give money</h3><div className="row sumsof">{SUMS.filter(q => q <= Math.max(200, life.money)).map(q => <button key={q} className="chip" aria-pressed={sum === q} disabled={q > life.money} onClick={() => setN(String(q))}>{rs(q)}</button>)}<input type="number" inputMode="numeric" min={1} max={life.money} step={1} value={n} placeholder="Or another sum" aria-label="Rupees to give" onChange={e => setN(e.target.value)} /></div>
     <div className="row"><button className="main" disabled={busy || !(sum >= 1) || sum > life.money} onClick={() => void hand()}>{sum >= 1 ? `Give ${rs(sum)}` : 'Give'}</button><p className="hint">You have {rs(life.money)}. What you have earned yourself you can give away. It is money of this city only.</p></div>
     <h3>Business</h3>{asks ? <><p>Run {f.name} together: both can serve, empty the till and let it grow, and the takings are shared equally.</p><button className="main" onClick={() => void firm.share(id, name)}><Icon n="shop" s={17} /> Ask {name.split(' ')[0]} to join</button></> : <p>{f && with_ ? `You run ${f.name} together.` : o.firm ? `${name} runs ${o.firm.name}.` : !f ? 'When one of you has a business, you can run it together.' : f.boss ? `${f.name} has four owners already.` : `Only who opened ${f.name} can take somebody in.`}</p>}
+    <Pocket id={id} name={name} />
   </Sheet>
 }
 /** Whoever comes by a friend's link is told of it once the city stands. */

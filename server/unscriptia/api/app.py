@@ -34,6 +34,7 @@ from .bank import Bank
 from .goods import Goods
 from .guards import RateLimit, bad, clean
 from .lives import Lives, No
+from .law import Law
 from .missions import Missions
 from .phone import Phone
 from .players import Players
@@ -226,6 +227,7 @@ def create_app(config=None):
     phone = Phone(engine, lives, bank, players)
     goods = Goods(engine, lives, bank, players)
     missions = Missions(engine, lives, players, ties)
+    law = Law(lives, players)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -238,6 +240,8 @@ def create_app(config=None):
             n += 1
             if n % 2 == 0:
                 players.beat()
+            if n % 8 == 0:
+                law.tick()
             if n % 40 == 0:  # every ten seconds: the clock, how many people watch and how many play
                 lives.tick(0 if engine.s["paused"] else 10)
                 ties.tick()
@@ -749,7 +753,7 @@ def create_app(config=None):
 
     @app.post("/api/play/start")
     async def start(u=Depends(user)):
-        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]))
+        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]), law=law.show(u["id"], lives.on[u["id"]]["id"]))
 
     @app.post("/api/play/save")
     async def save(u=Depends(user), body=Depends(played)):
@@ -799,6 +803,12 @@ def create_app(config=None):
         """Small stories with places to go to. The server makes them, and looks for itself whether a player is there."""
         limit("mission" + u["id"], 40, 60, "One thing after the other.")
         return handed(u, body) or dict(mission=doing(missions.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]))
+
+    @app.post("/api/play/law")
+    async def before_the_law(u=Depends(user), body=Depends(played)):
+        """A hand in a pocket, a call to the police, the court and the jail. Small by design, and it can be given back."""
+        limit("law" + u["id"], 30, 60, "One thing after the other.")
+        return handed(u, body) or dict(law=doing(law.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]))
 
     @app.post("/api/play/folk")
     async def folk(u=Depends(user), body=Depends(played)):

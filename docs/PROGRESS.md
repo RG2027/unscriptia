@@ -1949,3 +1949,23 @@ Checked: `server/tests/test_missions.py` (something to do at every station, each
 **Small repairs.** The paint of a car stays on its body: wheels, glass, chrome and number plates keep their own colours now, on every car. The trim under the front of the Rajhans Vayu no longer hangs loose. Whoever puts on a suit or a sherwani lays the backpack aside, and can take it up again.
 
 Weak: whoever was on a mission when the server starts again has to take it once more.
+
+## Level 123: theft, police, court and jail (2 Jan)
+
+**Small by design.** Only from the pocket of a player who is here, stands beside the thief, has worked already and has at least ₹300; 4 to 12% of it, never more than ₹400. Not twice within half an hour from the same pocket, and not twice within five minutes by the same hand. A bank, a home, a till and everybody who is away are out of reach.
+
+**It can be given back.** One press calls the police, and the money is back at once. If the thief has spent it already, he owes it. Stolen money cannot be handed on.
+
+**Running.** The police are there after 45 seconds. Whoever is 140 metres away by then is not caught, but every police post knows the face for 15 minutes.
+
+**The court.** What he is said to have done, and who has seen it. Whoever owns up gets 60% of it. Whoever denies it may be believed, and if not pays 125%. A fine, or one to ten minutes in jail. Each earlier case adds to it; after two weeks nobody speaks of it.
+
+**The jail.** The House of Correction is a house of this city only. Its gate lies behind every police post, and those who were caught in one part of the city sit together. A shift in the workshop brings ₹60 and takes 25 seconds off; food and a bunk cost nothing. Friends can walk in, and pay the bail. The time goes on while one is away, and a new life opens no gate.
+
+**Out of it.** In "Your life" one can leave all of this aside: nobody reaches into that pocket, and one reaches into nobody's.
+
+**The load.** Thirty players who steal from one another, call the police and stand before the judge, two and two, every three seconds: 7.6% of one core of a small server, 398 MB.
+
+Checked: `server/tests/test_law.py` (each of these rules, a hard restart, nonsense, and 4,000 random steps of two friends who rob, report, deny and bail each other: together they never have more, but for the wages of the workshop).
+
+Weak: the police are not seen running; one hears of them.
