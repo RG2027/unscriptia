@@ -44,6 +44,11 @@ function closed(x: number, z: number, y: number): string {
   if (!lifted(x, z, y)) { let house = false; housesAt(x, z, .1, (h, tx, tz) => { if (h.h > y + .5 && inRing(h.r, x - tx, z - tz)) house = true }); if (house) return 'house'; const t = onRails(x, z); if (t >= 0 && Math.abs(t - y) < 1.2 && !roadAt(x, z)) return TRACK }
   if (y < .5 && deckAt(x, z, y) < .3 && wetAt(x, z)) return 'Here the water begins.'; return ''
 }
+/** May something stand here, on the ground of the street, half as wide as `w` and half as deep as `d` metres, with its front to `face`? The words say why not. own: what stands in the middle now is his. */
+export function space(x: number, z: number, face: number, w: number, d: number, own = false): string {
+  if (foot.y > .6) return 'Not up here. It has to stand in the street.'; const s = Math.sin(face), c = Math.cos(face)
+  for (const i of [-1, -.5, 0, .5, 1]) for (const j of [-1, 0, 1]) { if (own && Math.abs(i) < 1 && !j) continue; const X = x + c * i * w + s * j * d, Z = z - s * i * w + c * j * d; if (roadAt(X, Z)) return 'Not on the road. Turn round, or go where there is more room.'; if (closed(X, Z, 0) || onRails(X, Z, 2) >= 0 || solid(X, .9, Z)) return 'There is not enough room here.' } return ''
+}
 /** Puts him on the free ground nearest to a point. False where there is none within 60 metres. */
 export function land(x: number, z: number, yaw: number, y = 0) {
   look(x, y, z, true); for (let k = 0; k < 940; k++) {

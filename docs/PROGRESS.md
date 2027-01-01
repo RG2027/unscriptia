@@ -1666,3 +1666,18 @@ Time passes only while somebody plays. Everything stays in the browser: the serv
 Checked: `server/tests/life.mjs` (34 checks: starving, resting, wages, a week of honest work that leaves about ₹1,000 a day, every kind of place, broken lives from a browser), a test that the list of places fits the city, and pictures at 1280, 390 and 844 points.
 
 Weak: what he buys does not reach the tills of the city, and its people do not know how he is.
+
+## Level 111: a business of one's own (1 Jan)
+
+Whoever has ₹6,000 can open a stall: chai, flowers, fruit, bhel, vada pav or books, under a name of his own. It stands in the street where he opened it, with the name on its board, and can be moved.
+
+- It sells while somebody stands behind the counter: he himself, or people whom he pays ₹300 a day. More people come at the hours when the goods are wanted, and nobody in the night.
+- The takings lie in a till that holds only so much. Who does not come by to empty it sells nothing more. Wages are paid when he goes to sleep, out of the till first; without the money the people go.
+- It grows: a stall, a bigger stall, a shop, five shops, and a company with 40 people and shops all over the city. Each step costs more (₹15,000, ₹50,000, ₹2,00,000, ₹8,00,000) and pays off in some days of play. It can be sold for half of what went into it.
+- **Parcels:** anywhere where people work he can carry one to a place a few streets away. An arrow shows the way, the fee goes by the distance, and who is there in time gets a quarter more. Late it is a half.
+
+Only he sees his stall, and the server hears nothing of it.
+
+Checked: `server/tests/life.mjs` (now 50 checks; with the money of every trade at every size) and pictures on Low.
+
+Weak: the people of the city do not buy at his stall, its customers are numbers. Other viewers do not see it.

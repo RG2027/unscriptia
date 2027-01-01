@@ -250,3 +250,4 @@ button, a, summary, label { -webkit-tap-highlight-color: transparent; }
 /* on a small screen whoever plays has the city and his own life before him, and nothing else */
 @media (max-height: 520px) and (min-width: 480px) { #root:has(.life) .evtab, .hud:has(.life) :is(.minetab, .stops) { display: none; } }
 @media (max-width: 760px) and (min-height: 521px), (max-width: 479px) { #root:has(.life) .evtab, .hud:has(.life) :is(.minetab, .stops) { display: none; } .hud:has(.life) .seek { top: calc(var(--t) + 58px); } .hud:has(.life):has(.deeds) .doorbar:not([role=status]) { top: auto; bottom: calc(var(--b) + 204px); } }
+.trades button[aria-pressed=true] { background: #f6e3b8; border-radius: 12px; } .sums .is { font-size: 15px; } .gauge.till { --c: #2c7a4b; } .staff b { min-width: 76px; text-align: center; font-variant-numeric: tabular-nums; } .staff .soft:not(:last-child) { min-width: 46px; } .offer.late small { color: var(--red); }

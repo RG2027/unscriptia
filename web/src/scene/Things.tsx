@@ -5,6 +5,8 @@ import { useStore, world, type Thing } from '../net'
 import { NAMEPLATE, thingParts } from './buildings'
 import { glowMat, leafMat, Parts, signTexture, solidMat, uNight } from './geo'
 import { share } from './light'
+import { TRADES } from '../play/firm'
+import { useNow } from '../play/now'
 
 function Built({ parts }: { parts: Parts }) {
   const g = useMemo(() => (['solid', 'glow', 'leaf'] as const).flatMap((k, i) => parts.cells(k).map(x => [x, i] as const)), [parts])
@@ -23,6 +25,11 @@ function ThingView({ t }: { t: Thing }) {
   const parts = useMemo(() => thingParts(t), [t.id, t.color, t.kind]), ref = useRef<THREE.Group>(null!), born = useRef(performance.now()), plate = NAMEPLATE[t.kind]
   useFrame(() => { const k = Math.min(1, (performance.now() - born.current) / 900), s = k < 1 ? 1 + Math.sin(k * Math.PI * 2.2) * .12 * (1 - k) - Math.pow(1 - k, 3) : 1; ref.current.scale.set(1, Math.max(.01, s), 1) })
   return <group ref={ref} position={[t.x, 0, t.z]} rotation-y={t.face}><Built parts={parts} />{plate && <Sign text={t.name} bg={t.kind === 'sign' ? t.color : '#f7ebd2'} ink={t.kind === 'sign' ? '#fff7e6' : '#4e3526'} w={plate[2]} h={plate[2] * (t.kind === 'sign' ? .38 : .17)} position={[0, plate[0], plate[1]]} />}</group>
+}
+/** The business of whoever plays: a stall, and a shop when it has grown. Nobody else sees it. */
+export function Own() {
+  const on = useStore(s => s.walk && !!s.self && !s.replay), f = useNow(s => s.life.firm), t = useMemo<Thing | null>(() => f && { id: 'own' + f.kind, kind: f.level > 1 ? 'shop' : 'stall', name: f.name, owner: null, maker: '', text: '', color: TRADES[f.kind].color, x: f.x, z: f.z, face: f.face, item: TRADES[f.kind].shape, price: 0, stock: 1, members: [] }, [f?.kind, f?.name, f?.x, f?.z, f?.face, (f?.level ?? 0) > 1])
+  return on && t ? <ThingView key={t.kind + t.x + t.name} t={t} /> : null
 }
 /** What people have built, with its name. Only near the viewer. */
 export function Things() { useStore(s => s.built); const near = useStore(s => s.near).split(' '); return <>{[...world.things.values()].filter(t => (!t.area || near.includes(t.area))).map(t => <ThingView key={t.id} t={t} />)}</> }

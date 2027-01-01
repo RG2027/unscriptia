@@ -1,13 +1,14 @@
 // What somebody can do where he stands: eat, work, learn, sleep, see a doctor. Only words and numbers, so that the tests read it too. What the city sells and whom it needs stands in errands.json (tools/city/errands.py).
 import { DOCTOR, HOTEL, RENT, START, unfit, wage, type Life } from './life.ts'
 import { rs } from '../rupees.ts'
+import { full as brim, TRADES } from './firm.ts'
 
 export type Row = [id: string, x: number, z: number, good: number, price: number, ...jobs: number[]]
 export type Data = { jobs: [name: string, course: string, needed: number, does: string][]; goods: [string, number][]; courses: Record<string, [name: string, school: string, lessons: number, price: number]>; wage: [number, number, number]; menu: Record<string, [number, number][]>; places: Row[] }
 export type Post = { trade: string; course: string; needed: boolean; does: string }
-export type Offer = { id: string; kind: 'eat' | 'plate' | 'work' | 'doctor' | 'sleep' | 'rent' | 'learn'; icon: string; text: string; /** What it costs or brings. */ n?: number; /** Why it does not go now. */ no?: string; food?: [what: string, filling: number]; post?: Post; bed?: 'room' | 'hotel' | 'bench'; at?: string }
+export type Offer = { id: string; kind: 'eat' | 'plate' | 'work' | 'doctor' | 'sleep' | 'rent' | 'learn' | 'firm' | 'parcel'; icon: string; text: string; /** What it costs or brings. */ n?: number; /** Why it does not go now. */ no?: string; food?: [what: string, filling: number]; post?: Post; bed?: 'room' | 'hotel' | 'bench'; at?: string }
 /** Where he is: what the city has within reach, the room he stands in (the letter of its trade, or the word for what it is), and what there is to lie on. */
-export type Here = { rows: { row: Row; name: string }[]; kind: string; name: string; hour: number; bench: boolean; home: string; own: boolean }
+export type Here = { rows: { row: Row; name: string }[]; kind: string; name: string; hour: number; bench: boolean; home: string; own: boolean; /** Metres to his own business, in the street. */ firm?: number; /** Has he a parcel already? */ carries?: boolean; /** Is there room for one in the street before him? */ free?: boolean }
 
 /** Who is wanted behind a board that the map knows only by its trade: what one is called, the course that pays better, whether one cannot do without it, and what one does. */
 const shop: Post = { trade: 'shop assistant', course: 'accounts', needed: false, does: 'serving customers' }, p = (trade: string, course: string, does: string, needed = false): Post => ({ trade, course, needed, does })
@@ -39,13 +40,19 @@ export function offers(d: Data, l: Life, h: Here): Offer[] {
   for (const [j, at] of [...jobs.values()].sort(([x], [y]) => Number(y.needed && l.certs.includes(y.course)) - Number(x.needed && l.certs.includes(x.course)) || Number(x.needed) - Number(y.needed) || pays(d, l, y) - pays(d, l, x) || (l.trades[y.trade] ?? 0) - (l.trades[x.trade] ?? 0)))
     out.push({ id: 'work ' + j.trade, kind: 'work', icon: 'work', text: `Work as ${a(j.trade)}`, n: pays(d, l, j), post: j, at, no: shut || (j.needed && !l.certs.includes(j.course) ? `Needs a course first: ${d.courses[j.course]?.[0] ?? j.course}.` : unfit(l)) })
   const level = h.kind === 'college' ? 'college' : h.kind === 'school' || h.rows.some(q => /_school$/.test(q.row[0])) ? 'school' : ''; if (level) out.push({ id: 'learn', kind: 'learn', icon: 'school', text: 'Take a course' })
-  const need = (o: Offer) => o.no ? 5 : o.kind === 'plate' ? 0 : o.kind === 'doctor' ? l.health < 50 ? 0 : 3.5 : o.kind === 'eat' ? l.food < 45 ? .5 : 3 : o.kind === 'sleep' ? l.rest < 30 ? .7 : 3 : o.kind === 'rent' ? l.room ? 4.5 : 2.5 : o.kind === 'learn' ? 2.6 : 2
-  return out.map((o, i) => [need(o), i, o] as const).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(q => q[2])
+  if (l.firm && h.firm !== undefined && h.firm < 9) {
+    const n = Math.floor(l.firm.till); if (n >= 20) out.push({ id: 'till', kind: 'firm', icon: 'rupee', text: 'Take the takings', n, at: l.firm.name }); out.push({ id: 'serve', kind: 'firm', icon: 'shop', text: 'Serve your customers', at: brim(l.firm) ? 'The till is full' : l.firm.name, no: unfit(l).replace('to work', 'to stand there') }); out.push({ id: 'office', kind: 'firm', icon: 'work', text: 'Look after the business' })
+  } else if (!l.firm && !h.kind && h.free && l.money >= Math.min(...Object.values(TRADES).map(t => t.cost))) out.push({ id: 'office', kind: 'firm', icon: 'shop', text: 'Open a business here' })
+  if (!h.kind && !h.carries && h.rows.some(q => q.row[3] >= 0 || q.row.length > 5)) out.push({ id: 'parcel', kind: 'parcel', icon: 'swap', text: 'Carry a parcel', at: 'Paid by the distance, in time a tip', no: shut || unfit(l) })
+  const need = (o: Offer) => o.no ? 5 : o.kind === 'plate' ? 0 : o.kind === 'doctor' ? l.health < 50 ? 0 : 3.5 : o.kind === 'eat' ? l.food < 45 ? .5 : 3 : o.kind === 'sleep' ? l.rest < 30 ? .7 : 3 : o.kind === 'rent' ? l.room ? 4.5 : 2.5 : o.kind === 'learn' ? 2.6 : o.id === 'till' ? 1 : o.id === 'serve' ? 1.5 : o.id === 'office' ? l.firm ? 1.6 : 2.3 : o.kind === 'parcel' ? 2.4 : 2
+  let posts = 0; return out.map((o, i) => [need(o) + (o.kind === 'work' && !o.no && ++posts > 2 ? .9 : 0), i, o] as const).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(q => q[2])
 }
 /** The nearest place of the city for a need, from a point. */
 export function nearest(d: Data, x: number, z: number, want: 'food' | 'work' | 'doctor' | 'school' | 'plate'): Row | null {
   let best: Row | null = null, far = 1e12; for (const r of d.places) { if (!(want === 'food' ? r[3] >= 0 : want === 'plate' ? /_temple$/.test(r[0]) : want === 'doctor' ? /_clinic$/.test(r[0]) : want === 'school' ? /_school$/.test(r[0]) : r.slice(5).some(k => !d.jobs[k as number][2]))) continue; const q = (r[1] - x) ** 2 + (r[2] - z) ** 2; if (q < far) { far = q; best = r } } return best
 }
+/** Somewhere to carry a parcel to: a place a few streets away. dice: a number from 0 to 1. */
+export function goal(d: Data, x: number, z: number, dice: number): Row | null { const far = (r: Row) => Math.hypot(r[1] - x, r[2] - z), near = d.places.filter(r => far(r) > 180 && far(r) < 900); return near.length ? near[Math.floor(dice * near.length * .9999)] : null }
 /** The fare of a ride at its end, by what was ridden and how many metres of it. Trains and the metro go by slabs. */
 export function ticket(kind: string, metres: number, meter: (cab: 'auto' | 'taxi', metres: number) => number): number {
   const km = metres / 1000, slab = (t: number[][], k: number) => t.find(q => k <= q[0])![1]
