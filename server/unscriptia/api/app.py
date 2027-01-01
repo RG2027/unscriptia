@@ -31,6 +31,7 @@ from ..world import bank, body, characters, courts, feasts, feelings, growth, ha
 from ..world.engine import Engine
 from ..world.prices import rs
 from .bank import Bank
+from .fame import Fame
 from .goods import Goods
 from .guards import RateLimit, bad, clean
 from .lives import Lives, No
@@ -234,6 +235,7 @@ def create_app(config=None):
     ties.gone.append(contests.left)
     shares = Shares(engine, lives, goods)
     contests.shares = shares.worth
+    fame = Fame(engine, lives, contests)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -253,6 +255,7 @@ def create_app(config=None):
                 lives.tick(0 if engine.s["paused"] else 10)
                 ties.tick()
                 shares.tick()
+                fame.tick()
                 if not engine.s["paused"]:
                     bank.tick(10)
                 if n % 120 == 0:
@@ -761,7 +764,7 @@ def create_app(config=None):
 
     @app.post("/api/play/start")
     async def start(u=Depends(user)):
-        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]), law=law.show(u["id"], lives.on[u["id"]]["id"]), contest=contests.show(lives.on[u["id"]]["id"]), shares=shares.show(u["id"]))
+        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]), law=law.show(u["id"], lives.on[u["id"]]["id"]), contest=contests.show(lives.on[u["id"]]["id"]), shares=shares.show(u["id"]), fame=fame.show(lives.on[u["id"]]["id"]))
 
     @app.post("/api/play/save")
     async def save(u=Depends(user), body=Depends(played)):
@@ -822,6 +825,17 @@ def create_app(config=None):
     async def market():
         """What the great houses take, and what a share of each costs. The same for everybody."""
         return shares.board()
+
+    @app.get("/api/fame")
+    async def renown():
+        """What the paper writes about those who play, their mayor, and who stands for it."""
+        return fame.board()
+
+    @app.post("/api/play/fame")
+    async def has_a_say(u=Depends(user), body=Depends(played)):
+        """To stand for mayor with a ready-made promise, and to vote: one login, one vote."""
+        limit("fame" + u["id"], 30, 60, "One thing after the other.")
+        return handed(u, body) or dict(fame=doing(fame.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]))
 
     @app.post("/api/play/shares")
     async def at_the_market(u=Depends(user), body=Depends(played)):

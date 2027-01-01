@@ -65,7 +65,7 @@ async def watch(stats, stop, at=None):
                 pass
 
 
-SHEETS = (("shares", dict(do="buy", k="kesar", n=1)), ("shares", dict(do="look")))  # a share bought, and what one looks at
+SHEETS = (("shares", dict(do="buy", k="kesar", n=1)), ("shares", dict(do="look")), ("fame", dict(do="look")))  # a share bought, and what one looks at
 
 
 async def plays(i, stats, stop, talks, drives, firms, phones, shops, quests, laws, games, ids):
@@ -138,7 +138,7 @@ async def plays(i, stats, stop, talks, drives, firms, phones, shops, quests, law
                     q = await c.post("/api/play/contest", json=dict(key=key, life=life, do=what, off=.03, side=0))
                     assert q.status_code in (200, 400), q.text
                     stats["games"] = stats.get("games", 0) + 1
-                if "sheets" in ids and n % 4 == i % 4:  # the share market
+                if "sheets" in ids and n % 4 == i % 4:  # the share market, the mayor
                     path, say = SHEETS[n // 4 % len(SHEETS)]
                     q = await c.post("/api/play/" + path, json=dict(say, key=key, life=life))
                     assert q.status_code in (200, 400), q.text
@@ -258,7 +258,7 @@ async def main(seconds):
     t0, (c20, _), n0 = time.time(), usage(pid), ids["sheets"]
     await asyncio.sleep(seconds)
     (c21, m21), took = usage(pid), time.time() - t0
-    print(f"the same 30 buy shares and look at the market, every two seconds: {ids['sheets'] - n0} steps, CPU {(c21 - c20) / took * 100:.1f}% of one core, memory {m21:.0f} MB")
+    print(f"the same 30 buy shares and look at the market and the mayor, every two seconds: {ids['sheets'] - n0} steps, CPU {(c21 - c20) / took * 100:.1f}% of one core, memory {m21:.0f} MB")
     stop.set()
     assert on == 30 and not [r for r in await asyncio.gather(*jobs, *seen, return_exceptions=True) if isinstance(r, Exception)]
     kill(pid)

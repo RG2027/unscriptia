@@ -110,7 +110,7 @@ export function learn(l: Life, id: string, name: string, lessons: number, price:
   if (l.certs.includes(id)) return null; const out = pay(l, price, `A lesson of ${name.toLowerCase()}.`); if (!out) return null; const n = (l.study[id] ?? 0) + 1, next = { ...out, study: { ...out.study, [id]: n }, rest: clamp(out.rest - 6), food: clamp(out.food - 3) }
   return n >= lessons ? note({ ...next, certs: [...next.certs, id] }, `Finished the course ${name}.`) : next
 }
-export const doctor = (l: Life): Life | null => { const out = pay(l, DOCTOR, 'A doctor and medicine.'); return out && { ...out, health: clamp(Math.max(out.health + 35, 45)), told: '', soak: 0, cold: false } }
+export const doctor = (l: Life, n = DOCTOR): Life | null => { const out = pay(l, n, 'A doctor and medicine.'); return out && { ...out, health: clamp(Math.max(out.health + 35, 45)), told: '', soak: 0, cold: false } }
 /** Health is gone. Whoever can pay the hospital wakes up there; whoever has nothing, and nobody to lend it, is gone. */
 export function collapse(l: Life): Life {
   const why = l.food <= 0 ? 'hunger' : l.rest <= 0 ? 'exhaustion' : 'weakness'

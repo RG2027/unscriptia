@@ -2003,3 +2003,17 @@ Weak: a match is played on the screen, and others in the lane do not see it.
 Checked: `server/tests/test_shares.py` (price and takings together, every wrong order, the fee to the rupee, the weekly part once and not for shares that were bought after it, three plans that look only at prices over forty runs of sixty days, a hard restart, 600 random steps of two friends who never gain in one moment).
 
 Weak: businesses of players are not on the market; one shares them as before, with a friend.
+
+## Level 126: fame, and a mayor (2 Jan)
+
+**The paper about those who play.** A column in The Lamplight of today: the richest of all when that changes, who has passed ₹25,00,000 and who ₹1,00,00,000, each once, whoever wins a race against others, and the mayor. Whoever has left the list of the richest is not named.
+
+**The vote.** Once in seven days of the city, 28 of our hours. Anybody who has lived here for a quarter of an hour can stand and vote, one login one vote, and may think again until it is counted. It takes two votes at least, and nobody is mayor more than twice in a row.
+
+**The office.** One of four promises, ready-made: trains, the metro, buses and ferries for nothing; lessons for a quarter less; the doctor for a half; double points for the teams. It holds for the week and can do nothing else. There are no parties, no speeches and no names from outside.
+
+**The load.** Measured together with the share market (Level 125): 8.9% of one core for thirty players who ask all the time. The votes are counted once a week.
+
+Checked: `server/tests/test_fame.py` (one vote however often, thinking again, a single vote makes no mayor, twice in a row, those who have just come, who steps back, the paper without those who want to be left alone, a hard restart, a login that goes, 800 random steps).
+
+Weak: the promise changes what something costs on the page, so a page that was changed by hand could ride for nothing in any week. It takes nothing from anybody.

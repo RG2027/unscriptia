@@ -8,7 +8,7 @@ import { foot, space } from '../scene/foot'
 import { act, bench, hands } from '../scene/play'
 import { fare, townHour } from '../scene/road'
 import { byDoor, indoors, roomOf, type Room } from '../scene/rooms'
-import { born, collapse, doctor, earn, eat, fed, FINE, hears, LESSON, learn, live, note, owe, plate, SHIFT, sleep, tired, warning, weak, whole, work, type Booked, type Life } from './life'
+import { born, collapse, DOCTOR, doctor, earn, eat, fed, FINE, hears, LESSON, learn, live, note, owe, plate, SHIFT, sleep, tired, warning, weak, whole, work, type Booked, type Life } from './life'
 import { stationFloor } from '../scene/rails'
 import { murk, night, wet } from '../scene/weather'
 import { more, SAYS, sells, weathers, word, type Sky } from './sky'
@@ -24,6 +24,7 @@ import { BRING, brings, drives, hires, ownOffers, takeOwn } from './own'
 import type { Guest, Own } from './wheel'
 import { hears as hears_, usePhone, type Contact, type Told as Heard } from './phone'
 import { hears as contends, useContest, type Told as Contest } from './contest'
+import { doctorAt, holds, lessonAt, renown, RIDES } from './fame'
 import { prices } from './shares'
 import { hears as lawful, into, sits, useLaw, type Told as Lawful } from './law'
 import { hears as tells, NEAR, open as opens, PERSON, spot as spotOf, useMission, wants, type Told as Quest } from './mission'
@@ -44,7 +45,7 @@ export const playing = (s = get()) => s.walk && !!s.self && !!s.me && !s.replay
 /** A step that matters: it reaches the server within some seconds. */
 let soon = 0
 const save = (life: Life) => { put({ life }); soon ||= performance.now() + 4000 }
-type Told = { life?: unknown; news?: Booked[]; firms?: unknown[]; /** How often he has worked in the business of somebody else. */ jobs?: Record<string, number>; ask?: Now['ask']; /** Whom of the people he knows, and how well. */ ties?: Record<string, number>; /** His accounts, and a line about them. */ bank?: Bank; say?: string; phone?: Heard; goods?: unknown; mission?: Quest; law?: Lawful; contest?: Contest } & Parameters<typeof prices>[0] & Answer
+type Told = { life?: unknown; news?: Booked[]; firms?: unknown[]; /** How often he has worked in the business of somebody else. */ jobs?: Record<string, number>; ask?: Now['ask']; /** Whom of the people he knows, and how well. */ ties?: Record<string, number>; /** His accounts, and a line about them. */ bank?: Bank; say?: string; phone?: Heard; goods?: unknown; mission?: Quest; law?: Lawful; contest?: Contest } & Parameters<typeof prices>[0] & Parameters<typeof renown>[0] & Answer
 /** What he owns (goods.ts), as the server last told. */
 export const useGoods = create<{ g: Good[] }>(() => ({ g: [] }))
 /** Which of his businesses he looked after last. */
@@ -54,7 +55,7 @@ function told_(r: Told) {
   let { life } = N(); if (r.life) { life = { ...whole(r.life) ?? born(), firm: life.firm, firms: life.firms }; toast('The city keeps its own books, and they said something else. You go on from there.') }
   const was = life; if (r.news) life = hears(life, r.news); const firms = r.firms ? r.firms.map(wholeFirm).filter(f => !!f) : life.firms; put({ life: { ...life, firms, firm: meant(firms, foot.x, foot.z, chosen) } }); if (r.jobs) useJobs.setState(s => ({ shifts: { ...s.shifts, ...r.jobs } })); if (life !== was) soon ||= performance.now() + 4000
   if (r.bank) useBank.setState({ b: r.bank }); if (r.goods) useGoods.setState({ g: things(r.goods) }); if (r.phone) hears_(r.phone, (name, x, z) => put({ goal: { name, x, z } }))
-  if (r.mission) tells(r.mission); if (r.contest) contends(r.contest); prices(r); if (r.law && lawful(r.law)) set({ dialog: 'court' })
+  if (r.mission) tells(r.mission); if (r.contest) contends(r.contest); prices(r); renown(r); if (r.law && lawful(r.law)) set({ dialog: 'court' })
   if (r.ties) useFolk.setState({ ties: r.ties }); if (r.goal) put({ goal: r.goal }); if (r.got?.food) put({ life: fed(N().life, r.got.food) })
   if (r.ask) put({ ask: r.ask }); return life !== was ? life.lines.at(-1)! : null
 }
@@ -63,7 +64,7 @@ news.off = () => put({ on: '' })
 let row: Promise<unknown> = Promise.resolve()
 const bag = (more = {}) => { const at = foot.on && (!get().aboard || wheel.on) ? [Math.round(foot.x), Math.round(foot.z)] as [number, number] : N().life.at; if (at) set({ last: at }); return { ...more, key: mine.key, life: { ...N().life, firm: undefined, firms: undefined, at } } }
 /** Hands his life to the server, with a wish if he has one. One after the other, so that no answer comes twice. False if it did not go, and why is said. */
-export function ask(path: 'save' | 'give' | 'firm' | 'folk' | 'bank' | 'phone' | 'goods' | 'mission' | 'law' | 'contest' | 'shares', more: object = {}): Promise<Booked | { text: string } | false> {
+export function ask(path: 'save' | 'give' | 'firm' | 'folk' | 'bank' | 'phone' | 'goods' | 'mission' | 'law' | 'contest' | 'shares' | 'fame', more: object = {}): Promise<Booked | { text: string } | false> {
   const go = async () => {
     if (!mine.key) return false; soon = 0; kept = performance.now()
     try { const r = await api<Told>('/play/' + path, 'POST', bag(more)), line = told_(r); if (path === 'folk') heard = r; return line ?? { text: '' } }
@@ -125,7 +126,7 @@ export function take(o: Offer) {
   if (o.kind === 'eat') { const l = eat(life, o.food![0], -o.n!, o.food![1], o.at ?? ''); if (!l) return toast('Not enough money.'); save(l); act('job eat'); if (foot.act) foot.act.until = performance.now() + 4500 }
   else if (o.kind === 'plate') { save(plate(life, o.at ?? '')); act('job eat'); if (foot.act) foot.act.until = performance.now() + 4500 }
   else if (o.kind === 'work') { const j = o.post as Post, pay = o.n!; start('work', `${j.does[0].toUpperCase()}${j.does.slice(1)}`, SHIFT, HANDS[j.trade] ?? 'serve', () => { const l = work(N().life, j.trade, pay, o.at ?? ''); save(l); toast(`The shift is over: ${rs(pay)}.`) }) }
-  else if (o.kind === 'doctor') { const l = doctor(life); if (l) { save(l); toast('The doctor has given you medicine. You feel better.') } }
+  else if (o.kind === 'doctor') { const l = doctor(life, doctorAt(DOCTOR)); if (l) { save(l); toast('The doctor has given you medicine. You feel better.') } }
   else if (o.kind === 'rent') { const r = get().room ? roomOf(get().room) : byDoor.home?.(foot.x, foot.z, 9), l = r && moves(life, { x: r.x, z: r.z, area: areaAt(get().layout!, r.x, r.z).name, name: r.name }); if (l) { save(l); toast('This is your home now. Rent and power come once a month, and a month is 40 minutes of play.') } }
   else if (o.kind === 'sleep') { const l = sleep(life, o.bed!); if (!l) return toast('Not enough money.'); if (o.bed === 'bench' && foot.act?.what !== 'sit') act('sit'); fade(`Day ${l.day}`, () => { const q = sleep(N().life, o.bed!); if (q) save(q) }) }
   else if (o.kind === 'hire' || o.kind === 'drive' || o.kind === 'fuel' || o.kind === 'guest') takeOwn(o, data, save)
@@ -211,6 +212,8 @@ export const home = {
 export const law = (what: { do: string; to?: string; on?: boolean; say?: string; by?: string }) => ask('law', what)
 /** Teams, races, lane cricket, the list of the richest. quiet: nothing is said when the server does not agree. */
 export const contest = (what: { do: string; way?: string; fee?: number; race?: string; to?: string; name?: string; tone?: number; on?: boolean; off?: number; side?: number; quiet?: boolean }) => ask('contest', what)
+/** To stand for mayor, and to vote. */
+export const fame = (what: { do: 'look' | 'stand' | 'back' | 'vote'; perk?: string; to?: string }) => ask('fame', what)
 /** At the share market. */
 export const deal = (what: { do: 'look' | 'buy' | 'sell'; h?: string; n?: number; p?: number; by?: string }) => ask('shares', what)
 /** What he says to the judge, and whether he pays or sits. */
@@ -243,8 +246,8 @@ function bills(life: Life): Life {
 }
 /** One lesson of a course, where there is a school. */
 export function lesson(id: string) {
-  const { life, data } = N(), c = data?.courses[id]; if (!c || N().busy) return; if (life.money < c[3]) return toast('Not enough money.'); if (life.rest < 8) return toast('Too tired to learn. Sleep first.'); set({ dialog: null })
-  start('learn', `A lesson of ${c[0].toLowerCase()}`, LESSON, 'write', () => { const l = learn(N().life, id, c[0], c[2], c[3]); if (l) { save(l); toast(l.certs.includes(id) ? `Finished: ${c[0]}. Work in that trade pays better now.` : `Lesson ${l.study[id]} of ${c[2]} is done.`) } })
+  const { life, data } = N(), c = data?.courses[id]; if (!c || N().busy) return; if (life.money < lessonAt(c[3])) return toast('Not enough money.'); if (life.rest < 8) return toast('Too tired to learn. Sleep first.'); set({ dialog: null })
+  start('learn', `A lesson of ${c[0].toLowerCase()}`, LESSON, 'write', () => { const l = learn(N().life, id, c[0], c[2], lessonAt(c[3])); if (l) { save(l); toast(l.certs.includes(id) ? `Finished: ${c[0]}. Work in that trade pays better now.` : `Lesson ${l.study[id]} of ${c[2]} is done.`) } })
 }
 export function stopWork() { if (!N().busy) return; put({ busy: null }); foot.act = null; toast('You left before the end. Nobody pays for half of it.') }
 /** Hires a scooter, a rickshaw or a car. */
@@ -272,7 +275,7 @@ let last = 0, kept = 0, told = false; const ride = { kind: '', x: 0, z: 0, n: 0,
 /** Whoever gets off pays: trains, buses and the metro by the distance, rickshaws and taxis by the meter. */
 function fares() {
   const s = get(), at = aboard.on ? aboard.at : null, kind = s.aboard && s.aboard.id !== ME ? s.aboard.kind : ''; if (kind) { if (ride.kind !== kind) { ride.kind = kind; ride.n = 0; ride.guest = s.aboard!.id[0] === '@' && kind !== 'bus' } if (at) { if (ride.n++) far += Math.hypot(at.x - ride.x, at.z - ride.z); ride.x = at.x; ride.z = at.z } return }
-  if (!ride.kind) return; const k = ride.kind, n = ride.n && aboard.place !== 'with' && !ride.guest ? ticket(k, far, (cab, m) => fare(cab, m, townHour(s.layout!, clock()))) : 0; ride.kind = ''; far = 0; if (!n) return; const { life } = N()
+  if (!ride.kind) return; const k = ride.kind, n = ride.n && aboard.place !== 'with' && !ride.guest ? ticket(k, far, (cab, m) => fare(cab, m, townHour(s.layout!, clock()))) : 0; ride.kind = ''; far = 0; if (!n) return; if (RIDES.includes(k) && holds('rides')) return toast('A free ride: the mayor has promised it.'); const { life } = N()
   const way = k === 'train' ? 'The local' : k === 'metro' ? 'The metro' : k === 'bus' ? 'The bus' : k === 'ferry' ? 'The ferry' : k === 'auto' ? 'The rickshaw' : k === 'taxi' ? 'The taxi' : 'The back seat of a scooter'
   if (life.money >= n) { save(owe(life, n, `${way}.`)); toast(`${way}: ${rs(n)}.`) } else if (k === 'train' || k === 'metro') { save(owe(life, FINE, 'Caught without a ticket.')); toast(`No money for a ticket, and the checker saw it: a fine of ${rs(FINE)}.`) } else { save(owe(life, n, `${way}.`)); toast(`${way}: ${rs(n)}. What you could not pay is owed.`) }
 }
@@ -299,7 +302,7 @@ export function beat() {
   const { parcel } = N(); if (parcel) { const late = life.age > parcel.until; if ((!s.aboard || wheel.on && Math.abs(wheel.v) < 1) && Math.hypot(parcel.x - foot.x, parcel.z - foot.z) < (wheel.on ? 20 : 12)) { const n = handed(parcel, late); life = earn(life, n, `Carried a parcel to ${parcel.to}.`); put({ parcel: null }); toast(late ? `Too late, so only a half: ${rs(n)}.` : `In time: ${rs(n)}.`) } else if (life.age > parcel.until + parcel.all) { put({ parcel: null, goal: null }); toast('The parcel is so late that nobody wants it any more.') } }
   if (life.firms.length) { const h = townHour(s.layout, clock()), firms = life.firms.map(q => { const was = full(q), f = trade(q, dt, h, foot.act?.what === 'job serve' && !N().busy && Math.hypot(q.x - foot.x, q.z - foot.z) < 9, custom(q)); if (!was && full(f)) toast(`The till of ${f.name} is full. Empty it, or nothing more is sold.`); return f }); life = { ...life, firms, firm: meant(firms, foot.x, foot.z, s.dialog === 'firm' ? '' : chosen) }; if (s.dialog === 'firm') life.firm = firms.find(f => f.id === (N().life.firm as Firm | null)?.id) ?? life.firm }
   void boards()
-  follow(); useFolk.setState({ near: person() }); const mate = beside(), list = data && !N().busy && !dark ? offers(data, life, { ...here(data), ...(s.aboard && { rows: [], kind: 'ride', bench: false, free: false, firm: undefined, home: '', own: false }) }) : []; if (data && !N().busy && !dark) { const own = ownOffers(life, !s.aboard && !s.room && near.some(q => /_station$/.test(q.row[0]))); for (const o of own) list.splice(o.kind === 'hire' ? Math.min(1, list.length) : 0, 0, o) } put({ life, offers: list, mate, along: company.trail?.to ?? '' }); fares(); if (t - kept > 60000 || soon && t > soon) void ask('save')
+  follow(); useFolk.setState({ near: person() }); const mate = beside(), list = data && !N().busy && !dark ? offers(data, life, { ...here(data), doctor: doctorAt(DOCTOR), ...(s.aboard && { rows: [], kind: 'ride', bench: false, free: false, firm: undefined, home: '', own: false }) }) : []; if (data && !N().busy && !dark) { const own = ownOffers(life, !s.aboard && !s.room && near.some(q => /_station$/.test(q.row[0]))); for (const o of own) list.splice(o.kind === 'hire' ? Math.min(1, list.length) : 0, 0, o) } put({ life, offers: list, mate, along: company.trail?.to ?? '' }); fares(); if (t - kept > 60000 || soon && t > soon) void ask('save')
 }
 /** The page is closed or laid aside: the last word goes out even so. */
 const part = () => { if (mine.key) void fetch('/api/play/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bag()), keepalive: true }).catch(() => {}) }

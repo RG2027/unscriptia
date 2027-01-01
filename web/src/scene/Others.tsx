@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { set, small, useStore } from '../net'
+import { useFame } from '../play/fame'
 import { TRADES } from '../play/firm'
 import { useJobs, type Board } from '../play/jobs'
 import { mine } from '../play/line'
@@ -43,8 +44,9 @@ export function plate(name: string) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return { t, w: w / S, h: h / S }
 }
 function Mate({ o }: { o: Other }) {
+  const mayor = useFame(s => s.f?.mayor?.id === o.id)
   const fig = useMemo(() => new Figure(o.who.look, o.who.gait), [o.who]), group = useRef<THREE.Group>(null!), { camera, size } = useThree(), S = useRef({ walked: 0, turn: 0, bend: 0, hop: 0, first: true, x: 0, z: 0 })
-  const tag = useMemo(() => { const b = plate(o.who.name), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: b.t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, color: new THREE.Color(1.1, 1.1, 1.1) })); s.center.set(.5, 0); s.renderOrder = 19; s.userData = b; return s }, [o.who.name])
+  const tag = useMemo(() => { const b = plate(mayor ? `${o.who.name}, mayor` : o.who.name), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: b.t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, color: new THREE.Color(1.1, 1.1, 1.1) })); s.center.set(.5, 0); s.renderOrder = 19; s.userData = b; return s }, [o.who.name, mayor])
   useEffect(() => () => fig.dispose(), [fig]); useEffect(() => () => { tag.material.map?.dispose(); tag.material.dispose() }, [tag]); useEffect(() => () => { seen.delete(o.id); flatSeen.delete(o.id) }, [o.id])
   useFrame((_, raw) => {
     const s = S.current, G = group.current, t = clock(), dt = Math.min(raw, .1), p = at(o, t, sp), q = placeOf(o.place), own = here(); let sits = false, show = !!p

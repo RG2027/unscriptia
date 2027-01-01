@@ -37,6 +37,7 @@ class Contests:
         self.asks, self.races, self.run, self.games, self.bat = {}, {}, {}, {}, {}  # who is asked into which team or game; races; player: his race; games of cricket; player: his game
         self.rich = (0, [])
         self.shares = lambda user: 0  # what his shares are worth
+        self.told, self.double = lambda pid, name, text: None, False  # who writes for the paper; do teams get double points this week?
         closes = lives.closes
         lives.closes = lambda user, gone=False: [*closes(user, gone), *self.closes(user, gone)]
 
@@ -126,7 +127,7 @@ class Contests:
     def point(self, pid, n):
         """Points for the team of whoever has won something."""
         if i := self.of.get(pid):
-            self.teams[i]["pts"] += n
+            self.teams[i]["pts"] += n * (2 if self.double else 1)
             self.teams[i]["won"] += 1
             return self.team(i)
         return []
@@ -277,6 +278,7 @@ class Contests:
                 self.lives.write(o)
         if len(home) > 1:
             self.lives.write(also=self.point(home[0], min(5, len(home))))
+            self.told(home[0], q["crew"][home[0]], f"won a {'run' if q['way'] == 'foot' else 'ride'} of {len(q['crew'])} from {q['gates'][-1]['name']}")
         for i in q["crew"]:
             if self.run.get(i) == q["id"]:
                 self.run.pop(i)
@@ -377,6 +379,11 @@ class Contests:
         rows = self.rich[1]
         at = next((k for k, q in enumerate(rows) if q[1] == me), None)
         return dict(list=[dict(name=q[2], n=q[0], firms=q[3], me=q[1] == me) for q in rows[:TOP]], at=at + 1 if at is not None else 0, of=len(rows), shy=me in self.best.get("shy", []))
+
+    def names(self):
+        """Everybody in the list, the richest first: what he has, and who he is."""
+        self.richest("")
+        return [(n, pid, name) for n, pid, name, _ in self.rich[1]]
 
     def best_teams(self):
         return [dict(name=t["name"], tone=t["tone"], pts=t["pts"], n=len(t["mates"])) for t in sorted(self.teams.values(), key=lambda t: -t["pts"])[:TOP]]
