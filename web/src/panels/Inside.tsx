@@ -4,6 +4,9 @@ import { aim, flight, lens } from '../camera/Rig'
 import { useFind } from '../find/state'
 import { get, now, set, toast, useStore, world } from '../net'
 import { aboard, sit, type News, type Seat } from '../scene/aboard'
+import { ME } from '../scene/drive'
+import { join, liftBeside } from '../play/together'
+import { DriveBar } from './Drive'
 import { festival } from '../scene/real/feast'
 import { draws, inTrain, leg, weekday } from '../scene/real/busy'
 import { choices, fullness, news, seatIn, waiting } from '../scene/ride'
@@ -45,7 +48,7 @@ export function visit(a: Arena) { getIn({ kind: 'stadium', id: a.id, part: 0 }) 
 const spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
 const guests = (r: Room) => [...world.agents.values()].filter(a => { if (a.act.ride) return false; whereIs(a, now(), spot); return roomAt(spot.x, spot.z, a.act.floor)?.id === r.id })
 const FLOOR: Record<number, string> = { [-1]: 'Parking', 0: 'Ground floor', 1: 'First floor', 2: 'Second floor', 3: 'Third floor' }
-const ICONS = { home: 'home', mall: 'shop', hall: 'temple' } as const, ICON = { train: 'train', bus: 'bus', auto: 'auto', taxi: 'taxi', scooter: 'scooter', plane: 'plane', metro: 'metro', ferry: 'ferry', stadium: 'stadium' } as const
+const ICONS = { home: 'home', mall: 'shop', hall: 'temple' } as const, ICON = { train: 'train', bus: 'bus', auto: 'auto', taxi: 'taxi', scooter: 'scooter', car: 'car', plane: 'plane', metro: 'metro', ferry: 'ferry', stadium: 'stadium' } as const
 type Near = { name: string; seat: Seat; who: boolean } | null
 /** At a place that one can go into, or beside a train that stands: the way in. Inside: where one is, how one looks, and the way out. */
 export function Doorway() {
@@ -56,10 +59,11 @@ export function Doorway() {
       const close = lens.far < 170 && flight.to === null, l = get().layout, s = get(); const at = close ? roomNear(aim.x, aim.z, Math.min(38, near_)) : null, own = close && lens.far < 130 && !s.room && !s.aboard ? byDoor.home?.(aim.x, aim.z, Math.min(24, near_ * .5)) ?? null : null; setNear(at); setHome(own && !(at && at.kind !== 'home' && Math.hypot(at.x - own.x, at.z - own.z) < 3) ? own : null); setOpen(!!indoors.on); setEye(indoors.eye)
       setArena(!s.aboard && !s.room && !s.sel && flight.to === null && lens.far < 420 ? stadiumNear(aim.x, aim.z) : null); setTold(aboard.on?.news(aboard.t) ?? null); { const A = s.sel && !s.room && !s.follow && !s.aboard ? world.agents.get(s.sel) : null; setMate(A && A.act.kind !== 'walk' && A.act.place && l?.places[A.act.place]?.trade ? A.name.split(' ')[0] : '') } setPlace(aboard.place); if (s.aboard || s.room || !l) return setRide(null)
       const his = s.follow ? seatWith(s.sel) : null, a = his && world.agents.get(s.sel!); if (his && a) return setRide(q => q?.who && q.seat.id === his.id ? q : { name: a.name.split(' ')[0], seat: his, who: true })
-      const w = close && !s.sel ? waiting(l, now(), aim.x, aim.z) ?? tubeBeside(aim.x, aim.z, now()) ?? ferryBeside(l, aim.x, aim.z, now()) ?? busBeside(aim.x, aim.z) ?? carBeside(aim.x, aim.z) : null; setRide(q => w ? q?.seat.id === w.seat.id && q.seat.part === w.seat.part ? q : { ...w, who: false } : null)
+      const w = close && !s.sel ? (foot.on && s.self ? liftBeside(foot.x, foot.z) : null) ?? waiting(l, now(), aim.x, aim.z) ?? tubeBeside(aim.x, aim.z, now()) ?? ferryBeside(l, aim.x, aim.z, now()) ?? busBeside(aim.x, aim.z) ?? carBeside(aim.x, aim.z) : null; setRide(q => w ? q?.seat.id === w.seat.id && q.seat.part === w.seat.part ? q : { ...w, who: false } : null)
     }, 300); return () => clearInterval(i)
   }, [])
   const r = roomOf(room), side = sel ? ' beside' : ''
+  if (seat?.id === ME) return <DriveBar />
   if (seat) { const R = aboard.on, i = R ? R.places.findIndex(p => p.id === place) : -1, next = R && R.places[(i + 1) % R.places.length]
     return <div className={'doorbar' + side} role="status">
       <span className="what"><Icon n={ICON[seat.kind]} s={18} />{told ? <span><b>{told.title}</b><small aria-live="off">{told.text}</small></span> : <small>Getting in…</small>}</span>
@@ -71,7 +75,7 @@ export function Doorway() {
     <span className="what"><Icon n={r.hall?.what === 'home' ? 'home' : r.hall?.what === 'shop' ? SIGN.includes(r.hall.trade!) ? 'food' : 'shop' : r.hall?.what === 'hospital' ? 'cross' : r.hall?.what === 'office' ? 'home' : r.hall?.what === 'hotel' ? 'bed' : r.hall?.what === 'civic' ? VENUES.includes(r.hall.civic ?? '') ? 'film' : 'badge' : r.hall && !(r.hall.what in FAITH) ? 'school' : ICONS[r.kind]} s={18} /><b>{r.name}</b>{!open && <small>Opening the door…</small>}</span>
     {open && !sel && <button className="soft" onClick={() => { indoors.shot = { id: r.id, eye: !eye } }}>{eye ? 'See from above' : 'Stand inside'}</button>}
     <button className="main" onClick={() => set({ room: null, follow: false })}><Icon n="back" s={17} /> Go outside</button></div>
-  if (ride) return <div className={'doorbar' + side}><button className="main" onClick={() => getIn(ride.seat, ride.who)}><Icon n={ICON[ride.seat.kind]} s={18} /> {ride.who ? `Ride along with ${ride.name}` : `Get in: ${ride.name}`}</button></div>
+  if (ride) return <div className={'doorbar' + side}><button className="main" onClick={() => ride.seat.id[0] === '@' ? join(ride.seat) : getIn(ride.seat, ride.who)}><Icon n={ICON[ride.seat.kind]} s={18} /> {ride.who ? `Ride along with ${ride.name}` : `Get in: ${ride.name}`}</button></div>
   if (arena) return <div className="doorbar"><button className="main" onClick={() => visit(arena)}><Icon n="stadium" s={18} /> Take a seat: {arena.name}</button></div>
   if (mate) return <div className={'doorbar' + side}><button className="main" onClick={() => set({ follow: true })}><Icon n="door" s={18} /> Go in to {mate}</button></div>
   return (near || home) && !sel ? <div className="doorbar">{near && (shutAt(near) ? <span className="what shut"><Icon n="door" s={18} /><b>{near.name}</b><small>{shutAt(near)}</small></span> : <button className="main" onClick={() => enter(near)}><Icon n="door" s={18} /> Look inside: {near.name}</button>)}{home && <button className={near ? 'soft' : 'main'} onClick={() => enter(home)}><Icon n={home.hall?.what === 'home' ? 'home' : 'door'} s={18} /> {home.hall?.what !== 'home' ? `${shutAt(home) ? 'Closed' : 'Look inside'}: ${home.name}${shutAt(home) && `, ${isOpen(home, get().layout!, now()).says}`}` : (home.tall ?? 1) > 1 ? 'See the homes in this house' : 'Step into this home'}</button>}</div> : null

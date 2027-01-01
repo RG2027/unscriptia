@@ -313,7 +313,7 @@ export function buildBody(L: Look, q = 1) {
   }
   // Head
   b.face = true
-  const h = L.hat === 'headscarf' ? 'topknot' : L.hair, hsl = new THREE.Color(hair).getHSL({ h: 0, s: 0, l: 0 }), old = hsl.l > .5 && hsl.s < .3, brim = L.hat !== 'none'
+  const veil = L.hat === 'headscarf' || L.hat === 'helmet over scarf', h = veil ? 'topknot' : L.hair, hsl = new THREE.Color(hair).getHSL({ h: 0, s: 0, l: 0 }), old = hsl.l > .5 && hsl.s < .3, brim = L.hat !== 'none'
   const C = (c: string) => new THREE.Color(c), S = C(skin), W = L.face * .5 + .5, own_ = (k: number) => { const v = Math.sin(L.nose * 917.3 + L.face * 377.1 + L.eyeSize * 531.7 + k * 12.9) * 43758.5; return (v - Math.floor(v)) * 2 - 1 }
   const F: Face = { nose: L.nose, eye: (.6 + .42 * L.eyeSize) * (1 + .09 * soft), soft, old, eyeZ: 0, v: [0, 1, 2, 3].map(own_) }; F.eyeZ = faceAt(EYE.x, EYE.y, F)[2] - EYE.d + .0055
   const at3 = (q: V3) => up(q[0] * W, q[1], q[2]), blood = C(skin).lerp(C('#a83a30'), .5), dark = C(skin).multiplyScalar(.45), hairC = C(hair), shaved = C(skin).lerp(C(hair), .5), loose = h === 'bob' || h === 'long' || h === 'wavy'
@@ -413,7 +413,12 @@ export function buildBody(L: Look, q = 1) {
   if (L.hat === 'kerchief') { cap(a => line([[0, .188], [.35, .178], [.8, .16], [1.3, .142], [1.8, .12], [2.5, .092], [3.2, .084]])(Math.abs(a))[0], (a, y) => .0145 + .0025 * Math.sin(a * 5 + y * 60), hatC); b.ball(.017, hatC, 'head', up(0, .1, -.118)); for (const s of [-1, 1]) b.sheet(3, 6, (u, v) => ({ p: up(s * (.006 + .02 * u + .012 * v), .098 - v * .1, -.12 - .008 * v) }), hatC, 'head', { mid: up(0, .05, 0) }) }
   if (L.hat === 'kippah') cap(a => .222 - .03 * smooth(.9, 3, Math.abs(a)), () => .012, hatC, 24, 6)
   if (L.hat === 'chef') { H([[.228, -.02], [.24, -.02], [.243, .13], [.23, .135]], '#fbf5e8', 1.6, [big, 1, big]); b.sheet(44, 12, (u, v) => { const a = u * Math.PI * 2, r = mix(.082, .117, Math.sin(Math.min(1, v * 1.7) * 1.57)) * (v < .59 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - .59) / .41) ** 2.4))) * (1 + .05 * Math.sin(a * 11) * Math.sin(v * 3.1)), y = .24 + .07 * v; return { p: up(Math.sin(a) * r * .95, y, Math.cos(a) * r * 1.05 - .012) } }, '#fbf5e8', 'head', { wrap: true, mid: up(0, .26, -.01) }) }
-  if (L.hat === 'headscarf') { // cloth around the head and the neck, open at the face
+  if (L.hat.startsWith('helmet')) { // for the road: a shell down over the ears, padded at its rim, with the visor pushed up
+    const shell = veil ? '#2b2c31' : hatC, rim = (a: number) => { const k = Math.abs(a); return .17 - .125 * smooth(.62, 1.02, k) + .012 * smooth(2, 3, k) }, out_ = (y: number) => .03 + .006 * hill(y, .17, .05)
+    cap(rim, (_a, y) => out_(y), shell, 44, 16, (a, k) => new THREE.Color(k < .11 ? '#17181b' : shell).multiplyScalar(k > .55 && Math.abs(Math.abs(Math.sin(a)) - .34) < .05 ? .62 : 1))
+    b.sheet(20, 6, (u, v) => { const a = (u * 2 - 1) * 1.12, y = .164 + .058 * v, q = skull(y, a), l = Math.hypot(q[0], q[2]) || 1, e = out_(y) + .004 + .013 * (1 - v) * Math.cos(a * 1.2); return { p: up((q[0] + q[0] / l * e) * W, q[1] + .012 * v, q[2] + q[2] / l * e) } }, '#20242c', 'head', { fix: near, mid: up(0, .15, -.02) })
+  }
+  if (veil) { // cloth around the head and the neck, open at the face
     const C = new THREE.Color(hatC), open = line([[-.07, .02], [-.012, .02], [.004, .5], [.03, .8], [.08, .98], [.14, .98], [.17, .82], [.186, .5], [.197, 0], [.24, 0]]), thick_ = .0125
     b.sheet(38, 21, (u, v) => { const y = .238 - v * .29, g = open(y)[0], a = g + u * (Math.PI * 2 - g * 2), sx = Math.sin(a), cz = Math.cos(a), q = skull(Math.max(y, .05), a), fold = .0025 * Math.sin(a * 9 + y * 60) + .002 * Math.sin(y * 150 + a * 3), k = smooth(.075, -.02, y), l = Math.hypot(q[0], q[2] + .01) || 1, side = Math.min(u, 1 - u), t = (thick_ + fold) * smooth(0, .035, side) + .0025
       const n = b.cast(b.outer, [0, FOOT + Math.min(y, -.005), -.01], [sx, 0, cz], .0125 + fold), nk = [clamp(Math.abs(n[0]), .072 * Math.abs(sx), .118) * Math.sign(sx), Math.sign(n[2]) * Math.max(Math.abs(n[2]), (cz > 0 ? .066 : .09) * Math.abs(cz))]
@@ -487,9 +492,10 @@ export function spare() { const b = new THREE.Bone(), m = new THREE.SkinnedMesh(
 /** Who puts the bodies together: forge.ts hands it to a worker. */
 export const maker = { body: async (look: Look, q: number): Promise<THREE.BufferGeometry | null> => buildBody(look, q) }
 const suits = new WeakMap<Look, Record<string, Look>>(), CLOTH = ['#e07a1f', '#1d2f5e', '#ece8dc', '#7a1f2c', '#1f6f78', '#d9a92e']
-/** What somebody wears in a house of worship. */
+/** What somebody wears in a house of worship, or on a scooter. */
 export function attire(L: Look, what: string): Look {
   const all = suits.get(L) ?? suits.set(L, {}).get(L)!; if (all[what]) return all[what]
+  if (what === 'scooter') return all[what] = L.hat === 'turban' ? L : { ...L, hat: L.hat === 'headscarf' ? 'helmet over scarf' : 'helmet', hatColor: L.hat === 'headscarf' ? L.hatColor : ['#a8322c', '#22262e', '#e9e6de', '#23508a', '#d9a02e'][Math.floor(Math.abs(Math.sin(L.nose * 917 + L.face * 377)) * 997) % 5] }
   const her = womanly(L), n = Math.floor(Math.abs(Math.sin(L.nose * 917 + L.face * 377)) * 997), shoes = /temple|jain|vihar|mosque|gurudwara/.test(what) ? 'bare' : L.shoes, own = ['turban', 'headscarf', 'topi'].includes(L.hat), hat = what === 'mosque' ? her ? 'headscarf' : L.hat === 'turban' ? 'turban' : 'skullcap' : what === 'gurudwara' ? her ? 'headscarf' : L.hat === 'turban' ? 'turban' : 'kerchief' : what === 'synagogue' && !her ? 'kippah' : own ? L.hat : 'none'
   return all[what] = shoes === L.shoes && hat === L.hat ? L : { ...L, shoes, hat, hatColor: hat === L.hat ? L.hatColor : hat === 'skullcap' ? '#ebe7da' : hat === 'kippah' ? '#1a2038' : what === 'mosque' ? ['#22304a', '#e6dfd2', '#5a3f46', '#17181b'][n % 4] : CLOTH[n % CLOTH.length] }
 }
@@ -562,6 +568,8 @@ export class Figure {
         case 'knead': aLx = aRx = -.78; fL = -.62 + .3 * sin(t * 4); fR = -.62 + .3 * sin(t * 4 + .6); spX = .2 + .05 * sin(t * 4); hX = .22; hY = 0; break
         case 'hammer': { const k = (t * 1.15 + o.phase) % 1, hit = k < .62 ? smooth(0, .62, k) : 1 - smooth(.62, .74, k); aRx = -.55 - 1.15 * hit; fR = -.5 - .75 * hit; aLx = -.65; fL = -.6; spX = .24 - .12 * hit; hX = .25; hY = 0; rate = 20; break }
         case 'serve': aRx = -.75 + .14 * sin(t * .9); fR = -.85; aLx = -.35 + .2 * sin(t * 1.4); fL = -.95; spY = .22 * sin(t * .6 + o.phase); hY = .28 * sin(t * .6 + o.phase); break
+        case 'drive': aLx = aRx = -.86; fL = fR = -.72; aLz = .03; aRz = -.03; spX = .05; hX = 0; hY = (o.bend ?? 0) * .3; break
+        case 'ride': aLx = aRx = -.98; fL = fR = -.5; aLz = .16; aRz = -.16; spX = .1; hX = -.04; hY = (o.bend ?? 0) * .3; break
         case 'write': aLx = -.62; fL = -1.15; aLz = -.12; aRx = -.72; fR = -1.12 + .06 * sin(t * 9); aRz = .12 + .05 * sin(t * 2.2); hX = .3; hY = 0; break
         case 'water': aRx = -.8 + .1 * sin(t * .9); fR = -.4 + .1 * sin(t * 1.3); spY = .3 * sin(t * .5); spX = .15; hX = .22; break
         case 'fish': aRx = -.62 + .05 * sin(t * .8); fR = -.62; aLx = -.62; fL = -.72; aLz = -.18; hX = .12; hY = .1 * sin(t * .3); break

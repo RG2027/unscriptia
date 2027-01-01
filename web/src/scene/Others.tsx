@@ -5,6 +5,7 @@ import { set, small, useStore } from '../net'
 import { TRADES } from '../play/firm'
 import { mine } from '../play/line'
 import { useNow } from '../play/now'
+import { TONES, type Own } from '../play/wheel'
 import { at, list, others, OWN, placeOf, type Other, type Spot } from '../play/others'
 import { aboard, out, type Pose } from './aboard'
 import { Figure } from './character'
@@ -28,6 +29,7 @@ road.mate = id => {
   let w = went.get(id); const t = clock(), floor = q.kind === 'bus' ? BUS_IN.floor : SEATS[q.kind as Small].floor; if (!w) went.set(id, w = { m: 0, x: host.x, z: host.z, t, v: 0 })
   if (t > w.t + .02) { const d = Math.hypot(host.x - w.x, host.z - w.z); w.m += d; w.v += (Math.min(25, d / (t - w.t)) - w.v) * Math.min(1, (t - w.t) * 4); w.x = host.x; w.z = host.z; w.t = t }
   const all = { id, x: host.x, z: host.z, y: host.y - floor - .07, turn: host.turn, pitch: 0, v: w.v, mate: o.who.name.split(' ')[0] }
+  const own = /^drive ([a-d])( g)?$/.exec(o.what); if (own && q.kind in TONES) return { ...all, kind: q.kind as Small, tone: TONES[q.kind as Own]['abcd'.indexOf(own[1])] ?? '#e8e4da', went: w.m, driven: true, guest: !!own[2] } satisfies CarNow
   return q.kind === 'bus' ? { ...all, ref: '', to: '', next: '', far: 0, rest: 0, stops: 0 } satisfies BusNow : { ...all, kind: q.kind as Small, tone: '#e8e4da', went: w.m } satisfies CarNow
 }
 /** The place of the viewer in the words of the others: the same as in play/line.ts, for every frame. */
@@ -56,8 +58,8 @@ function Mate({ o }: { o: Other }) {
     }
     if (!p || o.place) { seen.delete(o.id); flatSeen.delete(o.id) }
     const dist = camera.position.distanceTo(G.position); G.visible = show && dist < 260 && dist > .5; if (!G.visible || !p) return
-    s.walked += p.speed * dt / step(p.speed); fig.near(dist); const a = o.what === 'bench' ? 'sit' : o.what === 'hop' ? undefined : o.what || undefined, body = pose({ walked: s.walked, speed: p.speed < .12 ? 0 : p.speed, up: s.hop && t - s.hop < .75 ? .3 : 0, rain: wet.value > .3 && !o.place && !stationFloor(p.x, p.z), bend: s.bend, t, dt, phase: o.who.gait.phase }, a, o.what === 'bench')
-    if (q && sits) Object.assign(body, { kind: 'rest', pose: 'sit', anim: null, label: '' }); fig.update(body)
+    s.walked += p.speed * dt / step(p.speed); fig.dress(q?.kind === 'scooter' ? 'scooter' : null); fig.near(dist); const a = o.what === 'bench' ? 'sit' : o.what === 'hop' ? undefined : o.what || undefined, body = pose({ walked: s.walked, speed: p.speed < .12 ? 0 : p.speed, up: s.hop && t - s.hop < .75 ? .3 : 0, rain: wet.value > .3 && !o.place && !stationFloor(p.x, p.z), bend: s.bend, t, dt, phase: o.who.gait.phase }, a, o.what === 'bench')
+    if (q && sits) Object.assign(body, { kind: 'rest', pose: 'sit', anim: o.what.startsWith('drive ') ? q.kind === 'scooter' ? 'ride' : 'drive' : null, label: '' }); fig.update(body)
     const near = dist < 42; tag.visible = near; if (near) { const cam = camera as THREE.PerspectiveCamera, px = 2 * Math.tan(cam.fov * Math.PI / 360) * dist / size.height, k = px * THREE.MathUtils.clamp(15 / dist, .5, 1) * (small() ? .8 : .86); tag.scale.set(tag.userData.w * k, tag.userData.h * k, 1); tag.position.set(0, (sits || a === 'sit' ? 1.62 : 1.98) * o.who.look.height, 0); tag.material.opacity = Math.min(1, (42 - dist) / 6) }
   })
   return <group ref={group}><primitive object={fig.root} /><primitive object={tag} /><mesh geometry={hitGeo} material={hitMat} onClick={e => { if (e.delta < 8 && mine.key) { e.stopPropagation(); useNow.setState({ mate: o.id }); set({ dialog: 'mate' }) } }} /></group>

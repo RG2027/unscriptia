@@ -3,6 +3,7 @@
 // A life goes on while one plays, and stands still while one is away: nobody starves because somebody had to go to work. A day of it lasts from one sleep to the next.
 import { rs } from '../rupees.ts'
 import { wholeFirm, type Firm } from './firm.ts'
+import { whole as hired, type Hired } from './wheel.ts'
 
 export type Line = { day: number; text: string; /** Rupees that came or went. */ n?: number }
 export type Room = { x: number; z: number; area: string; name: string }
@@ -14,6 +15,7 @@ export type Life = {
   age: number; woke: number; day: number
   /** The rented room, if there is one. */ room: Room | null
   /** A business of his own (firm.ts). The server keeps it apart from the life. */ firm: Firm | null
+  /** The scooter, rickshaw or car that he has hired (wheel.ts). */ ride: Hired | null
   /** All that was ever earned, shifts that were worked, and those in each trade. */
   earned: number; shifts: number; trades: Record<string, number>
   /** Courses: lessons that were taken, and what is finished. */ study: Record<string, number>; certs: string[]
@@ -29,7 +31,7 @@ const WORK = { food: 9, rest: 15 }, BED = { rest: 100, health: 14 }, ROUGH = { r
 export const WEAK = 30, LINES = 60
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n))
 
-export const born = (): Life => ({ money: START, debt: 0, food: 75, rest: 90, health: 100, age: 0, woke: 0, day: 1, room: null, firm: null, earned: 0, shifts: 0, trades: {}, study: {}, certs: [], lines: [{ day: 1, text: `Came to Mumbai with ${rs(START)}.` }], told: '', fed: 0, at: null, got: 0, over: '' })
+export const born = (): Life => ({ money: START, debt: 0, food: 75, rest: 90, health: 100, age: 0, woke: 0, day: 1, room: null, firm: null, ride: null, earned: 0, shifts: 0, trades: {}, study: {}, certs: [], lines: [{ day: 1, text: `Came to Mumbai with ${rs(START)}.` }], told: '', fed: 0, at: null, got: 0, over: '' })
 
 /** A point of the map, or nothing. */
 export const spot = (v: unknown): [number, number] | null => Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Math.abs(n) < 1e5) ? [v[0], v[1]] : null
@@ -40,7 +42,7 @@ export function whole(raw: unknown): Life | null {
   const counts = (v: unknown, hi: number) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v as object : {}).filter(([k, n]) => k.length < 30 && typeof n === 'number' && n > 0 && Number.isFinite(n)).slice(0, 60).map(([k, n]) => [k, Math.min(hi, Math.round(n as number))]))
   const q = r.room as Room | null, room = q && typeof q === 'object' && Number.isFinite(q.x) && Number.isFinite(q.z) ? { x: q.x, z: q.z, area: str(q.area, 40), name: str(q.name, 80) } : null
   const lines = Array.isArray(r.lines) ? (r.lines as Line[]).filter(l => l && typeof l.text === 'string' && Number.isFinite(l.day)).slice(-LINES).map(l => ({ day: Math.round(l.day), text: l.text.slice(0, 160), ...(Number.isFinite(l.n) && { n: Math.round(l.n!) }) })) : b.lines
-  return { money: Math.round(num('money', 0, 1e10)), debt: Math.round(num('debt', 0, 1e7)), food: num('food', 0, 100), rest: num('rest', 0, 100), health: num('health', 0, 100), age: num('age', 0, 1e9), woke: num('woke', 0, 1e9), day: Math.round(num('day', 1, 1e6)), room, firm: wholeFirm(r.firm), earned: Math.round(num('earned', 0, 1e12)), shifts: Math.round(num('shifts', 0, 1e7)),
+  return { money: Math.round(num('money', 0, 1e10)), debt: Math.round(num('debt', 0, 1e7)), food: num('food', 0, 100), rest: num('rest', 0, 100), health: num('health', 0, 100), age: num('age', 0, 1e9), woke: num('woke', 0, 1e9), day: Math.round(num('day', 1, 1e6)), room, firm: wholeFirm(r.firm), ride: hired(r.ride), earned: Math.round(num('earned', 0, 1e12)), shifts: Math.round(num('shifts', 0, 1e7)),
     trades: counts(r.trades, 1e6), study: counts(r.study, 50), certs: Array.isArray(r.certs) ? [...new Set((r.certs as unknown[]).filter((c): c is string => typeof c === 'string' && c.length < 30))].slice(0, 30) : [], lines, told: str(r.told, 40), fed: Math.round(num('fed', 0, 1e6)), at: spot(r.at), got: Math.round(num('got', 0, 1e9)), over: str(r.over, 160) }
 }
 

@@ -26,7 +26,7 @@ let list: ReturnType<typeof around> = [], seenAt = { x: 1e9, z: 0, y: 0, t: 0 },
 const FLAT = new Set<THREE.Material>([houseMat, roadMat, pathMat, landMat, waterMat, leafMat]), at: [number, number] = [0, 0]
 const thin = (o: THREE.Mesh) => { const m = o.material as THREE.Material; return Array.isArray(m) || FLAT.has(m) || !m.depthWrite || !m.colorWrite || o.renderOrder < 0 || o.name === 'soft' }
 const still = () => (stage.city?.children ?? []).filter(o => !MOVES.test(o.name) && (o.type === 'Group' || (o as THREE.Mesh).isMesh)), MOVES = /^(traffic|crowd|trains|metro|boards|moving|above|fronts)$/
-function look(x: number, y: number, z: number, now = false) { const t = performance.now(); if (!now && Math.hypot(x - seenAt.x, z - seenAt.z) < .8 && Math.abs(y - seenAt.y) < 1 && t - seenAt.t < 700) return; seenAt = { x, y, z, t }; const high = y > 1.1 && lifted(x, z, y); list = stage.city ? around(stage.city, still(), x, y, z, high ? o => thin(o) || o.material === stoneMat && o.parent?.parent?.name === 'tiles' /* a footbridge of the map that crosses the one of the station is no wall across it */ : thin) : [] }
+function look(x: number, y: number, z: number, now = false, r = 3) { const t = performance.now(); if (!now && Math.hypot(x - seenAt.x, z - seenAt.z) < (r > 3 ? 2 : .8) && Math.abs(y - seenAt.y) < 1 && t - seenAt.t < 700) return; seenAt = { x, y, z, t }; const high = y > 1.1 && lifted(x, z, y); list = stage.city ? around(stage.city, still(), x, y, z, high ? o => thin(o) || o.material === stoneMat && o.parent?.parent?.name === 'tiles' /* a footbridge of the map that crosses the one of the station is no wall across it */ : thin, r) : [] }
 /** Is there something solid at this point of the air? Only near him. */
 export const solid = (x: number, y: number, z: number) => push(list, [x, z], .16, y - .12, y + .12)
 /** Puts somebody who stands beside him out of a wall or a stall. */
@@ -74,6 +74,16 @@ function pace(dx: number, dz: number) {
   const go = (x: number, z: number) => { const h = floor(x, z, y); if (h === null) return 'edge'; const no = h < foot.y - .5 && onRails(x, z, 3.4) >= 0 ? TRACK : closed(x, z, h); if (no) return no; foot.gone += Math.hypot(x - foot.x, z - foot.z); foot.x = x; foot.z = z; foot.up = foot.up || y - h > .3 ? Math.max(0, y - h) : 0; foot.y = h; return '' }
   const no = go(at[0], at[1]); if (!no) return true; if (no.length > 9) { foot.why = no; foot.whyAt = performance.now() } if (no !== 'edge' && closed(foot.x, foot.z, y)) { foot.x = at[0]; foot.z = at[1]; return true } // whoever is caught in something gets out of it
   return Math.abs(dx) > Math.abs(dz) ? !go(at[0], foot.z) || !go(foot.x, at[1]) : !go(foot.x, at[1]) || !go(at[0], foot.z)
+}
+/** A vehicle that he drives stands at x, z now and was at x0, z0 before: pushes it out of walls, stalls and poles, as round bodies along its length. Returns where it can be, how high the ground is there, and how far it was pushed; or the words for what stops it. */
+export function wheels(x0: number, z0: number, y: number, x: number, z: number, turn: number, [w, long]: [number, number]): { x: number; z: number; y: number; push: number } | string {
+  sort(2); look(x, y, z, false, 3.5 + long); const s = Math.sin(turn), c = Math.cos(turn), n = Math.max(2, Math.ceil(long / w)), up = lifted(x0, z0, y); let px = 0, pz = 0
+  for (let k = 0; k < n; k++) for (let i = 0; i < 2; i++) {
+    const d = -(long - w) + (long - w) * 2 * k / (n - 1), X = x + px + s * d, Z = z + pz + c * d; at[0] = X; at[1] = Z
+    if (!up) housesAt(X, Z, w, (h, tx, tz) => { if (h.h < y + .5) return; const r = h.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const bx = r[i] - r[j], bz = r[i + 1] - r[j + 1], a = at[0] - tx, b = at[1] - tz, t = Math.max(0, Math.min(1, ((a - r[j]) * bx + (b - r[j + 1]) * bz) / (bx * bx + bz * bz || 1))), ex = a - r[j] - bx * t, ez = b - r[j + 1] - bz * t, e = Math.hypot(ex, ez); if (e < w && e > 1e-4) { at[0] += ex / e * (w - e); at[1] += ez / e * (w - e) } } })
+    push(list, at, w, y + STEP + .02, y + 1.5); px += at[0] - X; pz += at[1] - Z; if (at[0] === X && at[1] === Z) break
+  }
+  const X = x + px, Z = z + pz, h = floor(X, Z, y); if (h === null) return 'edge'; const no = closed(X, Z, h) || h < y - .5 && onRails(X, Z, 3.4) >= 0 && !roadAt(X, Z) && TRACK; if (no && !closed(x0, z0, y)) return no; return { x: X, z: Z, y: h, push: Math.hypot(px, pz) }
 }
 /** Goes on for one frame. f, l: ahead and to the left, -1 to 1. */
 export function stride(dt: number, f: number, l: number, fast: boolean) {

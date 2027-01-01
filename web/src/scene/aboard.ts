@@ -1,5 +1,5 @@
 // Riding along in something that moves. This file knows no vehicle: each kind says for itself where it is, what is inside and where one can sit. Without imports: the timetable, the camera and the flat map read it too.
-export type Kind = 'train' | 'bus' | 'auto' | 'taxi' | 'scooter' | 'plane' | 'metro' | 'ferry' | 'stadium'
+export type Kind = 'train' | 'bus' | 'auto' | 'taxi' | 'scooter' | 'car' | 'plane' | 'metro' | 'ferry' | 'stadium'
 /** What the viewer rides in: the kind, which one of them, and which part of it (the coach of a train, 0 at the front). */
 export type Seat = { kind: Kind; id: string; part: number }
 export const same = (a: Seat | null, b: Seat | null) => !!a && !!b && a.kind === b.kind && a.id === b.id && a.part === b.part
@@ -19,6 +19,8 @@ export interface Ride {
   places: Place[]
   /** Another part of the same vehicle, if a place is only there. */
   partFor(place: string): number
+  /** He drives it himself (drive.ts): the keys steer. */
+  driven?: boolean
   /** One only sits in it: the keys do not walk. */
   seated?: boolean
   /** The place beside somebody whom the viewer rides along with, where there is just one. */
@@ -62,8 +64,8 @@ export function sit(ride: Ride, id: string, now = false) { const p = ride.places
 export function out(at: { x: number; z: number; turn: number }, x: number, z: number): [number, number] { const c = Math.cos(at.turn), s = Math.sin(at.turn); return [at.x + x * c + z * s, at.z - x * s + z * c] }
 /** Where a stranger in the street goes when the vehicle that the viewer rides in comes: a step aside, out of its way. */
 export function aside(x: number, z: number): [number, number] {
-  const R = aboard.on, at = aboard.at; if (!R || !at || R.seat.kind === 'train' || Math.abs(x - at.x) > 16 || Math.abs(z - at.z) > 16) return [x, z]
-  const [p, q] = into(at, x, z), wide = Math.max(.45, R.half[0]) + .55, far = q > 0 ? Math.max(0, q - Math.max(1, R.half[1])) : Math.max(0, -q - Math.max(1, R.half[1])) * 2, much = 1 - Math.min(1, Math.max(0, (far - 2) / 7)); if (Math.abs(p) > wide || !much) return [x, z]
+  const R = aboard.on, at = aboard.at; if (!R || !at || R.seat.kind === 'train' || Math.abs(x - at.x) > 26 || Math.abs(z - at.z) > 26) return [x, z]
+  const [p, q] = into(at, x, z), wide = Math.max(.45, R.half[0]) + .55, far = q > 0 ? Math.max(0, q - Math.max(1, R.half[1])) : Math.max(0, -q - Math.max(1, R.half[1])) * 2, much = 1 - Math.min(1, Math.max(0, (far - 2) / (7 + (at.moving || 0) * .8))); if (Math.abs(p) > wide || !much) return [x, z]
   const k = (wide - Math.abs(p)) * much * much * (3 - 2 * much) * (p < 0 ? -1 : 1); return [x + Math.cos(at.turn) * k, z - Math.sin(at.turn) * k]
 }
 export function into(at: { x: number; z: number; turn: number }, x: number, z: number): [number, number] { const c = Math.cos(at.turn), s = Math.sin(at.turn), a = x - at.x, b = z - at.z; return [a * c - b * s, a * s + b * c] }

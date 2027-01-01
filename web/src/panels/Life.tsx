@@ -10,6 +10,7 @@ import { bye, company, greet, hearts, LEVEL, own, useFolk } from '../play/folk'
 import { anew, beat, find, firm, guide, KEYS, lesson, playing, stopWork, take, useNow } from '../play/now'
 import { walk } from './Walk'
 import { AtBank } from './Bank'
+import { Vehicle } from './Drive'
 import { Icon, Sheet } from './ui'
 
 const BARS = [['food', 'food', 'Food'], ['rest', 'bed', 'Rest'], ['health', 'heart', 'Health']] as const
@@ -62,6 +63,7 @@ export function LifeSheet() {
     <AtBank on={on} />
     {on && <Known />}
     <h3>Home</h3><p>{l.room ? `A rented room${l.room.area ? ` in ${l.room.area}` : ''}, ${rs(400)} for each night you sleep there.` : `None yet. Walk to the door of a house with homes and rent a room: ${rs(400)} a night. A bench costs nothing, and the back pays for it.`}</p>
+    <Vehicle on={on} />
     <h3>Business</h3>{l.firm ? <p><b>{l.firm.name}</b>, {LEVELS[l.firm.level].is}{l.firm.area && ` in ${l.firm.area}`}. {full(l.firm) ? 'The till is full.' : `${rs(l.firm.till)} in the till.`}</p> : <p>None yet. With {rs(6000)} you can open a stall of your own, and it can grow into a company.</p>}{on && <div className="row"><button className="soft" onClick={() => set({ dialog: 'firm' })}><Icon n="shop" s={17} /> {l.firm ? 'Look after it' : 'Open a business'}</button>{l.firm && <button className="soft" onClick={() => guide('firm')}><Icon n="way" s={17} /> Show the way</button>}</div>}
     <h3>Work</h3>{trades.length ? <ul className="plain">{trades.slice(0, 6).map(([t, n]) => <li key={t}><b>{t[0].toUpperCase() + t.slice(1)}</b> {n} {n === 1 ? 'shift' : 'shifts'}{n < 40 && `, a better wage after ${n < 15 ? 15 : 40}`}</li>)}</ul> : <p>No shift so far. Stalls, shops, offices, stations and hospitals all need hands: stand there, and the work is offered.</p>}
     {(l.certs.length > 0 || Object.keys(l.study).length > 0) && data && <><h3>Learned</h3><ul className="plain">{Object.entries(l.study).filter(([k]) => data.courses[k]).map(([k, n]) => <li key={k}><b>{data.courses[k][0]}</b> {l.certs.includes(k) ? 'finished' : `${n} of ${data.courses[k][2]} lessons`}</li>)}</ul></>}

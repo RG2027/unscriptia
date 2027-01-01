@@ -3,6 +3,7 @@ import { api, areaAt, get, now as clock, phone, set, toast, world } from '../net
 import { rs } from '../rupees'
 import { whereIs } from '../where'
 import { aboard } from '../scene/aboard'
+import { ME, wheel } from '../scene/drive'
 import { foot, space } from '../scene/foot'
 import { act, bench, hands } from '../scene/play'
 import { fare, townHour } from '../scene/road'
@@ -12,6 +13,8 @@ import { fee, full, handed, LEVELS, seconds, trade, TRADES, wholeFirm, type Parc
 import { nearest as person, own, stand, trade as buys, helped, greet, useFolk, wire, type Answer } from './folk'
 import { useBank, type Bank } from './purse'
 import { enter, mine, news, quit } from './line'
+import { drives, hires, ownOffers, takeOwn } from './own'
+import type { Guest, Own } from './wheel'
 import { others } from './others'
 import { beside, company, follow, leave as alone } from './together'
 import { goal as errand, HELLO, nearest, offers, ticket, type Data, type Here, type Offer, type Post } from './offers'
@@ -19,9 +22,9 @@ import { goal as errand, HELLO, nearest, offers, ticket, type Data, type Here, t
 // The life of the viewer's own character, while he plays it: the clock of hunger and sleep, and what he can do where he stands. The browser plays it on and hands it to the server about once a minute, which keeps it
 // for the login. Whatever passes between players, money and the business, is done there, and comes back from there.
 type Busy = { what: 'work' | 'learn'; text: string; from: number; until: number; hands: string; done: () => void; x: number; z: number; room: string | null }
-type Now = { life: Life; /** Is it his life that is here, or has it still to come from the server? */ on: '' | 'asks' | 'yes'; data: Data | null; offers: Offer[]; busy: Busy | null; /** The screen goes dark, with a line on it. */ dark: string; /** Where he wants to go: an arrow points there. */ goal: { name: string; x: number; z: number; /** One of the people, who walks on while he is looked for. */ who?: string } | null; /** What he carries for somebody. */ parcel: Parcel | null
+type Now = { life: Life; /** Is it his life that is here, or has it still to come from the server? */ on: '' | 'asks' | 'yes'; data: Data | null; offers: Offer[]; busy: Busy | null; /** The screen goes dark, with a line on it. */ dark: string; /** Where he wants to go: an arrow points there. */ goal: { name: string; x: number; z: number; /** One of the people, who walks on while he is looked for. */ who?: string } | null; /** What he carries for somebody. */ parcel: Parcel | null; /** Who sits behind him in his rickshaw. */ guest: Guest | null
   /** Another player who stands beside him, and the one with whom he goes along. */ mate: string; along: string; /** Somebody wants to share a business with him. */ ask: { firm: string; kind: string; who: string } | null }
-export const useNow = create<Now>(() => ({ life: born(), on: '', data: null, offers: [], busy: null, dark: '', goal: null, parcel: null, mate: '', along: '', ask: null }))
+export const useNow = create<Now>(() => ({ life: born(), on: '', data: null, offers: [], busy: null, dark: '', goal: null, parcel: null, guest: null, mate: '', along: '', ask: null }))
 export const N = useNow.getState
 const put = useNow.setState
 /** Is he in the city as himself? Whoever only looks around has no life to lose. */
@@ -41,7 +44,7 @@ function told_(r: Told) {
 news.me = (r: Told) => { const l = told_(r); if (r.bank && r.say) toast(r.say); else if (l) toast(l.n ? `${l.text} ${l.n > 0 ? '+' : ''}${rs(l.n)}` : l.text) }
 news.off = () => put({ on: '' })
 let row: Promise<unknown> = Promise.resolve()
-const bag = (more = {}) => { const at = foot.on && !get().aboard ? [Math.round(foot.x), Math.round(foot.z)] as [number, number] : N().life.at; if (at) set({ last: at }); return { ...more, key: mine.key, life: { ...N().life, firm: undefined, at } } }
+const bag = (more = {}) => { const at = foot.on && (!get().aboard || wheel.on) ? [Math.round(foot.x), Math.round(foot.z)] as [number, number] : N().life.at; if (at) set({ last: at }); return { ...more, key: mine.key, life: { ...N().life, firm: undefined, at } } }
 /** Hands his life to the server, with a wish if he has one. One after the other, so that no answer comes twice. False if it did not go, and why is said. */
 export function ask(path: 'save' | 'give' | 'firm' | 'folk' | 'bank', more = {}): Promise<Booked | { text: string } | false> {
   const go = async () => {
@@ -60,7 +63,7 @@ async function open() {
   catch (e) { toast((e as Error).message); window.setTimeout(() => N().on === 'asks' && put({ on: '' }), 5000) }
 }
 /** He stops playing: what he has reached is kept. */
-export async function leave() { if (N().on !== 'yes') { await row.catch(() => {}); return } alone(); put({ on: '', offers: [], busy: null, parcel: null, goal: null, mate: '', ask: null }); await ask('save'); quit() }
+export async function leave() { if (N().on !== 'yes') { await row.catch(() => {}); return } alone(); if (wheel.on) { set({ aboard: null }); put({ life: drives(N().life) }) } put({ on: '', offers: [], busy: null, parcel: null, guest: null, goal: null, mate: '', ask: null }); await ask('save'); quit() }
 /** The goods, the jobs and the courses: asked for once, when somebody plays. */
 let asked = false
 export async function load() { if (asked) return; asked = true; try { put({ data: (await import('./errands.json')).default as unknown as Data }) } catch { asked = false } }
@@ -102,6 +105,7 @@ export function take(o: Offer) {
   else if (o.kind === 'doctor') { const l = doctor(life); if (l) { save(l); toast('The doctor has given you medicine. You feel better.') } }
   else if (o.kind === 'rent') { const r = get().room ? roomOf(get().room) : byDoor.home?.(foot.x, foot.z, 9); if (r) { save(note({ ...life, room: { x: r.x, z: r.z, area: o.at!, name: r.name } }, `Took a room in ${o.at}.`)); toast('This is your home now. The rent is paid each time you sleep here.') } }
   else if (o.kind === 'sleep') { const l = sleep(life, o.bed!); if (!l) return toast('Not enough money.'); if (o.bed === 'bench' && foot.act?.what !== 'sit') act('sit'); fade(`Day ${l.day}`, () => { const q = sleep(N().life, o.bed!); if (q) save(q) }) }
+  else if (o.kind === 'hire' || o.kind === 'drive' || o.kind === 'fuel' || o.kind === 'guest') takeOwn(o, data, save)
   else if (o.kind === 'mate') set({ dialog: 'mate' })
   else if (o.kind === 'bank' || o.kind === 'atm') set({ dialog: o.kind })
   else if (o.kind === 'folk') greet(useFolk.getState().near)
@@ -135,10 +139,12 @@ export function lesson(id: string) {
   start('learn', `A lesson of ${c[0].toLowerCase()}`, LESSON, 'write', () => { const l = learn(N().life, id, c[0], c[2], c[3]); if (l) { save(l); toast(l.certs.includes(id) ? `Finished: ${c[0]}. Work in that trade pays better now.` : `Lesson ${l.study[id]} of ${c[2]} is done.`) } })
 }
 export function stopWork() { if (!N().busy) return; put({ busy: null }); foot.act = null; toast('You left before the end. Nobody pays for half of it.') }
+/** Hires a scooter, a rickshaw or a car. */
+export const rides = (kind: Own, tone: string) => hires(kind, tone, save)
 /** An arrow to the nearest place for a need, or home. */
-export function guide(want: 'food' | 'work' | 'doctor' | 'school' | 'bank' | 'home' | 'firm' | '') {
+export function guide(want: 'food' | 'work' | 'doctor' | 'school' | 'bank' | 'home' | 'firm' | 'ride' | '') {
   const { data, life } = N(), l = get().layout; set({ dialog: null }); if (!want || !l || !data) return put({ goal: null })
-  const r = want === 'home' || want === 'firm' ? null : nearest(data, foot.x, foot.z, want === 'food' && life.money < 20 ? 'plate' : want), goal = want === 'firm' ? life.firm && { name: life.firm.name, x: life.firm.x, z: life.firm.z } : want === 'home' ? life.room && { name: 'Home', x: life.room.x, z: life.room.z } : r && { name: l.places[r[0]]?.name ?? 'There', x: r[1], z: r[2] }; put({ goal: goal || null })
+  const r = want === 'home' || want === 'firm' || want === 'ride' ? null : nearest(data, foot.x, foot.z, want === 'food' && life.money < 20 ? 'plate' : want), goal = want === 'ride' ? life.ride && { name: 'Your vehicle', x: life.ride.x, z: life.ride.z } : want === 'firm' ? life.firm && { name: life.firm.name, x: life.firm.x, z: life.firm.z } : want === 'home' ? life.room && { name: 'Home', x: life.room.x, z: life.room.z } : r && { name: l.places[r[0]]?.name ?? 'There', x: r[1], z: r[2] }; put({ goal: goal || null })
 }
 /** A step at the bank. Returns what the server says, or false if it did not go. */
 export const bank = (what: object) => ask('bank', what)
@@ -153,7 +159,7 @@ export async function anew() {
 let last = 0, kept = 0, told = false; const ride = { kind: '', x: 0, z: 0, n: 0, /** In a rickshaw that another player has hired: one fare for both. */ guest: false }
 /** Whoever gets off pays: trains, buses and the metro by the distance, rickshaws and taxis by the meter. */
 function fares() {
-  const s = get(), at = aboard.on ? aboard.at : null, kind = s.aboard?.kind ?? ''; if (kind) { if (ride.kind !== kind) { ride.kind = kind; ride.n = 0; ride.guest = s.aboard!.id[0] === '@' && kind !== 'bus' } if (at) { if (ride.n++) far += Math.hypot(at.x - ride.x, at.z - ride.z); ride.x = at.x; ride.z = at.z } return }
+  const s = get(), at = aboard.on ? aboard.at : null, kind = s.aboard && s.aboard.id !== ME ? s.aboard.kind : ''; if (kind) { if (ride.kind !== kind) { ride.kind = kind; ride.n = 0; ride.guest = s.aboard!.id[0] === '@' && kind !== 'bus' } if (at) { if (ride.n++) far += Math.hypot(at.x - ride.x, at.z - ride.z); ride.x = at.x; ride.z = at.z } return }
   if (!ride.kind) return; const k = ride.kind, n = ride.n && aboard.place !== 'with' && !ride.guest ? ticket(k, far, (cab, m) => fare(cab, m, townHour(s.layout!, clock()))) : 0; ride.kind = ''; far = 0; if (!n) return; const { life } = N()
   const way = k === 'train' ? 'The local' : k === 'metro' ? 'The metro' : k === 'bus' ? 'The bus' : k === 'ferry' ? 'The ferry' : k === 'auto' ? 'The rickshaw' : k === 'taxi' ? 'The taxi' : 'The back seat of a scooter'
   if (life.money >= n) { save(owe(life, n, `${way}.`)); toast(`${way}: ${rs(n)}.`) } else if (k === 'train' || k === 'metro') { save(owe(life, FINE, 'Caught without a ticket.')); toast(`No money for a ticket, and the checker saw it: a fine of ${rs(FINE)}.`) } else { save(owe(life, n, `${way}.`)); toast(`${way}: ${rs(n)}. What you could not pay is owed.`) }
@@ -168,10 +174,11 @@ export function beat() {
   if (key !== life.told) { life = { ...life, told: key }; if (text) toast(text) }
   if (busy) { const gone = busy.room !== s.room || !s.room && Math.hypot(foot.x - busy.x, foot.z - busy.z) > 5; if (gone) stopWork(); else if (t >= busy.until) { put({ busy: null, life }); foot.act = null; busy.done(); life = N().life } else if (!foot.act && foot.speed < .05) act('job ' + busy.hands) }
   let { goal } = N(); if (goal?.who) { const a = world.agents.get(goal.who); if (!a || a.act.kind === 'along' && a.act.with === mine.id) put({ goal: goal = null }); else { const q = whereIs(a, clock(), spot); if (Math.hypot(q.x - goal.x, q.z - goal.z) > 2) put({ goal: goal = { ...goal, x: q.x, z: q.z } }) } }
-  if (goal && !s.aboard && Math.hypot(goal.x - foot.x, goal.z - foot.z) < (goal.who ? 6 : 12)) { put({ goal: null }); if (!N().parcel) toast(goal.name === 'Home' ? 'You are home.' : `Here it is: ${goal.name}.`) }
-  const { parcel } = N(); if (parcel) { const late = life.age > parcel.until; if (!s.aboard && Math.hypot(parcel.x - foot.x, parcel.z - foot.z) < 12) { const n = handed(parcel, late); life = earn(life, n, `Carried a parcel to ${parcel.to}.`); put({ parcel: null }); toast(late ? `Too late, so only a half: ${rs(n)}.` : `In time: ${rs(n)}.`) } else if (life.age > parcel.until + parcel.all) { put({ parcel: null, goal: null }); toast('The parcel is so late that nobody wants it any more.') } }
+  life = drives(life); ({ goal } = N())
+  if (goal && !N().guest && (!s.aboard || wheel.on) && Math.hypot(goal.x - foot.x, goal.z - foot.z) < (wheel.on ? 20 : goal.who ? 6 : 12)) { put({ goal: null }); if (!N().parcel) toast(goal.name === 'Home' ? 'You are home.' : `Here it is: ${goal.name}.`) }
+  const { parcel } = N(); if (parcel) { const late = life.age > parcel.until; if ((!s.aboard || wheel.on && Math.abs(wheel.v) < 1) && Math.hypot(parcel.x - foot.x, parcel.z - foot.z) < (wheel.on ? 20 : 12)) { const n = handed(parcel, late); life = earn(life, n, `Carried a parcel to ${parcel.to}.`); put({ parcel: null }); toast(late ? `Too late, so only a half: ${rs(n)}.` : `In time: ${rs(n)}.`) } else if (life.age > parcel.until + parcel.all) { put({ parcel: null, goal: null }); toast('The parcel is so late that nobody wants it any more.') } }
   if (life.firm) { const was = full(life.firm), serves = foot.act?.what === 'job serve' && !N().busy && Math.hypot(life.firm.x - foot.x, life.firm.z - foot.z) < 9, f = trade(life.firm, dt, townHour(s.layout, clock()), serves); if (f !== life.firm) life = { ...life, firm: f }; if (!was && full(f)) toast(`The till of ${f.name} is full. Empty it, or nothing more is sold.`) }
-  follow(); useFolk.setState({ near: person() }); const mate = beside(), list = data && !N().busy && !dark ? offers(data, life, { ...here(data), ...(s.aboard && { rows: [], kind: 'ride', bench: false, free: false, firm: undefined, home: '', own: false }) }) : []; put({ life, offers: list, mate, along: company.trail?.to ?? '' }); fares(); if (t - kept > 60000 || soon && t > soon) void ask('save')
+  follow(); useFolk.setState({ near: person() }); const mate = beside(), list = data && !N().busy && !dark ? offers(data, life, { ...here(data), ...(s.aboard && { rows: [], kind: 'ride', bench: false, free: false, firm: undefined, home: '', own: false }) }) : []; if (data && !N().busy && !dark) { const own = ownOffers(life, !s.aboard && !s.room && near.some(q => /_station$/.test(q.row[0]))); for (const o of own) list.splice(o.kind === 'hire' ? Math.min(1, list.length) : 0, 0, o) } put({ life, offers: list, mate, along: company.trail?.to ?? '' }); fares(); if (t - kept > 60000 || soon && t > soon) void ask('save')
 }
 /** The page is closed or laid aside: the last word goes out even so. */
 const part = () => { if (mine.key) void fetch('/api/play/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bag()), keepalive: true }).catch(() => {}) }

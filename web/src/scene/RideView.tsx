@@ -11,6 +11,7 @@ import { whereIs } from '../where'
 import { seatIn, trainRide } from './ride'
 import { busRide, MARK, road, seatOf, smallRide } from './road'
 import { planeRide } from './air'
+import { driveRide, ME } from './drive'
 import { tubeRide, tubeWith } from './tube'
 import { boatOf, ferryRide, ferrySeat } from './ferry'
 import { stadiumRide } from './stadium'
@@ -19,13 +20,13 @@ import { hired } from './lift'
 // Riding along. The inside of a vehicle comes when somebody gets in, and goes when he gets off. Once a frame, before anything else moves, this file says where the vehicle is: everything else reads it there.
 /** What the inside of any vehicle can do. crowd: people who stand on the map and not in its frame. */
 export interface Cabin { group: Group; crowd?: Group; heads: number; update(t: number, dt: number, at: Pose, cam: Camera, agents: { x: number; z: number }[]): void; dispose(): void }
-const small = { ride: smallRide, cabin: () => import('./inside/small').then(m => (l: Layout, r: Ride, level: 'low' | 'medium' | 'high') => new m.SmallInside(l, r, level)) }
+const small = { ride: (l: Layout, s: Seat) => s.id === ME ? driveRide(l, s) : smallRide(l, s), cabin: () => import('./inside/small').then(m => (l: Layout, r: Ride, level: 'low' | 'medium' | 'high') => new m.SmallInside(l, r, level)) }
 const KINDS: Record<Kind, { ride: (l: Layout, s: Seat) => Ride | null; cabin: () => Promise<(l: Layout, r: Ride, level: 'low' | 'medium' | 'high') => Cabin> }> = {
   plane: { ride: planeRide, cabin: () => import('./inside/jet').then(m => (l, r, level) => new m.JetInside(l, r, level)) },
   metro: { ride: tubeRide, cabin: () => import('./inside/tube').then(m => (l, r, level) => new m.TubeInside(l, r, level)) },
   ferry: { ride: ferryRide, cabin: () => import('./inside/ferry').then(m => (l, r, level) => new m.FerryInside(l, r, level)) },
   stadium: { ride: stadiumRide, cabin: async () => () => { const group = new Nothing(); return { group, heads: 0, update() { /* the stadium itself is part of the city: real/arena.ts */ }, dispose() { group.clear() } } } },
-  auto: small, taxi: small, scooter: small,
+  auto: small, taxi: small, scooter: small, car: small,
   bus: { ride: busRide, cabin: () => import('./inside/bus').then(m => (l, r, level) => new m.BusInside(l, r, level)) },
   train: { ride: trainRide, cabin: () => import('./inside/coach').then(m => (l, r, level) => new m.Coach(l, r, level)) },
 }

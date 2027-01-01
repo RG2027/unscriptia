@@ -1,8 +1,9 @@
 import { flight, flyPlace } from '../camera/Rig'
 import { api, get, set, toast } from '../net'
-import { aboard, sit, type Kind } from '../scene/aboard'
+import { aboard, sit, type Kind, type Seat } from '../scene/aboard'
 import { foot, land } from '../scene/foot'
 import { board } from '../scene/RideView'
+import { NAMES, road, type Small } from '../scene/road'
 import { byDoor, indoors, open, roomOf, rooms, type Room } from '../scene/rooms'
 import { row } from './line'
 import { at, crumb, led, others, OWN, placeOf, type Other, type Spot, type Trail } from './others'
@@ -38,6 +39,13 @@ function seatFree() {
   const R = aboard.on, at_ = mineAt(); if (!moved || !R || !at_) return; moved = false; const taken = [...others.values()].filter(o => o.place === at_).map(o => at(o, clock(), { ...spot })!).filter(Boolean); if (!taken.length) return
   const free = (q: { x: number; z: number }) => Math.min(...taken.map(p => Math.hypot(p.sx - q.x, p.sz - q.z))), best = R.places.filter(q => R.partFor(q.id) === R.seat.part && q.id !== 'captain').sort((a, b) => Math.min(1.2, free(b)) - Math.min(1.2, free(a)))[0]; if (best && free(aboard.me) < .6) sit(R, best.id, true)
 }
+/** The vehicle of another player that stands or crawls beside the viewer and has a place left: which one, and how it is called. */
+export function liftBeside(x: number, z: number): { seat: Seat; name: string } | null {
+  for (const o of others.values()) { const q = placeOf(o.place); if (!q || q.kind === 'bus' || q.id !== '@' + o.id) continue; const c = road.car(q.id); if (!c || c.v > 2 || Math.hypot(c.x - x, c.z - z) > 5.5) continue
+    const room = q.kind === 'scooter' ? 1 : 3; if ([...others.values()].filter(k => k !== o && k.place === o.place).length < room) return { seat: { kind: q.kind as Kind, id: q.id, part: 0 }, name: `${first(o)}'s ${NAMES[q.kind as Small].toLowerCase()}` } } return null
+}
+/** Gets in with another player, on a place that is free. */
+export const join = (seat: Seat) => { moved = true; board(seat, 'door') }
 /** Goes along with somebody from now on. */
 export function along(id: string) { const o = others.get(id); set({ dialog: null }); if (!o) return; company.trail = { to: id, pts: [], x: foot.x, z: foot.z, near: 1e9, when: clock() }; lost = 0; toast(`You go along with ${first(o)}. Walk by yourself at any time.`) }
 /** Half a second of going together. */
@@ -74,4 +82,4 @@ export function arrive() {
   const i = window.setInterval(() => { const t = performance.now() - t0; if (flight.to !== null && t < 25000) return; if (!get().walk && t < 30000) set({ walk: true }); if (foot.on || t > 32000) { clearInterval(i); company.going = false } }, 300)
 }
 /** Where a place lies, for the lists: what somebody is doing there, in a word. */
-export const doing = (place: string) => { const q = placeOf(place); return q ? ({ train: 'on a train', metro: 'on the metro', bus: 'on a bus', ferry: 'on a ferry', auto: 'in a rickshaw', taxi: 'in a taxi', scooter: 'on a scooter', plane: 'in a plane', stadium: 'in a stadium' } as Record<string, string>)[q.kind] ?? '' : place ? 'inside a house' : 'in the street' }
+export const doing = (place: string) => { const q = placeOf(place); return q ? ({ train: 'on a train', metro: 'on the metro', bus: 'on a bus', ferry: 'on a ferry', auto: 'in a rickshaw', taxi: 'in a taxi', scooter: 'on a scooter', car: 'in a car', plane: 'in a plane', stadium: 'in a stadium' } as Record<string, string>)[q.kind] ?? '' : place ? 'inside a house' : 'in the street' }

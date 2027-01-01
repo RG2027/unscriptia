@@ -41,7 +41,7 @@ export function at(o: Other, t: number, out: Spot): Spot | null {
 export type Place = { kind: string; part: number; id: string }
 export const placeOf = (word: string): Place | null => { const m = /^([a-z]+):(\d+):(.+)$/.exec(word); return m && m[1] !== 'r' ? { kind: m[1], part: +m[2], id: m[3] } : null }
 /** Rickshaws, taxis, scooters and buses drive by themselves in each browser; trains, ferries and aircraft go by the clock of the city and are the same for all. */
-export const OWN = /^(auto|taxi|scooter|bus)$/
+export const OWN = /^(auto|taxi|scooter|car|bus)$/
 /** The words of one who rides: his own rickshaw carries his name, and that of another player keeps the other's. */
 export const wordFor = (kind: string, part: number, id: string, me: string) => `${kind}:${OWN.test(kind) ? 0 : part}:${OWN.test(kind) ? id.startsWith('@') ? id : '@' + me : id}`
 /** Does this row say something new? Small moves are not worth a word. */

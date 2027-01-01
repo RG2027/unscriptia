@@ -4,6 +4,8 @@ import { aboard } from '../aboard'
 import { Above } from './above'
 import { hired } from '../lift'
 import { MARK, road } from '../road'
+import { around as mine } from '../drive'
+import { others, placeOf } from '../../play/others'
 import { lanes } from './lanes'
 import { indoors, rooms } from '../rooms'
 import { rolls } from '../heard'
@@ -169,7 +171,7 @@ class City {
     if (above) tend(this.root, [this.marks.group, this.boards.group, ...[...this.stations.values()].map(s => s.group), ...[...this.halts.values()].map(s => s.group), ...[...this.local.values()].map(s => s.g)])
     this.moving.visible = !still; if (still) { this.pools.visible = this.halo.visible = n > .02; if (gate.shut) gate.built = true; return }
     if (get().paused) dt = 0
-    this.trains.update(l, t, x, z, R, cam); this.metro.update(l, this.metros, t, x, z, R, cam); const people: { x: number; z: number }[] = []; for (const p of flatSeen.values()) if (Math.abs(p.x - x) < 260 && Math.abs(p.z - z) < 260) people.push(p); if (foot.on) people.push(foot) // cars stop for the viewer on foot, and people step aside
+    this.trains.update(l, t, x, z, R, cam); this.metro.update(l, this.metros, t, x, z, R, cam); const people: { x: number; z: number }[] = []; for (const p of flatSeen.values()) if (Math.abs(p.x - x) < 260 && Math.abs(p.z - z) < 260) people.push(p); mine.people = people.slice(); for (const o of others.values()) { const q = o.place && placeOf(o.place), c = q && q.id === '@' + o.id ? road.car(q.id) : null; if (c) people.push(c) } if (foot.on) people.push(foot) // cars stop for the viewer on foot or at the wheel, and for the other players
     const hush = (a: number, b: number, w: number) => inWay(cam, a, b, w); this.traffic.update(l, t, dt, x, z, people, cam, n, hush)
     // Seconds since the last train left each platform here: after that, people gather again.
     const left = new Map<Frame, Map<string, number>>(), away = (f: Frame, track: Ref) => { let q = left.get(f); if (!q) left.set(f, q = lastLeft(l, f, t)); return q.get(track.key) ?? 99 }

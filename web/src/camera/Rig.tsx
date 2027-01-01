@@ -13,9 +13,10 @@ import { origin } from '../scene/bend'
 import { seen, whereIs } from '../scene/People'
 import { inside, lines, onTrain, PLAT, stationFloors, stationsNear } from '../scene/rails'
 import { rise } from '../scene/real/landmarks'
-import { roofAt, sight, stands } from '../scene/real/tiles'
+import { laneAt, roofAt, sight, stands } from '../scene/real/tiles'
 import { byDoor, indoors, open, roomNear, roomOf, type Room } from '../scene/rooms'
 import { aboard, out } from '../scene/aboard'
+import { brake, wheel } from '../scene/drive'
 import { air } from '../scene/air'
 import { boatOf, leaves, ROUTES } from '../scene/ferry'
 import { onMetro, tube, tubeNews } from '../scene/tube'
@@ -113,7 +114,8 @@ function roomView(r: Room, eye: boolean, tall: number, wide: number): [number, n
 const cam = { d: 3, open: 3, n: 0 }, turned_ = { at: 0 }
 /** The keys of whoever plays: up from the ground, what he does, and how he looks at it. True for a key that means nothing else. */
 function played(e: KeyboardEvent) {
-  if (e.key === ' ') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); if (!get().room && !aboard.on) hop(); return true }
+  if (e.key === ' ') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); if (!get().room && !aboard.on) hop(); return !aboard.on?.driven }
+  if (aboard.on?.driven && e.key.toLowerCase() === 'b') { wheel.horn = performance.now(); return true }
   if (!get().self) return false; if (!e.repeat && hands.key?.(e.key)) return true; if (e.key.toLowerCase() === 'v') { if (!e.repeat) view(!foot.back); return true } const d = DEEDS.find(q => q.key === e.key); if (!d || e.repeat || aboard.on) return false; act(d.id); return true
 }
 /** How far a view turns for each point that a finger or the mouse goes. */
@@ -123,7 +125,7 @@ const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.V
 export function Rig() {
   const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), stood = useRef({ on: false, p: new THREE.Vector3(), t: new THREE.Vector3() }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel)
   // A small handle for tests and screenshots: town.look(camera x, y, z, target x, y, z)
-  useEffect(() => { Object.assign(window, { town: { aboard, connect, others, led, pace, foot, land, roof: roofAt, air, tube: { get plans() { return tube.plans }, news: tubeNews }, ferry: { boat: (id: string, t: number) => boatOf(get().layout!, id, t), leaves: (id: string) => leaves(get().layout!, ROUTES.find(q => q.id === id)!) }, road, rides: () => choices(get().layout!, now()), fly: flyTo, door: (x: number, z: number, eye = true, home = false) => { const r = home ? byDoor.home?.(x, z, 60) ?? null : roomNear(x, z, 60); if (r) { if (r.hall) open(r); indoors.shot = { id: r.id, eye }; set({ room: r.id, sel: null, follow: false }) } return r }, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
+  useEffect(() => { Object.assign(window, { town: { aboard, wheel, laneAt, connect, others, led, pace, foot, land, roof: roofAt, air, tube: { get plans() { return tube.plans }, news: tubeNews }, ferry: { boat: (id: string, t: number) => boatOf(get().layout!, id, t), leaves: (id: string) => leaves(get().layout!, ROUTES.find(q => q.id === id)!) }, road, rides: () => choices(get().layout!, now()), fly: flyTo, door: (x: number, z: number, eye = true, home = false) => { const r = home ? byDoor.home?.(x, z, 60) ?? null : roomNear(x, z, 60); if (r) { if (r.hall) open(r); indoors.shot = { id: r.id, eye }; set({ room: r.id, sel: null, follow: false }) } return r }, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
   useEffect(() => {
     camera.position.set(...HOME[0]); controls.current?.target.set(...HOME[1])
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')
@@ -144,7 +146,7 @@ export function Rig() {
       const p = down.get(e.pointerId); if (!p) return
       if (e.pointerType === 'mouse' && !e.buttons) return drop()
       if (!p.far && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return; p.far = true
-      if (aboard.on) { const m = aboard.me; if (aboard.place === 'with') aboard.place = 'look'; m.yaw += (e.clientX - p.x) * TURN; m.tilt = THREE.MathUtils.clamp(m.tilt + (e.clientY - p.y) * TURN * .8, -1, .9); if (aboard.to) { aboard.to.yaw = m.yaw; aboard.to.tilt = m.tilt } p.x = e.clientX; p.y = e.clientY; return }
+      if (aboard.on) { const m = aboard.me; turned_.at = performance.now(); if (aboard.place === 'with') aboard.place = 'look'; m.yaw += (e.clientX - p.x) * TURN; m.tilt = THREE.MathUtils.clamp(m.tilt + (e.clientY - p.y) * TURN * .8, -1, .9); if (aboard.to) { aboard.to.yaw = m.yaw; aboard.to.tilt = m.tilt } p.x = e.clientX; p.y = e.clientY; return }
       if (foot.on && down.size > 1 && foot.back && !get().room) { const [a, b] = [...down.values()], was = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.clientX; p.y = e.clientY; const is = Math.hypot(a.x - b.x, a.y - b.y); if (was > 8 && is > 8) zoom(was / is); return }
       if (foot.on && !get().room) { turned_.at = performance.now(); foot.yaw += (e.clientX - p.x) * TURN; foot.tilt = THREE.MathUtils.clamp(foot.tilt + (e.clientY - p.y) * TURN * .8, -1.2, 1.2); p.x = e.clientX; p.y = e.clientY; return }
       held.current = true; if (p.move && get().follow) set({ follow: false })
@@ -158,6 +160,9 @@ export function Rig() {
   const ridden = (dt: number, T: THREE.Vector3) => {
     const R = aboard.on!, at = aboard.at!, m = aboard.me, typed = (a: string, b: string) => keys.has(a) || keys.has(b) ? 1 : 0, f = typed('w', 'arrowup') - typed('s', 'arrowdown'), l = typed('a', 'arrowleft') - typed('d', 'arrowright')
     if ((f || l) && !R.seated) { aboard.to = null; const n = 1.7 * dt / Math.hypot(f, l), s = Math.sin(m.yaw), k = Math.cos(m.yaw); [m.x, m.z] = R.step(m.x, m.z, (s * f + k * l) * n, (k * f - s * l) * n); m.high += (1.6 - m.high) * Math.min(1, dt * 4); aboard.place = 'walk' }
+    if (R.driven) { // the keys and the stick are his hands and feet; the view comes round behind him by itself
+      wheel.gas = THREE.MathUtils.clamp(f + foot.stick[1], -1, 1); wheel.left = THREE.MathUtils.clamp(l + foot.stick[0], -1, 1); wheel.stop = keys.has(' ') || brake.on; foot.yaw = at.turn + m.yaw
+      if (aboard.to === null) { m.yaw -= Math.max(-.12, Math.min(.12, wheel.v * wheel.bend * dt * (foot.back ? .8 : 0))); if (performance.now() - turned_.at > 1400) { m.yaw *= Math.exp(-dt * 2.6); m.tilt += ((foot.back ? -.1 : R.places[0].tilt) - m.tilt) * (1 - Math.exp(-dt * 2)) } } }
     const to = aboard.to; if (to) { const k = 1 - Math.exp(-dt * 5); let d = to.yaw - m.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); m.x += (to.x - m.x) * k; m.z += (to.z - m.z) * k; m.high += (to.high - m.high) * k; m.yaw += d * k; m.tilt += (to.tilt - m.tilt) * k; if (Math.hypot(to.x - m.x, to.z - m.z) + Math.abs(d) < .01) aboard.to = null }
     const lens_ = aboard.place === 'camera' && !aboard.to ? R.lens?.(aboard.t) : null; if (lens_) { const dx = lens_.x - m.x, dz = lens_.z - m.z, k = 1 - Math.exp(-dt * 7), d = Math.atan2(dx, dz) - m.yaw; m.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k; m.tilt += (Math.atan2(lens_.y - m.high, Math.hypot(dx, dz)) - m.tilt) * k }
     qa.setFromEuler(eu.set(at.pitch, at.turn, at.roll, 'YXZ')); camera.position.set(m.x, R.floor + m.high, m.z).applyQuaternion(qa); camera.position.x += at.x; camera.position.y += at.y; camera.position.z += at.z
@@ -166,9 +171,9 @@ export function Rig() {
   }
   /** Whoever plays a character of his own sees himself in the vehicle too: from behind in a train or a bus, and from outside on a scooter, in a rickshaw or a taxi. */
   const myself = (R: NonNullable<typeof aboard.on>, at: NonNullable<typeof aboard.at>, m: typeof aboard.me, speed: number) => {
-    const kind = R.seat.kind, open = /^(auto|taxi|scooter)$/.test(kind), who = get().self; if (!foot.back || !get().walk || !who || !open && !/^(train|metro|bus|ferry)$/.test(kind) || aboard.place === 'with') return
+    const kind = R.seat.kind, open = /^(auto|taxi|scooter|car)$/.test(kind), who = get().self; if (!foot.back || !get().walk || !who || !open && !/^(train|metro|bus|ferry)$/.test(kind) || aboard.place === 'with') return
     const sits = !!R.seated || m.high < 1.36, [x, z] = out(at, m.x, m.z); Object.assign(shown, { where: 'ride', x, z, y: at.y + R.floor + (sits ? m.high - 1.05 * who.look.height - .1 : 0), turn: m.yaw, speed, sits })
-    v.set(0, 0, 1).applyQuaternion(camera.quaternion); if (open) { const k = foot.back + 1.9; eye.set(at.x, at.y + 1.5, at.z); side.copy(eye).addScaledVector(v, k); side.y += .7; const d = Math.min(1, Math.max(.3, (sight(eye.x, eye.y, eye.z, side.x, side.y, side.z) - .4) / eye.distanceTo(side))); camera.position.lerpVectors(eye, side, d); camera.position.y = Math.max(camera.position.y, at.y + .4); return }
+    v.set(0, 0, 1).applyQuaternion(camera.quaternion); if (open) { const far = R.driven ? kind === 'car' ? 2.6 : .9 : 0, k = foot.back + 1.9 + far; eye.set(at.x, at.y + 1.5, at.z); side.copy(eye).addScaledVector(v, k); side.y += .7 + far * .1; const d = Math.min(1, Math.max(.3, (sight(eye.x, eye.y, eye.z, side.x, side.y, side.z) - .4) / eye.distanceTo(side))); camera.position.lerpVectors(eye, side, d); camera.position.y = Math.max(camera.position.y, at.y + .4); return }
     const c = Math.cos(m.tilt), k = boxBehind([R.half[0] - .22, R.half[1] - .3], m.x, m.z, -Math.sin(m.yaw) * c, -Math.cos(m.yaw) * c, Math.min(1.9, foot.back)); camera.position.addScaledVector(v, k); camera.position.y = Math.min(camera.position.y, at.y + R.floor + 2.05)
   }
   /** The eyes of whoever walks through the city. */

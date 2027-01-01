@@ -1752,3 +1752,31 @@ Also: nobody is offered work as a boatman any more in streets far from the sea.
 Checked: `server/tests/test_purse.py` (17 tests, among them 4,000 steps by chance that never make a rupee), `server/tests/purse.mjs` (the card, and that page and server count alike), and pictures on a computer and a phone.
 
 Weak: the bank in the rooms of the city has no clerk who speaks. Agents have a card, but still borrow in their own, older way.
+
+## Level 115: drive yourself (1 Jan)
+
+**At every station one can hire a scooter, a rickshaw or a car,** for six hours of the city (an hour of play). It stands at the side of the road near by, everybody sees him drive it, and friends, players and people of the city alike, get in beside him. It waits where he leaves it.
+
+| | Scooter | Rickshaw | Car |
+|---|---|---|---|
+| Hire | ₹250 | ₹300 | ₹900 |
+| On a free road | 60 km/h | 50 km/h | 80 km/h |
+| In the tank at first, and when it is full | 1.5 of 5 litres | 2 of 4 kilos of CNG | 4 of 30 litres |
+| One of them lasts | 9 km | 8 km | 4 km |
+| Licence | none | the course of the school | the course of the school |
+
+The city counts a litre shorter than it is, so that the pump matters. One fills up at the 252 petrol pumps of the map; whoever is empty pushes, or has a can brought for ₹250.
+
+**The road is real.** The other traffic is the traffic that was there before: it stops for him, and he cannot drive through it, through a wall, a stall, a pole, water or the tracks. In the rain the brakes need half as much room again and the bends are wider. Off the road it goes at the pace of a bicycle.
+
+**The rules.** Keep to the left, stop at a red light, do not go against a one-way street, and 30, 50 or 60 km/h by the kind of road, which the sign beside the speed shows. The first time of each is a warning, after that it costs ₹400 to ₹500. A dent costs its repair.
+
+**Nobody gets hurt.** Who rides a scooter wears a helmet, over a headscarf too; a turban stays as it is. Before people every vehicle brakes by itself, and the crowd steps aside. There are no accidents with people in this city.
+
+**Work.** With a rickshaw one takes passengers: paid by the distance, more for a smooth ride, less for every bump and every fine. Parcels can go by scooter too.
+
+**The load.** The vehicle moves in the browser of whoever drives it (`web/src/scene/drive.ts`, with the numbers in `web/src/play/wheel.ts`). The server hears of it what it heard of somebody in a rickshaw before: one line of where he is, twice a second, and only while somebody can see him. Measured in our own copy (`server/tests/load.py`): 30 players who drive in three convoys, with 63 agents and 70 viewers, take 2.8% of one processor core, less than 30 who walk about in a crowd (3.8% in the same run), because fewer of them are near each other. The memory stays at 395 MB.
+
+Checked: `server/tests/test_wheel.py` with `wheel.mjs` (81 checks: brakes dry and wet, bends, the empty tank, the same drive at 20 and 120 pictures a second, hire, fuel, fines, passengers), a drive by keys through the streets of Andheri with the traffic, the signals and a petrol pump, a friend who gets in, and pictures on a computer and a phone, upright and lying.
+
+Weak: one sees a parked vehicle of another player only while he sits in it. Inside the car one sees the same dashboard whatever the colour.

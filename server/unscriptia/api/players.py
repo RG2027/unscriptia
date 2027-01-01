@@ -10,7 +10,7 @@ from collections import defaultdict
 from .lives import number, pack
 
 CELL, MOST = 130, 24  # metres; how many players one viewer is shown at a time: the nearest
-RIDES = ("train", "metro", "bus", "ferry", "auto", "taxi", "scooter", "plane", "stadium")
+RIDES = ("train", "metro", "bus", "ferry", "auto", "taxi", "scooter", "car", "plane", "stadium")
 
 
 def place_of(v):

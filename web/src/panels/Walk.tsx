@@ -7,11 +7,11 @@ import { Icon } from './ui'
 /** Down to the street, or up again. */
 export const walk = (on: boolean) => set({ walk: on, ...(on ? { sel: null, follow: false, director: null, room: null, dialog: null } : {}) })
 /** A stick for the left thumb: how far it is pushed says how fast one walks. */
-function Stick() {
+export function Stick({ name = 'Stick to walk with' }) {
   const ring = useRef<HTMLDivElement>(null), knob = useRef<HTMLElement>(null), who = useRef<number | null>(null)
   const go = (x: number, y: number) => { const r = ring.current!.getBoundingClientRect(), R = r.width / 2; let a = (x - r.left - R) / R, b = (y - r.top - R) / R; const n = Math.max(1, Math.hypot(a, b)); a /= n; b /= n; foot.stick = Math.hypot(a, b) < .14 ? [0, 0] : [-a, -b]; knob.current!.style.transform = `translate(${a * R * .6}px, ${b * R * .6}px)` }
   const rest = () => { who.current = null; foot.stick = [0, 0]; if (knob.current) knob.current.style.transform = '' }; useEffect(() => rest, [])
-  return <div className="stick" ref={ring} role="application" aria-label="Stick to walk with" onPointerDown={e => { if (who.current !== null) return; who.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); go(e.clientX, e.clientY) }} onPointerMove={e => { if (who.current === e.pointerId) go(e.clientX, e.clientY) }} onPointerUp={rest} onPointerCancel={rest}><i ref={knob} /></div>
+  return <div className="stick" ref={ring} role="application" aria-label={name} onPointerDown={e => { if (who.current !== null) return; who.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); go(e.clientX, e.clientY) }} onPointerMove={e => { if (who.current === e.pointerId) go(e.clientX, e.clientY) }} onPointerUp={rest} onPointerCancel={rest}><i ref={knob} /></div>
 }
 /** Into the city as one's own character. Whoever has none yet makes one first, and it needs a login to belong to. */
 export const play = () => get().self ? walk(true) : set(get().me ? { dialog: 'self' } : { dialog: 'signin', then: 'play' })

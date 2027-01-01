@@ -4,6 +4,7 @@ import type * as THREE from 'three'
 import { useStore } from '../net'
 import type { Self } from '../me'
 import { aboard } from './aboard'
+import { wheel } from './drive'
 import { Figure } from './character'
 import './forge'
 import { floorHere, foot } from './foot'
@@ -28,7 +29,7 @@ function Body({ who }: { who: Self }) {
       G.rotation.set(0, s.turn, 0, 'YXZ')
     }
     const C = camera.position, dist = Math.hypot(C.x - G.position.x, C.y - G.position.y - 1.3, C.z - G.position.z); G.visible = foot.back > 0 && foot.on && dist > .62; if (!G.visible) return // so near that one would look into his head
-    fig.near(dist); const o = pose({ walked: s.walked, speed: speed < .12 ? 0 : speed, up, rain, bend: s.bend, t: performance.now() / 1000, dt, phase: who.gait.phase }); if (ride && shown.sits) Object.assign(o, { kind: 'rest', pose: 'sit', anim: null, label: '' }); fig.update(o)
+    fig.dress(ride && aboard.on?.seat.kind === 'scooter' ? 'scooter' : null); fig.near(dist); const o = pose({ walked: s.walked, speed: speed < .12 ? 0 : speed, up, rain, bend: s.bend, t: performance.now() / 1000, dt, phase: who.gait.phase }); if (ride && shown.sits) Object.assign(o, { kind: 'rest', pose: 'sit', anim: aboard.on?.driven ? aboard.on.seat.kind === 'scooter' ? 'ride' : 'drive' : null, label: '', bend: aboard.on?.driven ? wheel.left * 2 : 0 }); fig.update(o)
   })
   return <group ref={group}><primitive object={fig.root} /></group>
 }

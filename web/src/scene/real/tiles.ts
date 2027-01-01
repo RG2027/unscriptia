@@ -174,6 +174,14 @@ export function wetAt(x: number, z: number) {
 }
 /** Is a road here, so that somebody on foot may cross the tracks? */
 export function roadAt(x: number, z: number) { const t = near(x, z), a = x - (t?.x ?? 0), b = z - (t?.z ?? 0); return !!t && t.edges.some(e => { for (let i = 1; i < e.s.length; i++) { const p = e.p, x0 = p[i * 2 - 2], z0 = p[i * 2 - 1], ex = p[i * 2] - x0, ez = p[i * 2 + 1] - z0, k = Math.max(0, Math.min(1, ((a - x0) * ex + (b - z0) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x0 + ex * k - a, z0 + ez * k - b) < e.w / 2 + 1.5) return true } return false }) }
+/** The road under a point that is `y` high: which one, how many metres from its start, how far to its left the point is, which way it runs there, and how high it is. */
+export function laneAt(x: number, z: number, y: number): { e: Edge; s: number; off: number; dx: number; dz: number } | null {
+  let best: { e: Edge; s: number; off: number; dx: number; dz: number } | null = null, far = 1e9
+  for (const t of tiles.values()) { if (Math.abs(t.x - x) > 420 || Math.abs(t.z - z) > 420) continue; const a = x - t.x, b = z - t.z; for (const e of t.edges) { const p = e.p; for (let i = 1; i < e.s.length; i++) {
+    const x0 = p[i * 2 - 2], z0 = p[i * 2 - 1], ex = p[i * 2] - x0, ez = p[i * 2 + 1] - z0; if (Math.min(x0, x0 + ex) > a + 14 || Math.max(x0, x0 + ex) < a - 14 || Math.min(z0, z0 + ez) > b + 14 || Math.max(z0, z0 + ez) < b - 14) continue
+    const L = Math.hypot(ex, ez) || 1, k = Math.max(0, Math.min(1, ((a - x0) * ex + (b - z0) * ez) / (L * L))), d = Math.hypot(x0 + ex * k - a, z0 + ez * k - b), h = e.y ? e.y[i - 1] + (e.y[i] - e.y[i - 1]) * k : 0; if (d > e.w + 1 || Math.abs(h - y) > 2 || d - e.w > far) continue
+    far = d - e.w; best = { e, s: e.s[i - 1] + L * k, off: ((a - x0) * ez - (b - z0) * ex) / L, dx: ex / L, dz: ez / L } } } } return best
+}
 /** A point on a road: x, z, height and direction from a to b. */
 export function along(e: Edge, d: number, out: { x: number; z: number; y: number; dx: number; dz: number }) {
   const t = tiles.get(e.tile), s = e.s; let i = 1; while (i < s.length - 1 && s[i] < d) i++
