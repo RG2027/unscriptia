@@ -2031,3 +2031,17 @@ Weak: the promise changes what something costs on the page, so a page that was c
 Checked: `server/tests/test_family.py` (both must agree, leaving, the purse to the rupee, a child that grows only with play, what becomes of it, an heir paid once, the limit by what was earned, two logins that die in turns, a hard restart, a login that goes).
 
 Weak: a family sees its children only in a list, they do not walk about the city yet.
+
+## Level 128: the body over the years (2 Jan)
+
+**Years.** Everybody begins at twenty-two and is a year older with every two hours that he plays. Time away counts for nothing: whoever comes back after a week or a year is as old and as well as he was. After sixty health fills up a little less far each year, and never to less than seventy. Nobody dies of age.
+
+**Fitness and fevers.** Running and the gym keep one fit, and whoever is fit tires later. A fever comes now and then, seldom to those who eat, sleep and move. It goes after two nights in a bed or with a doctor, and hurts nobody in the meantime; one only tires more quickly.
+
+**Insurance.** ₹150 a month of the city. The doctor is free then, and the hospital costs a tenth. It cannot be taken while one is ill, and ends by itself when there is no money for it.
+
+**The load.** All of it is counted on the page and saved with the life as before; nothing new for the server.
+
+Checked: `server/tests/body.mjs` (every number over long lives of all kinds, old saved lives that know nothing of it, false sums, the insurance to the rupee).
+
+Weak: a fever is a line and a slower step; nobody coughs yet.

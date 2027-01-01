@@ -1,5 +1,6 @@
 // What somebody can do where he stands: eat, work, learn, sleep, see a doctor. Only words and numbers, so that the tests read it too. What the city sells and whom it needs stands in errands.json (tools/city/errands.py).
 import { RENT } from './bills.ts'
+import { fullest, GYM } from './body.ts'
 import { dark, DOCTOR, HOTEL, START, unfit, wage, type Life } from './life.ts'
 import { rs } from '../rupees.ts'
 import { crowd, full as brim, TRADES, wageAt } from './firm.ts'
@@ -40,7 +41,8 @@ export function offers(d: Data, l: Life, h: Here): Offer[] {
   for (const { row, name } of h.rows) if (row[3] >= 0) eat(row[3], row[4], name)
   for (const [g, n] of d.menu[CARD[h.kind] ?? h.kind] ?? []) eat(g, n, h.kind === 'home' ? '' : h.name, h.kind === 'home')
   if (l.money < 60 && l.fed !== l.day && l.food < 60 && (/^(temple|jain|gurudwara|church|mosque|vihar)$/.test(h.kind) || h.rows.some(q => /_temple$/.test(q.row[0])))) out.push({ id: 'plate', kind: 'plate', icon: 'food', text: 'Take a free plate', at: h.rows[0]?.name ?? h.name })
-  if (h.kind === 'd' || h.kind === 'hospital' || h.rows.some(q => /_clinic$/.test(q.row[0]))) if (l.health < 90) out.push({ id: 'doctor', kind: 'doctor', icon: 'cross', text: 'See the doctor', n: -(h.doctor ?? DOCTOR), no: l.money < (h.doctor ?? DOCTOR) ? 'Not enough money.' : '' })
+  if (h.kind === 'd' || h.kind === 'hospital' || h.rows.some(q => /_clinic$/.test(q.row[0]))) if (l.health < Math.min(90, fullest(l)) || l.ill || l.cold) { const n = l.cover ? 0 : h.doctor ?? DOCTOR; out.push({ id: 'doctor', kind: 'doctor', icon: 'cross', text: 'See the doctor', ...(n ? { n: -n } : { at: 'The insurance pays' }), no: l.money < n ? 'Not enough money.' : '' }) }
+  if (h.kind === 'club' || h.kind === 'x') out.push({ id: 'gym', kind: 'learn', icon: 'gym', text: 'Train for a while', n: -GYM, no: shut || (l.fit >= 100 ? 'Fitter than that nobody gets.' : l.ill ? 'Not with a fever.' : l.rest < 20 ? 'Too tired to train.' : l.money < GYM ? 'Not enough money.' : '') })
   if (h.mine) out.push({ id: 'sleep', kind: 'sleep', bed: 'own', icon: 'bed', text: 'Sleep at home', at: dark(l) ? 'No power: the bill is not paid' : 'Your own four walls', no: l.rest > 80 ? 'Not tired yet.' : '' })
   else if (h.own) out.push({ id: 'sleep', kind: 'sleep', bed: 'room', icon: 'bed', text: 'Sleep at home', at: dark(l) ? 'No power: the bill is not paid' : '', no: l.rest > 80 ? 'Not tired yet.' : '' })
   else if (h.home) out.push({ id: 'rent', kind: 'rent', icon: 'home', text: l.room ? 'Move in here' : 'Rent a room here', n: -RENT, at: `a month, in ${h.home}`, no: l.bills.length ? 'Pay the bills of your room first.' : l.money < RENT ? 'Not enough money for the first rent.' : '' })

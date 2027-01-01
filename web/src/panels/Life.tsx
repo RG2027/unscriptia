@@ -11,7 +11,7 @@ import { mine } from '../play/line'
 import { others } from '../play/others'
 import { leave as alone } from '../play/together'
 import { bye, company, greet, hearts, LEVEL, own, useFolk } from '../play/folk'
-import { anew, beat, exam, find, firm, guide, KEYS, lesson, playing, sky, stopWork, take, useGoods, useNow } from '../play/now'
+import { anew, beat, exam, insure, find, firm, guide, KEYS, lesson, playing, sky, stopWork, take, useGoods, useNow } from '../play/now'
 import { walk } from './Walk'
 import { DEGREES, EXAM, EXTRA, missing, UNIVERSITY, waits } from '../play/school'
 import { AtBank } from './Bank'
@@ -20,6 +20,7 @@ import { Certificate } from './Exam'
 import { held, useShares } from '../play/shares'
 import { lessonAt } from '../play/fame'
 import { AskedHome } from './Family'
+import { COVER, sheet as bodily } from '../play/body'
 import { ContestBar } from './Contest'
 import { Calm, LawBar } from './Law'
 import { OnMission } from './Mission'
@@ -81,6 +82,7 @@ export function LifeSheet() {
     <AtHome on={on} />
     <Vehicle on={on} />
     <Owned on={on} />
+    <h3>Your body</h3><ul className="plain">{bodily(l).map(t => <li key={t}>{t}</li>)}</ul>{on && <button className="soft" disabled={!l.cover && (l.money < COVER || l.ill > 0 || l.cold)} onClick={insure}><Icon n="shield" s={17} /> {l.cover ? 'End the insurance' : `Insure yourself for ${rs(COVER)} a month`}</button>}
     <h3>Business</h3>{l.firms.length ? <ul className="list">{l.firms.map(f => <li key={f.id}><button onClick={() => { firm.choose(f.id); set({ dialog: 'firm' }) }}><Icon n="shop" /><span><b>{f.name}</b><small>{LEVELS[f.level].is[0].toUpperCase() + LEVELS[f.level].is.slice(1)}{f.area && ` in ${f.area}`} · {full(f) ? 'the till is full' : `${rs(f.till)} in the till`}</small></span></button></li>)}</ul> : <p>None yet. With {rs(6000)} you can open a stall of your own, it can grow into a company, and you can have five of them.</p>}{on && <div className="row">{!l.firm && <button className="soft" onClick={() => set({ dialog: 'firm' })}><Icon n="shop" s={17} /> Open a business</button>}<button className="soft" onClick={() => set({ dialog: 'houses' })}><Icon n="work" s={17} /> Companies of the city</button></div>}
     <h3>Work</h3>{trades.length ? <ul className="plain">{trades.slice(0, 6).map(([t, n]) => <li key={t}><b>{t[0].toUpperCase() + t.slice(1)}</b> {n} {n === 1 ? 'shift' : 'shifts'}{n < 40 && `, a better wage after ${n < 15 ? 15 : 40}`}</li>)}</ul> : <p>No shift so far. Stalls, shops, offices, stations and hospitals all need hands: stand there, and the work is offered.</p>}
     {l.degrees.length > 0 && <><h3>Degrees</h3><ul className="plain">{l.degrees.map(d => <li key={d}><b>{DEGREES[d]?.name}</b> {DEGREES[d]?.short}</li>)}</ul></>}{(l.certs.length > 0 || Object.keys(l.study).length > 0) && data && <><h3>Learned</h3><ul className="plain">{Object.entries(l.study).filter(([k]) => data.courses[k]).map(([k, n]) => <li key={k}><b>{data.courses[k][0]}</b> {l.certs.includes(k) ? 'finished' : `${n} of ${data.courses[k][2]} lessons`}</li>)}</ul></>}

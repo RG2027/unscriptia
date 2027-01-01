@@ -2,6 +2,7 @@
 // The browser plays it, and the server keeps it for the login (play/keep.ts).
 // A life goes on while one plays, and stands still while one is away: nobody starves because somebody had to go to work. A day of it lasts from one sleep to the next.
 import { rs } from '../rupees.ts'
+import { hospital, lasts } from './body.ts'
 import { wholeFirm, type Firm } from './firm.ts'
 import { whole as hired, type Hired } from './wheel.ts'
 
@@ -23,6 +24,7 @@ export type Life = {
   earned: number; shifts: number; trades: Record<string, number>
   /** Courses: lessons that were taken, and what is finished. */ study: Record<string, number>; certs: string[]; /** Degrees of the university, trades for which an interview went well, and when he may try one again that did not (school.ts). */ degrees: string[]; hired: string[]; tried: Record<string, number>
   /** How wet he is, 0 to 100, and whether he has a cold (sky.ts). */ soak: number; cold: boolean
+  /** The body (body.ts): how fit he is, 0 to 100; a fever, in nights that it still takes; and until when he is insured, in seconds of play, or 0. */ fit: number; ill: number; cover: number
   lines: Line[]; /** Warned already, so that it is said once. */ told: string
   /** The day of the last free plate. */ fed: number; /** Where he was last: there he is again on the next day, on whatever device. */ at: [number, number] | null; /** The last line of the server's book that is in here: money that passed between players, and the business. */ got: number; /** How it ended, when it has. */ over: string
 }
@@ -35,7 +37,7 @@ const WORK = { food: 9, rest: 15 }, BED = { rest: 100, health: 14 }, ROUGH = { r
 export const WEAK = 30, LINES = 60
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n))
 
-export const born = (): Life => ({ money: START, debt: 0, food: 75, rest: 90, health: 100, age: 0, woke: 0, day: 1, room: null, home: null, bills: [], firm: null, firms: [], ride: null, tanks: {}, earned: 0, shifts: 0, trades: {}, study: {}, certs: [], degrees: [], hired: [], tried: {}, soak: 0, cold: false, lines: [{ day: 1, text: `Came to Mumbai with ${rs(START)}.` }], told: '', fed: 0, at: null, got: 0, over: '' })
+export const born = (): Life => ({ money: START, debt: 0, food: 75, rest: 90, health: 100, age: 0, woke: 0, day: 1, room: null, home: null, bills: [], firm: null, firms: [], ride: null, tanks: {}, earned: 0, shifts: 0, trades: {}, study: {}, certs: [], degrees: [], hired: [], tried: {}, soak: 0, cold: false, fit: 50, ill: 0, cover: 0, lines: [{ day: 1, text: `Came to Mumbai with ${rs(START)}.` }], told: '', fed: 0, at: null, got: 0, over: '' })
 
 /** A point of the map, or nothing. */
 export const spot = (v: unknown): [number, number] | null => Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Math.abs(n) < 1e5) ? [v[0], v[1]] : null
@@ -50,7 +52,7 @@ export function whole(raw: unknown): Life | null {
   const bills = Array.isArray(r.bills) ? (r.bills as Bill[]).filter(q => q && (q.k === 'rent' || q.k === 'power' || q.k === 'care') && Number.isFinite(q.n) && q.n > 0 && Number.isFinite(q.due)).slice(-12).map(q => ({ k: q.k, n: Math.min(1e5, Math.round(q.n)), due: q.due, late: q.late === true })) : []
   const lines = Array.isArray(r.lines) ? (r.lines as Line[]).filter(l => l && typeof l.text === 'string' && Number.isFinite(l.day)).slice(-LINES).map(l => ({ day: Math.round(l.day), text: l.text.slice(0, 160), ...(Number.isFinite(l.n) && { n: Math.round(l.n!) }) })) : b.lines
   return { money: Math.round(num('money', 0, 1e10)), debt: Math.round(num('debt', 0, 1e7)), food: num('food', 0, 100), rest: num('rest', 0, 100), health: num('health', 0, 100), age, woke: num('woke', 0, 1e9), day: Math.round(num('day', 1, 1e6)), room, home, bills, firm: wholeFirm(r.firm), firms: [], ride: hired(r.ride), tanks: Object.fromEntries(Object.entries(r.tanks && typeof r.tanks === 'object' ? r.tanks as object : {}).filter(([k, n]) => /^\d{1,6}$/.test(k) && typeof n === 'number' && n >= 0 && n <= 100).slice(0, 12)) as Record<string, number>, earned: Math.round(num('earned', 0, 1e12)), shifts: Math.round(num('shifts', 0, 1e7)),
-    trades: counts(r.trades, 1e6), study: counts(r.study, 50), certs: words(r.certs), degrees: words(r.degrees), hired: words(r.hired), tried: counts(r.tried, 1e9), soak: num('soak', 0, 100), cold: r.cold === true, lines, told: str(r.told, 40), fed: Math.round(num('fed', 0, 1e6)), at: spot(r.at), got: Math.round(num('got', 0, 1e9)), over: str(r.over, 160) }
+    trades: counts(r.trades, 1e6), study: counts(r.study, 50), certs: words(r.certs), degrees: words(r.degrees), hired: words(r.hired), tried: counts(r.tried, 1e9), soak: num('soak', 0, 100), cold: r.cold === true, fit: num('fit', 0, 100), ill: Math.round(num('ill', 0, 2)), cover: num('cover', 0, age + 2400), lines, told: str(r.told, 40), fed: Math.round(num('fed', 0, 1e6)), at: spot(r.at), got: Math.round(num('got', 0, 1e9)), over: str(r.over, 160) }
 }
 
 export const note = (l: Life, text: string, n?: number): Life => ({ ...l, lines: [...l.lines, { day: l.day, text, ...(n !== undefined && { n }) }].slice(-LINES) })
@@ -66,7 +68,7 @@ export const owe = (l: Life, n: number, text: string): Life => { const now = Mat
 
 /** What `dt` seconds do. Hunger and tiredness grow; whoever is empty gets weak, and whoever eats and sleeps gets well again. run: running makes hungry and tired sooner. ease: sitting on a bench. */
 export function live(l: Life, dt: number, run = false, ease = false): Life {
-  if (l.over) return l; const more = run ? 1.8 : 1, food = clamp(l.food - 100 / HUNGRY * dt * more), rest = clamp(l.rest - 100 / TIRED * dt * (ease ? -2.5 : more))
+  if (l.over) return l; const more = run ? 1.8 : 1, food = clamp(l.food - 100 / HUNGRY * dt * more), rest = clamp(l.rest - 100 / TIRED * dt * (ease ? -2.5 : (more + (l.ill ? .8 : 0)) * lasts(l)))
   const harm = (food <= 0 ? 4.2 : food < 12 ? .8 : 0) + (rest <= 0 ? 2.4 : 0), heal = !harm && food > 35 && rest > 25 ? 1.3 : 0
   return { ...l, food, rest, health: clamp(l.health + (heal - harm) * dt / 60), age: l.age + dt }
 }
@@ -102,7 +104,7 @@ export const dark = (l: Pick<Life, 'bills'>) => l.bills.some(b => b.k === 'power
 /** A night. At home it costs only power, in a hotel it is paid first; without the money the door stays shut, and there is always a bench. */
 export function sleep(l: Life, bed: 'room' | 'own' | 'hotel' | 'bench'): Life | null {
   if (bed === 'room' && !l.room) return null; const at = bed === 'room' || bed === 'own', paid = bed === 'hotel' ? pay(l, HOTEL, 'A night in a hotel.') : l; if (!paid) return null; const hot = at && dark(l), cool = at && !hot && l.home?.cooler, g = bed === 'bench' ? ROUGH : hot ? { rest: 82, health: 4 } : cool ? { rest: 100, health: 22 } : bed === 'own' ? { rest: 100, health: 18 } : BED
-  const out = { ...paid, ...(at && l.home && !hot && { home: { ...l.home, units: l.home.units + NIGHT } }), food: clamp(paid.food - NIGHT_FOOD), rest: clamp(Math.max(paid.rest, g.rest)), health: clamp(paid.health + (paid.food > NIGHT_FOOD || g.health < 0 ? g.health : 0), 1), day: paid.day + 1, woke: paid.age, told: '', soak: 0, cold: paid.cold && bed === 'bench' }
+  const out = { ...paid, ...(at && l.home && !hot && { home: { ...l.home, units: l.home.units + NIGHT } }), food: clamp(paid.food - NIGHT_FOOD), rest: clamp(Math.max(paid.rest, g.rest)), health: clamp(paid.health + (paid.food > NIGHT_FOOD || g.health < 0 ? g.health : 0), 1), day: paid.day + 1, woke: paid.age, told: '', soak: 0, cold: paid.cold && bed === 'bench', ill: bed === 'bench' ? paid.ill : Math.max(0, paid.ill - 1) }
   return note(out, bed === 'bench' ? 'Slept on a bench. The back says so.' : bed === 'hotel' ? 'Slept well in a hotel.' : hot ? 'Slept at home in the heat: there is no power until the bill is paid.' : bed === 'own' ? 'Slept well, at home within one\'s own walls.' : 'Slept well at home.')
 }
 /** One lesson of a course. The last one brings the paper. */
@@ -110,11 +112,12 @@ export function learn(l: Life, id: string, name: string, lessons: number, price:
   if (l.certs.includes(id)) return null; const out = pay(l, price, `A lesson of ${name.toLowerCase()}.`); if (!out) return null; const n = (l.study[id] ?? 0) + 1, next = { ...out, study: { ...out.study, [id]: n }, rest: clamp(out.rest - 6), food: clamp(out.food - 3) }
   return n >= lessons ? note({ ...next, certs: [...next.certs, id] }, `Finished the course ${name}.`) : next
 }
-export const doctor = (l: Life, n = DOCTOR): Life | null => { const out = pay(l, n, 'A doctor and medicine.'); return out && { ...out, health: clamp(Math.max(out.health + 35, 45)), told: '', soak: 0, cold: false } }
+export const doctor = (l: Life, n = DOCTOR): Life | null => { const out = l.cover ? note(l, 'A doctor and medicine, paid by the insurance.') : pay(l, n, 'A doctor and medicine.'); return out && { ...out, ill: 0, health: clamp(Math.max(out.health + 35, 45)), told: '', soak: 0, cold: false } }
 /** Health is gone. Whoever can pay the hospital wakes up there; whoever has nothing, and nobody to lend it, is gone. */
 export function collapse(l: Life): Life {
   const why = l.food <= 0 ? 'hunger' : l.rest <= 0 ? 'exhaustion' : 'weakness'
-  if (l.money >= BILL) return note({ ...l, money: l.money - BILL, health: 42, food: Math.max(l.food, 45), rest: Math.max(l.rest, 55), day: l.day + 1, woke: l.age, told: '', soak: 0, cold: false }, `Collapsed from ${why} and woke up in hospital. The bill was ${rs(BILL)}.`, -BILL)
+  const bill = hospital(l, BILL)
+  if (l.money >= bill) return note({ ...l, money: l.money - bill, health: 42, food: Math.max(l.food, 45), rest: Math.max(l.rest, 55), day: l.day + 1, woke: l.age, told: '', soak: 0, cold: false }, `Collapsed from ${why} and woke up in hospital. The bill was ${rs(bill)}.`, -bill)
   return note({ ...l, health: 0, over: `${l.day} ${l.day === 1 ? 'day' : 'days'} in Mumbai. It ended with ${why}, and with ${rs(l.money)} in the pocket.` }, `Died of ${why}.`)
 }
 /** Rupees of a life, in a word: what there is less what is owed. */

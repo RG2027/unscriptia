@@ -25,6 +25,7 @@ import type { Guest, Own } from './wheel'
 import { hears as hears_, usePhone, type Contact, type Told as Heard } from './phone'
 import { hears as contends, useContest, type Told as Contest } from './contest'
 import { doctorAt, holds, lessonAt, renown, RIDES } from './fame'
+import { grows, insures, trains } from './body'
 import { kin, ours } from './family'
 import { prices } from './shares'
 import { hears as lawful, into, sits, useLaw, type Told as Lawful } from './law'
@@ -127,6 +128,7 @@ export function take(o: Offer) {
   if (o.kind === 'eat') { const l = eat(life, o.food![0], -o.n!, o.food![1], o.at ?? ''); if (!l) return toast('Not enough money.'); save(l); act('job eat'); if (foot.act) foot.act.until = performance.now() + 4500 }
   else if (o.kind === 'plate') { save(plate(life, o.at ?? '')); act('job eat'); if (foot.act) foot.act.until = performance.now() + 4500 }
   else if (o.kind === 'work') { const j = o.post as Post, pay = o.n!; start('work', `${j.does[0].toUpperCase()}${j.does.slice(1)}`, SHIFT, HANDS[j.trade] ?? 'serve', () => { const l = work(N().life, j.trade, pay, o.at ?? ''); save(l); toast(`The shift is over: ${rs(pay)}.`) }) }
+  else if (o.id === 'gym') start('learn', 'Training', 20, 'hammer', () => { const l = trains(N().life); if (l) { save(l); toast('That was good. You will last longer.') } })
   else if (o.kind === 'doctor') { const l = doctor(life, doctorAt(DOCTOR)); if (l) { save(l); toast('The doctor has given you medicine. You feel better.') } }
   else if (o.kind === 'rent') { const r = get().room ? roomOf(get().room) : byDoor.home?.(foot.x, foot.z, 9), l = r && moves(life, { x: r.x, z: r.z, area: areaAt(get().layout!, r.x, r.z).name, name: r.name }); if (l) { save(l); toast('This is your home now. Rent and power come once a month, and a month is 40 minutes of play.') } }
   else if (o.kind === 'sleep') { const l = sleep(life, o.bed!); if (!l) return toast('Not enough money.'); if (o.bed === 'bench' && foot.act?.what !== 'sit') act('sit'); fade(`Day ${l.day}`, () => { const q = sleep(N().life, o.bed!); if (q) save(q) }) }
@@ -213,6 +215,8 @@ export const home = {
 export const law = (what: { do: string; to?: string; on?: boolean; say?: string; by?: string }) => ask('law', what)
 /** Teams, races, lane cricket, the list of the richest. quiet: nothing is said when the server does not agree. */
 export const contest = (what: { do: string; way?: string; fee?: number; race?: string; to?: string; name?: string; tone?: number; on?: boolean; off?: number; side?: number; quiet?: boolean }) => ask('contest', what)
+/** Takes a health insurance, or ends it. */
+export function insure() { const l = insures(N().life); if (l) save(l); else toast(N().life.ill || N().life.cold ? 'Not while you are ill.' : 'Not enough money.') }
 /** Who belongs together, the common purse, children and heirs. */
 export const family = (what: { do: string; to?: string; n?: number; on?: boolean; kid?: string }) => ask('family', what)
 /** To stand for mayor, and to vote. */
@@ -292,7 +296,8 @@ export function beat() {
   const t = performance.now(), dt = Math.min(1.2, (t - last) / 1000); last = t; const s = get(); if (!playing(s) && !company.going && N().on === 'yes') void leave(); if (!playing(s) || document.hidden || !s.layout) { foot.slow = 1; follow(); if (N().offers.length) put({ offers: [] }); return } if (N().on !== 'yes') { if (!N().on) void open(); return }
   load(); const { data, busy, dark } = N(); let { life } = N(); if (life.over) { foot.slow = .35; if (N().offers.length) put({ offers: [] }); return } if (!told) { told = true; Object.assign((window as unknown as { town?: object }).town ?? {}, { life: useNow, phoneStore: usePhone, law: useLaw, contest: useContest, contestDo: contest, visitJail, quest: () => useMission.getState().on }); if (life.age < 1) toast(HELLO) }
   const now_ = sky(), was_ = life.soak, out = !s.room && (s.aboard ? s.aboard.kind === 'scooter' : !stationFloor(foot.x, foot.z))
-  if (!dark && s.dialog !== 'self') life = bills(weathers(live(life, dt, foot.speed > 3.2, foot.act?.what === 'sit'), now_, { out, bare: !!s.aboard || foot.speed > 3.2 }, dt)); foot.slow = weak(life) ? .6 : 1
+  if (!dark && s.dialog !== 'self') life = bills(weathers(grows(live(life, dt, foot.speed > 3.2, foot.act?.what === 'sit'), dt, foot.speed > 3.2 && !s.aboard), now_, { out, bare: !!s.aboard || foot.speed > 3.2 }, dt)); foot.slow = weak(life) ? .6 : 1
+  if (life.ill > N().life.ill) toast('You have a fever, and tire quickly. A doctor helps, or two nights in a bed.'); if (N().life.cover && !life.cover) toast('The insurance has ended: there was no money for it.')
   if (life.cold && !N().life.cold) toast('You are wet through, and now you have a cold. You tire quickly until you have slept in a bed or seen a doctor.'); else if (life.soak > 60 && was_ <= 60) toast('You are nearly wet through. Walk under your umbrella, or get under a roof.')
   const air = word(now_); if (air !== said) { said = air; if (air) toast(SAYS[air]) }
   const [key, text] = warning(life); if (key === 'end') { const l = collapse(life); save(l); put({ busy: null, goal: null, parcel: null }); if (l.over) { foot.act = null } else { fade('In hospital', () => {}); toast(l.lines[l.lines.length - 1].text) } return }
