@@ -356,7 +356,7 @@ def draw():
 <div class="board"><p><small id="arrive-what">Next station</small><b id="arrive-where">Churchgate</b></p><p><small id="arrive-time">Mumbai</small><b><span id="arrive-much">0</span>%</b></p></div>
 <div class="route"><i class="way"><i></i></i><i class="stops"></i><i class="mark"><i></i></i><span>Churchgate</span><span>Virar</span></div>
 <p class="late">This takes longer than it should. <a href="">Load the page again</a></p></div>
-<div class="title">{name()}<p>A living Mumbai where nobody writes the script.</p></div>
+<div class="title">{name()}<p>A living Mumbai where nobody writes the script.</p><a class="made" href="https://rg27.in" target="_blank" rel="noopener">Made by <b>RG27</b></a></div>
 </div>
 """
     return html.replace("\n#arrive", "#arrive").replace(ns, f'<g id="nearby">{ns}</g>', 1)

@@ -19,7 +19,7 @@ import { Doorway, Places, visit } from './panels/Inside'
 import { Replay } from './panels/Replay'
 import { Story } from './panels/Story'
 import { Walk, walk } from './panels/Walk'
-import { Icon } from './panels/ui'
+import { Icon, Made } from './panels/ui'
 import { Needs3d } from './panels/No3d'
 import { Scene } from './scene/Scene'
 import { setSound } from './sound'
@@ -66,7 +66,7 @@ function City() {
         <button className="icon" aria-label="Settings" title="Settings" onClick={() => set({ dialog: 'settings' })}><Icon n="gear" /></button>
         {!me && <button className="soft sign" onClick={() => set({ dialog: 'signin' })}>Sign in</button>}
       </div>
-      <Seek /><Mine /><News /><Stops away={!!sel} /><button className="credit" onClick={() => set({ dialog: 'about' })}>© OpenStreetMap contributors</button>
+      <Seek /><Mine /><News /><Stops away={!!sel} /><button className="credit" onClick={() => set({ dialog: 'about' })}>© OpenStreetMap contributors</button><Made />
       {sel && !follow && !room && !aboard && <button className="main again" onClick={() => set({ follow: true })}><Icon n="target" s={18} /> Follow {world.agents.get(sel)?.name.split(' ')[0]}</button>}
       <Doorway /><Walk />{!room && !aboard && !afoot && <div className={'dock' + (sel ? ' away' : '')}>
         {(!me || me.agents.length < me.room) && <button className="main" onClick={openAdd}><Icon n="plus" s={18} /> Bring someone to Mumbai</button>}

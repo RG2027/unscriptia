@@ -50,6 +50,9 @@
 #arrive .title { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - var(--g) - var(--h) * .8); display: grid; align-content: center; justify-items: center; gap: 12px; padding: max(8px, env(safe-area-inset-top)) 16px 0; text-align: center }
 #arrive .name { width: min(clamp(270px, 38vw, 600px), 74vh, 88vw); height: auto }
 #arrive .title p { margin: 0; font-size: clamp(14px, 1.9vh, 18px); font-weight: 600 }
+#arrive .title .made { display: flex; align-items: center; gap: .32em; height: 36px; padding: 0 16px; border-radius: 18px; background: #14141cd9; color: #fbf3e2; font-size: 15px; font-weight: 600; text-decoration: none }
+#arrive .made b { color: #ffb52e; font-weight: 800 }
+#arrive .made:hover b { text-decoration: underline; text-underline-offset: 3px }
 #arrive .late { position: absolute; inset: 0; display: grid; grid-auto-flow: column; gap: 14px; place-content: center; align-items: center; margin: 0; padding: 0 16px; background: #33364c; color: #fbf3e2; font-size: 16px; visibility: hidden; animation: arrive-late 1s 25s forwards !important }
 #arrive.on .late { animation: none !important }
 #arrive.stuck .late { visibility: visible; animation: none !important }
@@ -64,5 +67,5 @@
 #arrive.go .title, #arrive.go .plane { opacity: 0; transition: opacity .3s }
 #arrive.go .sky { opacity: 0; transition: opacity .75s .15s }
 @media (max-width: 640px) { #arrive .train { right: 7vw } #arrive .who { left: 4vw; transform: scale(.86); transform-origin: 0 100% } #arrive.night .sun, #arrive.day .sun { left: 72%; bottom: calc(var(--g) + var(--h) * .82) } #arrive .board { padding: 8px 14px 9px } #arrive .late { grid-auto-flow: row; justify-items: center } }
-@media (max-height: 460px) { #arrive .route { display: none } #arrive .title { gap: 6px } #arrive .who { display: none } }
+@media (max-height: 460px) { #arrive .route { display: none } #arrive .title { gap: 4px } #arrive .title .made { height: 28px; font-size: 13.5px } #arrive .who { display: none } }
 @media (prefers-reduced-motion: reduce) { #arrive .far { transform: translate3d(-18%, 0, 0) } #arrive .mid { transform: translate3d(calc((100vw - 100%) * .47), 0, 0) } #arrive .plane, #arrive.go .train, #arrive.go .edge { transform: none } #arrive .plane { left: 14%; top: 12% } #arrive.go { opacity: 0; transition: opacity .4s !important } }

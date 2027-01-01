@@ -23,6 +23,8 @@ const PATHS: Record<string, string> = {
 }
 export const Icon = ({ n, s = 20 }: { n: string; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={PATHS[n]} /></svg>
 
+/** Who made Unscriptia: one short line in the corner, never in the way. */
+export const Made = () => <a className="made" href="https://rg27.in" target="_blank" rel="noopener" title="The website of RG27, in a new tab">Made by <b>RG27</b></a>
 export function Sheet({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
   const ref = useDrop(() => set({ dialog: null }))
   useEffect(() => { const old = document.activeElement as HTMLElement; const first = ref.current?.querySelector('input,textarea,button:not(.x)') as HTMLElement | null; (phone && first && !/BUTTON/.test(first.tagName) ? ref.current : first)?.focus({ preventScroll: true }); return () => old?.focus?.() }, [])

@@ -1,6 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { leave } from '../arrive'
 import { openLight, works } from '../view'
+import { Made } from './ui'
 
 // The city needs WebGL 2. Where a browser has none, or loses it on the way, visitors read why, and never see an empty page.
 /** What to do where a browser could show 3D but does not. */
@@ -18,6 +19,7 @@ function Message({ lost }: { lost: boolean }) {
     <p>The light version shows the same living city as a flat map, and works on every device.</p>
     <img src="/share.jpg" width="1200" height="630" alt="A railway station in the 3D Mumbai of Unscriptia at sunset, with two local trains and people on the square" />
     <p className="row"><button className="main" onClick={() => location.reload()}>{lost ? 'Load the city again' : 'Try again'}</button><button className="soft" onClick={openLight}>Open the light version</button>{!lost && <button className="soft" onClick={copy}>{copied ? 'Address copied' : 'Copy the address'}</button>}</p>
+    <Made />
   </div></main>
 }
 class Catch extends Component<{ children: ReactNode; failed: () => void }, { bad: boolean }> {

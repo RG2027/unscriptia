@@ -9,7 +9,7 @@ import { Board } from '../panels/Board'
 import { Paper, PaperLine } from '../panels/Paper'
 import { Events, WhatsOn } from '../panels/Events'
 import { SWITCH_ON } from '../panels/No3d'
-import { Icon, Sheet } from '../panels/ui'
+import { Icon, Made, Sheet } from '../panels/ui'
 import { LINE } from '../scene/tracks'
 import { open3d, works } from '../view'
 import { dark, FlatMap, stats, view } from './map'
@@ -70,7 +70,7 @@ export function Light() {
       <News />
       <div className={'zoom' + (sel ? ' away' : '')}><button aria-label="Closer" title="Closer" onClick={() => map?.step(1.8)}><Icon n="plus" /></button><button aria-label="Farther" title="Farther" onClick={() => map?.step(1 / 1.8)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 12h14" /></svg></button><button aria-label="Show the whole city" title="Show the whole city" onClick={() => map?.whole()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></svg></button></div>
       <div className={'dock' + (sel ? ' away' : '')}><button className="main" onClick={open3d}>Open the 3D city</button><button className="soft show" onClick={() => set({ dialog: 'add' })}>Bring someone</button></div>
-      <button className="credit" onClick={() => set({ dialog: 'about' })}>© OpenStreetMap contributors</button>
+      <button className="credit" onClick={() => set({ dialog: 'about' })}>© OpenStreetMap contributors</button><Made />
       {paused && <p className="banner">The city is paused by an admin.</p>}{status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
       {replay ? <p className="banner past">This is a moment of the past.<button onClick={live}>Back to now</button></p> : no3d && <div className="banner why" role="status"><p>This browser cannot show 3D, so here is the flat map.<details><summary>How to switch 3D on</summary>{SWITCH_ON}</details></p><button className="icon" aria-label="Close" onClick={() => setNo3d(false)}><Icon n="close" s={17} /></button></div>}
     </div>

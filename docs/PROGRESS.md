@@ -1610,3 +1610,11 @@ The number of people in the street stays the same, so it costs no more to draw. 
 Checked: `server/tests/enter.mjs` on 24 parts of the city: the doors lie at the street, nobody walks through a house to get there, nobody jumps, and the hours are right.
 
 Weak: a door does not swing open; people pass through it. Who is served over a counter in the street stays outside, and doors far behind a wall or a garden are not used.
+
+## Level 107: made by RG27 (1 Jan)
+
+One short line says who made Unscriptia: below the name on the first page while the city loads, in the lower left corner of the city, on the flat map, and on the page for browsers that lost their 3D picture. It opens rg27.in in a new tab, so nobody loses their place in the city.
+
+The strip below the buttons is 6 points higher for it, so that a finger hits the line and not a button. Where a sheet comes up on a phone, the line stands right above it, and the buttons there stand above the line. On a phone held sideways it goes while the search is open.
+
+Checked: `server/tests/arrive.mjs` (the link is there once, and it is the only address on the first page); pictures of the first page, the city and the flat map from 320 points to a wide screen, by day and at night, with and without sheets.
