@@ -15,7 +15,8 @@ RATE, BURST, AWAY = 50, 2500, 3600  # rupees a second that a life can bring in a
 # The same numbers as in web/src/play/firm.ts: what a stall costs, how well it goes and its best hours; and for each step what it costs, rupees a minute, people, what the till holds.
 TRADES = {"chai": (6000, 1, ((7, 11), (16, 20))), "flowers": (6500, 1, ((6, 11), (17, 20))), "fruit": (7000, 1.06, ((9, 20),)), "bhel": (8000, 1.16, ((16, 23),)), "vadapav": (9000, 1.26, ((8, 11), (17, 22))), "books": (10000, 1.3, ((10, 20),))}
 LEVELS = ((0, 90, 1, 2000), (15000, 220, 2, 5000), (50000, 650, 4, 15000), (200000, 2200, 12, 50000), (800000, 8000, 40, 200000))
-WAGE, MATES = 7, 4  # rupees a minute for everybody who is paid, and how many can run a business together
+WAGE, MATES, FIRMS = 7, 4, 5  # rupees a minute for everybody who is paid, how many can run a business together, and how many businesses one person can have
+JOBS, MORE, BETTER, SHIFT = (220, 260, 320, 380, 450), .25, ((40, 1.5), (15, 1.25)), 40  # what a shift at somebody else's business brings by its size, what the owner has of it, the better wage after so many shifts there, and the seconds of one
 SELF = {"form", "height", "build", "skin", "hair", "hairColor", "beard", "eyes", "eyeSize", "nose", "face", "brow", "cheeks", "freckles", "glasses", "top", "topColor", "accent", "bottom", "bottomColor", "shoes", "hat", "hatColor", "extra", "extraColor"}
 GAIT = {"speed", "stride", "bounce", "sway", "arms", "lean", "phase"}
 
@@ -66,8 +67,8 @@ def worth(f):
 
 
 class Lives:
-    def __init__(self, store, hour=lambda: 12.0, clock=time.time):
-        self.store, self.hour, self.clock = store, hour, clock
+    def __init__(self, store, hour=lambda: 12.0, clock=time.time, day=lambda: 0):
+        self.store, self.hour, self.clock, self.day = store, hour, clock, day
         self.on = {}  # user: his row, while he plays or something of it is not yet written
         self.asked = {}  # player: (business, who asks, until when)
         self.tell = lambda user, what: None  # how a player hears of something (players.py)
@@ -79,7 +80,13 @@ class Lives:
         self.earned = lambda user, n: None  # somebody has made money himself
         self.purse = lambda user, n: n  # what reaches the pocket of money that comes in
         self.closes = lambda user, gone=False: []  # a life is over, and its accounts are
+        self.stands = lambda pid, f: True  # does a player stand at that counter? (players.py)
         self.firms = {r["id"]: json.loads(r["data"]) for r in store.all("SELECT id,data FROM firms")}
+        self.mine = {}  # player: his businesses, the first one first. In the table stands only the first of them, as before there could be more
+        for i, f in self.firms.items():
+            for m in f["mates"]:
+                self.mine.setdefault(m["id"], []).append(i)
+        self.list = (0, [])  # all businesses, for those who look for work, and until when that is fresh
 
     # --- rows ---
     def row(self, user):
@@ -139,6 +146,9 @@ class Lives:
         me, r = body_of(raw), self.row(user)
         if r:
             r["self"] = me
+            for i in self.of(r):
+                if (f := self.firms[i])["mates"][0]["id"] == r["id"]:
+                    f.update(who=me["name"], dirty=True)
         else:
             r = dict(user=user, id=secrets.token_hex(5), self=me, life={}, news=[], seq=0, free=0, firm=None, seen=self.clock(), key=None, dirty=True, plays=False)
         self.write(r)
@@ -151,7 +161,7 @@ class Lives:
             raise No("Make your character first.")
         r.update(key=secrets.token_hex(8), plays=True, seen=self.clock())
         self.on[user] = r
-        return dict(self.state(r), key=r["key"], id=r["id"], life=r["life"], self=r["self"], ties=self.ties(user))
+        return dict(self.state(r), key=r["key"], id=r["id"], life=r["life"], self=r["self"], ties=self.ties(user), jobs={i: n for i, f in self.firms.items() if (n := f.get("crew", {}).get(r["id"], (0,))[0])})
 
     def stop(self, user):
         if r := self.on.get(user):
@@ -161,7 +171,7 @@ class Lives:
                 self.on.pop(user)
 
     def state(self, r):
-        return dict(news=r["news"], firm=self.show(r))
+        return dict(news=r["news"], firm=self.show(r, r["firm"]), firms=[self.show(r, i) for i in self.of(r)])
 
     def hold(self, user, key):
         """The row of somebody who plays, if he plays here and not somewhere else by now."""
@@ -192,14 +202,14 @@ class Lives:
         self.earned(user, gain)
         r["seen"] = now
         r["news"] = [q for q in r["news"] if q["i"] > got]
-        r["life"] = {k: v for k, v in life.items() if k != "firm"}
+        r["life"] = {k: v for k, v in life.items() if k not in ("firm", "firms")}
         self.touch(r)
         return True
 
     def anew(self, user, key):
         """A new life with the same looks. Nothing of the old one comes along."""
         r = self.hold(user, key)
-        changed = self.part(r)
+        changed = self.quits(r)
         r.update(life={"got": r["seq"]}, news=[], free=0, firm=None, seen=self.clock())
         self.write(r, *changed[0], firms=changed[1], also=self.closes(user))
         return dict(self.state(r), got=r["seq"], ties=self.ties(user, True))
@@ -207,7 +217,7 @@ class Lives:
     def forget(self, user):
         """The login is gone, and all of this with it."""
         if r := self.row(user):
-            rows, firms = self.part(r)
+            rows, firms = self.quits(r)
             self.on.pop(user, None)
             self.write(*[q for q in rows if q["user"] != user], firms=firms, also=self.closes(user, True))
             self.store.run("DELETE FROM players WHERE user=?", user)
@@ -258,19 +268,62 @@ class Lives:
     def owners(self, f):
         return [q for m in f["mates"] if (q := self.by_id(m["id"]))]
 
-    def show(self, r):
-        """His business as he sees it."""
-        f = self.firms.get(r["firm"])
+    def of(self, r):
+        """His businesses."""
+        return self.mine.get(r["id"], [])
+
+    def has(self, r, i):
+        """One more is his."""
+        self.mine.setdefault(r["id"], []).append(i)
+        r["firm"] = self.mine[r["id"]][0]
+
+    def lost(self, r, i):
+        """One of them is no longer his."""
+        self.mine[r["id"]] = [k for k in self.of(r) if k != i]
+        r["firm"] = self.mine[r["id"]][0] if self.mine[r["id"]] else None
+        if not r["firm"]:
+            del self.mine[r["id"]]
+
+    def pick(self, r, i):
+        """The business that is meant: the one he names, or the first."""
+        if i is not None and i not in self.of(r):
+            raise No("That is not your business any more.")
+        return i or r["firm"]
+
+    def near_(self, r, x, z):
+        """Of his businesses the one nearest to a point, or nothing."""
+        return min(self.of(r), key=lambda i: math.dist((self.firms[i]["x"], self.firms[i]["z"]), (x, z)), default=None)
+
+    def sells(self, f, n):
+        """Rupees that come into the till, as far as they fit. They count for the day."""
+        n = max(0, min(LEVELS[f["level"]][3] - f["till"], n))
+        if n:
+            f["till"], f["took"], f["dirty"], day = f["till"] + n, f["took"] + n, True, self.day()
+            if not f.get("days") or f["days"][-1][0] != day:
+                f["days"] = [*f.get("days", []), [day, 0]][-7:]
+            f["days"][-1][1] = round(f["days"][-1][1] + n, 2)
+        return n
+
+    def show(self, r, i=None):
+        """A business of his as he sees it."""
+        i = i or r["firm"]
+        f = self.firms.get(i)
         if not f:
             return None
         names = {q["id"]: q for q in self.owners(f)}
         return {k: f[k] for k in ("kind", "name", "level", "staff", "x", "z", "face", "area", "took")} | dict(
-            id=r["firm"], till=round(f["till"], 1), boss=f["mates"][0]["id"] == r["id"], mates=[dict(id=m["id"], put=m["put"], name=names[m["id"]]["self"]["name"], on=names[m["id"]]["plays"]) for m in f["mates"] if m["id"] in names])
+            id=i, till=round(f["till"], 1), today=self.day(), days=f.get("days", []), jobs=f.get("jobs", True), crew=sorted(f.get("crew", {}).values(), reverse=True)[:8], boss=f["mates"][0]["id"] == r["id"], mates=[dict(id=m["id"], put=m["put"], name=names[m["id"]]["self"]["name"], on=names[m["id"]]["plays"]) for m in f["mates"] if m["id"] in names])
 
-    def card(self, r):
-        """What everybody in the street sees of it."""
-        f = self.firms.get(r["firm"])
-        return f and dict(id=r["firm"], kind=f["kind"], name=f["name"], level=f["level"], x=f["x"], z=f["z"], face=f["face"])
+    def board(self, i):
+        """What everybody in the street sees of a business."""
+        f = self.firms.get(i)
+        return f and dict(id=i, kind=f["kind"], name=f["name"], level=f["level"], x=f["x"], z=f["z"], face=f["face"])
+
+    def boards(self):
+        """All businesses of those who play, here or not: what stands in the streets, and who takes people on. Made anew when somebody asks, at most twice a minute."""
+        if self.list[0] < self.clock():
+            self.list = (self.clock() + 30, [dict(self.board(i), area=f["area"], jobs=f.get("jobs", True), who=f.get("who", ""), mates=[m["id"] for m in f["mates"]]) for i, f in self.firms.items()][-500:])
+        return self.list[1]
 
     def told(self, f, but=None):
         for q in self.owners(f):
@@ -285,14 +338,23 @@ class Lives:
             raise No(f"{o['name']} has this spot already. Go a few steps on.")
         return dict(x=round(x, 2), z=round(z, 2), face=round(face, 3), area=clean(d.get("area") or "", 40) if not bad(str(d.get("area") or "")) else "")
 
-    def part(self, r, back=False):
+    def quits(self, r):
+        """He leaves all of them, with nothing."""
+        rows, firms = {r["user"]: r}, []
+        for i in list(self.of(r)):
+            changed = self.part(r, i)
+            rows.update({q["user"]: q for q in changed[0]})
+            firms += changed[1]
+        return list(rows.values()), firms
+
+    def part(self, r, i, back=False):
         """He is no longer one of its owners. Alone he closes it; else it goes on with the others. back: he gets a half of what he put in. Returns the rows and businesses that changed."""
-        i, f = r["firm"], self.firms.get(r["firm"])
+        f = self.firms.get(i)
         if not f:
             return [], []
         mine = next((m for m in f["mates"] if m["id"] == r["id"]), dict(put=0))
         f["mates"] = [m for m in f["mates"] if m["id"] != r["id"]]
-        r["firm"] = None
+        self.lost(r, i)
         if back and mine["put"]:
             self.book(r, mine["put"] // 2, f"Left {f['name']}, with a half of what was put in.")
         if not f["mates"]:
@@ -337,29 +399,36 @@ class Lives:
     def do(self, user, key, d):
         """One step in the business."""
         r, what = self.hold(user, key), d.get("do")
-        i, f = r["firm"], self.firms.get(r["firm"])
+        if what == "work":
+            return self.works(r, d.get("firm"))
+        i = None if what in ("open", "join", "refuse") else self.pick(r, d.get("firm"))
+        f = self.firms.get(i)
         mine = next((m for m in f["mates"] if m["id"] == r["id"]), None) if f else None
         boss, rows = bool(f) and f["mates"][0] is mine, [r]
         if what == "open":
             kind = d.get("kind")
-            if f or kind not in TRADES:
-                raise No("One business is enough for one person.")
+            if kind not in TRADES:
+                raise No("Nobody can sell that here.")
+            if len(self.of(r)) >= FIRMS:
+                raise No(f"{FIRMS} businesses are enough for one person.")
             if (cost := TRADES[kind][0]) > self.have(r):
                 raise No(f"That costs ₹{cost:,}.")
             at, called = self.spot(d), name_of(d.get("name"), 28, "")
             if not called:
                 raise No("It needs a name.")
-            i = r["firm"] = secrets.token_hex(5)
-            f = self.firms[i] = dict(kind=kind, name=called, level=0, staff=0, till=0.0, took=0.0, mates=[dict(id=r["id"], put=cost)], **at)
+            i = secrets.token_hex(5)
+            f = self.firms[i] = dict(kind=kind, name=called, level=0, staff=0, till=0.0, took=0.0, mates=[dict(id=r["id"], put=cost)], who=r["self"]["name"], **at)
+            self.has(r, i)
             self.book(r, -cost, f"Opened a business: {called}.")
         elif what == "join":
             fid, who, until = self.asked.pop(r["id"], (None, None, 0))
             f = self.firms.get(fid)
             if not f or until < self.clock() or len(f["mates"]) >= MATES:
                 raise No("That offer is over.")
-            if r["firm"]:
-                raise No("One business is enough for one person.")
-            i = r["firm"] = fid
+            if fid in self.of(r) or len(self.of(r)) >= FIRMS:
+                raise No(f"{FIRMS} businesses are enough for one person.")
+            i = fid
+            self.has(r, i)
             f["mates"].append(dict(id=r["id"], put=0))
             for q in self.owners(f):
                 self.book(q, 0, f"{r['self']['name']} runs {f['name']} with you now." if q is not r else f"You run {f['name']} now, with {', '.join(m['self']['name'] for m in self.owners(f) if m is not r)}.")
@@ -388,22 +457,24 @@ class Lives:
                 raise No("Only who opened it can take somebody in.")
             if not o or o is r or not o["plays"] or not self.near(r["id"], o["id"]):
                 raise No("Stand beside each other first.")
-            if o["firm"]:
-                raise No(f"{o['self']['name']} has a business already.")
+            if i in self.of(o) or len(self.of(o)) >= FIRMS:
+                raise No(f"{o['self']['name']} {'runs it with you already' if i in self.of(o) else 'has enough businesses'}.")
             if len(f["mates"]) >= MATES:
                 raise No(f"{MATES} people can run it together, not more.")
             self.asked[o["id"]] = (i, r["id"], self.clock() + 90)
             self.tell(o["user"], dict(ask=dict(firm=f["name"], kind=f["kind"], who=r["self"]["name"])))
             return self.state(r)
         elif what == "leave" and not boss:
-            rows, _ = self.part(r, True)
+            rows, _ = self.part(r, i, True)
         elif not boss:
             raise No("Only who opened it can do that.")
+        elif what == "jobs":
+            f["jobs"] = d.get("on") is True
         elif what == "drop":
             o = next((q for q in self.owners(f) if q["id"] == d.get("who") and q is not r), None)
             if not o:
                 raise No("Nobody of that name is there.")
-            rows, _ = self.part(o, True)
+            rows, _ = self.part(o, i, True)
             self.tell(o["user"], self.state(o))
         elif what == "move":
             f.update(self.spot(d, i))
@@ -412,7 +483,7 @@ class Lives:
             for q in self.owners(f):
                 m = next(m for m in f["mates"] if m["id"] == q["id"])
                 self.book(q, whole * m["put"] / put + f["till"] / len(f["mates"]), f"Sold {f['name']}.")
-                q["firm"] = None
+                self.lost(q, i)
                 rows.append(q)
             del self.firms[i]
         else:
@@ -425,14 +496,40 @@ class Lives:
             self.tell(q["user"], self.state(q))
         return self.state(r)
 
+    def works(self, r, i):
+        """A shift at the business of somebody else is over. The customers pay for it, as everywhere: the wage, and something into the till of the owner, also while he is away."""
+        f, now = self.firms.get(i) if isinstance(i, str) else None, self.clock()
+        if not f:
+            raise No("This business is not there any more.")
+        if i in self.of(r):
+            raise No("Nobody is his own employee.")
+        if not f.get("jobs", True):
+            raise No(f"{f['name']} needs nobody now.")
+        if not crowd(f["kind"], self.hour()) and not crowd(f["kind"], (self.hour() - .2) % 24):  # whoever began before it closed has worked
+            raise No("It opens again at six.")
+        if not self.stands(r["id"], f):
+            raise No("Go to the counter first.")
+        if now - r.get("shift", 0) < SHIFT:
+            raise No("One shift after the other.")
+        crew = f.setdefault("crew", {})
+        n = crew.get(r["id"], (0,))[0]
+        pay = round(JOBS[f["level"]] * next((k for least, k in BETTER if n >= least), 1))
+        r["shift"] = now
+        if r["id"] not in crew and len(crew) >= 40:
+            del crew[min(crew, key=lambda k: crew[k][0])]
+        crew[r["id"]] = [n + 1, r["self"]["name"]]
+        self.sells(f, pay * MORE)
+        f["dirty"] = True
+        self.book(r, pay, f"Worked a shift at {f['name']}.", True)
+        return dict(self.state(r), jobs={i: n + 1})
+
     def tick(self, dt):
         """`dt` seconds of business, for those of whom an owner is playing. Wages go off what comes in."""
         hour = self.hour()
-        for i in {r["firm"] for r in self.on.values() if r["plays"] and r["firm"] in self.firms}:
+        for i in {i for r in self.on.values() if r["plays"] for i in self.of(r)}:
             f = self.firms[i]
-            _, rate, people, till = LEVELS[f["level"]]
+            _, rate, people, _ = LEVELS[f["level"]]
             better = self.helps(i)
             n = (rate * TRADES[f["kind"]][1] * (1 + better) * min(1, (f["staff"] + self.serves(f) + (better > 0)) / people) * (c := crowd(f["kind"], hour)) - f["staff"] * WAGE * (c > 0)) * dt / 60
-            if n > 0 and f["till"] < till:
-                n = min(till - f["till"], n)
-                f["till"], f["took"], f["dirty"] = f["till"] + n, f["took"] + n, True
+            if n > 0:
+                self.sells(f, n)

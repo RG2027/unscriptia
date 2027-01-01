@@ -25,7 +25,7 @@ ENV = dict(os.environ, UNSCRIPTIA_DATA=str(DATA), UNSCRIPTIA_PORT=str(PORT), UNS
 
 
 def start():
-    p = subprocess.Popen([sys.executable, "-c", f"import uvicorn;from unscriptia.api.app import create_app;import os;print(os.getpid(),flush=True);uvicorn.run(create_app(),port={PORT},log_level='warning',ws_per_message_deflate=True)"],
+    p = subprocess.Popen([sys.executable, "-c", f"import uvicorn;import unscriptia.api.lives as L;L.START=100000;from unscriptia.api.app import create_app;import os;print(os.getpid(),flush=True);uvicorn.run(create_app(),port={PORT},log_level='warning',ws_per_message_deflate=True)"],
                          env=ENV, stdout=subprocess.PIPE, text=True)
     pid = int(p.stdout.readline())
     for _ in range(100):
@@ -65,7 +65,7 @@ async def watch(stats, stop, at=None):
                 pass
 
 
-async def plays(i, stats, stop, talks, drives):
+async def plays(i, stats, stop, talks, drives, firms):
     """One who plays as a browser does: he walks without a rest among ten others, and hands over his life once a minute."""
     look = dict(form="man", height=1, build=1, skin="#b5794c", hair="short", hairColor="#1d1716", top="shirt", topColor="#2f7f94", bottom="trousers", bottomColor="#2f4a74", shoes="#3c2a20")
     async with httpx.AsyncClient(base_url=BASE, timeout=60, transport=httpx.AsyncHTTPTransport(local_address=f"127.0.0.{10 + i}")) as c:
@@ -73,7 +73,7 @@ async def plays(i, stats, stop, talks, drives):
         (await c.put("/api/play/self", json=dict(name="Ravi" + "abcdefghijklmnopqrstuvwxyzabcdef"[i], look=look, gait=dict(speed=1.3)))).raise_for_status()
         r = (await c.post("/api/play/start")).json()
         key, me = r["key"], r["id"]
-        life = dict(money=4000, debt=0, got=0, food=70, rest=80, health=90, lines=[dict(day=1, text="Worked a shift as a cook at a place with a long name.", n=300)] * 60)
+        life = dict(money=100000, debt=0, got=0, food=70, rest=80, health=90, lines=[dict(day=1, text="Worked a shift as a cook at a place with a long name.", n=300)] * 60)
         async with websockets.connect(f"ws://127.0.0.1:{PORT}/ws", max_size=None, additional_headers=dict(Cookie="; ".join(f"{k}={v}" for k, v in c.cookies.items()))) as ws:
             await ws.send(json.dumps(dict(play=key)))
 
@@ -82,6 +82,7 @@ async def plays(i, stats, stop, talks, drives):
                     if m[:9] == '{"hello":':
                         people.extend(a for a in json.loads(m)["hello"]["agents"].values() if a["act"]["kind"] not in ("walk", "sleep", "rough", "hospital", "jail"))
                     stats["heard"] += len(m) * (m[:5] in ('{"w":', '{"nea'))
+            own = []
             ear, n, people, done, way = asyncio.create_task(hear()), 0, [], 0, 0
             while not stop.is_set():
                 x = 2000 * (i // 10) + 20 * math.sin(n / 9 + i)
@@ -93,6 +94,18 @@ async def plays(i, stats, stop, talks, drives):
                     await ws.send(json.dumps(dict(p=[2000 * (i // 10) + way + i % 10 * 9, 10, .37, 1.57, "drive a", f"car:0:@{me}", -.36, .06, 0, .88])))
                 else:
                     await ws.send(json.dumps(dict(p=[round(x, 2), round(z, 2), 0, round(n % 6 / 2, 2), "", ""])))
+                if firms.is_set():  # everybody opens five stalls and pays somebody in each, and every second player works for the next one
+                    if len(own) < 5:
+                        q = await c.post("/api/play/firm", json=dict(key=key, do="open", kind="chai", name=f"Stall {i} {len(own)}", x=60 * i, z=3000 + 20 * len(own), face=0, area="Dadar"))
+                        q.raise_for_status()
+                        own = q.json()["firms"]
+                        (await c.post("/api/play/firm", json=dict(key=key, do="hire", n=1, firm=own[-1]["id"]))).raise_for_status()
+                    elif n % 90 == i:
+                        boss = next((f for f in (await c.get("/api/play/firms")).json()["firms"] if f["name"] == f"Stall {(i + 1) % 30} 0"), None)
+                        if boss:
+                            await ws.send(json.dumps(dict(p=[boss["x"], boss["z"] + 2, 0, 0, "job serve", ""])))
+                            await asyncio.sleep(.2)
+                            stats["shifts"] += (await c.post("/api/play/firm", json=dict(key=key, do="work", firm=boss["id"]))).status_code == 200
                 if a and n % 12 == i % 12:  # a question every six seconds
                     done += 1
                     if done % 2:  # the card, an account, and then money into it: every step at the bank is written to the disk at once
@@ -137,9 +150,9 @@ async def main(seconds):
     (c3, m3), took = usage(pid), time.time() - t0
     print(f"{there} agents, 50 viewers: CPU {(c3 - c2) / took * 100:.1f}% of one core, memory {m3:.0f} MB")
     print(f"each viewer: {stats['hello'] / 1000:.0f} kB at the start, then {(stats['bytes'] - b0) / 50 / took:.0f} bytes per second before compression")
-    talks, drives = asyncio.Event(), asyncio.Event()
-    more, seen = dict(bytes=0, messages=0, hello=0, heard=0, said=0, asked=0, told=0), [asyncio.create_task(watch(dict(bytes=0, messages=0, hello=0), stop, [2000 * (k % 3), 10])) for k in range(20)]
-    seen += [asyncio.create_task(plays(i, more, stop, talks, drives)) for i in range(30)]
+    talks, drives, firms = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    more, seen = dict(bytes=0, messages=0, hello=0, heard=0, said=0, asked=0, told=0, shifts=0), [asyncio.create_task(watch(dict(bytes=0, messages=0, hello=0), stop, [2000 * (k % 3), 10])) for k in range(20)]
+    seen += [asyncio.create_task(plays(i, more, stop, talks, drives, firms)) for i in range(30)]
     await asyncio.sleep(15)
     on = len(httpx.get(BASE + "/api/players").json()["players"])
     h0, s0, t0, (c4, _) = more["heard"], more["said"], time.time(), usage(pid)
@@ -160,6 +173,13 @@ async def main(seconds):
     await asyncio.sleep(seconds)
     (c9, m9), took = usage(pid), time.time() - t0
     print(f"the same 30 drive in three convoys: each hears {(more['heard'] - h0) / 30 / took:.0f} bytes per second of the others, CPU {(c9 - c8) / took * 100:.1f}% of one core, memory {m9:.0f} MB")
+    drives.clear()
+    firms.set()
+    await asyncio.sleep(8)
+    t0, (c10, _), n0 = time.time(), usage(pid), more["shifts"]
+    await asyncio.sleep(seconds)
+    (c11, m11), took = usage(pid), time.time() - t0
+    print(f"the same 30 have 150 businesses with somebody in each, and work for one another: {more['shifts'] - n0} shifts, CPU {(c11 - c10) / took * 100:.1f}% of one core, memory {m11:.0f} MB")
     stop.set()
     assert on == 30 and not [r for r in await asyncio.gather(*jobs, *seen, return_exceptions=True) if isinstance(r, Exception)]
     kill(pid)

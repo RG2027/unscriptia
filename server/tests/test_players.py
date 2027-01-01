@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from test_safety import on_loop, person, town as server  # noqa: F401
 from unscriptia.api import lives as L
@@ -200,7 +201,7 @@ def test_a_business_of_two(town):
     assert town.heard[-1] == ("u2", dict(ask=dict(firm="Asha Chai", kind="chai", who="Asha")))
     got = v.do("u2", b, dict(do="join"))["firm"]
     assert not got["boss"] and [m["name"] for m in got["mates"]] == ["Asha", "Ravi"] and all(m["on"] for m in got["mates"])
-    for d in (dict(do="sell"), dict(do="move", x=90, z=90, face=0), dict(do="drop", who=ai), dict(do="ask", to=ci), at(x=99)):
+    for d in (dict(do="sell"), dict(do="move", x=90, z=90, face=0), dict(do="drop", who=ai), dict(do="ask", to=ci)):
         with pytest.raises(L.No):
             v.do("u2", b, d)
     v.do("u2", b, dict(do="grow"))
@@ -440,7 +441,7 @@ def test_the_whole_way_over_the_line(server):  # noqa: F811
     assert c.put("/api/play/self", json=body("sexy")).status_code == 400
     assert c.put("/api/play/self", json=body()).json()["self"]["name"] == "Asha"
     me = c.post("/api/play/start").json()
-    assert c.post("/api/play/save", json=dict(key=me["key"], life=dict(money=4100, debt=0, got=0))).json() == dict(news=[], firm=None)
+    assert c.post("/api/play/save", json=dict(key=me["key"], life=dict(money=4100, debt=0, got=0))).json() == dict(news=[], firm=None, firms=[])
     assert c.post("/api/play/save", json=dict(key=me["key"], life=dict(money=10 ** 9, debt=0, got=0))).json()["life"]["money"] == 4100
     d = person(app, "ravi_k")
     d.put("/api/play/self", json=body("Ravi"))
@@ -459,6 +460,10 @@ def test_the_whole_way_over_the_line(server):  # noqa: F811
             pass
         assert m["me"]["news"][0]["n"] == 100 and m["me"]["news"][0]["text"] == "Money from Asha."
         assert c.post("/api/play/firm", json=dict(key=me["key"], do="empty")).json()["detail"] == "You have no business."
+        assert TestClient(app).get("/api/play/firms").status_code == 401 and c.get("/api/play/firms").json() == dict(firms=[])
+        f = c.post("/api/play/firm", json=dict(key=me["key"], life=dict(money=6400, debt=0, got=1), do="open", kind="chai", name="Asha Chai", x=3, z=3, face=0, area="Dadar")).json()["firms"][0]
+        app.state.lives.list = (0, [])
+        assert d.get("/api/play/firms").json()["firms"] == [dict(id=f["id"], kind="chai", name="Asha Chai", level=0, x=3, z=3, face=0, area="Dadar", jobs=True, who="Asha", mates=[me["id"]])]
     assert c.get("/api/players?id=" + him["id"]).json() in (dict(players=[], name="Ravi"), dict(players=[dict(id=him["id"], name="Ravi", x=3, z=0, place="")]))
     assert d.delete("/api/me").json() == dict(ok=True)
     assert on_loop(app, app.state.store.all, "SELECT self FROM players") == [dict(self=json.dumps(body(), separators=(",", ":")))]
@@ -475,7 +480,7 @@ def test_nobody_else_hears_what_belongs_to_a_login(server):  # noqa: F811
     text = c.get("/api/players?id=" + me["id"]).text + c.get("/api/players").text
     assert "asha_k" not in text and me["key"] not in text and "money" not in text
     assert [u["plays"] for u in c.get("/api/admin").json()["users"]] == ["Asha"], "who runs the city can tell whose character it is"
-    assert not re.search("asha_k|" + me["key"], json.dumps(app.state.players.lives.card(app.state.lives.on[next(iter(app.state.lives.on))])))
+    assert not re.search("asha_k|" + me["key"], app.state.players.lives.on[next(iter(app.state.lives.on))] and json.dumps(app.state.lives.boards()))
 
 
 def test_others_on_the_page():

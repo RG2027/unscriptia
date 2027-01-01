@@ -1753,6 +1753,32 @@ Checked: `server/tests/test_purse.py` (17 tests, among them 4,000 steps by chanc
 
 Weak: the bank in the rooms of the city has no clerk who speaks. Agents have a card, but still borrow in their own, older way.
 
+## Level 116: rich and poor (1 Jan)
+
+**One person can have five businesses.** Each has its own till, its people, its partners and its takings on every one of the last seven days. They all go on while their owner plays, wherever he is, if somebody is paid to stand there.
+
+**Work for other players.** Before a business of somebody else one can work a shift of 45 seconds, also while the owner is away: then it stands in the street all the same.
+
+| The business is | A shift brings | And the owner's till gets |
+|---|---|---|
+| a stall | ₹220 | ₹55 |
+| a bigger stall | ₹260 | ₹65 |
+| a shop | ₹320 | ₹80 |
+| five shops | ₹380 | ₹95 |
+| a company | ₹450 | ₹112 |
+
+After fifteen shifts in the same place the wage is a quarter higher, after forty a half. The customers pay it, as in every other job of the city, so that it costs the owner nothing, and he sees who has worked for him. He can also take nobody on.
+
+**Six great houses** exist only in this city: ships, films, cloth, food, towers and parcels, each with an owner who began with nothing and was rich when the city began. They belong to the background: no agent of anybody is rich from the start, and nobody's money was touched. One meets the owners before their doors in the morning, after lunch and in the evening. In each house one begins as a helper (₹340 a shift) and rises by shifts and courses to junior officer (₹560), manager (₹900) and director (₹1,400).
+
+**Where somebody stands** follows from all that he has, in the pocket, at the bank and in his businesses, less what he owes: from "lives from day to day" to "a crorepati". Only he himself sees the sum.
+
+**The load.** What a house takes follows from the day and the hour and is worked out in the browser. The businesses of all players come as one list, when somebody begins to play and then every five minutes; the server makes it at most twice a minute. Measured in our own copy (`server/tests/load.py`): 30 players with 150 businesses, somebody paid in each, who work for one another, take 5.0% of one processor core with 63 agents and 70 viewers; the same 30 only walking about take 4.3%. The memory stays at 396 MB.
+
+Checked: `server/tests/test_firms.py` with `houses.mjs`: five businesses and not a sixth, what was stored before goes on, days, the better wage, shifts that come too fast or from far away, an owner who is away or takes nobody on, partners in several, and that a thousand steps by chance make no money; and pictures on a computer and a phone.
+
+Weak: the takings of a business still come only while one of its owners plays, or while somebody works there.
+
 ## Level 115: drive yourself (1 Jan)
 
 **At every station one can hire a scooter, a rickshaw or a car,** for six hours of the city (an hour of play). It stands at the side of the road near by, everybody sees him drive it, and friends, players and people of the city alike, get in beside him. It waits where he leaves it.

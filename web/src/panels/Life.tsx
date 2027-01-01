@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { get, now, phone, set, useStore, world } from '../net'
+import { phone, set, useStore, world } from '../net'
 import { foot } from '../scene/foot'
 import { rs } from '../rupees'
-import { crowd, full, LEVELS, MATES, rate, share, TRADES, value, WAGE, wages } from '../play/firm'
+import { full, LEVELS, share } from '../play/firm'
+import { standing } from '../play/houses'
+import { useBank } from '../play/purse'
+import { mine } from '../play/line'
 import { others } from '../play/others'
 import { leave as alone } from '../play/together'
-import { townHour } from '../scene/road'
 import { bye, company, greet, hearts, LEVEL, own, useFolk } from '../play/folk'
 import { anew, beat, find, firm, guide, KEYS, lesson, playing, stopWork, take, useNow } from '../play/now'
 import { walk } from './Walk'
@@ -56,7 +58,7 @@ const WANTS = [['food', 'food', 'Food'], ['work', 'work', 'Work'], ['doctor', 'c
 /** All about his life: what he has, where he lives, what he can, and what happened. */
 export function LifeSheet() {
   const self = useStore(s => s.self), on = useStore(s => playing(s)), { life: l, data } = useNow(), trades = Object.entries(l.trades).sort((p, q) => q[1] - p[1])
-  return <Sheet title={self?.name ? `The life of ${self.name}` : 'Your life'}><dl className="sums"><div><dt>In the pocket</dt><dd>{rs(l.money)}</dd></div>{l.debt > 0 && <div><dt>Owed</dt><dd className="due">{rs(l.debt)}</dd></div>}<div><dt>Earned so far</dt><dd>{rs(l.earned)}</dd></div><div><dt>Day</dt><dd>{l.day}</dd></div></dl>
+  return <Sheet title={self?.name ? `The life of ${self.name}` : 'Your life'}><dl className="sums"><div><dt>In the pocket</dt><dd>{rs(l.money)}</dd></div>{l.debt > 0 && <div><dt>Owed</dt><dd className="due">{rs(l.debt)}</dd></div>}<div><dt>Earned so far</dt><dd>{rs(l.earned)}</dd></div><div><dt>Day</dt><dd>{l.day}</dd></div></dl><Worth />
     <div className="gauges">{BARS.map(([k, icon, name]) => <span key={k} className={'gauge ' + k + (l[k] < 25 ? ' low' : '')}><Icon n={icon} s={17} /><small>{name}</small><i className="fill"><i style={{ width: `${l[k]}%` }} /></i><small>{Math.round(l[k])}</small></span>)}</div>
     <p className="hint">Time passes only while you play. Eat, sleep and earn: whoever has an empty stomach or no sleep gets weak, then ill, and can die.</p>
     {on && data && <><h3>Show me the way to the nearest</h3><div className="row wants">{WANTS.map(([w, icon, name]) => <button key={w} className="soft" onClick={() => guide(w)}><Icon n={icon} s={17} /> {name}</button>)}{l.room && <button className="soft" onClick={() => guide('home')}><Icon n="home" s={17} /> My home</button>}</div></>}
@@ -64,11 +66,16 @@ export function LifeSheet() {
     {on && <Known />}
     <h3>Home</h3><p>{l.room ? `A rented room${l.room.area ? ` in ${l.room.area}` : ''}, ${rs(400)} for each night you sleep there.` : `None yet. Walk to the door of a house with homes and rent a room: ${rs(400)} a night. A bench costs nothing, and the back pays for it.`}</p>
     <Vehicle on={on} />
-    <h3>Business</h3>{l.firm ? <p><b>{l.firm.name}</b>, {LEVELS[l.firm.level].is}{l.firm.area && ` in ${l.firm.area}`}. {full(l.firm) ? 'The till is full.' : `${rs(l.firm.till)} in the till.`}</p> : <p>None yet. With {rs(6000)} you can open a stall of your own, and it can grow into a company.</p>}{on && <div className="row"><button className="soft" onClick={() => set({ dialog: 'firm' })}><Icon n="shop" s={17} /> {l.firm ? 'Look after it' : 'Open a business'}</button>{l.firm && <button className="soft" onClick={() => guide('firm')}><Icon n="way" s={17} /> Show the way</button>}</div>}
+    <h3>Business</h3>{l.firms.length ? <ul className="list">{l.firms.map(f => <li key={f.id}><button onClick={() => { firm.choose(f.id); set({ dialog: 'firm' }) }}><Icon n="shop" /><span><b>{f.name}</b><small>{LEVELS[f.level].is[0].toUpperCase() + LEVELS[f.level].is.slice(1)}{f.area && ` in ${f.area}`} · {full(f) ? 'the till is full' : `${rs(f.till)} in the till`}</small></span></button></li>)}</ul> : <p>None yet. With {rs(6000)} you can open a stall of your own, it can grow into a company, and you can have five of them.</p>}{on && <div className="row">{!l.firm && <button className="soft" onClick={() => set({ dialog: 'firm' })}><Icon n="shop" s={17} /> Open a business</button>}<button className="soft" onClick={() => set({ dialog: 'houses' })}><Icon n="work" s={17} /> Companies of the city</button></div>}
     <h3>Work</h3>{trades.length ? <ul className="plain">{trades.slice(0, 6).map(([t, n]) => <li key={t}><b>{t[0].toUpperCase() + t.slice(1)}</b> {n} {n === 1 ? 'shift' : 'shifts'}{n < 40 && `, a better wage after ${n < 15 ? 15 : 40}`}</li>)}</ul> : <p>No shift so far. Stalls, shops, offices, stations and hospitals all need hands: stand there, and the work is offered.</p>}
     {(l.certs.length > 0 || Object.keys(l.study).length > 0) && data && <><h3>Learned</h3><ul className="plain">{Object.entries(l.study).filter(([k]) => data.courses[k]).map(([k, n]) => <li key={k}><b>{data.courses[k][0]}</b> {l.certs.includes(k) ? 'finished' : `${n} of ${data.courses[k][2]} lessons`}</li>)}</ul></>}
     <h3>What happened</h3><ol className="plain lines">{[...l.lines].reverse().slice(0, 30).map((q, i) => <li key={l.lines.length - i}><small>Day {q.day}</small><span>{q.text}</span>{q.n ? <b className={q.n > 0 ? 'plus' : ''}>{q.n > 0 ? '+' : ''}{rs(q.n)}</b> : null}</li>)}</ol>
     <button className="bad" onClick={() => { if (confirm('Begin a new life? Money, the accounts at the bank, home, trades and courses of this one are gone.')) { set({ dialog: null }); void anew() } }}>Begin a new life</button></Sheet>
+}
+/** All that he has, in one word, and how far it is to the next. */
+function Worth() {
+  const l = useNow(s => s.life), b = useBank(s => s.b), put = (b?.sav?.n ?? 0) + (b?.cur?.n ?? 0) + (b?.fds ?? []).reduce((n, f) => n + f.now, 0), owed = l.debt + (b?.loan?.left ?? 0), firms = l.firms.reduce((n, f) => n + share(f, mine.id), 0), all = l.money + put + firms - owed, q = standing(all)
+  return <div className="worth"><p><b>{q.name}</b><small>{rs(Math.round(all))} in all: pocket, bank and business{owed > 0 && ', less what is owed'}</small></p>{q.next && <><i className="fill"><i style={{ width: `${q.k * 100}%` }} /></i><small>{q.next}: from {rs(q.to)}</small></>}</div>
 }
 /** Whom of the people he knows, the best friends first, and his own agents. */
 function Known() {
@@ -76,20 +83,6 @@ function Known() {
   return <><h3>People you know</h3>{ids.length ? <ul className="list mates">{ids.slice(0, 20).map(a => <li key={a.id}><button onClick={() => find(a.id)}><Icon n="people" /><span><b>{a.name}</b><small>{own(a.id) ? 'Yours' : LEVEL(ties[a.id] ?? 0)} · {a.act.label} · Show the way</small></span></button><Hearts n={ties[a.id] ?? 0} /></li>)}</ul> : <p>Nobody yet. Everybody in the street can be talked to: stand beside somebody, and the button appears.</p>}</>
 }
 export const Hearts = ({ n }: { n: number }) => <span className="hearts" role="img" aria-label={`${hearts(n)} of 5 hearts`}>{[1, 2, 3, 4, 5].map(k => <svg key={k} width="13" height="12" viewBox="0 0 13 12" className={k <= hearts(n) ? 'on' : ''}><path d="M6.500 11.500 1.300 6.300A3.200 3.200 0 0 1 6.500 2.400a3.200 3.200 0 0 1 5.200 3.900Z" /></svg>)}</span>
-/** A business of his own: what to sell and under which name, and later the people, the till and the next step. */
-export function FirmSheet() {
-  const { life: l } = useNow(), self = useStore(s => s.self), [kind, setKind] = useState('chai'), [name, setName] = useState(''), f = l.firm, hour = townHour(get().layout!, now()); const first = (self?.name ?? '').split(' ')[0]
-  if (!f) { const t = TRADES[kind], usual = first ? `${first}'s ${t.name.toLowerCase()}` : t.name
-    return <Sheet title="A business of your own"><p>It stands in the street, right before you, and everybody sees it. It earns while you play: when you serve there yourself, or when you pay somebody who does. Later you can share it with friends.</p><ul className="list trades">{Object.entries(TRADES).map(([k, q]) => <li key={k}><button aria-pressed={k === kind} onClick={() => setKind(k)}><i style={{ background: q.color }} /><span><b>{q.name}</b><small>{rs(q.cost)} · best from {q.best.map(([a, b]) => `${a}:00 to ${b}:00`).join(' and ')}</small></span></button></li>)}</ul>
-      <label>Its name<input value={name} maxLength={28} placeholder={usual.slice(0, 28)} onChange={e => setName(e.target.value)} /></label><div className="row"><button className="main" disabled={l.money < t.cost} onClick={() => void firm.open(kind, name || usual)}>Open it here for {rs(t.cost)}</button>{l.money < t.cost && <p className="hint">You have {rs(l.money)}.</p>}</div></Sheet> }
-  const L = LEVELS[f.level], next = LEVELS[f.level + 1], t = TRADES[f.kind], near = Math.hypot(f.x - foot.x, f.z - foot.z) < 9, c = crowd(f.kind, hour)
-  return <Sheet title={f.name}><dl className="sums"><div><dt>In the till</dt><dd>{rs(f.till)}</dd></div><div><dt>Taken so far</dt><dd>{rs(f.took)}</dd></div><div><dt>It is</dt><dd className="is">{L.is}</dd></div></dl><div className="gauges"><span className="gauge till"><Icon n="rupee" s={17} /><small>Till</small><i className="fill"><i style={{ width: `${f.till / L.till * 100}%` }} /></i><small>{Math.round(f.till / L.till * 100)}%</small></span></div>
-    <p className="hint">{c === 0 ? 'It is night, and nobody buys.' : c > 1 ? `People want ${t.sells} now.` : 'A quiet hour.'} The till holds {rs(L.till)}: come by and empty it, or nothing more is sold.</p>
-    <h3>People who work for you</h3><div className="row staff"><button className="soft" aria-label="One less" disabled={!f.staff} onClick={() => firm.hire(-1)}>-</button><b>{f.staff} of {L.staff}</b><button className="soft" aria-label="One more" disabled={f.staff >= L.staff} onClick={() => firm.hire(1)}>+</button>{L.staff > 4 && f.staff < L.staff && <button className="soft" onClick={() => firm.hire(L.staff)}>All of them</button>}</div><p className="hint">{rs(WAGE)} a minute for each while it is open, off what comes in. {f.staff ? c ? `Now it brings about ${rs(Math.max(0, rate(f, hour, false) - wages(f, hour)))} a minute, and more while you serve there.` : 'It opens again at six.' : `Without anybody it earns only while ${f.mates.length > 1 ? 'one of you serves' : 'you serve'} there.`}</p>
-    <h3>Who runs it</h3><ul className="plain">{f.mates.map((m, i) => <li key={m.id}><b>{m.name}</b> {i ? '' : 'opened it, '}put in {rs(m.put)}{m.on ? '' : ', not in the city now'}{f.boss && i > 0 && <button className="soft small" onClick={() => { if (confirm(`Go on without ${m.name}? They get back a half of what they put in.`)) void firm.part(m.id) }}>Part ways</button>}</li>)}</ul><p className="hint">{f.mates.length > 1 ? `The takings go to all ${f.mates.length} in equal shares, whoever empties the till. If it is sold, each gets back according to what they put in.` : f.boss && f.mates.length < MATES ? 'Up to four friends can run it together. Stand beside one of them, press their name, and ask.' : ''}</p>
-    {next && <><h3>The next step</h3><p>Make it {next.is}: about {Math.round(next.rate / L.rate * 10) / 10} times the business, with {next.staff} people.</p><button className="main" disabled={l.money < next.cost} onClick={() => void firm.grow()}>Grow for {rs(next.cost)}</button>{f.mates.length > 1 && <p className="hint">You pay it, and it counts as yours when the business is sold.</p>}</>}
-    <h3>More</h3><div className="row">{!near && f.boss && <button className="soft" onClick={() => void firm.move()}>Move it here</button>}{!near && <button className="soft" onClick={() => guide('firm')}><Icon n="way" s={17} /> Show the way</button>}{f.boss ? <button className="soft" onClick={() => { if (confirm(f.mates.length > 1 ? `Sell ${f.name} for ${rs(value(f))}? About ${rs(share(f, f.mates[0].id))} of it is yours.` : `Sell ${f.name} for ${rs(value(f))}?`)) void firm.sell() }}>Sell it for {rs(value(f))}</button> : <button className="soft" onClick={() => { if (confirm(`Leave ${f.name}? You get back a half of what you put in.`)) void firm.part() }}>Leave the business</button>}</div></Sheet>
-}
 /** At a school or a college: the courses, and what each is good for. */
 export function Courses() {
   const { life: l, data, offers } = useNow(); if (!data) return null; const here = offers.some(o => o.kind === 'learn')

@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -30,8 +31,9 @@ export function ThingView({ t }: { t: Thing }) {
 export const standOf = (f: { id: string; kind: string; level: number; name: string; x: number; z: number; face: number }): Thing => ({ id: 'own' + f.kind, kind: f.level > 1 ? 'shop' : 'stall', name: f.name, owner: null, maker: '', text: '', color: TRADES[f.kind].color, x: f.x, z: f.z, face: f.face, item: TRADES[f.kind].shape, price: 0, stock: 1, members: [] })
 /** The business of whoever plays. Those of the others: Others.tsx. */
 export function Own() {
-  const on = useStore(s => s.walk && !!s.self && !s.replay), f = useNow(s => s.life.firm), t = useMemo<Thing | null>(() => f && standOf(f), [f?.kind, f?.name, f?.x, f?.z, f?.face, (f?.level ?? 0) > 1])
-  return on && t ? <ThingView key={t.kind + t.x + t.name} t={t} /> : null
+  const on = useStore(s => s.walk && !!s.self && !s.replay), firms = useNow(useShallow(s => s.life.firms.map(f => [f.id, f.kind, f.name, f.x, f.z, f.face, f.level > 1 ? 2 : 0].join('|'))))
+  return on ? <>{firms.map(k => <Mine key={k} k={k} />)}</> : null
 }
+function Mine({ k }: { k: string }) { const t = useMemo(() => { const [id, kind, name, x, z, face, level] = k.split('|'); return standOf({ id, kind, name, x: +x, z: +z, face: +face, level: +level }) }, [k]); return <ThingView t={t} /> }
 /** What people have built, with its name. Only near the viewer. */
 export function Things() { useStore(s => s.built); const near = useStore(s => s.near).split(' '); return <>{[...world.things.values()].filter(t => (!t.area || near.includes(t.area))).map(t => <ThingView key={t.id} t={t} />)}</> }

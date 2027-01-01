@@ -75,6 +75,8 @@ export function busesNear(x: number, z: number): BusNow[] { const had = new Set<
 export const RATES = { auto: [27, 18.22], taxi: [33, 21.9] } as const
 /** The hour of the town, 0 to 24. The page itself has the same in net.ts, which the worker and the tests of this file cannot load. */
 export const townHour = (l: Pick<Layout, 'minute' | 'startHour'>, t: number) => ((t / l.minute / 60 + l.startHour) % 24 + 24) % 24
+/** The day of the city. It ends at four in the morning, as on the server. */
+export const townDay = (l: Pick<Layout, 'minute' | 'startHour'>, t: number) => Math.floor((l.startHour * 60 + t / l.minute - 240) / 1440) + 1
 /** hour: of the town. From midnight to five it is a quarter more. */
 export const fare = (kind: 'auto' | 'taxi', metres: number, hour = 12) => { const [first, more] = RATES[kind]; return Math.round((first + Math.max(0, metres / 1000 - 1.5) * more) * (hour < 5 ? 1.25 : 1)) }
 export const NAMES: Record<Small, string> = { auto: 'Auto-rickshaw', taxi: 'Taxi', scooter: 'Scooter', car: 'Car' }

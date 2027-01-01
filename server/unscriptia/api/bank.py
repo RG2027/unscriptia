@@ -101,9 +101,9 @@ class Bank:
                 self.fresh.add(user)
                 if b["loan"]["due"] <= 0:
                     self.collects(user, self.settle(b))
-            f = self.lives.firms.get(self.lives.on[user]["firm"]) if b["cur"] else None
-            if f and f["till"] >= self.lives.till(f) - .5:
-                self.lives.sweep(self.lives.on[user]["firm"], self)
+            for i in self.lives.of(self.lives.on[user]) if b["cur"] else ():
+                if (f := self.lives.firms[i])["till"] >= self.lives.till(f) - .5:
+                    self.lives.sweep(i, self)
 
     def tell(self, user, say):
         self.lives.tell(user, dict(bank=self.show(user), say=say))

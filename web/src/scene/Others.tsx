@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { set, small, useStore } from '../net'
 import { TRADES } from '../play/firm'
+import { useJobs, type Board } from '../play/jobs'
 import { mine } from '../play/line'
 import { useNow } from '../play/now'
 import { TONES, type Own } from '../play/wheel'
-import { at, list, others, OWN, placeOf, type Other, type Spot } from '../play/others'
+import { at, list, others, OWN, placeOf, type Other, type Spot, type Stall } from '../play/others'
 import { aboard, out, type Pose } from './aboard'
 import { Figure } from './character'
 import './forge'
@@ -36,7 +37,7 @@ road.mate = id => {
 function here(): string { const R = aboard.on; if (!R) return indoors.on ? 'r:' + indoors.on : ''; const q = R.seat, id = OWN.test(q.kind) ? q.id[0] === '@' ? q.id : '@' + mine.id : q.id; return `${q.kind}:${OWN.test(q.kind) ? 0 : q.part}:${id}` }
 
 /** The name over somebody who plays: a dark plate, so that nobody takes it for words. */
-function plate(name: string) {
+export function plate(name: string) {
   const cv = document.createElement('canvas'), g = cv.getContext('2d')!, S = 3, font = `700 ${19 * S}px "Figtree Variable", sans-serif`; g.font = font; const w = Math.ceil(g.measureText(name).width) + 24 * S, h = 30 * S; cv.width = w; cv.height = h
   g.fillStyle = 'rgba(31,35,52,.86)'; g.beginPath(); g.roundRect(0, 0, w, h, h / 2); g.fill(); g.font = font; g.textBaseline = 'middle'; g.fillStyle = '#fffaf0'; g.fillText(name, 12 * S, h / 2 + S)
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return { t, w: w / S, h: h / S }
@@ -73,8 +74,9 @@ function Cab({ o }: { o: Other }) {
   return body && <group ref={root}><primitive object={body.group} /></group>
 }
 export function Others() {
-  const [, tick] = useState(0), last = useRef(-1), own = useNow(s => s.life.firm?.id), walk = useStore(s => s.walk && !!s.self), replay = useStore(s => s.replay); useFrame(() => { if (last.current !== list.n) { last.current = list.n; tick(list.n) } }); if (replay) return null
-  const all = [...others.values()], stalls = new Map(all.flatMap(o => o.firm && TRADES[o.firm.kind] && !(walk && o.firm.id === own) ? [[o.firm.id, o.firm] as const] : []))
+  const [, tick] = useState(0), last = useRef(-1), [away, setAway] = useState<Board[]>([]), when = useRef(0), eye = useThree(s => s.camera).position, walk = useStore(s => s.walk && !!s.self), replay = useStore(s => s.replay); useFrame(() => { if (last.current !== list.n) { last.current = list.n; tick(list.n) } const t = clock(); if (t > when.current) { when.current = t + 1; const near = useJobs.getState().list.filter(b => Math.abs(b.x - eye.x) < 240 && Math.abs(b.z - eye.z) < 240).slice(0, 40); if (near.length !== away.length || near.some((b, i) => b !== away[i])) setAway(near) } }); if (replay) return null
+  const all = [...others.values()], stalls = new Map<string, Stall>(), mineToo = walk ? mine.id : ''
+  for (const b of away) if (!b.mates.includes(mineToo)) stalls.set(b.id, b); for (const o of all) for (const f of o.firms) if (TRADES[f.kind]) stalls.set(f.id, f); if (walk) for (const f of useNow.getState().life.firms) stalls.delete(f.id)
   return <>{all.map(o => <Mate key={o.id} o={o} />)}{all.map(o => { const q = placeOf(o.place); return q && q.kind !== 'bus' && OWN.test(q.kind) && q.id === '@' + o.id ? <Cab key={'cab' + o.id + q.kind} o={o} /> : null })}{[...stalls.values()].map(f => <Stand key={f.id + f.name + f.x + f.z + (f.level > 1)} f={f} />)}</>
 }
 function Stand({ f }: { f: NonNullable<Other['firm']> }) { const t = useMemo(() => standOf(f), [f.kind, f.name, f.x, f.z, f.face, f.level > 1]), root = useRef<THREE.Group>(null!); useFrame(() => { root.current.visible = !indoors.on }); return <group ref={root}><ThingView t={t} /></group> }

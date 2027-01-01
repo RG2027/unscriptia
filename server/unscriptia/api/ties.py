@@ -10,7 +10,7 @@ import random
 
 from ..mind import routines
 from ..world import layout, prices, social, state
-from .lives import LEVELS, No, number
+from .lives import No, number
 
 REACH, INSIDE = 12, 60  # metres between a player and somebody in the street; in a room people sit where the browser puts them
 KNOWN, FRIENDS, MOST, DEAR = 1, 3, 10, 2000  # from which score on two know each other and are friends, the highest one, and the most that anything at a stall may cost
@@ -305,16 +305,17 @@ class Ties:
     def hire(self, user, key, aid):
         """Somebody stands behind the counter of a player's stall for a while, and is paid before."""
         r, a, e = self.lives.hold(user, key), self.person(aid), self.e
-        f = self.lives.firms.get(r["firm"])
-        if not f:
+        if not r["firm"]:
             raise No("You have no business.")
         self.may(r, a)
         p = self.beside(r, a)
+        i = self.lives.near_(r, p.x, p.z)
+        f = self.lives.firms[i]
         self.awake(a)
         self.fit(a)
         if math.dist((f["x"], f["z"]), (p.x, p.z)) > 250:
             raise No(f"That is too far from {f['name']}.")
-        if any(i == r["firm"] and e.t < until for i, until in self.hands.values()):
+        if any(k == i and e.t < until for k, until in self.hands.values()):
             raise No("Somebody works there for you already.")
         if e.t < e.mem(aid).get("again", 0) and not self.own(r, a):
             raise No(f"{a['name'].split()[0]} has just worked for you. Ask again later.")
@@ -325,10 +326,10 @@ class Ties:
         e.emit("money", aid, {"from": r["id"], "to": aid, "amount": HIRED, "why": "wages"})
         self.warmer(r, a, "hire")
         said = self.says(a, WORKS, you=self.first(r))
-        self.hands[aid] = (r["firm"], e.t + 60)
+        self.hands[aid] = (i, e.t + 60)
         s, c = math.sin(f["face"]), math.cos(f["face"])
-        self.goes(a, f["x"] - s * 1.15, f["z"] - c * 1.15, f"going to work at {f['name']}", [dict(do="helps", firm=r["firm"])])
-        self.hands[aid] = (r["firm"], a["act"]["until"] + 5)
+        self.goes(a, f["x"] - s * 1.15, f["z"] - c * 1.15, f"going to work at {f['name']}", [dict(do="helps", firm=i)])
+        self.hands[aid] = (i, a["act"]["until"] + 5)
         return self.out(r, a, say=said)
 
     def goes(self, a, x, z, label, queue):
@@ -447,7 +448,7 @@ class Ties:
         if not f or a["money"] < cost or math.dist(e.pos(a)[:2], (f["x"], f["z"])) > 7:
             return e.decide(a)
         e.emit("money", a["id"], {"from": a["id"], "to": q["firm"], "amount": cost, "why": f"bought {item}"})
-        f["till"], f["took"], f["dirty"] = min(LEVELS[f["level"]][3], f["till"] + cost), f["took"] + cost, True
+        self.lives.sells(f, cost)
         self.says(a, ASKS[f["kind"]])
         x, z, _ = e.pos(a)
         spot = dict(x=round(x, 2), z=round(z, 2), face=round(math.atan2(f["x"] - x, f["z"] - z), 3), pose="stand")
@@ -461,8 +462,7 @@ class Ties:
     def customers(self):
         """Somebody who is hungry and near goes to a player's stall, as to any other. Never the people of another owner."""
         e = self.e
-        for r in [r for r in self.lives.on.values() if r["plays"] and r["firm"] in self.lives.firms]:
-            i = r["firm"]
+        for i, r in {i: r for r in self.lives.on.values() if r["plays"] for i in self.lives.of(r)}.items():
             f = self.lives.firms[i]
             if e.t < self.sold.get(i, 0) or not (f["staff"] or self.players.serves(f) or self.lives.helps(i)) or not 6 <= e.hour < 23.5:
                 continue

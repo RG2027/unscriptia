@@ -216,7 +216,7 @@ def create_app(config=None):
     source, listed = outside.sky(c, VERSION), wire.source(c, VERSION)
     hub, rate = Hub(engine), RateLimit()
     planes = Flights(c, hub, engine)
-    lives = Lives(store, lambda: engine.hour)
+    lives = Lives(store, lambda: engine.hour, day=lambda: engine.day())
     players = Players(hub, lives)
     ties = Ties(engine, lives, players)
     bank = Bank(engine, lives, c.town_day_hours * 3600)
@@ -764,6 +764,11 @@ def create_app(config=None):
         out = handed(u, body) or doing(lives.do, u["id"], body.get("key"), body)
         players.dress(u["id"])
         return out
+
+    @app.get("/api/play/firms")
+    async def businesses(u=Depends(user)):
+        """What stands in the streets, and who takes people on."""
+        return dict(firms=lives.boards())
 
     @app.post("/api/play/bank")
     async def at_the_bank(u=Depends(user), body=Depends(played)):

@@ -40,7 +40,7 @@ export function CityCard({ who, save }: { who: Holder; save?: boolean }) {
 export function useHolder(): Holder | null {
   const self = useStore(s => s.self), l = useStore(s => s.layout), life = useNow(s => s.life), day = useBank(s => s.b?.card ?? 0); if (!self || !mine.id) return null
   const at = life.room?.area || (life.at && l ? areaAt(l, ...life.at).name : ''), trade = Object.entries(life.trades).sort((a, b) => b[1] - a[1])[0]?.[0]
-  return { id: mine.id, name: self.name, look: self.look, gait: self.gait, kind: 'Plays here', rows: [[life.room ? 'Lives in' : 'Seen in', at || 'the city'], ['Works as', life.firm ? `owner of ${life.firm.name}` : trade ?? 'looking for work'], ['Card of', day ? `day ${day} of the city` : 'today']] }
+  return { id: mine.id, name: self.name, look: self.look, gait: self.gait, kind: 'Plays here', rows: [[life.room ? 'Lives in' : 'Seen in', at || 'the city'], ['Works as', life.firm ? life.firms.length > 1 ? `owner of ${life.firms.length} businesses` : `owner of ${life.firm.name}` : trade ?? 'looking for work'], ['Card of', day ? `day ${day} of the city` : 'today']] }
 }
 /** The card of one of the people. */
 export function holderOf(id: string): Holder | null { const a = world.agents.get(id), l = get().layout; return a && l ? { id, name: a.name, look: a.look, gait: a.gait, kind: a.resident ? 'Lives here' : 'Agent of the city', rows: [['Lives in', a.homeless ? 'no room just now' : areaAt(l, ...(l.homes?.[a.home] ? [l.homes[a.home].x, l.homes[a.home].z] as [number, number] : [a.act.x, a.act.z] as [number, number])).name], ['Works as', calling(a)], ['Card of', `day ${Math.max(1, Math.floor((l.startHour * 60 + a.born / l.minute) / 1440) + 1)} of the city`]] } : null }

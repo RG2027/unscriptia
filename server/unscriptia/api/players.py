@@ -41,7 +41,7 @@ class Players:
         self.hub, self.lives = hub, lives
         self.on, self.at, self.knows = {}, {}, {}  # by the queue of the connection: the player, the cell that is looked at, and whom the viewer has been shown
         self.gone_ = lambda pid, p: None  # somebody has stopped playing (ties.py)
-        lives.tell, lives.near, lives.serves = self.tell, self.near, self.serves
+        lives.tell, lives.near, lives.serves, lives.stands = self.tell, self.near, self.serves, self.stands
 
     # --- what the connections say ---
     def hear(self, q, user, text):
@@ -80,7 +80,7 @@ class Players:
         for p in self.on.values():
             if r and p.user == user:
                 p.name = r["self"]["name"]
-                p.wears(dict(r["self"], firm=self.lives.card(r)))
+                p.wears(dict(r["self"], firm=self.lives.board(r["firm"]), **(dict(firms=more) if (more := [self.lives.board(i) for i in self.lives.of(r)[1:]]) else {})))
 
     def moves(self, q, v):
         """Where he is: [x, z, height, direction, what he does, where, and in a vehicle his seat: x, z, direction, sitting]."""
@@ -173,6 +173,9 @@ class Players:
     def serves(self, f):
         mates = {m["id"] for m in f["mates"]}
         return sum(1 for p in self.on.values() if p.id in mates and p.what == "job serve" and not p.place and math.dist((p.x, p.z), (f["x"], f["z"])) < 10)
+
+    def stands(self, pid, f):
+        return any(p.id == pid and not p.place and math.dist((p.x, p.z), (f["x"], f["z"])) < 12 for p in self.on.values())
 
     def who(self, pid=None):
         """Everybody who plays now, for those who look for a friend."""

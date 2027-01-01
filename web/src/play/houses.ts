@@ -1,0 +1,40 @@
+// The great houses of the city: companies and owners that exist only here, rich since the city began. They are people of the background, never the agents of anybody. What a house takes in a day follows from the day and the hour alone,
+// so that every page shows the same and the server hears nothing of it. Everybody can begin in one of them as a helper and rise. Only numbers and words, so that the tests read it too.
+import type { Life } from './life.ts'
+import type { Self } from '../me.ts'
+
+export type House = { id: string; name: string; does: string; at: string; area: string; owner: string; began: string; says: string[]; /** Rupees on an ordinary day, and people who work there. */ day: number; people: number; color: string; look: Self['look'] }
+const gait = { speed: 1.15, stride: .96, bounce: .8, sway: .8, arms: .8, lean: -.02, phase: 1 }
+export const walks = gait
+export const HOUSES: House[] = [
+  { id: 'isles', name: 'Seven Isles Shipping', does: 'ships and containers', at: 'churchgate_office', area: 'Churchgate', owner: 'Zarine Mistry', began: 'began with one hired boat that carried salt', says: ['A ship earns while it moves. So does money.', 'I still count the boats every morning. All of them.'], day: 4200000, people: 2600, color: '#23508a', look: { form: 'woman', height: .98, build: .96, skin: '#e2b48c', hair: 'bun', hairColor: '#a9a49c', eyes: '#4b6b4a', eyeSize: 1, nose: 1.1, face: 1, brow: 0, glasses: true, top: 'saree', topColor: '#2f7f94', accent: '#e8ae3c', bottom: 'skirt', bottomColor: '#2f7f94', shoes: '#3c2a20', hat: 'none', extra: 'none' } },
+  { id: 'mohar', name: 'Gul and Mohar Pictures', does: 'films and songs', at: 'goregaon_office', area: 'Goregaon', owner: 'Baburao Salvi', began: 'began by carrying the lamps on other people\'s sets', says: ['Everybody wants the front of the camera. The money stands behind it.', 'A film is a hundred trades in one house. Learn one of them well.'], day: 2600000, people: 900, color: '#a33a4e', look: { form: 'man', height: .97, build: 1.16, skin: '#a2683f', hair: 'sidepart', hairColor: '#1d1716', beard: 'moustache', eyes: '#3a2a20', eyeSize: 1, nose: 1.2, face: 1.06, brow: .1, top: 'vest', topColor: '#a33a4e', accent: '#f3e8d2', bottom: 'trousers', bottomColor: '#2b2a30', shoes: '#22232a', hat: 'none', extra: 'bowtie', extraColor: '#e8ae3c' } },
+  { id: 'looms', name: 'Nine Looms Textiles', does: 'cotton and silk', at: 'lowerparel_office', area: 'Lower Parel', owner: 'Hansa Thakkar', began: 'began with a sewing machine at a window', says: ['Good cloth is a thousand threads, and nobody looks at a single one. A company is the same.', 'Pay your people on the day you said. That is the whole secret.'], day: 3100000, people: 3400, color: '#8a5a3c', look: { form: 'woman', height: 1, build: 1.05, skin: '#b5794c', hair: 'long', hairColor: '#2f211b', eyes: '#6b4a2a', eyeSize: 1.08, nose: 1, face: 1, brow: -.05, top: 'saree', topColor: '#a33a4e', accent: '#e8ae3c', bottom: 'skirt', bottomColor: '#a33a4e', shoes: '#3c2a20', hat: 'none', extra: 'flower', extraColor: '#f3e8d2' } },
+  { id: 'kesar', name: 'Kokum and Kesar Foods', does: 'pickles, sweets and lunch boxes', at: 'andheri_office', area: 'Andheri', owner: 'Raghu Poojary', began: 'began by washing plates, and slept behind the kitchen', says: ['I have washed more plates than you have eaten from. Begin with the plates.', 'A customer who comes back is worth ten who come once.'], day: 1900000, people: 1500, color: '#d97b29', look: { form: 'man', height: 1.02, build: 1.08, skin: '#784828', hair: 'short', hairColor: '#1d1716', beard: 'none', eyes: '#3a2a20', eyeSize: 1, nose: 1.15, face: 1.02, brow: 0, top: 'kurta', topColor: '#f3e8d2', accent: '#d97b29', bottom: 'trousers', bottomColor: '#f3e8d2', shoes: '#59402f', hat: 'none', extra: 'scarf', extraColor: '#e07b2c' } },
+  { id: 'tide', name: 'High Tide Builders', does: 'houses, towers and bridges', at: 'thane_office', area: 'Thane', owner: 'Joseph D\'Mello', began: 'began by mixing cement at other people\'s houses', says: ['Nobody sees the foundation, and everybody stands on it.', 'I can still lay a brick straight. Ask my engineers.'], day: 5600000, people: 4800, color: '#5f6b7a', look: { form: 'man', height: 1.05, build: 1.1, skin: '#8d5834', hair: 'short', hairColor: '#a9a49c', beard: 'full', eyes: '#3a2a20', eyeSize: .95, nose: 1.1, face: 1.04, brow: .05, top: 'coat', topColor: '#2b2a30', accent: '#f3e8d2', bottom: 'trousers', bottomColor: '#2b2a30', shoes: '#22232a', hat: 'none', extra: 'none' } },
+  { id: 'pigeon', name: 'Grey Pigeon Parcels', does: 'parcels all over the city', at: 'vashi_office', area: 'Vashi', owner: 'Fatima Merchant', began: 'began with one bicycle and a very good memory for streets', says: ['On time is a better advertisement than any poster.', 'Know the lanes, and the city is half as large.'], day: 1400000, people: 2100, color: '#5b6f8f', look: { form: 'woman', height: 1.01, build: .98, skin: '#c58a5c', hair: 'bob', hairColor: '#2f211b', eyes: '#3f6585', eyeSize: 1.05, nose: .95, face: .98, brow: 0, top: 'jacket', topColor: '#5b6f8f', accent: '#f3e8d2', bottom: 'trousers', bottomColor: '#2b2a30', shoes: '#22232a', hat: 'headscarf', hatColor: '#d2b48a', extra: 'none' } },
+]
+const dice = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
+/** How much of the day's business is done by an hour: nothing before six, most of it between ten and seven. */
+export const done = (h: number) => { const k = Math.max(0, Math.min(1, (h - 6) / 17)); return k * k * (3 - 2 * k) }
+/** What a house takes on a day of the city, the whole of it. Some days are good and some are not, and the quiet sixth day is a lean one. */
+export const takes = (q: House, day: number) => Math.round(q.day * (.72 + .56 * dice(day * 7 + q.day / 1e5)) * (((day % 7) + 7) % 7 === 6 ? .6 : 1) / 1000) * 1000
+export const soFar = (q: House, day: number, h: number) => Math.round(takes(q, day) * done(h) / 1000) * 1000
+/** What an owner is worth. */
+export const fortune = (q: House) => q.day * 90
+/** When an owner can be met before the house: in the morning, after lunch and when the offices close. */
+export const meets = (h: number) => h >= 9 && h < 11.5 || h >= 13 && h < 15 || h >= 17.5 && h < 20
+
+/** The steps in a house. after: shifts on the step below, in whatever house. course: without it nobody rises further. */
+export const RANKS: { trade: string; pay: number; after: number; course: string; does: string }[] = [
+  { trade: 'office helper', pay: 340, after: 0, course: '', does: 'carrying files and making tea' }, { trade: 'junior officer', pay: 560, after: 10, course: 'accounts', does: 'working through the orders' },
+  { trade: 'manager', pay: 900, after: 25, course: 'business', does: 'running a department' }, { trade: 'director', pay: 1400, after: 60, course: 'law', does: 'signing contracts' },
+]
+/** The highest step that is open to somebody, and what the next one still asks. */
+export function rank(l: Pick<Life, 'trades' | 'certs'>): { at: number; shifts: number; course: string } {
+  let at = 0; for (let i = 1; i < RANKS.length; i++) { const r = RANKS[i]; if ((l.trades[RANKS[i - 1].trade] ?? 0) >= r.after && l.certs.includes(r.course)) at = i; else break }
+  const next = RANKS[at + 1]; return { at, shifts: next ? Math.max(0, next.after - (l.trades[RANKS[at].trade] ?? 0)) : 0, course: next && !l.certs.includes(next.course) ? next.course : '' }
+}
+/** What somebody is called by all that he has, from the pocket to the business, less what he owes. */
+export const STANDING: [from: number, name: string][] = [[-1e12, 'Lives from day to day'], [5000, 'Gets by'], [25000, 'Lives decently'], [100000, 'Well off'], [500000, 'Rich'], [2500000, 'Very rich'], [10000000, 'A crorepati']]
+export const standing = (n: number) => { let i = 0; while (i + 1 < STANDING.length && n >= STANDING[i + 1][0]) i++; const a = Math.max(0, STANDING[i][0]), b = STANDING[i + 1]?.[0]; return { at: i, name: STANDING[i][1], next: STANDING[i + 1]?.[1] ?? '', to: b ?? 0, k: b ? Math.max(0, Math.min(1, (n - a) / (b - a))) : 1 } }

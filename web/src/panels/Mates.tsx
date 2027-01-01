@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, areaAt, get, set, toast, useStore } from '../net'
-import { MATES } from '../play/firm'
+import { FIRMS, MATES } from '../play/firm'
 import { mine } from '../play/line'
 import { firm, give, playing, useNow } from '../play/now'
 import { others } from '../play/others'
@@ -38,13 +38,13 @@ const SUMS = [50, 200, 500, 2000, 10000]
 /** Another player beside him: what the two can do together. */
 export function MateSheet() {
   const id = useNow(s => s.mate), life = useNow(s => s.life), walks = useNow(s => s.along), [n, setN] = useState(''), o = others.get(id), [busy, setBusy] = useState(false); useEffect(() => { if (!o) set({ dialog: null }) }, [!o]); if (!o) return null
-  const name = o.who.name, sum = Math.floor(Number(n)), f = life.firm, hand = async () => { setBusy(true); await give(id, name, sum); setBusy(false); setN('') }, asks = f?.boss && !o.firm && f.mates.length < MATES
+  const name = o.who.name, sum = Math.floor(Number(n)), f = life.firm, hand = async () => { setBusy(true); await give(id, name, sum); setBusy(false); setN('') }, with_ = f?.mates.some(m => m.id === id), asks = f?.boss && !with_ && o.firms.length < FIRMS && f.mates.length < MATES
   return <Sheet title={name}>
     <div className="row wants"><button className={walks === id ? 'main' : 'soft'} onClick={() => { if (walks === id) { leave(); useNow.setState({ along: '' }); set({ dialog: null }) } else along(id) }}><Icon n="walk" s={17} /> {walks === id ? 'Go your own way' : `Go along with ${name.split(' ')[0]}`}</button><button className="soft" onClick={() => { set({ dialog: null }); act('wave') }}><Icon n="wave" s={17} /> Wave</button><button className="soft" onClick={() => { set({ dialog: null }); act('namaste') }}><Icon n="namaste" s={17} /> Namaste</button></div>
     <p className="hint">Whoever goes along walks behind by themselves, through the same doors and into the same train, bus or rickshaw. In a rickshaw only the one who hired it pays.</p>
     <h3>Give money</h3><div className="row sumsof">{SUMS.filter(q => q <= Math.max(200, life.money)).map(q => <button key={q} className="chip" aria-pressed={sum === q} disabled={q > life.money} onClick={() => setN(String(q))}>{rs(q)}</button>)}<input type="number" inputMode="numeric" min={1} max={life.money} step={1} value={n} placeholder="Or another sum" aria-label="Rupees to give" onChange={e => setN(e.target.value)} /></div>
     <div className="row"><button className="main" disabled={busy || !(sum >= 1) || sum > life.money} onClick={() => void hand()}>{sum >= 1 ? `Give ${rs(sum)}` : 'Give'}</button><p className="hint">You have {rs(life.money)}. What you have earned yourself you can give away. It is money of this city only.</p></div>
-    <h3>Business</h3>{asks ? <><p>Run {f.name} together: both can serve, empty the till and let it grow, and the takings are shared equally.</p><button className="main" onClick={() => void firm.share(id, name)}><Icon n="shop" s={17} /> Ask {name.split(' ')[0]} to join</button></> : <p>{f && o.firm?.id === f.id ? `You run ${f.name} together.` : o.firm ? `${name} runs ${o.firm.name}.` : !f ? 'When one of you has a business, you can run it together.' : f.boss ? `${f.name} has four owners already.` : `Only who opened ${f.name} can take somebody in.`}</p>}
+    <h3>Business</h3>{asks ? <><p>Run {f.name} together: both can serve, empty the till and let it grow, and the takings are shared equally.</p><button className="main" onClick={() => void firm.share(id, name)}><Icon n="shop" s={17} /> Ask {name.split(' ')[0]} to join</button></> : <p>{f && with_ ? `You run ${f.name} together.` : o.firm ? `${name} runs ${o.firm.name}.` : !f ? 'When one of you has a business, you can run it together.' : f.boss ? `${f.name} has four owners already.` : `Only who opened ${f.name} can take somebody in.`}</p>}
   </Sheet>
 }
 /** Whoever comes by a friend's link is told of it once the city stands. */

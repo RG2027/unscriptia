@@ -1,3 +1,4 @@
+import { Owners } from './Owners'
 import { air } from './air'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, SMAA } from '@react-three/postprocessing'
@@ -96,7 +97,7 @@ export function Scene() {
     <Canvas frameloop="never" shadows={{ type: level === 'high' ? THREE.BasicShadowMap : THREE.PCFShadowMap }} dpr={dpr} camera={{ fov: 38, near: .3, far: 900, position: [-6905, 34, 420] }}
       gl={{ stencil: true, antialias: smooth, powerPreference: 'high-performance', preserveDrawingBuffer: false }} aria-label="Live 3D view of the city">
       <Pace composer={composer} /><Tone post={post} />
-      <Frame><Where l={l} /><Sky /><Out><Things /><Own /><Shoot /><Birds /><Effects l={l} /><Way /></Out><People /><Rig /><Myself /><Rooms /><RideView /><Waiting /><Others /><Alongs /><Photographer />{/* After the camera has moved: these leave out what it does not see. */}<Real l={l} /><Out><Woes /></Out><Gate composer={composer} post={post} dots={setDpr} /></Frame>
+      <Frame><Where l={l} /><Sky /><Out><Things /><Own /><Shoot /><Birds /><Effects l={l} /><Way /></Out><People /><Rig /><Myself /><Rooms /><RideView /><Waiting /><Owners /><Others /><Alongs /><Photographer />{/* After the camera has moved: these leave out what it does not see. */}<Real l={l} /><Out><Woes /></Out><Gate composer={composer} post={post} dots={setDpr} /></Frame>
       {post && <Finish key={look} level={level} composer={composer} />}
     </Canvas>
   )

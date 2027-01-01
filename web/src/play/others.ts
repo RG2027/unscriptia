@@ -5,7 +5,7 @@ import { whole, type Self } from '../me.ts'
 export type Row = [id: string, x: number, z: number, y: number, turn: number, what: string, place: string, sx?: number, sz?: number, st?: number, high?: number]
 export type Stall = { id: string; kind: string; name: string; level: number; x: number; z: number; face: number }
 type Step = { t: number; x: number; z: number; y: number; turn: number; sx: number; sz: number; st: number }
-export type Other = { id: string; who: Self; firm: Stall | null; what: string; /** Since when he does it, in seconds of the page. */ since: number; place: string; /** Of his eyes above the floor of the vehicle, if he sits in it. */ high: number; steps: Step[]; /** When he was heard of last. */ heard: number }
+export type Other = { id: string; who: Self; firm: Stall | null; /** Everything that he runs. */ firms: Stall[]; what: string; /** Since when he does it, in seconds of the page. */ since: number; place: string; /** Of his eyes above the floor of the vehicle, if he sits in it. */ high: number; steps: Step[]; /** When he was heard of last. */ heard: number }
 export type Spot = { x: number; z: number; y: number; turn: number; sx: number; sz: number; st: number; speed: number }
 export const others = new Map<string, Other>()
 /** Everybody is shown this much later than he is: then the next word about him is there already, and he walks on evenly. */
@@ -14,12 +14,13 @@ export const LATE = .8
 export const list = { n: 0 }
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : 0, word = (v: unknown, most: number) => typeof v === 'string' ? v.slice(0, most) : ''
 function stall(raw: unknown): Stall | null { const f = raw as Stall | null; return f && typeof f === 'object' && typeof f.kind === 'string' && [f.x, f.z, f.face, f.level].every(Number.isFinite) ? { id: word(f.id, 20), kind: f.kind, name: word(f.name, 28), level: f.level, x: f.x, z: f.z, face: f.face } : null }
+const runs = (raw: { firm?: unknown; firms?: unknown }) => [raw.firm, ...(Array.isArray(raw.firms) ? raw.firms.slice(0, 8) : [])].map(stall).filter(f => !!f)
 /** One word of the server. t: seconds of the page. */
-export function hear(m: { w?: Row[]; c?: Record<string, Self & { firm?: unknown }>; x?: string[] }, t: number) {
+export function hear(m: { w?: Row[]; c?: Record<string, Self & { firm?: unknown; firms?: unknown }>; x?: string[] }, t: number) {
   for (const id of m.x ?? []) if (others.delete(id)) list.n++
   for (const [id, raw] of Object.entries(m.c ?? {})) {
     const who = whole(raw), o = others.get(id); if (!who) continue; list.n++
-    if (o) { o.who = JSON.stringify(o.who) === JSON.stringify(who) ? o.who : who; o.firm = stall(raw.firm) } else others.set(id, { id, who, firm: stall(raw.firm), what: '', since: 0, place: '', high: 0, steps: [], heard: t })
+    if (o) { o.who = JSON.stringify(o.who) === JSON.stringify(who) ? o.who : who; o.firms = runs(raw); o.firm = o.firms[0] ?? null } else { const firms = runs(raw); others.set(id, { id, who, firm: firms[0] ?? null, firms, what: '', since: 0, place: '', high: 0, steps: [], heard: t }) }
   }
   for (const r of m.w ?? []) {
     const o = others.get(r[0]); if (!o) continue; const q: Step = { t, x: num(r[1]), z: num(r[2]), y: num(r[3]), turn: num(r[4]), sx: num(r[7]), sz: num(r[8]), st: num(r[9]) }, place = word(r[6], 70), what = word(r[5], 20), last = o.steps.at(-1)
