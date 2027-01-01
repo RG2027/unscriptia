@@ -134,6 +134,18 @@ def test_trading_makes_nobody_rich(town):
     assert last >= 0
 
 
+def test_a_page_that_never_says_what_it_has_heard(town):
+    """However many bookings wait for a browser, none of them is forgotten, neither what was paid nor what came in."""
+    town.opens("u1", "Asha", 900000)
+    row = town.lives.on["u1"]
+    had = town.lives.have(row)
+    town.lives.book(row, -400000, "A home.")
+    for _ in range(300):
+        town.lives.book(row, -900, "Sunglasses.")
+        town.lives.book(row, 360, "Sold them.", own=True)
+    assert len(row["news"]) <= 200 and town.lives.have(row) == had - 400000 - 300 * 540
+
+
 def test_over_the_wire(server):  # noqa: F811
     app, _ = server()
     c = person(app, "asha_k")

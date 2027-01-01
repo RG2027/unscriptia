@@ -34,6 +34,7 @@ from .bank import Bank
 from .goods import Goods
 from .guards import RateLimit, bad, clean
 from .lives import Lives, No
+from .missions import Missions
 from .phone import Phone
 from .players import Players
 from .ties import Ties
@@ -224,6 +225,7 @@ def create_app(config=None):
     bank = Bank(engine, lives, c.town_day_hours * 3600)
     phone = Phone(engine, lives, bank, players)
     goods = Goods(engine, lives, bank, players)
+    missions = Missions(engine, lives, players, ties)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -747,7 +749,7 @@ def create_app(config=None):
 
     @app.post("/api/play/start")
     async def start(u=Depends(user)):
-        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]))
+        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]))
 
     @app.post("/api/play/save")
     async def save(u=Depends(user), body=Depends(played)):
@@ -791,6 +793,12 @@ def create_app(config=None):
         """Vehicles, homes and fine things that a player buys and sells again."""
         limit("goods" + u["id"], 30, 60, "One thing after the other.")
         return handed(u, body) or dict(goods=doing(goods.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]), bank=bank.show(u["id"]))
+
+    @app.post("/api/play/mission")
+    async def on_a_mission(u=Depends(user), body=Depends(played)):
+        """Small stories with places to go to. The server makes them, and looks for itself whether a player is there."""
+        limit("mission" + u["id"], 40, 60, "One thing after the other.")
+        return handed(u, body) or dict(mission=doing(missions.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]))
 
     @app.post("/api/play/folk")
     async def folk(u=Depends(user), body=Depends(played)):

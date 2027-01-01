@@ -34,6 +34,8 @@ export class Parts {
   solid: THREE.BufferGeometry[] = []; glow: THREE.BufferGeometry[] = []; leaf: THREE.BufferGeometry[] = []
   /** Lamp heads and the size of the light pool under them. */
   lamps: { p: V3; size: number; bare?: boolean }[] = []
+  /** The colour of what is painted in the tone of each vehicle. All else keeps its own: chrome, glass, tyres, number plates. The mark travels in the colour and is read back in lacquerMat. */
+  coat = ''
   private rnd: () => number
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()]
   constructor(seed = 1, /** Metal parts shine: only for what is painted with solidMat. */ private metal = false) { this.rnd = seeded(seed) }
@@ -55,6 +57,7 @@ export class Parts {
       col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k
     }
     if (this.metal && to === 'solid' && METAL.has(color)) for (let i = 2; i < col.length; i += 3) col[i] += 4
+    if (this.coat && color !== this.coat && to === 'solid') for (let i = 0; i < col.length; i += 3) col[i] += 20
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     place(geo, pl)
     if (this.stack.length > 1) geo.applyMatrix4(this.stack[this.stack.length - 1])
@@ -82,10 +85,10 @@ export class Parts {
   /** A plain sharp box: 12 triangles, for the thousands of small parts on big buildings. */
   slab(w: number, h: number, d: number, color: string, p: V3, r?: V3, to?: 'solid' | 'glow') {
     // The same as add(), without the detours: a station has thousands of them.
-    const pos = new Float32Array(108), nor = new Float32Array(108), col = new Float32Array(108), shade = to === 'glow' ? 0 : .22, m = place4(p, r); tone.copy(ink(color)); const j = (this.rnd() - .5) * .07; tone.offsetHSL((this.rnd() - .5) * .012, 0, j * .6); if (this.stack.length > 1) m.premultiply(this.stack[this.stack.length - 1]); const e = m.elements, size = Math.hypot(e[0], e[1], e[2]), mark = this.metal && !to && METAL.has(color) ? 4 : 0
+    const pos = new Float32Array(108), nor = new Float32Array(108), col = new Float32Array(108), shade = to === 'glow' ? 0 : .22, m = place4(p, r); tone.copy(ink(color)); const j = (this.rnd() - .5) * .07; tone.offsetHSL((this.rnd() - .5) * .012, 0, j * .6); if (this.stack.length > 1) m.premultiply(this.stack[this.stack.length - 1]); const e = m.elements, size = Math.hypot(e[0], e[1], e[2]), mark = this.metal && !to && METAL.has(color) ? 4 : 0, own = this.coat && to !== 'glow' && color !== this.coat ? 20 : 0
     for (let i = 0; i < 108; i += 3) {
       const x = CUBE.p[i] * w, y = CUBE.p[i + 1] * h, z = CUBE.p[i + 2] * d, a = CUBE.n[i], b = CUBE.n[i + 1], c = CUBE.n[i + 2], k = 1 - shade * (.5 - CUBE.p[i + 1])
-      pos[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; nor[i] = (e[0] * a + e[4] * b + e[8] * c) / size; nor[i + 1] = (e[1] * a + e[5] * b + e[9] * c) / size; nor[i + 2] = (e[2] * a + e[6] * b + e[10] * c) / size; col[i] = tone.r * k; col[i + 1] = tone.g * k; col[i + 2] = tone.b * k + mark
+      pos[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; nor[i] = (e[0] * a + e[4] * b + e[8] * c) / size; nor[i + 1] = (e[1] * a + e[5] * b + e[9] * c) / size; nor[i + 2] = (e[2] * a + e[6] * b + e[10] * c) / size; col[i] = tone.r * k + own; col[i + 1] = tone.g * k; col[i + 2] = tone.b * k + mark
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); this[to ?? 'solid'].push(g)
   }
@@ -187,8 +190,8 @@ solidMat.onBeforeCompile = s => {
 /** Vehicles: lacquer and glass that mirror the sky, but dull rubber. */
 export const lacquerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: 0 })
 // The coarse shapes of vehicles have their panes in the paint, marked by a colour above 8: dark glass by day, lamplight after dark.
-lacquerMat.onBeforeCompile = s => { share(s); s.uniforms.uNight = uNight; s.vertexShader = 'varying float vPane;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vPane = step(8., color.b); if (vPane > .5) vColor.rgb = color.rgb - 10.;')
-  s.fragmentShader = 'uniform float uNight, uWet; varying float vPane;\n' + s.fragmentShader.replace('#include <color_fragment>', `float pane = step(.5, vPane); vec3 paint = vColor.rgb; diffuseColor.rgb *= mix(paint, mix(vec3(.2, .3, .36), paint, .06 + .94 * uNight), pane);`)
+lacquerMat.onBeforeCompile = s => { share(s); s.uniforms.uNight = uNight; s.vertexShader = 'varying float vPane, vOwn;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vPane = step(8., color.b); if (vPane > .5) vColor.rgb = color.rgb - 10.; vOwn = step(15., color.r); if (vOwn > .5) vColor.rgb = color.rgb - vec3(20., 0., 0.);')
+  s.fragmentShader = 'uniform float uNight, uWet; varying float vPane, vOwn;\n' + s.fragmentShader.replace('#include <color_fragment>', `float pane = step(.5, vPane); vec3 paint = vColor.rgb; if (vOwn > .5) diffuseColor.rgb = paint; else diffuseColor.rgb *= mix(paint, mix(vec3(.2, .3, .36), paint, .06 + .94 * uNight), pane);`)
   .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += paint * pane * uNight * 1.3;').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   float dim = dot(diffuseColor.rgb, vec3(.33)); roughnessFactor = dim < .021 ? .85 : distance(diffuseColor.rgb, vec3(.047, .085, .11)) < .05 ? .07 : roughness;
   #ifdef USE_ENVMAP

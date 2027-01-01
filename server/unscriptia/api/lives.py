@@ -286,7 +286,10 @@ class Lives:
         if earned:
             self.earned(r["user"], n)
         r["seq"] += 1
-        r["news"] = [*r["news"], dict(i=r["seq"], n=int(n), text=text, **(dict(e=1) if earned else {}))][-200:]
+        r["news"] = [*r["news"], dict(i=r["seq"], n=int(n), text=text, **(dict(e=1) if earned else {}))]
+        if len(r["news"]) > 200:  # nothing is forgotten: the two oldest become one line with the sum of both
+            a, b, *rest = r["news"]
+            r["news"] = [dict(i=b["i"], n=a["n"] + b["n"], text="Earlier bookings."), *rest]
         if n > 0 and not own:
             r["free"] += int(n)
         self.touch(r)

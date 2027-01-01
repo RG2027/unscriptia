@@ -65,7 +65,7 @@ async def watch(stats, stop, at=None):
                 pass
 
 
-async def plays(i, stats, stop, talks, drives, firms, phones, shops, ids):
+async def plays(i, stats, stop, talks, drives, firms, phones, shops, quests, ids):
     """One who plays as a browser does: he walks without a rest among ten others, and hands over his life once a minute."""
     look = dict(form="man", height=1, build=1, skin="#b5794c", hair="short", hairColor="#1d1716", top="shirt", topColor="#2f7f94", bottom="trousers", bottomColor="#2f4a74", shoes="#3c2a20")
     async with httpx.AsyncClient(base_url=BASE, timeout=60, transport=httpx.AsyncHTTPTransport(local_address=f"127.0.0.{10 + i}")) as c:
@@ -121,6 +121,10 @@ async def plays(i, stats, stop, talks, drives, firms, phones, shops, ids):
                     q = await c.post("/api/play/goods", json=dict(key=key, life=life, **(dict(do="sell", i=had[-1]["i"]) if had else dict(do="buy", k="shades", n=900, by="cash"))))
                     assert q.status_code in (200, 400), q.text
                     stats["deals"] += q.status_code == 200
+                if quests.is_set() and n % 6 == i % 6:  # a mission every nine seconds: what is asked for here, one of them, and given up
+                    q = await c.post("/api/play/mission", json=dict(key=key, life=life, do=("look", "take", "drop")[n // 6 % 3], kind="pictures"))
+                    assert q.status_code in (200, 400), q.text
+                    stats["quests"] = stats.get("quests", 0) + (q.status_code == 200)
                 if a and n % 12 == i % 12:  # a question every six seconds
                     done += 1
                     if done % 2:  # the card, an account, and then money into it: every step at the bank is written to the disk at once
@@ -165,9 +169,9 @@ async def main(seconds):
     (c3, m3), took = usage(pid), time.time() - t0
     print(f"{there} agents, 50 viewers: CPU {(c3 - c2) / took * 100:.1f}% of one core, memory {m3:.0f} MB")
     print(f"each viewer: {stats['hello'] / 1000:.0f} kB at the start, then {(stats['bytes'] - b0) / 50 / took:.0f} bytes per second before compression")
-    talks, drives, firms, phones, shops, ids = asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), {}
+    talks, drives, firms, phones, shops, quests, ids = asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), {}
     more, seen = dict(bytes=0, messages=0, hello=0, heard=0, said=0, asked=0, told=0, shifts=0, calls=0, deals=0), [asyncio.create_task(watch(dict(bytes=0, messages=0, hello=0), stop, [2000 * (k % 3), 10])) for k in range(20)]
-    seen += [asyncio.create_task(plays(i, more, stop, talks, drives, firms, phones, shops, ids)) for i in range(30)]
+    seen += [asyncio.create_task(plays(i, more, stop, talks, drives, firms, phones, shops, quests, ids)) for i in range(30)]
     await asyncio.sleep(15)
     on = len(httpx.get(BASE + "/api/players").json()["players"])
     h0, s0, t0, (c4, _) = more["heard"], more["said"], time.time(), usage(pid)
@@ -209,6 +213,13 @@ async def main(seconds):
     await asyncio.sleep(seconds)
     (c15, m15), took = usage(pid), time.time() - t0
     print(f"the same 30 buy and sell again, every six seconds: {more['deals'] - n0} deals, CPU {(c15 - c14) / took * 100:.1f}% of one core, memory {m15:.0f} MB")
+    shops.clear()
+    quests.set()
+    await asyncio.sleep(3)
+    t0, (c16, _), n0 = time.time(), usage(pid), more.get("quests", 0)
+    await asyncio.sleep(seconds)
+    (c17, m17), took = usage(pid), time.time() - t0
+    print(f"the same 30 ask for missions, every three seconds: {more['quests'] - n0} steps, CPU {(c17 - c16) / took * 100:.1f}% of one core, memory {m17:.0f} MB")
     stop.set()
     assert on == 30 and not [r for r in await asyncio.gather(*jobs, *seen, return_exceptions=True) if isinstance(r, Exception)]
     kill(pid)

@@ -1919,3 +1919,33 @@ Each is said once when it begins, and "Your life" and the sheet of the business 
 Checked: `server/tests/test_sky.py` with `sky.mjs` (446 checks: page and server count alike, nothing falls below zero in any weather, old lives go on), and rain, heat and night on a computer and a phone.
 
 Weak: the rides of agents go by their own clock and are not slower in the rain.
+
+## Level 122: missions (2 Jan)
+
+| Mission | What it takes | With whom |
+|---|---|---|
+| Tiffins in time | three doors, one after the other | alone or with friends |
+| Pictures for the paper | three places, in any order | alone or with friends |
+| A letter across the city | one desk, 6 to 24 km away | alone or with friends |
+| A guest to show around | two places | with one of the people of the city |
+| Somebody has lost this | one of the people, who does not stand still | alone |
+| Lamps for the lane | six shops in any order, then all meet again | two to four players |
+| Two bells at once | two doors within one minute | two to four players |
+
+**Real places.** The server picks them from the 2,300 places on the map around the player, and there is something to do at each of the 101 stations. What is offered stays the same for a day of the city.
+
+**The server looks for itself.** The browser only says "I am here". The server knows where the player is and whether anybody could have come that fast, and it pays. Nobody is paid twice, and late is a half.
+
+**Pay.** ₹150 and 35 paise a metre, less for what one rides by train. Each friend adds a quarter for everybody, the first three of a day bring half as much again, and after 8, 25 and 60 missions people trust one more and pay up to 30% more.
+
+**Strangers.** A player is asked along only by somebody who stands beside him, in ready words, and can say no. Nobody writes anything to anybody.
+
+**Repaired on the way.** A page that never confirmed what it had heard of could make an old payment be forgotten after two hundred more bookings. Now the two oldest become one line with the sum of both, and nothing is lost in either direction. The rupee sign lies in a font file of its own, which is now asked for at the start, like the other letters.
+
+**The load.** Thirty players who ask for missions every three seconds, what there is, one of them, and to give it up again: 9.5% of one core of a small server, 397 MB. Whoever is under way asks only when he is at a place.
+
+Checked: `server/tests/test_missions.py` (something to do at every station, each kind from its beginning to its end, late, too fast, in the wrong order, leaving, too many, nonsense, 1,500 random steps of four players in which the books are right).
+
+**Small repairs.** The paint of a car stays on its body: wheels, glass, chrome and number plates keep their own colours now, on every car. The trim under the front of the Rajhans Vayu no longer hangs loose. Whoever puts on a suit or a sherwani lays the backpack aside, and can take it up again.
+
+Weak: whoever was on a mission when the server starts again has to take it once more.
