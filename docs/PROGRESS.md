@@ -1639,7 +1639,7 @@ Weak: somebody who stands between the camera and the character can fill the pict
 
 The city counts in rupees, at the prices of Mumbai. A cutting chai is ₹12, a vada pav ₹20, a masala dosa ₹110, a biryani ₹250, a local from Churchgate to Virar ₹15 second class, the metro from ₹10, the bus ₹10, a rickshaw and a taxi by the meter. A shift brings ₹300, with a course ₹450, and ₹50 or ₹100 more with time; a rented room is ₹400 a night, a ticketless ride ₹500. New people come with ₹4,000.
 
-A coin became a hundred rupees, once, in one event of the log: every pocket, till, debt, loan, plan and wish, and the money of those who have moved away. Nobody lost a rupee. What was written before is told in rupees too: memories, diaries, the log and its export. Goods have the price of today.
+A coin became a hundred rupees, once, in one event of the log: every pocket, till, debt, loan, plan and wish, and the money of those who have moved away. Nobody lost a rupee. Before that, the world as it was is saved in `backups/before-rupees-*.sqlite3`, and this copy is never thrown away. An older version of the code opens the world after it as well. What was written before is told in rupees too: memories, diaries, the log and its export. Goods have the price of today.
 
 What a flat costs is a booking: the housing scheme of this city, which is our own invention, pays the rest. The city's day is four hours long, so wages and rents are for shifts and nights of that length, not for real months.
 

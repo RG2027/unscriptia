@@ -5,6 +5,7 @@ import gzip
 import json
 import re
 import shutil
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -48,6 +49,19 @@ def test_everybody_keeps_what_it_was_worth(old):
     assert {k: x["till"] for k, x in e.s["shops"].items() if k not in was["shops"]} == {k: t for k, (_, _, _, t) in layout.SHOPS.items() if k not in was["shops"]}, "a shop that is new gets as much as it always had"
     assert {k: x["price"] for k, x in e.s["land"].items()} == {k: x["price"] * n for k, x in was["land"].items()} and set(e.s["things"]) == set(was["things"])
     assert any(a["loan"] for a in was["agents"].values()) and any(a["flat"] for a in was["agents"].values()) and was["land"] and was["things"] and any(a["debt"] for a in was["agents"].values())
+
+
+def test_the_city_as_it_was_stays_in_a_copy(old):
+    d, e = old
+    kept = list((e.store.folder / "backups").glob("before-rupees-*.sqlite3"))
+    assert len(kept) == 1
+    for _ in range(9):
+        e.store.backup(keep=1)
+    assert kept[0].exists(), "it is never thrown away"
+    db = sqlite3.connect(kept[0])
+    was = json.loads(db.execute("SELECT state FROM snapshots ORDER BY seq DESC LIMIT 1").fetchone()[0])
+    assert {k: a["money"] for k, a in was["agents"].items()} == {k: a["money"] for k, a in d["state"]["agents"].items()} and not db.execute("SELECT 1 FROM events WHERE type='rupees'").fetchone()
+    db.close()
 
 
 def test_what_one_lives_on_costs_no_more_than_before(old):

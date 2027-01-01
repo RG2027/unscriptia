@@ -82,14 +82,15 @@ class Engine(heart.Heart, shades.Shades, growth.Growth, places.Places, press.Pre
         log.warning("moved %d people, %d things and %d tills to the real map%s; the world as it was is in %s", len(data["agents"]), len(data["things"]), len(data["shops"]), f"; no room for {', '.join(lost)}" if lost else "", copy)
 
     def go_over_to_rupees(self):
-        """Once in the life of a world that still counted in coins, in one event: it is in the log completely or not at all. Nobody loses anything."""
+        """Once in the life of a world that still counted in coins. First a copy of the file, then everything in one event: it is in the log completely or not at all. Nobody loses anything."""
+        copy = self.store.backup(name="before-rupees")
         had = [a["money"] for a in self.s["agents"].values()]
         self.emit("rupees", None, dict(shops={k: layout.SHOPS[k][1] for k in self.s["shops"] if k in layout.SHOPS}, entry=prices.ENTRY,
                                        things={k: prices.of(x["item"], x["price"]) for k, x in self.s["things"].items() if x["item"]}))
         self.emit("news", None, dict(text=f"From today the city counts in rupees. Every coin became {rs(prices.COIN)}, in every pocket and every till."))
         self.commit()
         self.snapshot()
-        log.warning("went over to rupees: %d people, %d coins in their pockets became %s", len(had), sum(had), rs(sum(a["money"] for a in self.s["agents"].values())))
+        log.warning("went over to rupees: %d people, %d coins in their pockets became %s; the world as it was is in %s", len(had), sum(had), rs(sum(a["money"] for a in self.s["agents"].values())), copy)
 
     def warm_up(self):
         """Lives the first days quickly. Only free residents exist then, so no model is ever called."""

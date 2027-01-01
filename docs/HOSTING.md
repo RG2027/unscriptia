@@ -97,7 +97,7 @@ On the server, as rahul: `bash ~/apps/unscriptia/backend/current/deploy/release.
 - **Messages of the service:** `sudo journalctl -u unscriptia-api -n 50`
 - **Another domain, port or certificate:** `sudo UN_DOMAIN=NAME bash ~/apps/unscriptia/backend/current/deploy/setup_server.sh`, or `UN_API_PORT=NUMBER`, or `UN_CERT=FOLDER`. What you do not name stays as it was. The world and `.env` are kept.
 - **Changed `setup_server.sh`, `unscriptia-ctl`, `systemd` or `nginx` files:** a deploy sends them but does not install them. After the deploy, run the setup command from `current` once.
-- **Backups:** in `backend/data/backups`: every 6 hours (the newest 7 are kept), `before-deploy.sqlite3` from just before the last deploy, and your extra ones. Copy them to another machine too.
+- **Backups:** in `backend/data/backups`: every 6 hours (the newest 7 are kept), `before-deploy.sqlite3` from just before the last deploy, `before-rupees-*.sqlite3` from just before the city went over to rupees (kept for good), and your extra ones. Copy them to another machine too.
 - **Put a backup back:** `sudo systemctl stop unscriptia-api`; in `backend/data`, delete `world.sqlite3-wal` and `world.sqlite3-shm` and copy the backup over `world.sqlite3`; `sudo systemctl start unscriptia-api`.
 - **When a new version fails:** the old one comes back with the world as it is. Only if it cannot start with that world, the copy from just before the deploy is used, and the other one is kept as `backups/after-failed-deploy.sqlite3`.
 - A deploy restarts the city. Visitors reconnect by themselves after some seconds.
