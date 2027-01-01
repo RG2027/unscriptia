@@ -96,7 +96,8 @@ class Shares:
             if self.r.random() < JUMP:
                 up = self.r.random() < .5
                 move += math.log(1 + LEAP * (1 if up else -1) * self.r.uniform(.5, 1))
-                self.m["told"] = [dict(h=k, t=self.r.choice(good if up else poor), up=up, d=day), *self.m["told"]][:TOLD]
+                lately = [q["t"] for q in self.m["told"] if q["h"] == k][:1]  # not the same line twice in a row
+                self.m["told"] = [dict(h=k, t=self.r.choice([t for t in (good if up else poor) if t not in lately] or (good if up else poor)), up=up, d=day), *self.m["told"]][:TOLD]
             h["x"] = round(max(-FAR, min(FAR, h["x"] + move)), 5)
             h["took"] = h["took"] + base * math.exp(h["x"]) * (.6 if day % 7 == 6 else 1) * max(0, done(hour + 1) - done(hour))
 

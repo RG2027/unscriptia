@@ -5,7 +5,8 @@ import { mine } from '../play/line'
 import { useLaw } from '../play/law'
 import { useMission } from '../play/mission'
 import { useContest } from '../play/contest'
-import { contest, dial, firm, give, law, playing, quest, useNow } from '../play/now'
+import { has as together_, useFamily } from '../play/family'
+import { contest, dial, family, firm, give, law, playing, quest, useNow } from '../play/now'
 import { usePhone } from '../play/phone'
 import { others } from '../play/others'
 import { along, doing, leave, visit } from '../play/together'
@@ -50,6 +51,11 @@ function Invite({ id, name }: { id: string; name: string }) {
   const m = useMission(s => s.on); if (!m || m.kind === 'lost' || m.crew.length > 3 || m.crew.some(c => c.id === id)) return null; const ask = async () => { if (await quest({ do: 'ask', to: id })) { set({ dialog: null }); toast(`${name} has been asked to come along.`) } }
   return <p className="row"><button className="main" onClick={() => void ask()}><Icon n="flag" s={17} /> Ask {name.split(' ')[0]} along: {m.title}</button></p>
 }
+/** To be a family here, if both want it. */
+function Kinship({ id, name }: { id: string; name: string }) {
+  const f = useFamily(s => s.f), first = name.split(' ')[0]; if (f.mates.some(m => m.id === id)) return <p className="hint">{first} is of your family.</p>; if (f.mates.length > 2) return null
+  return <div className="row"><button className="soft" onClick={() => void family({ do: 'ask', to: id }).then(ok => { if (ok) { set({ dialog: null }); toast(`${name} has been asked.`) } })}><Icon n="home" s={17} /> {together_(f) ? `Take ${first} into the family` : `Be a family with ${first}`}</button></div>
+}
 /** Into the same team, or an over of lane cricket against each other. */
 function Rival({ id, name }: { id: string; name: string }) {
   const { team, game } = useContest(), first = name.split(' ')[0], go = async (what: 'mate' | 'match') => { if (await contest({ do: what, to: id })) { set({ dialog: null }); toast(`${name} has been asked.`) } }
@@ -60,7 +66,7 @@ export function MateSheet() {
   const name = o.who.name, sum = Math.floor(Number(n)), f = life.firm, hand = async () => { setBusy(true); await give(id, name, sum); setBusy(false); setN('') }, with_ = f?.mates.some(m => m.id === id), asks = f?.boss && !with_ && o.firms.length < FIRMS && f.mates.length < MATES
   return <Sheet title={name}>
     <div className="row wants"><button className={walks === id ? 'main' : 'soft'} onClick={() => { if (walks === id) { leave(); useNow.setState({ along: '' }); set({ dialog: null }) } else along(id) }}><Icon n="walk" s={17} /> {walks === id ? 'Go your own way' : `Go along with ${name.split(' ')[0]}`}</button><button className="soft" onClick={() => { set({ dialog: null }); act('wave') }}><Icon n="wave" s={17} /> Wave</button><button className="soft" onClick={() => { set({ dialog: null }); act('namaste') }}><Icon n="namaste" s={17} /> Namaste</button></div>
-    <Invite id={id} name={name} /><Rival id={id} name={name} /><p className="hint">Whoever goes along walks behind by themselves, through the same doors and into the same train, bus or rickshaw. In a rickshaw only the one who hired it pays.</p>
+    <Invite id={id} name={name} /><Rival id={id} name={name} /><Kinship id={id} name={name} /><p className="hint">Whoever goes along walks behind by themselves, through the same doors and into the same train, bus or rickshaw. In a rickshaw only the one who hired it pays.</p>
     <div className="row"><button className="soft" disabled={has} onClick={() => void dial({ do: 'swap', to: id }).then(ok => { if (ok) { set({ dialog: null }); toast(`${name} has been asked for the number.`) } })}><Icon n="phone" s={17} /> {has ? 'In your phone' : 'Swap numbers'}</button><p className="hint">{has ? 'You can call and pay each other from anywhere.' : 'Then you can call and pay each other from anywhere.'}</p></div>
     <h3>Give money</h3><div className="row sumsof">{SUMS.filter(q => q <= Math.max(200, life.money)).map(q => <button key={q} className="chip" aria-pressed={sum === q} disabled={q > life.money} onClick={() => setN(String(q))}>{rs(q)}</button>)}<input type="number" inputMode="numeric" min={1} max={life.money} step={1} value={n} placeholder="Or another sum" aria-label="Rupees to give" onChange={e => setN(e.target.value)} /></div>
     <div className="row"><button className="main" disabled={busy || !(sum >= 1) || sum > life.money} onClick={() => void hand()}>{sum >= 1 ? `Give ${rs(sum)}` : 'Give'}</button><p className="hint">You have {rs(life.money)}. What you have earned yourself you can give away. It is money of this city only.</p></div>

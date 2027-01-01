@@ -2017,3 +2017,17 @@ Weak: businesses of players are not on the market; one shares them as before, wi
 Checked: `server/tests/test_fame.py` (one vote however often, thinking again, a single vote makes no mayor, twice in a row, those who have just come, who steps back, the paper without those who want to be left alone, a hard restart, a login that goes, 800 random steps).
 
 Weak: the promise changes what something costs on the page, so a page that was changed by hand could ride for nothing in any week. It takes nothing from anybody.
+
+## Level 127: a family, children and heirs (2 Jan)
+
+**To belong together.** Two of those who play can be a family if both say yes, and up to four. Anybody leaves with one press, and nobody is asked why. A home of one is open to all of them. Money stays apart: there is a common purse only if everybody has asked for one, each can put in and take out, and whoever leaves takes his part.
+
+**Children.** A family can take a child of six from the children's home, two at most. Nobody plays a child. It grows a year with each quarter of an hour that one of its family plays, and not while all are away, so it is never neglected by somebody who has a week of his own to live. Once in each year somebody can send it to school, read with it or take it to the park; if nobody has time the school and a grandmother do. At eighteen it takes up a trade that follows from how much care it had, and sends a little home.
+
+**Heirs.** One of the family, or a grown child, can be named. When a life ends and a new one begins, seven tenths of what was left go to the heir; a child of one's own takes half into one's own next life. It is never more than what the one before had earned himself, each time a part of it is lost, and it is paid once. So nobody gets rich by dying, not with two logins either.
+
+**The load.** Measured together with the share market (Level 125): 8.9% of one core for thirty players who ask all the time. Children grow with the clock of those who play, and are written down every half a minute.
+
+Checked: `server/tests/test_family.py` (both must agree, leaving, the purse to the rupee, a child that grows only with play, what becomes of it, an heir paid once, the limit by what was earned, two logins that die in turns, a hard restart, a login that goes).
+
+Weak: a family sees its children only in a list, they do not walk about the city yet.
