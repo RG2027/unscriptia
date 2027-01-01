@@ -1618,3 +1618,5 @@ One short line says who made Unscriptia: below the name on the first page while 
 The strip below the buttons is 6 points higher for it, so that a finger hits the line and not a button. Where a sheet comes up on a phone, the line stands right above it, and the buttons there stand above the line. On a phone held sideways it goes while the search is open.
 
 Checked: `server/tests/arrive.mjs` (the link is there once, and it is the only address on the first page); pictures of the first page, the city and the flat map from 320 points to a wide screen, by day and at night, with and without sheets.
+
+Corrected the same day: on the first page the line jumped to the top edge as soon as the style of the city arrived, because both used the same name for it, and a list in the panel of an agent, the things they made, lost its place. Both have names of their own now. The dots of the stations and the family on the platform had such a clash too, from the day of the train. `server/tests/arrive.mjs` now checks that no name on the first page is styled by the city.

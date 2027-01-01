@@ -352,11 +352,11 @@ def draw():
 <div class="mid">{svg('', f'0 0 {n(w)} {H + LOW}', path(f"M0 {H - 2}H{n(w)}V{H + LOW}H0z", "gr") + mid, 1.16)}</div>
 <div class="near">{svg('', f'0 0 {nw} {nh}', ns, .5)}{svg('', f'0 0 {nw} {nh}', '<use href="#nearby"/>', .5)}{svg('', f'0 0 {nw} {nh}', '<use href="#nearby"/>', .5)}{svg('', f'0 0 {nw} {nh}', '<use href="#nearby"/>', .5)}</div>
 <div class="train"><div>{svg('', f'0 -28 {tw + 12} {th + 30}', ts, .37)}<i class="beam"></i></div></div>
-<div class="edge"><i class="rail"></i>{svg('who', f'0 -140 {pw} 140', ps, .47)}
+<div class="edge"><i class="rail"></i>{svg('family', f'0 -140 {pw} 140', ps, .47)}
 <div class="board"><p><small id="arrive-what">Next station</small><b id="arrive-where">Churchgate</b></p><p><small id="arrive-time">Mumbai</small><b><span id="arrive-much">0</span>%</b></p></div>
-<div class="route"><i class="way"><i></i></i><i class="stops"></i><i class="mark"><i></i></i><span>Churchgate</span><span>Virar</span></div>
+<div class="route"><i class="way"><i></i></i><i class="halts"></i><i class="mark"><i></i></i><span>Churchgate</span><span>Virar</span></div>
 <p class="late">This takes longer than it should. <a href="">Load the page again</a></p></div>
-<div class="title">{name()}<p>A living Mumbai where nobody writes the script.</p><a class="made" href="https://rg27.in" target="_blank" rel="noopener">Made by <b>RG27</b></a></div>
+<div class="title">{name()}<p>A living Mumbai where nobody writes the script.</p><a class="signature" href="https://rg27.in" target="_blank" rel="noopener">Made by <b>RG27</b></a></div>
 </div>
 """
     return html.replace("\n#arrive", "#arrive").replace(ns, f'<g id="nearby">{ns}</g>', 1)

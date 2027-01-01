@@ -34,7 +34,7 @@
 #arrive .edge { position: absolute; left: 0; right: 0; bottom: 0; height: var(--g); background: linear-gradient(#e6a32e 0 5px, #4a4a5c 5px 7px, #33364c 7px); display: grid; align-content: center; justify-items: center; gap: clamp(10px, 2.4vh, 22px); padding: 12px 16px max(10px, env(safe-area-inset-bottom)) }
 #arrive .rail { position: absolute; left: 0; right: 0; top: -5px; height: 5px; background: repeating-linear-gradient(90deg, #1c2036 0 14px, #3a3f58 14px 28px); animation: arrive-rail .5s linear infinite; width: calc(100% + 28px) }
 @keyframes arrive-rail { to { transform: translate3d(-28px, 0, 0) } }
-#arrive .who { position: absolute; left: 9vw; bottom: calc(100% - 9px); height: calc(var(--h) * .47); fill: #1f2238 }
+#arrive .family { position: absolute; left: 9vw; bottom: calc(100% - 9px); height: calc(var(--h) * .47); fill: #1f2238 }
 #arrive .board { display: flex; justify-content: space-between; gap: 24px; width: min(560px, 100%); padding: 9px 18px 10px; border-radius: 9px; background: #14141c; color: #ffb52e; box-shadow: 0 0 0 3px #4a4a5c, 0 8px 20px #0004; position: relative }
 #arrive .board::after { content: ""; position: absolute; inset: 0; border-radius: 9px; background: radial-gradient(circle, #14141c00 45%, #14141c 72%) 0 0 / 3px 3px; opacity: .55 }
 #arrive .board p { margin: 0; display: grid; min-width: 0 }
@@ -44,15 +44,15 @@
 #arrive .route { position: relative; width: min(720px, 100% - 12px); height: 42px; font-size: 12.5px; color: #cfcbd8; display: flex; justify-content: space-between; align-items: end }
 #arrive .way { position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; background: #5b5e78; overflow: hidden }
 #arrive .way i { position: absolute; inset: 0; background: #e6a32e; transform-origin: 0 0; transform: scaleX(var(--p)); transition: transform 1.6s cubic-bezier(.25, .5, .25, 1) }
-#arrive .stops { position: absolute; top: 5px; left: calc(-100% / 56); right: calc(-100% / 56); height: 10px; background: radial-gradient(circle, #f4efe6 2.4px, #33364c 2.9px 3.9px, #0000 4.4px) 0 0 / calc(100% / 29) 100% }
+#arrive .halts { position: absolute; top: 5px; left: calc(-100% / 56); right: calc(-100% / 56); height: 10px; background: radial-gradient(circle, #f4efe6 2.4px, #33364c 2.9px 3.9px, #0000 4.4px) 0 0 / calc(100% / 29) 100% }
 #arrive .mark { position: absolute; inset: 0; transform: translate3d(calc(100% * var(--p)), 0, 0); transition: transform 1.6s cubic-bezier(.25, .5, .25, 1) }
 #arrive .mark i { position: absolute; left: -15px; top: 0; width: 30px; height: 20px; border-radius: 5px 8px 4px 4px; background: linear-gradient(#f4efe6 0 3px, #252a44 3px 10px, #f4efe6 10px 12px, #6a4a94 12px 17px, #f4efe6 17px); box-shadow: 0 0 0 2px #33364c }
 #arrive .title { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - var(--g) - var(--h) * .8); display: grid; align-content: center; justify-items: center; gap: 12px; padding: max(8px, env(safe-area-inset-top)) 16px 0; text-align: center }
 #arrive .name { width: min(clamp(270px, 38vw, 600px), 74vh, 88vw); height: auto }
 #arrive .title p { margin: 0; font-size: clamp(14px, 1.9vh, 18px); font-weight: 600 }
-#arrive .title .made { display: flex; align-items: center; gap: .32em; height: 36px; padding: 0 16px; border-radius: 18px; background: #14141cd9; color: #fbf3e2; font-size: 15px; font-weight: 600; text-decoration: none }
-#arrive .made b { color: #ffb52e; font-weight: 800 }
-#arrive .made:hover b { text-decoration: underline; text-underline-offset: 3px }
+#arrive .title .signature { display: flex; align-items: center; gap: .32em; height: 36px; padding: 0 16px; border-radius: 18px; background: #14141cd9; color: #fbf3e2; font-size: 15px; font-weight: 600; text-decoration: none }
+#arrive .signature b { color: #ffb52e; font-weight: 800 }
+#arrive .signature:hover b { text-decoration: underline; text-underline-offset: 3px }
 #arrive .late { position: absolute; inset: 0; display: grid; grid-auto-flow: column; gap: 14px; place-content: center; align-items: center; margin: 0; padding: 0 16px; background: #33364c; color: #fbf3e2; font-size: 16px; visibility: hidden; animation: arrive-late 1s 25s forwards !important }
 #arrive.on .late { animation: none !important }
 #arrive.stuck .late { visibility: visible; animation: none !important }
@@ -66,6 +66,6 @@
 #arrive.go .edge { transform: translate3d(0, calc(100% + var(--h)), 0); transition: transform .7s .3s cubic-bezier(.5, 0, .8, .4) }
 #arrive.go .title, #arrive.go .plane { opacity: 0; transition: opacity .3s }
 #arrive.go .sky { opacity: 0; transition: opacity .75s .15s }
-@media (max-width: 640px) { #arrive .train { right: 7vw } #arrive .who { left: 4vw; transform: scale(.86); transform-origin: 0 100% } #arrive.night .sun, #arrive.day .sun { left: 72%; bottom: calc(var(--g) + var(--h) * .82) } #arrive .board { padding: 8px 14px 9px } #arrive .late { grid-auto-flow: row; justify-items: center } }
-@media (max-height: 460px) { #arrive .route { display: none } #arrive .title { gap: 4px } #arrive .title .made { height: 28px; font-size: 13.5px } #arrive .who { display: none } }
+@media (max-width: 640px) { #arrive .train { right: 7vw } #arrive .family { left: 4vw; transform: scale(.86); transform-origin: 0 100% } #arrive.night .sun, #arrive.day .sun { left: 72%; bottom: calc(var(--g) + var(--h) * .82) } #arrive .board { padding: 8px 14px 9px } #arrive .late { grid-auto-flow: row; justify-items: center } }
+@media (max-height: 460px) { #arrive .route { display: none } #arrive .title { gap: 4px } #arrive .title .signature { height: 28px; font-size: 13.5px } #arrive .family { display: none } }
 @media (prefers-reduced-motion: reduce) { #arrive .far { transform: translate3d(-18%, 0, 0) } #arrive .mid { transform: translate3d(calc((100vw - 100%) * .47), 0, 0) } #arrive .plane, #arrive.go .train, #arrive.go .edge { transform: none } #arrive .plane { left: 14%; top: 12% } #arrive.go { opacity: 0; transition: opacity .4s !important } }

@@ -37,7 +37,10 @@ try {
 
   // The picture itself: whole, light, and with nothing in it that has to come from elsewhere.
   const art = fs.readFileSync(web + '/arrive.html', 'utf8'), css = art.match(/<style>([\s\S]*?)<\/style>/)[1]
-  const made = '<a class="made" href="https://rg27.in" target="_blank" rel="noopener">Made by <b>RG27</b></a>', alone = art.replace(made, '') // the one address in it: a link for whoever presses it, nothing that the page loads
+  const made = '<a class="signature" href="https://rg27.in" target="_blank" rel="noopener">Made by <b>RG27</b></a>', alone = art.replace(made, '') // the one address in it: a link for whoever presses it, nothing that the page loads
+  // The style of the city comes while this page still stands. A name that both use would move things about here.
+  const city = ['styles.css', 'light/light.css'].map(f => fs.readFileSync(web + '/src/' + f, 'utf8')).join('').replace(/\/\*[\s\S]*?\*\//g, ''), mine = new Set([...art.matchAll(/class="([^"]+)"/g)].flatMap(m => m[1].split(' '))), theirs = new Set([...city.matchAll(/([^{}]+)\{/g)].flatMap(m => m[1].split(',')).map(q => q.trim().split(/[\s>+~]/)[0].replace(/::?[\w-]+(\([^)]*\))?/g, '')))
+  ok('the style of the city does not touch it', ![...mine].some(c => theirs.has('.' + c)), [...mine].filter(c => theirs.has('.' + c)).join())
   ok('it says who made it, and the link opens beside the city', art.split(made).length === 2 && art.split('rg27').length === 2); ok('it brings everything along', !/<script|<img|<link|@import|url\(|https?:|\son[a-z]+=/i.test(alone) && [...alone.matchAll(/(?:href|src)="([^"]*)"/g)].every(([, a]) => a === '' || a === '#nearby')); ok('it is light', art.length < 72000, art.length + ' letters')
   ok('every id is there once', ['arrive', 'arrive-much', 'arrive-where', 'arrive-time', 'nearby'].every(i => art.split(`id="${i}"`).length === 2)); const given = new Set([...css.matchAll(/--([a-z0-9]+):/g)].map(m => m[1])), used = new Set([...art.matchAll(/var\(--([a-z0-9]+)\)/g)].map(m => m[1]))
   ok('every colour has a value', [...used].every(k => given.has(k)), [...used].filter(k => !given.has(k)).join()); const sky = s => new Set([...css.match(new RegExp(`#arrive\\.${s} \\{([^}]*)\\}`))[1].matchAll(/--([a-z0-9]+):/g)].map(m => m[1])), base = ['s1', 's2', 'sun', 'f2', 'f', 'c', 'b', 'gr', 'r', 'l', 'w', 'e', 'n', 'sea', 't']
