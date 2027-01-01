@@ -32,6 +32,7 @@ from ..world.engine import Engine
 from ..world.prices import rs
 from .bank import Bank
 from .fame import Fame
+from .economy import Economy
 from .family import Family
 from .goods import Goods
 from .guards import RateLimit, bad, clean
@@ -238,6 +239,7 @@ def create_app(config=None):
     contests.shares = shares.worth
     fame = Fame(engine, lives, contests)
     family = Family(engine, lives, players, bank, goods, shares)
+    economy = Economy(engine, lives, bank, family.estate)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -258,6 +260,7 @@ def create_app(config=None):
                 ties.tick()
                 shares.tick()
                 fame.tick()
+                economy.tick()
                 if not engine.s["paused"]:
                     bank.tick(10)
                     family.tick(10)
@@ -266,6 +269,7 @@ def create_app(config=None):
                     ties.keep()
                     bank.keep()
                     family.keep()
+                    economy.keep()
                 text = json.dumps(dict(v=hub.count(), p=len(players.on), now=round(engine.t, 2)))
                 for q in list(hub.viewers):
                     hub.put(q, text)
@@ -768,7 +772,7 @@ def create_app(config=None):
 
     @app.post("/api/play/start")
     async def start(u=Depends(user)):
-        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]), law=law.show(u["id"], lives.on[u["id"]]["id"]), contest=contests.show(lives.on[u["id"]]["id"]), shares=shares.show(u["id"]), fame=fame.show(lives.on[u["id"]]["id"]), family=family.show(lives.on[u["id"]]["id"]))
+        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]), law=law.show(u["id"], lives.on[u["id"]]["id"]), contest=contests.show(lives.on[u["id"]]["id"]), shares=shares.show(u["id"]), fame=fame.show(lives.on[u["id"]]["id"]), family=family.show(lives.on[u["id"]]["id"]), economy=economy.show(u["id"]))
 
     @app.post("/api/play/save")
     async def save(u=Depends(user), body=Depends(played)):
@@ -835,6 +839,17 @@ def create_app(config=None):
         """A family among those who play: who belongs to it, a common purse, children and heirs."""
         limit("family" + u["id"], 40, 60, "One thing after the other.")
         return handed(u, body) or dict(family=doing(family.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]))
+
+    @app.get("/api/economy")
+    async def prices():
+        """What things cost just now, how that has changed, and what is in the city's purse."""
+        return economy.board()
+
+    @app.post("/api/play/economy")
+    async def purse(u=Depends(user), body=Depends(played)):
+        """His own tax of this week, and help from the city for whoever has nothing."""
+        limit("economy" + u["id"], 30, 60, "One thing after the other.")
+        return handed(u, body) or dict(economy=doing(economy.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]))
 
     @app.get("/api/fame")
     async def renown():

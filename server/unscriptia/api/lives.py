@@ -123,6 +123,7 @@ class Lives:
         self.earned = lambda user, n: None  # somebody has made money himself
         self.purse = lambda user, n: n  # what reaches the pocket of money that comes in
         self.closes = lambda user, gone=False: []  # a life is over, and its accounts are
+        self.tax, self.index, self.pays, self.most = lambda user, n, free=0: n, lambda: 1, lambda: 1, lambda: 1  # what is left of takings, how dear things are, how high wages are, and the highest of these days (economy.py)
         self.wears = lambda user, look: None  # what he would have to buy before he can be seen like this (goods.py)
         self.stands = lambda pid, f: True  # does a player stand at that counter? (players.py)
         self.firms = {r["id"]: json.loads(r["data"]) for r in store.all("SELECT id,data FROM firms")}
@@ -246,7 +247,7 @@ class Lives:
             return False
         gain = money - debt - was.get("money", START) + was.get("debt", 0) - sum(q["n"] for q in r["news"] if had < q["i"] <= got)
         # What he may earn fills up with the time that has passed, and whatever he earns takes of it: many small lies bring no more than one.
-        pace, gone = fastest(life), min(AWAY, max(0, now - r["seen"]))
+        pace, gone = fastest(life) * self.most(), min(AWAY, max(0, now - r["seen"]))
         purse, hours = min(BURST + pace * AWAY, left[0] + pace * gone), min(READY + AWAY, left[1] + gone)
         if gain > purse or work > hours:
             return False
@@ -440,15 +441,18 @@ class Lives:
         if share < 1:
             raise No("The till is empty.")
         f["till"] -= share * len(f["mates"])
+        free, f["old"] = f.get("old", 0) / len(f["mates"]), 0  # from before there was a tax
         for q in rows:
+            left = self.tax(q["user"], share, free)
             text = f"The takings of {f['name']}" if len(f["mates"]) == 1 else f"Your share of the takings of {f['name']}"
+            text += f", after ₹{share - left:,} of tax" if left < share else ""
             if bank and (b := bank.b.get(q["user"])) and b["cur"] and not (b["loan"] and b["loan"].get("late")):
-                n = share - math.ceil(share * bank.MACHINE)
+                n = left - math.ceil(left * bank.MACHINE)
                 bank.put(b, "cur", n, text)
                 q["free"] += n
                 self.earned(q["user"], n)
             else:
-                self.book(q, share, text + ".", True)
+                self.book(q, left, text + ".", True)
         return rows
 
     def sweep(self, i, bank):
@@ -547,7 +551,8 @@ class Lives:
             whole, put = worth(f), sum(m["put"] for m in f["mates"]) or 1
             for q in self.owners(f):
                 m = next(m for m in f["mates"] if m["id"] == q["id"])
-                self.book(q, whole * m["put"] / put + f["till"] / len(f["mates"]), f"Sold {f['name']}.")
+                till = f["till"] / len(f["mates"])
+                self.book(q, whole * m["put"] / put + self.tax(q["user"], int(till), f.get("old", 0) / len(f["mates"])), f"Sold {f['name']}.")
                 self.lost(q, i)
                 rows.append(q)
             del self.firms[i]
@@ -578,7 +583,7 @@ class Lives:
             raise No("One shift after the other.")
         crew = f.setdefault("crew", {})
         n = crew.get(r["id"], (0,))[0]
-        pay = round(JOBS[f["level"]] * next((k for least, k in BETTER if n >= least), 1))
+        pay = round(JOBS[f["level"]] * next((k for least, k in BETTER if n >= least), 1) * self.pays())
         r["shift"] = now
         if r["id"] not in crew and len(crew) >= 40:
             del crew[min(crew, key=lambda k: crew[k][0])]
@@ -590,11 +595,11 @@ class Lives:
 
     def tick(self, dt):
         """`dt` seconds of business, for those of whom an owner is playing. Wages go off what comes in."""
-        hour, air = self.hour(), self.air()
+        hour, air, index = self.hour(), self.air(), self.index()
         for i in {i for r in self.on.values() if r["plays"] for i in self.of(r)}:
             f = self.firms[i]
             _, rate, people, _ = LEVELS[f["level"]]
             better = self.helps(i)
-            n = (rate * weathers(f["kind"], f["level"], air) * TRADES[f["kind"]][1] * (1 + better) * min(1, (f["staff"] + self.serves(f) + (better > 0)) / people) * (c := crowd(f["kind"], hour)) - f["staff"] * WAGE * (c > 0)) * dt / 60
+            n = (rate * index * weathers(f["kind"], f["level"], air) * TRADES[f["kind"]][1] * (1 + better) * min(1, (f["staff"] + self.serves(f) + (better > 0)) / people) * (c := crowd(f["kind"], hour)) - f["staff"] * WAGE * (c > 0)) * dt / 60
             if n > 0:
                 self.sells(f, n)

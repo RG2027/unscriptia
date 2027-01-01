@@ -2045,3 +2045,21 @@ Weak: a family sees its children only in a list, they do not walk about the city
 Checked: `server/tests/body.mjs` (every number over long lives of all kinds, old saved lives that know nothing of it, false sums, the insurance to the rupee).
 
 Weak: a fever is a line and a slower step; nobody coughs yet.
+
+## Level 129: prices, wages and tax (2 Jan)
+
+**Prices.** Once a day of the city the server looks at what each of those who play has made, and takes the one in the middle. If people make more than usual, prices rise by one percent at most, and wages follow at half that pace; if they make less, prices fall. All of it stays between 92 and 120 in a hundred, wages between 95 and 115. The one in the middle cannot be pushed by a rich player, by friends who pass money around or by logins that do nothing, and with fewer than five who play prices go back to the usual. On top of it food, rooms and fuel each have a small wave of their own, and food is a little dearer after rain.
+
+**What follows them.** Food, rent, hotels and fuel; the wages of all work, also in the businesses of others; and what a business sells. Homes, vehicles, clothes, shares, loans and the doctor keep their prices, so nobody can buy low and sell high, and no contract changes afterwards.
+
+**Tax.** Only on what somebody takes out of his businesses, never on wages: free up to ₹50,000 in a week of the city, 5% beyond that, 12% beyond ₹5,00,000 and 20% beyond ₹25,00,000. It counts by login, so five businesses are not five times free. What lay in a till on the day it began is not taxed.
+
+**The city's purse.** The tax goes into it, and whoever has worked and has less than ₹1,500 in all can ask for ₹600 once a week. It never gives more than has come in, and the help cannot be handed on to friends.
+
+**The load.** Measured together with the share market (Level 125): 8.9% of one core for thirty players who ask all the time. Prices are counted once a day of the city.
+
+Checked: `server/tests/test_economy.py` and `economy.mjs` (page and server count alike, the tax to the rupee, two owners with a week each, what was there before, the middle against the richest and against four hundred idle logins, wages on both sides, help only out of the purse, a hard restart; and four cities of sixty people over 364 days: prices never leap, work always pays for food and a roof, the rich pay most of the tax).
+
+**Also repaired: the family of one.** Whoever has children but no other player in the family saw "So far you are on your own" and a button "Leave the family". The page now says that no other player is in the family, the button reads "End this family", and before it is pressed the page names the children and says that it cannot be undone.
+
+Weak: the agents have an economy of their own and do not feel these prices.

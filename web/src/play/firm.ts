@@ -1,6 +1,8 @@
 // A business of one's own: from a stall in the street to a company, alone or with up to three partners. It earns while one of them plays, if somebody stands behind the counter: they themselves, or people whom they pay. Only numbers and words; the stall itself is drawn by scene/Things.tsx.
 // The server keeps it (server/unscriptia/api/lives.py, with the same numbers) and does every step, because money in it belongs to more than one. What is here lets the page count along until it hears from there.
 
+import { earns } from './prices.ts'
+
 export type Firm = { kind: string; name: string; level: number; staff: number; till: number; x: number; z: number; face: number; area: string; /** What it has taken in all. */ took: number; id: string; /** Did he open it? Then it is his to move, to sell and to share. */ boss: boolean; /** Who runs it: he who opened it first. put: what each has paid into it. */ mates: { id: string; name: string; put: number; on: boolean }[]
   /** The day of the city, and what it took on each of the last seven: [day, rupees]. */ today: number; days: [number, number][]; /** May others work here? */ jobs: boolean; /** Who has worked here: how many shifts, and the name. */ crew: [number, string][] }
 /** What one can sell: what it is called, its goods, what the stall costs, how well it goes, the colour of its roof and when people come. */
@@ -16,7 +18,7 @@ export const LEVELS: { is: string; cost: number; rate: number; staff: number; ti
 export const WAGE = 7, MATES = 4, FIRMS = 5
 /** A shift at somebody else's business, by its size, and what its owner has of it. Whoever has worked there fifteen times gets a quarter more, after forty times a half. */
 export const JOBS = [220, 260, 320, 380, 450], MORE = .25
-export const wageAt = (level: number, n: number) => Math.round(JOBS[level] * (n >= 40 ? 1.5 : n >= 15 ? 1.25 : 1))
+export const wageAt = (level: number, n: number) => earns(JOBS[level] * (n >= 40 ? 1.5 : n >= 15 ? 1.25 : 1))
 const level = (f: Firm) => LEVELS[f.level]
 /** How many come at this hour: none in the night, and most when the goods are wanted. */
 export const crowd = (kind: string, h: number) => h < 6 || h >= 23.5 ? 0 : TRADES[kind].best.some(([a, b]) => h >= a && h < b) ? 1.35 : .7

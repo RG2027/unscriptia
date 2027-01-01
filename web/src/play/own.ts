@@ -10,7 +10,7 @@ import { act } from '../scene/play'
 import { more } from './sky'
 import { N, sky, useNow } from './now'
 import type { Data, Offer } from './offers'
-import { CAN, caught, drove, fareFor, fill, fine, hire, make, MAKES, LICENCE, noHire, paid, TONES, type Guest, type Own } from './wheel'
+import { CAN, caught, drove, fareFor, fill, fine, hire, make, MAKES, LICENCE, noHire, paid, pump, TONES, type Guest, type Own } from './wheel'
 
 // The vehicle that he has hired, in his life: where it stands, what is in its tank, whom he carries and what the police say. How it drives is in scene/drive.ts.
 const put: typeof useNow.setState = (...a: unknown[]) => (useNow.setState as (...a: unknown[]) => void)(...a)
@@ -27,7 +27,7 @@ export function ownOffers(l: Life, station: boolean): Offer[] {
   const r = l.ride, out: Offer[] = []
   if (wheel.on && r) {
     const still = Math.abs(wheel.v) < .8, guest = N().guest, q = make(r), room = q.tank - wheel.fuel
-    if (still && atPump()) out.push({ id: 'fuel', kind: 'fuel', icon: 'fuel', text: `Fill up with ${q.what}`, n: -Math.min(l.money, Math.ceil(room * q.cost)), no: room < q.tank * .04 ? 'The tank is full.' : l.money < 10 ? 'Not enough money.' : '' })
+    if (still && atPump()) out.push({ id: 'fuel', kind: 'fuel', icon: 'fuel', text: `Fill up with ${q.what}`, n: -Math.min(l.money, Math.ceil(room * pump(q))), no: room < q.tank * .04 ? 'The tank is full.' : l.money < 10 ? 'Not enough money.' : '' })
     if (wheel.fuel <= 0 && still) out.push({ id: 'can', kind: 'fuel', icon: 'fuel', text: 'Call for a can of fuel', n: -CAN.cost, no: l.money < CAN.cost ? 'Not enough money. Push it to a pump.' : '' })
     if (r.kind === 'auto' && !guest && still && wheel.fuel > 0) out.push({ id: 'guest', kind: 'guest', icon: 'people', text: 'Take a passenger', at: 'Paid by the distance, more for a smooth ride', no: unfit(l) || (wheel.limit ? '' : 'Go to a road first.') })
   } else if (r && !get().aboard && foot.y < 1.3 && Math.hypot(r.x - foot.x, r.z - foot.z) < 5) out.push({ id: 'drive', kind: 'drive', icon: r.kind, text: `Drive the ${small(r)}`, at: `${Math.round(r.fuel / make(r).tank * 100)}% in the tank, ${left(l)}`, no: l.health < 15 ? 'Too ill to drive.' : '' })

@@ -3,6 +3,7 @@
 // A life goes on while one plays, and stands still while one is away: nobody starves because somebody had to go to work. A day of it lasts from one sleep to the next.
 import { rs } from '../rupees.ts'
 import { hospital, lasts } from './body.ts'
+import { dear } from './prices.ts'
 import { wholeFirm, type Firm } from './firm.ts'
 import { whole as hired, type Hired } from './wheel.ts'
 
@@ -103,7 +104,7 @@ export const NIGHT = 8
 export const dark = (l: Pick<Life, 'bills'>) => l.bills.some(b => b.k === 'power' && b.late)
 /** A night. At home it costs only power, in a hotel it is paid first; without the money the door stays shut, and there is always a bench. */
 export function sleep(l: Life, bed: 'room' | 'own' | 'hotel' | 'bench'): Life | null {
-  if (bed === 'room' && !l.room) return null; const at = bed === 'room' || bed === 'own', paid = bed === 'hotel' ? pay(l, HOTEL, 'A night in a hotel.') : l; if (!paid) return null; const hot = at && dark(l), cool = at && !hot && l.home?.cooler, g = bed === 'bench' ? ROUGH : hot ? { rest: 82, health: 4 } : cool ? { rest: 100, health: 22 } : bed === 'own' ? { rest: 100, health: 18 } : BED
+  if (bed === 'room' && !l.room) return null; const at = bed === 'room' || bed === 'own', paid = bed === 'hotel' ? pay(l, dear(HOTEL, 'rooms'), 'A night in a hotel.') : l; if (!paid) return null; const hot = at && dark(l), cool = at && !hot && l.home?.cooler, g = bed === 'bench' ? ROUGH : hot ? { rest: 82, health: 4 } : cool ? { rest: 100, health: 22 } : bed === 'own' ? { rest: 100, health: 18 } : BED
   const out = { ...paid, ...(at && l.home && !hot && { home: { ...l.home, units: l.home.units + NIGHT } }), food: clamp(paid.food - NIGHT_FOOD), rest: clamp(Math.max(paid.rest, g.rest)), health: clamp(paid.health + (paid.food > NIGHT_FOOD || g.health < 0 ? g.health : 0), 1), day: paid.day + 1, woke: paid.age, told: '', soak: 0, cold: paid.cold && bed === 'bench', ill: bed === 'bench' ? paid.ill : Math.max(0, paid.ill - 1) }
   return note(out, bed === 'bench' ? 'Slept on a bench. The back says so.' : bed === 'hotel' ? 'Slept well in a hotel.' : hot ? 'Slept at home in the heat: there is no power until the bill is paid.' : bed === 'own' ? 'Slept well, at home within one\'s own walls.' : 'Slept well at home.')
 }

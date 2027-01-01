@@ -24,6 +24,8 @@ import { BRING, brings, drives, hires, ownOffers, takeOwn } from './own'
 import type { Guest, Own } from './wheel'
 import { hears as hears_, usePhone, type Contact, type Told as Heard } from './phone'
 import { hears as contends, useContest, type Told as Contest } from './contest'
+import { costs } from './economy'
+import { today } from './prices'
 import { doctorAt, holds, lessonAt, renown, RIDES } from './fame'
 import { grows, insures, trains } from './body'
 import { kin, ours } from './family'
@@ -47,7 +49,7 @@ export const playing = (s = get()) => s.walk && !!s.self && !!s.me && !s.replay
 /** A step that matters: it reaches the server within some seconds. */
 let soon = 0
 const save = (life: Life) => { put({ life }); soon ||= performance.now() + 4000 }
-type Told = { life?: unknown; news?: Booked[]; firms?: unknown[]; /** How often he has worked in the business of somebody else. */ jobs?: Record<string, number>; ask?: Now['ask']; /** Whom of the people he knows, and how well. */ ties?: Record<string, number>; /** His accounts, and a line about them. */ bank?: Bank; say?: string; phone?: Heard; goods?: unknown; mission?: Quest; law?: Lawful; contest?: Contest } & Parameters<typeof prices>[0] & Parameters<typeof renown>[0] & Parameters<typeof kin>[0] & Answer
+type Told = { life?: unknown; news?: Booked[]; firms?: unknown[]; /** How often he has worked in the business of somebody else. */ jobs?: Record<string, number>; ask?: Now['ask']; /** Whom of the people he knows, and how well. */ ties?: Record<string, number>; /** His accounts, and a line about them. */ bank?: Bank; say?: string; phone?: Heard; goods?: unknown; mission?: Quest; law?: Lawful; contest?: Contest } & Parameters<typeof prices>[0] & Parameters<typeof renown>[0] & Parameters<typeof kin>[0] & Parameters<typeof costs>[0] & Answer
 /** What he owns (goods.ts), as the server last told. */
 export const useGoods = create<{ g: Good[] }>(() => ({ g: [] }))
 /** Which of his businesses he looked after last. */
@@ -57,7 +59,7 @@ function told_(r: Told) {
   let { life } = N(); if (r.life) { life = { ...whole(r.life) ?? born(), firm: life.firm, firms: life.firms }; toast('The city keeps its own books, and they said something else. You go on from there.') }
   const was = life; if (r.news) life = hears(life, r.news); const firms = r.firms ? r.firms.map(wholeFirm).filter(f => !!f) : life.firms; put({ life: { ...life, firms, firm: meant(firms, foot.x, foot.z, chosen) } }); if (r.jobs) useJobs.setState(s => ({ shifts: { ...s.shifts, ...r.jobs } })); if (life !== was) soon ||= performance.now() + 4000
   if (r.bank) useBank.setState({ b: r.bank }); if (r.goods) useGoods.setState({ g: things(r.goods) }); if (r.phone) hears_(r.phone, (name, x, z) => put({ goal: { name, x, z } }))
-  if (r.mission) tells(r.mission); if (r.contest) contends(r.contest); prices(r); renown(r); kin(r); if (r.law && lawful(r.law)) set({ dialog: 'court' })
+  if (r.mission) tells(r.mission); if (r.contest) contends(r.contest); prices(r); renown(r); kin(r); costs(r); if (r.law && lawful(r.law)) set({ dialog: 'court' })
   if (r.ties) useFolk.setState({ ties: r.ties }); if (r.goal) put({ goal: r.goal }); if (r.got?.food) put({ life: fed(N().life, r.got.food) })
   if (r.ask) put({ ask: r.ask }); return life !== was ? life.lines.at(-1)! : null
 }
@@ -66,7 +68,7 @@ news.off = () => put({ on: '' })
 let row: Promise<unknown> = Promise.resolve()
 const bag = (more = {}) => { const at = foot.on && (!get().aboard || wheel.on) ? [Math.round(foot.x), Math.round(foot.z)] as [number, number] : N().life.at; if (at) set({ last: at }); return { ...more, key: mine.key, life: { ...N().life, firm: undefined, firms: undefined, at } } }
 /** Hands his life to the server, with a wish if he has one. One after the other, so that no answer comes twice. False if it did not go, and why is said. */
-export function ask(path: 'save' | 'give' | 'firm' | 'folk' | 'bank' | 'phone' | 'goods' | 'mission' | 'law' | 'contest' | 'shares' | 'fame' | 'family', more: object = {}): Promise<Booked | { text: string } | false> {
+export function ask(path: 'save' | 'give' | 'firm' | 'folk' | 'bank' | 'phone' | 'goods' | 'mission' | 'law' | 'contest' | 'shares' | 'fame' | 'family' | 'economy', more: object = {}): Promise<Booked | { text: string } | false> {
   const go = async () => {
     if (!mine.key) return false; soon = 0; kept = performance.now()
     try { const r = await api<Told>('/play/' + path, 'POST', bag(more)), line = told_(r); if (path === 'folk') heard = r; return line ?? { text: '' } }
@@ -217,6 +219,8 @@ export const law = (what: { do: string; to?: string; on?: boolean; say?: string;
 export const contest = (what: { do: string; way?: string; fee?: number; race?: string; to?: string; name?: string; tone?: number; on?: boolean; off?: number; side?: number; quiet?: boolean }) => ask('contest', what)
 /** Takes a health insurance, or ends it. */
 export function insure() { const l = insures(N().life); if (l) save(l); else toast(N().life.ill || N().life.cold ? 'Not while you are ill.' : 'Not enough money.') }
+/** His tax, and help from the city. */
+export const economy = (what: { do: 'look' | 'help' }) => ask('economy', what)
 /** Who belongs together, the common purse, children and heirs. */
 export const family = (what: { do: string; to?: string; n?: number; on?: boolean; kid?: string }) => ask('family', what)
 /** To stand for mayor, and to vote. */
@@ -290,7 +294,7 @@ let far = 0, said = ''
 /** The weather and the hour as they are for him now. */
 export const sky = (): Sky => ({ wet: wet.value, fog: murk.value, night: night(), temp: get().air?.temp ?? 27, hour: townHour(get().layout!, clock()) })
 /** What the weather makes of a business now. */
-export const custom = (q: Pick<Firm, 'kind' | 'level'>) => sells(q.kind, q.level, get().weather, get().air?.much ?? 1, get().air?.temp ?? 27)
+export const custom = (q: Pick<Firm, 'kind' | 'level'>) => sells(q.kind, q.level, get().weather, get().air?.much ?? 1, get().air?.temp ?? 27) * today.level
 /** Half a second of his life. */
 export function beat() {
   const t = performance.now(), dt = Math.min(1.2, (t - last) / 1000); last = t; const s = get(); if (!playing(s) && !company.going && N().on === 'yes') void leave(); if (!playing(s) || document.hidden || !s.layout) { foot.slow = 1; follow(); if (N().offers.length) put({ offers: [] }); return } if (N().on !== 'yes') { if (!N().on) void open(); return }

@@ -1,4 +1,5 @@
 // A vehicle of his own: what it costs to hire, how it drives, what it drinks, and the rules of the road. Only numbers and words, so that the tests read it too. Where it drives is in scene/drive.ts.
+import { today } from './prices.ts'
 import { rs } from '../rupees.ts'
 import { note, owe, type Life } from './life.ts'
 
@@ -26,6 +27,8 @@ export const fine = (kind: string, tone: string): 'vayu' | 'mahal' | null => { c
 export const make = (q: { kind: Own; tone: string }): Make => { const f = fine(q.kind, q.tone); return f ? FINE[f] : MAKES[q.kind] }
 export const LICENCE = 'driving'
 /** Somebody comes with a can. */
+/** What a litre or a kilo costs today. */
+export const pump = (q: { cost: number }) => q.cost * today.fuel
 export const CAN = { litres: 1, cost: 250 }
 
 export function whole(raw: unknown): Hired | null {
@@ -42,8 +45,8 @@ export function hire(l: Life, kind: Own, tone: string, x: number, z: number, tur
 }
 /** Fills the tank, or puts in what the money is enough for. Null when nothing goes in. */
 export function fill(l: Life, can = false): Life | null {
-  const r = l.ride; if (!r) return null; const q = make(r), room = q.tank - r.fuel; if (can) return l.money < CAN.cost || room <= 0 ? null : { ...note({ ...l, money: l.money - CAN.cost }, 'Somebody came with a can of fuel.', -CAN.cost), ride: { ...r, fuel: Math.min(q.tank, r.fuel + CAN.litres) } }
-  const n = Math.min(Math.ceil(room * q.cost), Math.floor(l.money)); if (n < 10) return null; return { ...note({ ...l, money: l.money - n }, `${(n / q.cost).toFixed(1)} ${r.kind === 'auto' ? 'kilos of CNG' : 'litres of petrol'}.`, -n), ride: { ...r, fuel: Math.min(q.tank, r.fuel + n / q.cost) } }
+  const r = l.ride; if (!r) return null; const q = make(r), cost = pump(q), room = q.tank - r.fuel; if (can) return l.money < CAN.cost || room <= 0 ? null : { ...note({ ...l, money: l.money - CAN.cost }, 'Somebody came with a can of fuel.', -CAN.cost), ride: { ...r, fuel: Math.min(q.tank, r.fuel + CAN.litres) } }
+  const n = Math.min(Math.ceil(room * cost), Math.floor(l.money)); if (n < 10) return null; return { ...note({ ...l, money: l.money - n }, `${(n / cost).toFixed(1)} ${r.kind === 'auto' ? 'kilos of CNG' : 'litres of petrol'}.`, -n), ride: { ...r, fuel: Math.min(q.tank, r.fuel + n / cost) } }
 }
 
 // --- how it drives ---

@@ -1,5 +1,6 @@
 // What a home costs: the rent and the power, once a month. A month is forty minutes of play, as with the instalments of a loan, and it does not pass while one is away: nobody comes back to a pile of bills. Only numbers and words.
 import { rs } from '../rupees.ts'
+import { dear } from './prices.ts'
 import { dark, note, pay, type Bill, type Life } from './life.ts'
 
 /** Seconds of play in a month, and how long there is to pay a bill; the rent, and the upkeep of a home of his own; rupees for a unit of power, and units of a month without doing anything and of the cooler. */
@@ -9,7 +10,7 @@ export const LATE = .05, PATIENCE = 3, MANY = 8
 export const power = (units: number) => Math.round(units * UNIT / 5) * 5
 const begins = (l: Life) => ({ next: l.age + MONTH, units: 0, cooler: false, auto: l.home?.auto ?? false })
 /** He moves in: the first month is paid at the door. Not while bills of the old room are open. */
-export const moves = (l: Life, room: NonNullable<Life['room']>): Life | null => { const out = l.bills.length ? null : pay(l, RENT, `The first rent for a room${room.area && ` in ${room.area}`}.`); return out && { ...out, room, home: begins(l) } }
+export const moves = (l: Life, room: NonNullable<Life['room']>): Life | null => { const out = l.bills.length ? null : pay(l, dear(RENT, 'rooms'), `The first rent for a room${room.area && ` in ${room.area}`}.`); return out && { ...out, room, home: begins(l) } }
 /** He gives the room up. What has been used by then is paid first. */
 export function leaves(l: Life): Life | null {
   if (!l.room || l.bills.length) return null; const n = power(l.home?.units ?? 0), out = n ? pay(l, n, 'The last power bill.') : l; return out && note({ ...out, room: null, home: null }, 'Gave up the room.')
@@ -19,7 +20,7 @@ export function month(l: Life, homes = 0): Life {
   if ((l.room || homes) && !l.home) l = { ...l, home: begins(l) } // whoever rented by the night before goes on by the month
   if (!l.room && !homes && l.home) l = { ...l, home: null }
   const h = l.home; if (h && l.age >= h.next) {
-    const units = Math.round(IDLE * Math.max(1, homes) + h.units + (h.cooler && !dark(l) ? COOLER : 0)), due = l.age + TIME, bills: Bill[] = [...(l.room ? [{ k: 'rent', n: RENT, due, late: false } as Bill] : []), ...(homes ? [{ k: 'care', n: CARE * homes, due, late: false } as Bill] : []), { k: 'power', n: power(units), due, late: false }]
+    const units = Math.round(IDLE * Math.max(1, homes) + h.units + (h.cooler && !dark(l) ? COOLER : 0)), due = l.age + TIME, bills: Bill[] = [...(l.room ? [{ k: 'rent', n: dear(RENT, 'rooms'), due, late: false } as Bill] : []), ...(homes ? [{ k: 'care', n: CARE * homes, due, late: false } as Bill] : []), { k: 'power', n: power(units), due, late: false }]
     l = note({ ...l, home: { ...h, next: l.age + MONTH, units: 0 }, bills: [...l.bills, ...bills] }, `The bills of the month: ${bills.filter(b => b.k !== 'power').map(b => `${b.k === 'rent' ? 'rent' : 'upkeep'} ${rs(b.n)}`).join(', ')}, and ${rs(power(units))} for ${units} units of power.`)
   }
   if (l.bills.some(b => !b.late && l.age > b.due)) l = note({ ...l, bills: l.bills.map((b): Bill => b.late || l.age <= b.due ? b : { ...b, late: true, n: Math.round(b.n * (1 + LATE)) }) }, 'A bill was not paid in time. It is a little more now.')

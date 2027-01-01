@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, dayName, select, set, useStore, world } from '../net'
+import { Dear } from './Economy'
 import { Known } from './Fame'
 import { clock } from './Log'
 import { Icon, Sheet } from './ui'
@@ -33,7 +34,7 @@ export function Paper({ go }: { go: Go }) {
       {lead ? <Story s={lead} big /> : <article className="lead"><h3>A quiet night</h3><p>Nothing happened that belongs in a paper. The front page shows the sea.</p></article>}
       <div className="cols">{rest.map(s => <Story key={s.id} s={s} />)}
         {p.columns.map(c => <section key={c.id} className={c.id}><h4>{c.title}</h4>{c.rows.map((r, k) => <p key={k}>{r.at !== undefined && c.id !== 'results' && <time>{clock(r.at)}</time>} <Text text={r.text} who={r.who} /> {c.id !== 'results' && <Spot x={r.x} z={r.z} name={r.text} />}</p>)}</section>)}
-        {i === 0 && <Known />}<section><h4>The city in numbers</h4><p>{p.numbers.filter(n => n[0] > 0).map(([n, what], k) => <span key={what}>{k > 0 && ', '}<b>{n.toLocaleString('en-IN')}</b> {what}</span>)}.</p></section></div>
+        {i === 0 && <Dear />}{i === 0 && <Known />}<section><h4>The city in numbers</h4><p>{p.numbers.filter(n => n[0] > 0).map(([n, what], k) => <span key={what}>{k > 0 && ', '}<b>{n.toLocaleString('en-IN')}</b> {what}</span>)}.</p></section></div>
       <p className="hint">Printed once a day before dawn, from what really happened in this city. The paper, its people and the teams are made up.{p.stands > 0 && ` ${p.sold} sold so far, ${p.left} left at ${p.stands} stations.`}</p></div>}
   </Sheet>
 }
