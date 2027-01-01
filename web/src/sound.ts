@@ -198,3 +198,10 @@ export function setSound(on: boolean) {
   if (ctx) { ctx.resume(); master.gain.setTargetAtTime(on ? .85 : 0, ctx.currentTime, .25) }
   return () => clearInterval(timer)
 }
+/** The phone of whoever plays: it rings twice, or says that money has gone. Only where the sound is on; a phone in the hand shakes a little too. */
+export function chime(what: 'ring' | 'paid') {
+  if (what === 'ring') navigator.vibrate?.([220, 120, 220]); const c = ctx; if (!c || !get().sound) return () => {}
+  const out = c.createGain(), t = c.currentTime + .03, notes: [at: number, hz: number, long: number][] = what === 'paid' ? [[0, 784, .16], [.13, 1175, .34]] : [0, 1.7].flatMap(k => [[k, 659, .2], [k + .18, 880, .2], [k + .36, 659, .2], [k + .54, 988, .42]] as [number, number, number][]); out.gain.value = .16; out.connect(master)
+  for (const [at, hz, long] of notes) for (const [k, loud] of [[1, 1], [2.01, .28]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz * k; g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(loud, t + at + .012); g.gain.exponentialRampToValueAtTime(.001, t + at + long); o.connect(g).connect(out); o.start(t + at); o.stop(t + at + long + .05) }
+  return () => { out.gain.setTargetAtTime(0, c.currentTime, .04) }
+}

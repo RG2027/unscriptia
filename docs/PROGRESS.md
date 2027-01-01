@@ -1832,3 +1832,17 @@ Checked: `server/tests/test_school.py` with `school.mjs` (31,561 checks: every q
 Repaired on the way: the course Business was missing from the list of courses, so that nobody could become a manager of a great house. And whoever stood before a closed door while the clock went past the opening hour still read that it was closed.
 
 Weak: the questions are in English only, like the rest of the page.
+
+## Level 118: a phone (2 Jan)
+
+**Numbers.** Two who stand beside each other can swap numbers, and only if both agree. Either can take the other out again at any time, and say that no new request shall come. Up to 60 people are in one phone.
+
+**Chhutta Pay.** Money goes from one savings account to the other over any distance, also to somebody who is not playing just now; whoever has no account gets it into the pocket. Only what somebody has earned himself can be given, nothing that is borrowed, and at most ₹1,00,000 in one day of the city. The name and the mark, a coin in two halves, are our own.
+
+**Calls.** One rings and says one of six ready sentences, the other answers with one that fits. "I am on my way" brings him there, "I am here, I show you where" gives the caller an arrow. Nobody is heard and nobody types, so that nothing ugly can be said between people who do not know each other. A call that is not answered ends after 25 seconds, and between two calls there are 8.
+
+**The load.** A call or a payment is one short request; nothing is asked again and again. Measured in our own copy (`server/tests/load.py`), with 63 agents and 70 viewers: 30 players who call each other two and two every eight seconds without a pause, far more than anybody does, take 7.1% of one processor core, and 30 who only walk about in a crowd 5.4% in the same run. The memory stays at 396 MB.
+
+Checked: `server/tests/test_phone.py` (numbers, blocking, ready words only, money of 1,500 random payments stays the same to the rupee, a player who is away, a deleted login), and the whole way between two players in our own copy: swap, pay, call, answer.
+
+Weak: the phone rings only while one plays; there are no notices when the page is closed.

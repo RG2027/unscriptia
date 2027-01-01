@@ -33,6 +33,7 @@ from ..world.prices import rs
 from .bank import Bank
 from .guards import RateLimit, bad, clean
 from .lives import Lives, No
+from .phone import Phone
 from .players import Players
 from .ties import Ties
 
@@ -220,6 +221,7 @@ def create_app(config=None):
     players = Players(hub, lives)
     ties = Ties(engine, lives, players)
     bank = Bank(engine, lives, c.town_day_hours * 3600)
+    phone = Phone(engine, lives, bank, players)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -743,7 +745,7 @@ def create_app(config=None):
 
     @app.post("/api/play/start")
     async def start(u=Depends(user)):
-        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]))
+        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]))
 
     @app.post("/api/play/save")
     async def save(u=Depends(user), body=Depends(played)):
@@ -775,6 +777,12 @@ def create_app(config=None):
         """The card of the city, accounts, deposits and loans of a player."""
         limit("bank" + u["id"], 40, 60, "One thing after the other.")
         return handed(u, body) or doing(bank.do, u["id"], body.get("key"), body)
+
+    @app.post("/api/play/phone")
+    async def by_phone(u=Depends(user), body=Depends(played)):
+        """Contacts, money and calls. Every word of a call is ready-made, and only people who have swapped numbers reach each other."""
+        limit("phone" + u["id"], 30, 60, "One thing after the other.")
+        return handed(u, body) or dict(lives.state(lives.on[u["id"]]), phone=doing(phone.do, u["id"], body.get("key"), body), bank=bank.show(u["id"]))
 
     @app.post("/api/play/folk")
     async def folk(u=Depends(user), body=Depends(played)):
@@ -819,7 +827,9 @@ def create_app(config=None):
         engine.snapshot()
         for table in ("connections", "sessions"):
             store.run(f"DELETE FROM {table} WHERE user=?", u["id"])
+        pid = (lives.row(u["id"]) or {}).get("id")
         lives.forget(u["id"])
+        phone.forget(u["id"], pid)
         store.run("DELETE FROM users WHERE id=?", u["id"])
         hub.drop_user(u["id"])
         return dict(ok=True)

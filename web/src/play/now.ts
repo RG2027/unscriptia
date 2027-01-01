@@ -17,6 +17,7 @@ import { enter, mine, news, quit } from './line'
 import { DEGREES, enrols, isTalk, paper, result, type Paper } from './school'
 import { drives, hires, ownOffers, takeOwn } from './own'
 import type { Guest, Own } from './wheel'
+import { hears as hears_, usePhone, type Contact, type Told as Heard } from './phone'
 import { others } from './others'
 import { beside, company, follow, leave as alone } from './together'
 import { goal as errand, HELLO, nearest, offers, ticket, type Data, type Here, type Offer, type Post } from './offers'
@@ -34,14 +35,14 @@ export const playing = (s = get()) => s.walk && !!s.self && !!s.me && !s.replay
 /** A step that matters: it reaches the server within some seconds. */
 let soon = 0
 const save = (life: Life) => { put({ life }); soon ||= performance.now() + 4000 }
-type Told = { life?: unknown; news?: Booked[]; firms?: unknown[]; /** How often he has worked in the business of somebody else. */ jobs?: Record<string, number>; ask?: Now['ask']; /** Whom of the people he knows, and how well. */ ties?: Record<string, number>; /** His accounts, and a line about them. */ bank?: Bank; say?: string } & Answer
+type Told = { life?: unknown; news?: Booked[]; firms?: unknown[]; /** How often he has worked in the business of somebody else. */ jobs?: Record<string, number>; ask?: Now['ask']; /** Whom of the people he knows, and how well. */ ties?: Record<string, number>; /** His accounts, and a line about them. */ bank?: Bank; say?: string; phone?: Heard } & Answer
 /** Which of his businesses he looked after last. */
 let chosen = ''
 /** What the server says of his life. Money that it has booked comes in once, however often it is heard of. */
 function told_(r: Told) {
   let { life } = N(); if (r.life) { life = { ...whole(r.life) ?? born(), firm: life.firm, firms: life.firms }; toast('The city keeps its own books, and they said something else. You go on from there.') }
   const was = life; if (r.news) life = hears(life, r.news); const firms = r.firms ? r.firms.map(wholeFirm).filter(f => !!f) : life.firms; put({ life: { ...life, firms, firm: meant(firms, foot.x, foot.z, chosen) } }); if (r.jobs) useJobs.setState(s => ({ shifts: { ...s.shifts, ...r.jobs } })); if (life !== was) soon ||= performance.now() + 4000
-  if (r.bank) useBank.setState({ b: r.bank })
+  if (r.bank) useBank.setState({ b: r.bank }); if (r.phone) hears_(r.phone, (name, x, z) => put({ goal: { name, x, z } }))
   if (r.ties) useFolk.setState({ ties: r.ties }); if (r.goal) put({ goal: r.goal }); if (r.got?.food) put({ life: fed(N().life, r.got.food) })
   if (r.ask) put({ ask: r.ask }); return life !== was ? life.lines.at(-1)! : null
 }
@@ -50,7 +51,7 @@ news.off = () => put({ on: '' })
 let row: Promise<unknown> = Promise.resolve()
 const bag = (more = {}) => { const at = foot.on && (!get().aboard || wheel.on) ? [Math.round(foot.x), Math.round(foot.z)] as [number, number] : N().life.at; if (at) set({ last: at }); return { ...more, key: mine.key, life: { ...N().life, firm: undefined, firms: undefined, at } } }
 /** Hands his life to the server, with a wish if he has one. One after the other, so that no answer comes twice. False if it did not go, and why is said. */
-export function ask(path: 'save' | 'give' | 'firm' | 'folk' | 'bank', more = {}): Promise<Booked | { text: string } | false> {
+export function ask(path: 'save' | 'give' | 'firm' | 'folk' | 'bank' | 'phone', more = {}): Promise<Booked | { text: string } | false> {
   const go = async () => {
     if (!mine.key) return false; soon = 0; kept = performance.now()
     try { const r = await api<Told>('/play/' + path, 'POST', bag(more)), line = told_(r); if (path === 'folk') heard = r; return line ?? { text: '' } }
@@ -63,7 +64,7 @@ wire.ask = async more => await ask('folk', more) !== false && heard
 /** His life comes from the server when he begins to play. */
 async function open() {
   put({ on: 'asks' }); await row.catch(() => {})
-  try { const r = await api<Told & { key: string; id: string; life: unknown }>('/play/start', 'POST', {}); mine.key = r.key; mine.id = r.id; const l = r.life && Object.keys(r.life).length > 1 ? whole(r.life) : null; put({ life: l ?? { ...born(), got: (r.life as Partial<Life>)?.got ?? 0 }, on: 'yes', busy: null, parcel: null, goal: null, ask: null }); useJobs.setState({ shifts: {} }); told_({ news: r.news, firms: r.firms ?? [], ties: r.ties ?? {}, bank: r.bank, jobs: r.jobs }); void boards(); told = false; last = kept = performance.now(); enter() }
+  try { const r = await api<Told & { key: string; id: string; life: unknown }>('/play/start', 'POST', {}); mine.key = r.key; mine.id = r.id; const l = r.life && Object.keys(r.life).length > 1 ? whole(r.life) : null; put({ life: l ?? { ...born(), got: (r.life as Partial<Life>)?.got ?? 0 }, on: 'yes', busy: null, parcel: null, goal: null, ask: null }); useJobs.setState({ shifts: {} }); told_({ phone: r.phone, news: r.news, firms: r.firms ?? [], ties: r.ties ?? {}, bank: r.bank, jobs: r.jobs }); void boards(); told = false; last = kept = performance.now(); enter() }
   catch (e) { toast((e as Error).message); window.setTimeout(() => N().on === 'asks' && put({ on: '' }), 5000) }
 }
 /** He stops playing: what he has reached is kept. */
@@ -169,6 +170,10 @@ export function guide(want: 'food' | 'work' | 'doctor' | 'school' | 'bank' | 'ho
   const { data, life } = N(), l = get().layout; set({ dialog: null }); if (!want || !l || !data) return put({ goal: null })
   const r = want === 'home' || want === 'firm' || want === 'ride' ? null : nearest(data, foot.x, foot.z, want === 'food' && life.money < 20 ? 'plate' : want), goal = want === 'ride' ? life.ride && { name: 'Your vehicle', x: life.ride.x, z: life.ride.z } : want === 'firm' ? life.firm && { name: life.firm.name, x: life.firm.x, z: life.firm.z } : want === 'home' ? life.room && { name: 'Home', x: life.room.x, z: life.room.z } : r && { name: l.places[r[0]]?.name ?? 'There', x: r[1], z: r[2] }; put({ goal: goal || null })
 }
+/** A step with the phone: to ask for a number, to pay, to call and to answer. */
+export const dial = (what: object) => ask('phone', what)
+/** Rings somebody up with one of the ready sentences. */
+export async function call(who: Contact, say: string) { usePhone.setState({ out: { id: who.id, name: who.name, say, answer: '' } }); if (!await dial({ do: 'call', to: who.id, say })) usePhone.setState({ out: null }); else window.setTimeout(() => { const o = usePhone.getState().out; if (o?.id === who.id && o.say === say && !o.answer) { usePhone.setState({ out: null }); toast(`${who.name.split(' ')[0]} does not answer.`) } }, 26000) }
 /** A step at the bank. Returns what the server says, or false if it did not go. */
 export const bank = (what: object) => ask('bank', what)
 const spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
@@ -191,7 +196,7 @@ let far = 0
 /** Half a second of his life. */
 export function beat() {
   const t = performance.now(), dt = Math.min(1.2, (t - last) / 1000); last = t; const s = get(); if (!playing(s) && !company.going && N().on === 'yes') void leave(); if (!playing(s) || document.hidden || !s.layout) { foot.slow = 1; follow(); if (N().offers.length) put({ offers: [] }); return } if (N().on !== 'yes') { if (!N().on) void open(); return }
-  load(); const { data, busy, dark } = N(); let { life } = N(); if (life.over) { foot.slow = .35; if (N().offers.length) put({ offers: [] }); return } if (!told) { told = true; Object.assign((window as unknown as { town?: object }).town ?? {}, { life: useNow }); if (life.age < 1) toast(HELLO) }
+  load(); const { data, busy, dark } = N(); let { life } = N(); if (life.over) { foot.slow = .35; if (N().offers.length) put({ offers: [] }); return } if (!told) { told = true; Object.assign((window as unknown as { town?: object }).town ?? {}, { life: useNow, phoneStore: usePhone }); if (life.age < 1) toast(HELLO) }
   if (!dark && s.dialog !== 'self') life = live(life, dt, foot.speed > 3.2, foot.act?.what === 'sit'); foot.slow = weak(life) ? .6 : 1
   const [key, text] = warning(life); if (key === 'end') { const l = collapse(life); save(l); put({ busy: null, goal: null, parcel: null }); if (l.over) { foot.act = null } else { fade('In hospital', () => {}); toast(l.lines[l.lines.length - 1].text) } return }
   if (key !== life.told) { life = { ...life, told: key }; if (text) toast(text) }
@@ -209,5 +214,5 @@ const part = () => { if (mine.key) void fetch('/api/play/save', { method: 'POST'
 addEventListener('pagehide', part); document.addEventListener('visibilitychange', () => { if (document.hidden) part() })
 export const KEYS = phone ? [] : ['F', 'G', 'H']
 hands.key = k => pressed(k)
-/** The keys F, G and H do what is offered. True if one of them did. */
-function pressed(key: string) { const i = KEYS.indexOf(key.toUpperCase()), o = i >= 0 && playing() ? N().offers[i] : undefined; if (!o) return false; if (!get().dialog) take(o); return true }
+/** The keys F, G and H do what is offered, and P takes out the phone. True if one of them did. */
+function pressed(key: string) { if (key.toUpperCase() === 'P' && !phone && playing() && !get().dialog) { set({ dialog: 'phone' }); return true } const i = KEYS.indexOf(key.toUpperCase()), o = i >= 0 && playing() ? N().offers[i] : undefined; if (!o) return false; if (!get().dialog) take(o); return true }

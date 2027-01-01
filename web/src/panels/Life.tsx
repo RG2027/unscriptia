@@ -14,6 +14,7 @@ import { walk } from './Walk'
 import { DEGREES, EXAM, EXTRA, missing, UNIVERSITY, waits } from '../play/school'
 import { AtBank } from './Bank'
 import { Certificate } from './Exam'
+import { Ringing } from './Phone'
 import { Vehicle } from './Drive'
 import { Icon, Sheet } from './ui'
 
@@ -48,9 +49,9 @@ export function LifeBar() {
   useEffect(() => { const i = setInterval(beat, on ? 500 : 1500); beat(); return () => clearInterval(i) }, [on])
   if (!on) return null
   return <><div className="life">
-    <button className="lifebar" aria-label={`${rs(life.money)}, food ${Math.round(life.food)}, rest ${Math.round(life.rest)}, health ${Math.round(life.health)} of 100. Open your life`} title="Your life" onClick={() => set({ dialog: 'life' })}>
-      <span><b>{rs(life.money)}</b><small>Day {life.day}</small></span>{BARS.map(([k, icon]) => <span key={k} className={'gauge ' + k + (life[k] < 25 ? ' low' : '')}><Icon n={icon} s={15} /><i className="fill"><i style={{ width: `${life[k]}%` }} /></i></span>)}</button>
-    <Asked /><Along /><Friends /><Goal /><Carried /><Busy />
+    <div className="lifetop"><button className="lifebar" aria-label={`${rs(life.money)}, food ${Math.round(life.food)}, rest ${Math.round(life.rest)}, health ${Math.round(life.health)} of 100. Open your life`} title="Your life" onClick={() => set({ dialog: 'life' })}>
+      <span><b>{rs(life.money)}</b><small>Day {life.day}</small></span>{BARS.map(([k, icon]) => <span key={k} className={'gauge ' + k + (life[k] < 25 ? ' low' : '')}><Icon n={icon} s={15} /><i className="fill"><i style={{ width: `${life[k]}%` }} /></i></span>)}</button><button className="handy" aria-label="Your phone" title="Your phone" onClick={() => set({ dialog: 'phone' })}><Icon n="phone" s={21} /></button></div>
+    <Asked /><Ringing /><Along /><Friends /><Goal /><Carried /><Busy />
     {!busy && offers.slice(0, 3).map((o, i) => <button key={o.id} className={'offer' + (o.no ? ' not' : '')} onClick={() => take(o)}>{KEYS[i] ? <kbd>{KEYS[i]}</kbd> : <Icon n={o.icon} s={18} />}<span><b>{o.text}</b>{o.no ? <small>{o.no}</small> : o.n ? <small>{o.n > 0 ? '+' : ''}{rs(o.n)}{o.at && ` · ${o.at}`}</small> : o.at && <small>{o.at}</small>}</span></button>)}
   </div>
   <div className={'nightfall' + (dark ? ' on' : '')} aria-live="polite"><p>{dark}</p></div>
