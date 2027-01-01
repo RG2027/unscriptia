@@ -18,7 +18,7 @@ export type Life = {
   /** The scooter, rickshaw or car that he has hired (wheel.ts). */ ride: Hired | null
   /** All that was ever earned, shifts that were worked, and those in each trade. */
   earned: number; shifts: number; trades: Record<string, number>
-  /** Courses: lessons that were taken, and what is finished. */ study: Record<string, number>; certs: string[]
+  /** Courses: lessons that were taken, and what is finished. */ study: Record<string, number>; certs: string[]; /** Degrees of the university, trades for which an interview went well, and when he may try one again that did not (school.ts). */ degrees: string[]; hired: string[]; tried: Record<string, number>
   lines: Line[]; /** Warned already, so that it is said once. */ told: string
   /** The day of the last free plate. */ fed: number; /** Where he was last: there he is again on the next day, on whatever device. */ at: [number, number] | null; /** The last line of the server's book that is in here: money that passed between players, and the business. */ got: number; /** How it ended, when it has. */ over: string
 }
@@ -31,7 +31,7 @@ const WORK = { food: 9, rest: 15 }, BED = { rest: 100, health: 14 }, ROUGH = { r
 export const WEAK = 30, LINES = 60
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n))
 
-export const born = (): Life => ({ money: START, debt: 0, food: 75, rest: 90, health: 100, age: 0, woke: 0, day: 1, room: null, firm: null, firms: [], ride: null, earned: 0, shifts: 0, trades: {}, study: {}, certs: [], lines: [{ day: 1, text: `Came to Mumbai with ${rs(START)}.` }], told: '', fed: 0, at: null, got: 0, over: '' })
+export const born = (): Life => ({ money: START, debt: 0, food: 75, rest: 90, health: 100, age: 0, woke: 0, day: 1, room: null, firm: null, firms: [], ride: null, earned: 0, shifts: 0, trades: {}, study: {}, certs: [], degrees: [], hired: [], tried: {}, lines: [{ day: 1, text: `Came to Mumbai with ${rs(START)}.` }], told: '', fed: 0, at: null, got: 0, over: '' })
 
 /** A point of the map, or nothing. */
 export const spot = (v: unknown): [number, number] | null => Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Math.abs(n) < 1e5) ? [v[0], v[1]] : null
@@ -40,10 +40,11 @@ export function whole(raw: unknown): Life | null {
   if (!raw || typeof raw !== 'object') return null; const r = raw as Record<string, unknown>, b = born()
   const num = (k: keyof Life, lo: number, hi: number) => { const v = r[k]; return typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : b[k] as number }, str = (v: unknown, most: number) => typeof v === 'string' ? v.slice(0, most) : ''
   const counts = (v: unknown, hi: number) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v as object : {}).filter(([k, n]) => k.length < 30 && typeof n === 'number' && n > 0 && Number.isFinite(n)).slice(0, 60).map(([k, n]) => [k, Math.min(hi, Math.round(n as number))]))
+  const words = (v: unknown) => Array.isArray(v) ? [...new Set((v as unknown[]).filter((c): c is string => typeof c === 'string' && c.length < 30))].slice(0, 30) : []
   const q = r.room as Room | null, room = q && typeof q === 'object' && Number.isFinite(q.x) && Number.isFinite(q.z) ? { x: q.x, z: q.z, area: str(q.area, 40), name: str(q.name, 80) } : null
   const lines = Array.isArray(r.lines) ? (r.lines as Line[]).filter(l => l && typeof l.text === 'string' && Number.isFinite(l.day)).slice(-LINES).map(l => ({ day: Math.round(l.day), text: l.text.slice(0, 160), ...(Number.isFinite(l.n) && { n: Math.round(l.n!) }) })) : b.lines
   return { money: Math.round(num('money', 0, 1e10)), debt: Math.round(num('debt', 0, 1e7)), food: num('food', 0, 100), rest: num('rest', 0, 100), health: num('health', 0, 100), age: num('age', 0, 1e9), woke: num('woke', 0, 1e9), day: Math.round(num('day', 1, 1e6)), room, firm: wholeFirm(r.firm), firms: [], ride: hired(r.ride), earned: Math.round(num('earned', 0, 1e12)), shifts: Math.round(num('shifts', 0, 1e7)),
-    trades: counts(r.trades, 1e6), study: counts(r.study, 50), certs: Array.isArray(r.certs) ? [...new Set((r.certs as unknown[]).filter((c): c is string => typeof c === 'string' && c.length < 30))].slice(0, 30) : [], lines, told: str(r.told, 40), fed: Math.round(num('fed', 0, 1e6)), at: spot(r.at), got: Math.round(num('got', 0, 1e9)), over: str(r.over, 160) }
+    trades: counts(r.trades, 1e6), study: counts(r.study, 50), certs: words(r.certs), degrees: words(r.degrees), hired: words(r.hired), tried: counts(r.tried, 1e9), lines, told: str(r.told, 40), fed: Math.round(num('fed', 0, 1e6)), at: spot(r.at), got: Math.round(num('got', 0, 1e9)), over: str(r.over, 160) }
 }
 
 export const note = (l: Life, text: string, n?: number): Life => ({ ...l, lines: [...l.lines, { day: l.day, text, ...(n !== undefined && { n }) }].slice(-LINES) })

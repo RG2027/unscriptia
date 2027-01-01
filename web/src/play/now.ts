@@ -14,6 +14,7 @@ import { boardHere, boards, houseAt, opening, useJobs } from './jobs'
 import { nearest as person, own, stand, trade as buys, helped, greet, useFolk, wire, type Answer } from './folk'
 import { useBank, type Bank } from './purse'
 import { enter, mine, news, quit } from './line'
+import { DEGREES, enrols, isTalk, paper, result, type Paper } from './school'
 import { drives, hires, ownOffers, takeOwn } from './own'
 import type { Guest, Own } from './wheel'
 import { others } from './others'
@@ -117,6 +118,7 @@ export function take(o: Offer) {
   else if (o.kind === 'help') { const t = stand(), pay = o.n!; if (t) start('work', `Serving customers at ${t.name}`, SHIFT, 'serve', () => { save(work(N().life, 'shop assistant', pay, t.name)); toast(`The shift is over: ${rs(pay)}.`); void helped(t) }) }
   else if (o.kind === 'job') { const b = boardHere(); if (b) start('work', `Serving customers at ${b.name}`, SHIFT, 'serve', () => void ask('firm', { do: 'work', firm: b.id }).then(l => { if (!l) return; save(tired(N().life, 'shop assistant')); if ('n' in l) toast(`The shift is over: ${rs(l.n!)}.`) })) }
   else if (o.id === 'house') set({ dialog: 'houses' })
+  else if (o.kind === 'talk') exam.talk(o.post!.trade, o.post!.course, o.at ?? '')
   else if (o.id === 'till') void ask('firm', { do: 'empty', firm: life.firm!.id }).then(l => l && 'n' in l && toast(`${rs(l.n!)} from the till.`))
   else if (o.id === 'serve') act('job serve')
   else if (o.id === 'office') set({ dialog: 'firm' })
@@ -145,6 +147,15 @@ export const firm = {
 }
 /** Hands money to another player beside him. */
 export async function give(to: string, name: string, n: number) { if (await ask('give', { to, n })) { toast(`You gave ${name} ${rs(n)}.`); act('namaste') } }
+/** An interview, or the exam for a degree: the paper that lies before him. */
+export const useExam = create<{ p: Paper | null }>(() => ({ p: null }))
+export const exam = {
+  talk(trade: string, course: string, at: string) { useExam.setState({ p: paper('talk ' + trade, course, at) }); set({ dialog: 'exam' }); act('namaste') },
+  sit(degree: string) { const l = enrols(N().life, degree); if (!l) return toast(`That costs ${rs(DEGREES[degree].fee)}.`); save(l); useExam.setState({ p: paper('exam ' + degree, '', '') }); set({ dialog: 'exam' }) },
+  say(i: number) { const { p } = useExam.getState(); if (!p || p.said.length >= p.list.length) return; const q = { ...p, said: [...p.said, i] }; useExam.setState({ p: q }); if (q.said.length === q.list.length) save(result(N().life, q)) },
+  /** Whoever gets up before the end has not passed. */
+  close() { const { p } = useExam.getState(); if (p && p.said.length < p.list.length) { save(result(N().life, { ...p, said: p.said.slice(0, 0) })); toast(isTalk(p) ? 'You left before the end. Come again later.' : 'You left before the end of the exam.') } useExam.setState({ p: null }) },
+}
 /** One lesson of a course, where there is a school. */
 export function lesson(id: string) {
   const { life, data } = N(), c = data?.courses[id]; if (!c || N().busy) return; if (life.money < c[3]) return toast('Not enough money.'); if (life.rest < 8) return toast('Too tired to learn. Sleep first.'); set({ dialog: null })

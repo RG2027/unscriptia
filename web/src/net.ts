@@ -89,7 +89,7 @@ type Store = {
   /** Counts the cuts of the camera to another part of the city. */
   cuts: number
   /** Ids of the areas that are loaded, separated by spaces. */
-  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside' | 'board' | 'paper' | 'self' | 'life' | 'learn' | 'firm' | 'mate' | 'folk' | 'card' | 'bank' | 'atm' | 'hire' | 'houses' | 'players'; /** The morning paper: its day and its largest headline. */ paper: { day: number; head: string } | null; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
+  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside' | 'board' | 'paper' | 'self' | 'life' | 'learn' | 'firm' | 'mate' | 'folk' | 'card' | 'bank' | 'atm' | 'hire' | 'exam' | 'houses' | 'players'; /** The morning paper: its day and its largest headline. */ paper: { day: number; head: string } | null; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
   /** The home or the mall that the camera looks into, else null: then the city is drawn. */ room: string | null
   /** The vehicle that the viewer rides in, seen from inside. */ aboard: Seat | null
   /** The viewer goes through the city on his own feet (scene/foot.ts). */ walk: boolean

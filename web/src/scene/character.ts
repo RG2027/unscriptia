@@ -411,6 +411,10 @@ export function buildBody(L: Look, q = 1) {
   // For a house of worship: a knitted cap, a kerchief tied at the back, a kippah.
   if (L.hat === 'skullcap') cap(a => .178 - .012 * smooth(1.2, 3, Math.abs(a)), () => .015, hatC, 36, 12, (_, k) => new THREE.Color(hatC).multiplyScalar(k > .12 && k < .2 ? .82 : 1))
   if (L.hat === 'kerchief') { cap(a => line([[0, .188], [.35, .178], [.8, .16], [1.3, .142], [1.8, .12], [2.5, .092], [3.2, .084]])(Math.abs(a))[0], (a, y) => .0145 + .0025 * Math.sin(a * 5 + y * 60), hatC); b.ball(.017, hatC, 'head', up(0, .1, -.118)); for (const s of [-1, 1]) b.sheet(3, 6, (u, v) => ({ p: up(s * (.006 + .02 * u + .012 * v), .098 - v * .1, -.12 - .008 * v) }), hatC, 'head', { mid: up(0, .05, 0) }) }
+  if (L.hat === 'mortarboard') { // on the day of the degree: a cap, the square board on it, and a tassel at the left
+    cap(a => .17 - .03 * smooth(.8, 2.6, Math.abs(a)), () => .012, hatC, 32, 8); b.add(new THREE.BoxGeometry(.54, .016, .48), hatC, 'head', up(0, .253, -.008), [-.08, .785, 0], [1, 1, 1]); b.add(new THREE.SphereGeometry(.024, 8, 6), '#d9a92e', 'head', up(0, .262, -.008), [0, 0, 0], [1, .6, .9])
+    b.add(new THREE.BoxGeometry(.36, .01, .012), '#d9a92e', 'head', up(.073, .262, -.006), [0, 0, 0], [1, 1, 1]); b.add(new THREE.CylinderGeometry(.012, .024, .17, 7), '#d9a92e', 'head', up(.146, .218, -.006), [0, 0, 0], [1, 1, .88])
+  }
   if (L.hat === 'kippah') cap(a => .222 - .03 * smooth(.9, 3, Math.abs(a)), () => .012, hatC, 24, 6)
   if (L.hat === 'chef') { H([[.228, -.02], [.24, -.02], [.243, .13], [.23, .135]], '#fbf5e8', 1.6, [big, 1, big]); b.sheet(44, 12, (u, v) => { const a = u * Math.PI * 2, r = mix(.082, .117, Math.sin(Math.min(1, v * 1.7) * 1.57)) * (v < .59 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - .59) / .41) ** 2.4))) * (1 + .05 * Math.sin(a * 11) * Math.sin(v * 3.1)), y = .24 + .07 * v; return { p: up(Math.sin(a) * r * .95, y, Math.cos(a) * r * 1.05 - .012) } }, '#fbf5e8', 'head', { wrap: true, mid: up(0, .26, -.01) }) }
   if (L.hat.startsWith('helmet')) { // for the road: a shell down over the ears, padded at its rim, with the visor pushed up

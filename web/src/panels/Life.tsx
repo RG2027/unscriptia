@@ -3,15 +3,17 @@ import { phone, set, useStore, world } from '../net'
 import { foot } from '../scene/foot'
 import { rs } from '../rupees'
 import { full, LEVELS, share } from '../play/firm'
-import { standing } from '../play/houses'
+import { standing, trades } from '../play/houses'
 import { useBank } from '../play/purse'
 import { mine } from '../play/line'
 import { others } from '../play/others'
 import { leave as alone } from '../play/together'
 import { bye, company, greet, hearts, LEVEL, own, useFolk } from '../play/folk'
-import { anew, beat, find, firm, guide, KEYS, lesson, playing, stopWork, take, useNow } from '../play/now'
+import { anew, beat, exam, find, firm, guide, KEYS, lesson, playing, stopWork, take, useNow } from '../play/now'
 import { walk } from './Walk'
+import { DEGREES, EXAM, EXTRA, missing, UNIVERSITY, waits } from '../play/school'
 import { AtBank } from './Bank'
+import { Certificate } from './Exam'
 import { Vehicle } from './Drive'
 import { Icon, Sheet } from './ui'
 
@@ -68,7 +70,7 @@ export function LifeSheet() {
     <Vehicle on={on} />
     <h3>Business</h3>{l.firms.length ? <ul className="list">{l.firms.map(f => <li key={f.id}><button onClick={() => { firm.choose(f.id); set({ dialog: 'firm' }) }}><Icon n="shop" /><span><b>{f.name}</b><small>{LEVELS[f.level].is[0].toUpperCase() + LEVELS[f.level].is.slice(1)}{f.area && ` in ${f.area}`} · {full(f) ? 'the till is full' : `${rs(f.till)} in the till`}</small></span></button></li>)}</ul> : <p>None yet. With {rs(6000)} you can open a stall of your own, it can grow into a company, and you can have five of them.</p>}{on && <div className="row">{!l.firm && <button className="soft" onClick={() => set({ dialog: 'firm' })}><Icon n="shop" s={17} /> Open a business</button>}<button className="soft" onClick={() => set({ dialog: 'houses' })}><Icon n="work" s={17} /> Companies of the city</button></div>}
     <h3>Work</h3>{trades.length ? <ul className="plain">{trades.slice(0, 6).map(([t, n]) => <li key={t}><b>{t[0].toUpperCase() + t.slice(1)}</b> {n} {n === 1 ? 'shift' : 'shifts'}{n < 40 && `, a better wage after ${n < 15 ? 15 : 40}`}</li>)}</ul> : <p>No shift so far. Stalls, shops, offices, stations and hospitals all need hands: stand there, and the work is offered.</p>}
-    {(l.certs.length > 0 || Object.keys(l.study).length > 0) && data && <><h3>Learned</h3><ul className="plain">{Object.entries(l.study).filter(([k]) => data.courses[k]).map(([k, n]) => <li key={k}><b>{data.courses[k][0]}</b> {l.certs.includes(k) ? 'finished' : `${n} of ${data.courses[k][2]} lessons`}</li>)}</ul></>}
+    {l.degrees.length > 0 && <><h3>Degrees</h3><ul className="plain">{l.degrees.map(d => <li key={d}><b>{DEGREES[d]?.name}</b> {DEGREES[d]?.short}</li>)}</ul></>}{(l.certs.length > 0 || Object.keys(l.study).length > 0) && data && <><h3>Learned</h3><ul className="plain">{Object.entries(l.study).filter(([k]) => data.courses[k]).map(([k, n]) => <li key={k}><b>{data.courses[k][0]}</b> {l.certs.includes(k) ? 'finished' : `${n} of ${data.courses[k][2]} lessons`}</li>)}</ul></>}
     <h3>What happened</h3><ol className="plain lines">{[...l.lines].reverse().slice(0, 30).map((q, i) => <li key={l.lines.length - i}><small>Day {q.day}</small><span>{q.text}</span>{q.n ? <b className={q.n > 0 ? 'plus' : ''}>{q.n > 0 ? '+' : ''}{rs(q.n)}</b> : null}</li>)}</ol>
     <button className="bad" onClick={() => { if (confirm('Begin a new life? Money, the accounts at the bank, home, trades and courses of this one are gone.')) { set({ dialog: null }); void anew() } }}>Begin a new life</button></Sheet>
 }
@@ -86,5 +88,5 @@ export const Hearts = ({ n }: { n: number }) => <span className="hearts" role="i
 /** At a school or a college: the courses, and what each is good for. */
 export function Courses() {
   const { life: l, data, offers } = useNow(); if (!data) return null; const here = offers.some(o => o.kind === 'learn')
-  return <Sheet title="Courses"><p>A course has some lessons of half a minute each. With it the same work pays more, and some work is only for those who have learned it.</p><ul className="list">{Object.entries(data.courses).map(([id, [name, , lessons, price]]) => { const jobs = data.jobs.filter(j => j[1] === id), has = l.certs.includes(id), n = l.study[id] ?? 0; return jobs.length ? <li key={id}><button disabled={has || !here || l.money < price} onClick={() => lesson(id)}><Icon n={has ? 'badge' : 'school'} /><span><b>{name}</b><small>{has ? 'Finished' : `${rs(price)} a lesson · ${n ? `${n} of ` : ''}${lessons} lessons`} · for {jobs.slice(0, 3).map(j => j[0]).join(', ')}{jobs.length > 3 ? ' and more' : ''}</small></span></button></li> : null })}</ul>{!here && <p className="hint">Go to a school to take a lesson{phone ? '' : ': "Your life" shows the way'}.</p>}</Sheet>
+  return <Sheet title="Courses"><p>A course has some lessons of half a minute each. With it the same work pays more, and some work is only for those who have learned it.</p><ul className="list">{Object.entries(data.courses).map(([id, [name, , lessons, price]]) => { const jobs = trades(data, id), has = l.certs.includes(id), n = l.study[id] ?? 0; return jobs.length ? <li key={id}><button disabled={has || !here || l.money < price} onClick={() => lesson(id)}><Icon n={has ? 'badge' : 'school'} /><span><b>{name}</b><small>{has ? 'Finished' : `${rs(price)} a lesson · ${n ? `${n} of ` : ''}${lessons} lessons`} · for {jobs.slice(0, 3).join(', ')}{jobs.length > 3 ? ' and more' : ''}</small></span></button></li> : null })}</ul><h3>{UNIVERSITY}</h3><p>A degree needs two finished courses and an exam of {EXAM.ask} questions, {EXAM.right} of them right. After that every shift in its trades brings {rs(EXTRA)} more, and only with one can somebody become a director.</p><ul className="list">{Object.entries(DEGREES).map(([id, q]) => { const no = missing(l, id), has = l.degrees.includes(id), left = waits(l, 'exam ' + id); return <li key={id}><button disabled={has || !here || no.length > 0 || left > 0 || l.money < q.fee} onClick={() => exam.sit(id)}><Icon n={has ? 'badge' : 'school'} /><span><b>{q.name}</b><small>{has ? 'You have it' : no.length ? `First: ${no.map(c => data.courses[c][0]).join(' and ')}` : left ? `Again in ${Math.ceil(left / 60)} minutes of play` : `The exam costs ${rs(q.fee)}`} · for {q.trades.slice(0, 3).join(', ')}</small></span></button></li> })}</ul>{l.degrees.map(d => <Certificate key={d} d={d} save />)}{!here && <p className="hint">Go to a school to take a lesson or an exam{phone ? '' : ': "Your life" shows the way'}.</p>}</Sheet>
 }

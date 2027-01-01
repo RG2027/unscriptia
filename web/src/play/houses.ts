@@ -1,5 +1,6 @@
 // The great houses of the city: companies and owners that exist only here, rich since the city began. They are people of the background, never the agents of anybody. What a house takes in a day follows from the day and the hour alone,
 // so that every page shows the same and the server hears nothing of it. Everybody can begin in one of them as a helper and rise. Only numbers and words, so that the tests read it too.
+import { extra } from './school.ts'
 import type { Life } from './life.ts'
 import type { Self } from '../me.ts'
 
@@ -26,14 +27,16 @@ export const fortune = (q: House) => q.day * 90
 export const meets = (h: number) => h >= 9 && h < 11.5 || h >= 13 && h < 15 || h >= 17.5 && h < 20
 
 /** The steps in a house. after: shifts on the step below, in whatever house. course: without it nobody rises further. */
-export const RANKS: { trade: string; pay: number; after: number; course: string; does: string }[] = [
+export const RANKS: { trade: string; pay: number; after: number; course: string; /** And a degree that is good for it. */ degree?: boolean; does: string }[] = [
   { trade: 'office helper', pay: 340, after: 0, course: '', does: 'carrying files and making tea' }, { trade: 'junior officer', pay: 560, after: 10, course: 'accounts', does: 'working through the orders' },
-  { trade: 'manager', pay: 900, after: 25, course: 'business', does: 'running a department' }, { trade: 'director', pay: 1400, after: 60, course: 'law', does: 'signing contracts' },
+  { trade: 'manager', pay: 900, after: 25, course: 'business', does: 'running a department' }, { trade: 'director', pay: 1400, after: 60, course: 'law', degree: true, does: 'signing contracts' },
 ]
+/** The work for which a course is good, the steps in a great house with it. A course that is good for nothing is not taught. */
+export const trades = (d: { jobs: [string, string, ...unknown[]][] }, course: string) => [...new Set([...d.jobs.filter(j => j[1] === course).map(j => j[0]), ...RANKS.filter(r => r.course === course).map(r => r.trade)])]
 /** The highest step that is open to somebody, and what the next one still asks. */
-export function rank(l: Pick<Life, 'trades' | 'certs'>): { at: number; shifts: number; course: string } {
-  let at = 0; for (let i = 1; i < RANKS.length; i++) { const r = RANKS[i]; if ((l.trades[RANKS[i - 1].trade] ?? 0) >= r.after && l.certs.includes(r.course)) at = i; else break }
-  const next = RANKS[at + 1]; return { at, shifts: next ? Math.max(0, next.after - (l.trades[RANKS[at].trade] ?? 0)) : 0, course: next && !l.certs.includes(next.course) ? next.course : '' }
+export function rank(l: Pick<Life, 'trades' | 'certs' | 'degrees'>): { at: number; shifts: number; course: string; degree: boolean } {
+  let at = 0; for (let i = 1; i < RANKS.length; i++) { const r = RANKS[i]; if ((l.trades[RANKS[i - 1].trade] ?? 0) >= r.after && l.certs.includes(r.course) && (!r.degree || l.trades[r.trade] > 0 || extra(l, r.trade))) at = i; else break }
+  const next = RANKS[at + 1]; return { at, shifts: next ? Math.max(0, next.after - (l.trades[RANKS[at].trade] ?? 0)) : 0, course: next && !l.certs.includes(next.course) ? next.course : '', degree: !!next?.degree && !extra(l, next.trade) }
 }
 /** What somebody is called by all that he has, from the pocket to the business, less what he owes. */
 export const STANDING: [from: number, name: string][] = [[-1e12, 'Lives from day to day'], [5000, 'Gets by'], [25000, 'Lives decently'], [100000, 'Well off'], [500000, 'Rich'], [2500000, 'Very rich'], [10000000, 'A crorepati']]

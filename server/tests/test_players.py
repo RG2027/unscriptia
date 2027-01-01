@@ -311,9 +311,9 @@ def test_nobody_gains_by_trading_with_himself(town):
 
 def test_the_numbers_are_those_of_the_page():
     """The page shows what things cost and how they go: both sides have to count alike."""
-    js = ("import('%s/web/src/play/firm.ts').then(async m=>{const l=await import('%s/web/src/play/life.ts'),o=await import('%s/web/src/play/offers.ts');const d=JSON.parse(require('fs').readFileSync('%s/web/src/play/errands.json'));"
-          "const best=Math.max(...[...d.jobs.map(([t,c,n])=>({trade:t,course:c,needed:!!n})),...Object.values(o.POSTS).flat()].map(j=>o.pays(d,{trades:{[j.trade]:99},certs:[j.course]},j)));"
-          "console.log(JSON.stringify({trades:m.TRADES,levels:m.LEVELS,wage:m.WAGE,mates:m.MATES,start:l.START,best,shift:l.SHIFT,parcel:m.handed({pay:m.fee(900)},false)}))})") % ((ROOT.as_posix(),) * 4)
+    js = ("import('%s/web/src/play/firm.ts').then(async m=>{const l=await import('%s/web/src/play/life.ts'),o=await import('%s/web/src/play/offers.ts'),s=await import('%s/web/src/play/school.ts');const d=JSON.parse(require('fs').readFileSync('%s/web/src/play/errands.json'));"
+          "const best=Math.max(...[...d.jobs.map(([t,c,n])=>({trade:t,course:c,needed:!!n})),...Object.values(o.POSTS).flat()].map(j=>o.pays(d,{trades:{[j.trade]:99},certs:[j.course],degrees:Object.keys(s.DEGREES)},j)));"
+          "console.log(JSON.stringify({trades:m.TRADES,levels:m.LEVELS,wage:m.WAGE,mates:m.MATES,start:l.START,best,shift:l.SHIFT,parcel:m.handed({pay:m.fee(900)},false)}))})") % ((ROOT.as_posix(),) * 5)
     out = subprocess.run(["node", "--experimental-strip-types", "-e", js], capture_output=True, text=True)
     d = json.loads(out.stdout.strip().splitlines()[-1])
     assert {k: (t["cost"], t["go"], tuple(map(tuple, t["best"]))) for k, t in d["trades"].items()} == {k: (a, b, tuple(c)) for k, (a, b, c) in L.TRADES.items()}

@@ -1753,32 +1753,6 @@ Checked: `server/tests/test_purse.py` (17 tests, among them 4,000 steps by chanc
 
 Weak: the bank in the rooms of the city has no clerk who speaks. Agents have a card, but still borrow in their own, older way.
 
-## Level 116: rich and poor (1 Jan)
-
-**One person can have five businesses.** Each has its own till, its people, its partners and its takings on every one of the last seven days. They all go on while their owner plays, wherever he is, if somebody is paid to stand there.
-
-**Work for other players.** Before a business of somebody else one can work a shift of 45 seconds, also while the owner is away: then it stands in the street all the same.
-
-| The business is | A shift brings | And the owner's till gets |
-|---|---|---|
-| a stall | ₹220 | ₹55 |
-| a bigger stall | ₹260 | ₹65 |
-| a shop | ₹320 | ₹80 |
-| five shops | ₹380 | ₹95 |
-| a company | ₹450 | ₹112 |
-
-After fifteen shifts in the same place the wage is a quarter higher, after forty a half. The customers pay it, as in every other job of the city, so that it costs the owner nothing, and he sees who has worked for him. He can also take nobody on.
-
-**Six great houses** exist only in this city: ships, films, cloth, food, towers and parcels, each with an owner who began with nothing and was rich when the city began. They belong to the background: no agent of anybody is rich from the start, and nobody's money was touched. One meets the owners before their doors in the morning, after lunch and in the evening. In each house one begins as a helper (₹340 a shift) and rises by shifts and courses to junior officer (₹560), manager (₹900) and director (₹1,400).
-
-**Where somebody stands** follows from all that he has, in the pocket, at the bank and in his businesses, less what he owes: from "lives from day to day" to "a crorepati". Only he himself sees the sum.
-
-**The load.** What a house takes follows from the day and the hour and is worked out in the browser. The businesses of all players come as one list, when somebody begins to play and then every five minutes; the server makes it at most twice a minute. Measured in our own copy (`server/tests/load.py`): 30 players with 150 businesses, somebody paid in each, who work for one another, take 5.0% of one processor core with 63 agents and 70 viewers; the same 30 only walking about take 4.3%. The memory stays at 396 MB.
-
-Checked: `server/tests/test_firms.py` with `houses.mjs`: five businesses and not a sixth, what was stored before goes on, days, the better wage, shifts that come too fast or from far away, an owner who is away or takes nobody on, partners in several, and that a thousand steps by chance make no money; and pictures on a computer and a phone.
-
-Weak: the takings of a business still come only while one of its owners plays, or while somebody works there.
-
 ## Level 115: drive yourself (1 Jan)
 
 **At every station one can hire a scooter, a rickshaw or a car,** for six hours of the city (an hour of play). It stands at the side of the road near by, everybody sees him drive it, and friends, players and people of the city alike, get in beside him. It waits where he leaves it.
@@ -1806,3 +1780,55 @@ The city counts a litre shorter than it is, so that the pump matters. One fills 
 Checked: `server/tests/test_wheel.py` with `wheel.mjs` (81 checks: brakes dry and wet, bends, the empty tank, the same drive at 20 and 120 pictures a second, hire, fuel, fines, passengers), a drive by keys through the streets of Andheri with the traffic, the signals and a petrol pump, a friend who gets in, and pictures on a computer and a phone, upright and lying.
 
 Weak: one sees a parked vehicle of another player only while he sits in it. Inside the car one sees the same dashboard whatever the colour.
+
+## Level 116: rich and poor (1 Jan)
+
+**One person can have five businesses.** Each has its own till, its people, its partners and its takings on every one of the last seven days. They all go on while their owner plays, wherever he is, if somebody is paid to stand there.
+
+**Work for other players.** Before a business of somebody else one can work a shift of 45 seconds, also while the owner is away: then it stands in the street all the same.
+
+| The business is | A shift brings | And the owner's till gets |
+|---|---|---|
+| a stall | ₹220 | ₹55 |
+| a bigger stall | ₹260 | ₹65 |
+| a shop | ₹320 | ₹80 |
+| five shops | ₹380 | ₹95 |
+| a company | ₹450 | ₹112 |
+
+After fifteen shifts in the same place the wage is a quarter higher, after forty a half. The customers pay it, as in every other job of the city, so that it costs the owner nothing, and he sees who has worked for him. He can also take nobody on.
+
+**Six great houses** exist only in this city: ships, films, cloth, food, towers and parcels, each with an owner who began with nothing and was rich when the city began. They belong to the background: no agent of anybody is rich from the start, and nobody's money was touched. One meets the owners before their doors in the morning, after lunch and in the evening. In each house one begins as a helper (₹340 a shift) and rises by shifts and courses to junior officer (₹560), manager (₹900) and director (₹1,400).
+
+**Where somebody stands** follows from all that he has, in the pocket, at the bank and in his businesses, less what he owes: from "lives from day to day" to "a crorepati". Only he himself sees the sum.
+
+**The load.** What a house takes follows from the day and the hour and is worked out in the browser. The businesses of all players come as one list, when somebody begins to play and then every five minutes; the server makes it at most twice a minute. Measured in our own copy (`server/tests/load.py`): 30 players with 150 businesses, somebody paid in each, who work for one another, take 5.0% of one processor core with 63 agents and 70 viewers; the same 30 only walking about take 4.3%. The memory stays at 396 MB.
+
+Checked: `server/tests/test_firms.py` with `houses.mjs`: five businesses and not a sixth, what was stored before goes on, days, the better wage, shifts that come too fast or from far away, an owner who is away or takes nobody on, partners in several, and that a thousand steps by chance make no money; and pictures on a computer and a phone.
+
+Weak: the takings of a business still come only while one of its owners plays, or while somebody works there.
+
+## Level 117: interviews, exams and a degree (2 Jan)
+
+**An interview before the better work.** Work that needs a course, and every step up in the six great houses, begins with a talk: five questions, three answers each, three of five right. Somebody sits across the table, always the same person for the same place, and in the great houses the owner himself for the two highest posts. It costs nothing, and whoever does not get through comes again after five minutes of play. Whoever did such work before there were interviews simply goes on, and so do all agents.
+
+**A degree of the Seven Islands University.** Two finished courses, a fee and an exam of eight questions, five of them right, about those two courses and nothing else.
+
+| Degree | Courses before it | Fee | Some of the work in which it counts |
+|---|---|---|---|
+| Bachelor of Commerce | Accounts, Business | ₹3,000 | clerk, bookseller, officer, manager, director |
+| Bachelor of Computer Science | Computers, Accounts | ₹3,500 | programmer, projectionist, officer |
+| Bachelor of Arts | Art and stage, Teacher training | ₹2,500 | teacher, writer, reporter, singer |
+| Bachelor of Laws | Law, Business | ₹4,000 | lawyer, director |
+| Bachelor of Medicine | Medicine, Nursing | ₹6,000 | doctor, nurse |
+
+Every shift in such work brings ₹100 more, and a director needs a degree. The certificate has his photograph in cap and gown and can be saved as a picture. It says on it that it belongs to a game.
+
+**The questions.** 79 of them stand in `web/src/play/questions.ts`, written for this city: what one learns in the course, and how one behaves at work. They come mixed, with the right answer in another place each time. After each answer the right one is marked, so that one learns something by it. No model of any company is asked.
+
+**The load.** All of it happens in the browser. The server keeps a few words more with each life and does nothing else.
+
+Checked: `server/tests/test_school.py` with `school.mjs` (31,561 checks: every question, every mixture of a paper, what comes of it), `test_players.py` (the best wage with every degree stays below what the server believes), and a whole interview and a whole exam, answered by clicks, on a computer and a phone.
+
+Repaired on the way: the course Business was missing from the list of courses, so that nobody could become a manager of a great house. And whoever stood before a closed door while the clock went past the opening hour still read that it was closed.
+
+Weak: the questions are in English only, like the rest of the page.
