@@ -81,7 +81,8 @@ Every picture is drawn by the city itself, with nothing painted over.
 - **Mumbai's own days:** the name of the day beside the time, the real weather, festivals on their real dates and in a round of the city's own, with Ganpati carried through the lanes behind the drums and into the sea at Girgaon and Juhu, lamps before the doors on Diwali, fires in the lanes on the eve of Holi and colours in the morning, garba on the nights of Navratri, the Eid prayer and the food street of Mohammed Ali Road, and Bandra under Christmas stars from the middle of December, cricket, weddings and street markets.
 - **No floor like the other:** a hospital has theatres and intensive care on one floor, mothers and newborns on the next, then wards, private rooms and offices; offices, hotels, schools and flats differ from floor to floor and from door to door as well.
 - **Open a house from above,** floor by floor: it is cut open where it stands, with its street, its neighbours and the traffic around it.
-- **Your way to look:** fly, follow somebody, walk on your own feet, or let the Director show you around.
+- **Play as yourself:** make a character of your own, with a body, a face, hair, clothes and a walk you choose, and live in the open city: see yourself walk, run, jump, dance, sit on a bench, go through any open door and ride a rickshaw, a scooter, a bus or a local. People look at you and wave back. Keyboard and mouse, or a thumb on a phone. No account is needed, and your character never leaves your browser.
+- **Your way to look:** fly, follow somebody, look through your own eyes, or let the Director show you around.
 - **Made to be shared:** a link to the city shows its people in front of CSMT at dusk; every house and place has a link of its own.
 - **At home on every screen:** on a phone every list and panel is a sheet that a finger pulls up, down or away, with the city above it; a phone on its side, a tablet and a small window each have a layout of their own.
 

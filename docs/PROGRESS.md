@@ -1620,3 +1620,17 @@ The strip below the buttons is 6 points higher for it, so that a finger hits the
 Checked: `server/tests/arrive.mjs` (the link is there once, and it is the only address on the first page); pictures of the first page, the city and the flat map from 320 points to a wide screen, by day and at night, with and without sheets.
 
 Corrected the same day: on the first page the line jumped to the top edge as soon as the style of the city arrived, because both used the same name for it, and a list in the panel of an agent, the things they made, lost its place. Both have names of their own now. The dots of the stations and the family on the platform had such a clash too, from the day of the train. `server/tests/arrive.mjs` now checks that no name on the first page is styled by the city.
+
+## Level 108: a character of your own (1 Jan)
+
+Whoever visits can now be somebody in the city. "Play in the city" opens a small stage: a name, a man or a woman, skin, height, build, eyes, nose and walk, twelve kinds of hair, ten tops in sixteen colours, hats, glasses and bags, or a surprise by chance. Then one steps into the street and sees oneself from behind.
+
+He walks, runs with bent arms and high knees, jumps (74 cm, onto a low wall and down again), waves, says namaste, dances, cheers, sits down on the nearest free bench or on the ground, and takes out the phone. People look at him in passing and wave back when he waves. He goes into rooms and walks round the furniture there, stands in the local and the bus, and is seen from outside on a scooter, in a rickshaw and in a taxi. `V` changes between seeing oneself and one's own eyes, the wheel or two fingers bring the camera nearer. On a phone all of it lies under the right thumb.
+
+The camera stays out of houses, walls and things in the street: it comes closer, and goes back softly. In a room so narrow that only hair would be seen, one looks with one's own eyes.
+
+Nothing of this is asked from the server and nobody else sees the character: he is kept in the browser. It is one draw call more, with the same body as everybody else, and nothing at all while nobody plays. The look and the steps are our own.
+
+Checked: `server/tests/play.mjs` (30 checks: four hundred characters by chance, broken ones from a browser, jumps, falls, the camera in rooms and coaches, twenty thousand steps round a table), `server/tests/walk.mjs` as before, and pictures on Low at 1280, 390 and 844 points.
+
+Weak: somebody who stands between the camera and the character can fill the picture for a moment. Two players do not see each other.

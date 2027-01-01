@@ -5,6 +5,7 @@ import type { Seat } from './scene/aboard'
 import { create } from 'zustand'
 import { taken } from './ahead'
 import { clock, part } from './arrive'
+import { recall, type Self } from './me'
 import { late, unpack, type Row } from './scene/timetable'
 
 export type Act = {
@@ -88,10 +89,11 @@ type Store = {
   /** Counts the cuts of the camera to another part of the city. */
   cuts: number
   /** Ids of the areas that are loaded, separated by spaces. */
-  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside' | 'board' | 'paper'; /** The morning paper: its day and its largest headline. */ paper: { day: number; head: string } | null; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
+  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside' | 'board' | 'paper' | 'self'; /** The morning paper: its day and its largest headline. */ paper: { day: number; head: string } | null; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
   /** The home or the mall that the camera looks into, else null: then the city is drawn. */ room: string | null
   /** The vehicle that the viewer rides in, seen from inside. */ aboard: Seat | null
   /** The viewer goes through the city on his own feet (scene/foot.ts). */ walk: boolean
+  /** The viewer's own character, if he has made one (me.ts). It stays in his browser. */ self: Self | null
   /** A moment of the past that is being watched instead of the live city. */
   replay: Tape | null; still: boolean
   /** The camera that finds by itself what is worth watching. */
@@ -125,7 +127,7 @@ export function begins(name: string, small: boolean, cores = 8, memory = 8): 'lo
 }
 const start = () => begins(chip, phone, navigator.hardwareConcurrency, (navigator as { deviceMemory?: number }).deviceMemory)
 export const useStore = create<Store>(() => ({
-  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], paper: null, weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null, aboard: null, walk: false,
+  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], paper: null, weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null, aboard: null, walk: false, self: recall(),
   quality: saved, ...split(saved === 'auto' ? start() : saved), toast: '', sound: false, recording: false, slow: false,
 }))
 export const set = useStore.setState
@@ -276,4 +278,5 @@ const route = () => {
   if (moment) { if (get().status === 'live') watch(...moment) } else if (get().replay) { set({ replay: null, still: false, follow: false }); connect() }
 }
 addEventListener('hashchange', route); route()
-export const select = (id: string | null) => set(s => ({ sel: id, follow: !!id, dialog: null, director: null, tab: '', mineOpen: s.mineOpen && !(phone && id) }))
+/** Whoever plays a character of his own keeps playing while he looks at somebody. */
+export const select = (id: string | null) => set(s => ({ sel: id, follow: !!id && !(s.walk && s.self), dialog: null, director: null, tab: '', mineOpen: s.mineOpen && !(phone && id) }))

@@ -24,8 +24,8 @@ type Weigh = BoneName | Way
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const hill = (v: number, c: number, s: number) => Math.exp(-(((v - c) / s) ** 2))
-/** Signs in the look that somebody is dressed as a woman. The look itself does not say it. */
-const womanly = (L: Look) => L.beard === 'none' && (L.top === 'saree' || L.top === 'dress' || L.bottom === 'skirt' || L.hat === 'headscarf' || ['bob', 'bun', 'long', 'braids', 'ponytail'].includes(L.hair) || ((L.hair === 'wavy' || L.hair === 'topknot') && L.eyeSize > .98))
+/** Signs in the look that somebody is dressed as a woman. Only the character of a viewer says it himself. */
+const womanly = (L: Look) => L.form ? L.form === 'woman' : L.beard === 'none' && (L.top === 'saree' || L.top === 'dress' || L.bottom === 'skirt' || L.hat === 'headscarf' || ['bob', 'bun', 'long', 'braids', 'ponytail'].includes(L.hair) || ((L.hair === 'wavy' || L.hair === 'topknot') && L.eyeSize > .98))
 
 type Spot = { p: V3; n?: V3; c?: THREE.Color; s?: number; off?: boolean }
 
@@ -545,6 +545,9 @@ export class Figure {
       kL = .1 + knee * Math.pow(swingL, 1.4) + .1 * Math.max(0, -s) * (1 - swingL); kR = .1 + knee * Math.pow(swingR, 1.4) + .1 * Math.max(0, s) * (1 - swingR)
       hipY = (-.034 * s * s + .012) * g.bounce * C.bounce; hipRoll = .035 * c * g.sway; hipYaw = .1 * s * g.sway; hipZ = .012 * c * g.sway; spY = -.17 * s * g.arms * C.arms; spZ = -.03 * c * g.sway; spX = g.lean + C.lean + .045 + .012 * cos(ph * 2)
       aLx = .5 * s * g.arms * C.arms * held + .03; aRx = -.5 * s * g.arms * C.arms * held + .03; fL = (-.3 - .24 * Math.max(0, -s)) * held; fR = (-.3 - .24 * Math.max(0, s)) * held; hY = .08 * s; hX = C.chin - .03 - .02 * cos(ph * 2)
+      const run = smooth(2.6, 4.4, o.speed); if (run) { // from a fast walk into a run: longer, higher in the knees, arms bent, and off the ground twice in every round
+        const to = (a: number, b: number) => mix(a, b, run), hop = Math.abs(c); lL = to(lL, -.78 * s * tight - .12); lR = to(lR, .78 * s * tight - .12); kL = to(kL, .28 + 1.5 * swingL ** 1.2 * tight + .25 * Math.max(0, s)); kR = to(kR, .28 + 1.5 * swingR ** 1.2 * tight + .25 * Math.max(0, -s))
+        hipY = to(hipY, .055 * hop - .03); spX = to(spX, .19 + .03 * cos(ph * 2)); spY = to(spY, -.24 * s); hX = to(hX, -.12); aLx = to(aLx, .92 * s * held + .12); aRx = to(aRx, -.92 * s * held + .12); fL = to(fL, -1.55 - .2 * s); fR = to(fR, -1.55 + .2 * s); aLz = to(aLz, .16); aRz = to(aRz, -.16) }
     } else {
       spX += br * .012; aLz += br * .012; aRz -= br * .012; hY = sin(t * .43 + o.phase) * .3 * (sin(t * .19 + o.phase) > 0 ? 1 : .2); hX = sin(t * .6 + o.phase) * .04
       hipZ = sin(t * .35 + o.phase) * .018; hipRoll = -hipZ * 1.4; lL = hipZ; lR = -hipZ
@@ -565,6 +568,11 @@ export class Figure {
         case 'sweep': { const k = sin(t * 2.3); aRx = -.62 + .25 * k; fR = -.72; aLx = -.82 + .25 * k; fL = -.8; aLz = -.12; spY = .3 * k; spX = .18; hX = .2; break }
         case 'eat': { const k = smooth(.3, .9, sin(t * 1.4 + o.phase)); aRx = -.62 - .25 * k; fR = -1.15 - .85 * k; aRz = .1; aLx = -.55; fL = -1.05; hX = .14 - .1 * k; hY = 0; break }
         case 'wave': aRx = -2.5; fR = -.5 + .1 * sin(t * 5); aRz = -.3 + .32 * sin(t * 5); aLx = -.1; fL = -.3; hY = .25 * sin(t * .7 + o.phase); break
+        case 'leap': spX = .1; aLx = -.95; aRx = -.7; aLz = .55; aRz = -.55; fL = fR = -.7; lL = -.85; kL = 1.25; lR = .12; kR = .75; hX = -.06; hY = 0; rate = 16; break
+        case 'ground': { const k = sin(t * .9 + o.phase); hipY = -.79; hipZ = 0; hipRoll = 0; spX = .16 + .012 * k; lL = -2.28; kL = 1.76; lR = -2.2; kR = 1.7; aLx = -1.02; aRx = -.98; aLy = -.3; aRy = .3; fL = fR = -.78; hX = -.1; break }
+        case 'dance': { // our own steps: the weight goes from foot to foot, one arm up and then the other, a turn of the hips on each beat
+          const q = t * 5.6, s = sin(q), up = smooth(-.25, .25, sin(q / 4)), two = Math.abs(sin(q / 2 + Math.PI / 4)); hipY = -.045 - .035 * Math.abs(s); hipZ = .055 * sin(q / 2); hipRoll = .1 * sin(q / 2); hipYaw = .22 * sin(q / 2); spZ = -.1 * sin(q / 2); spX = .02; spY = -.2 * sin(q / 2); hY = .2 * sin(q / 2); hX = .07 * Math.abs(s); lL = -.1 - .42 * Math.max(0, sin(q / 2)); kL = .22 + .75 * Math.max(0, sin(q / 2)); lR = -.1 - .42 * Math.max(0, -sin(q / 2)); kR = .22 + .75 * Math.max(0, -sin(q / 2))
+          aLx = mix(-.75, -2.65, up) + .16 * s; aRx = mix(-2.65, -.75, up) + .16 * s; aLz = mix(.55, .3, up) + .14 * two; aRz = -mix(.3, .55, up) - .14 * two; fL = mix(-1.5, -.5, up) + .25 * s; fR = mix(-.5, -1.5, up) + .25 * s; rate = 14; break }
         case 'cheer': { const k = Math.abs(sin(t * 5)); aLx = aRx = -2.6 - .2 * k; fL = fR = -.3; aLz = .32; aRz = -.32; hipY = .05 * k; hX = -.15; break }
       }
     }

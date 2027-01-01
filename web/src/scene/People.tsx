@@ -51,16 +51,19 @@ export const lain = new Map<string, [number, number]>()
 /** The same as `seen` on the ground, for traffic. */
 export const flatSeen = new Map<string, { x: number; z: number; turn?: number }>()
 
+/** The viewer's own character, among those whom people look at. */
+const YOU = 'you'
 type Seer = { turn: number; eye: string; met: string; greet: number; see: number }
 /** Whom somebody looks at: whoever comes near, and a friend in passing is greeted. Asked twice a second, and only of people near the camera. */
 function eye(id: string, S: Seer, at: THREE.Vector3, dist: number, act: Agent['act'], dt: number) {
   if (S.greet) S.greet = S.greet + dt / 1.5 >= 1 ? 0 : S.greet + dt / 1.5
+  const you = foot.on && !indoors.on && get().self ? foot : null // the viewer who plays somebody is looked at like everybody else, and greeted back when he waves
   if (dist > 45 || act.kind === 'talk' || act.kind === 'sleep' || act.ride || act.by) { S.eye = ''; return null }
   if ((S.see -= dt) < 0) {
-    S.see = .5; S.eye = ''; let best = 4.6; for (const [k, v] of seen) { if (k === id) continue; const d = Math.hypot(v.x - at.x, v.z - at.z); if (d < best && d > .4 && Math.abs(v.y - at.y) < 1.5) { best = d; S.eye = k } }
+    S.see = .5; S.eye = ''; let best = 4.6; for (const [k, v] of seen) { if (k === id) continue; const d = Math.hypot(v.x - at.x, v.z - at.z); if (d < best && d > .4 && Math.abs(v.y - at.y) < 1.5) { best = d; S.eye = k } } if (you) { const d = Math.hypot(you.x - at.x, you.z - at.z); if (d < best && Math.abs(you.y - at.y) < 1.5) { best = d; S.eye = YOU } if (d < 9 && !S.greet && /^(wave|namaste)$/.test(you.act?.what ?? '')) { S.eye = S.met = YOU; S.greet = .001; best = 9 } }
     if (S.eye && best < 3.4 && S.met !== S.eye && !S.greet) { S.met = S.eye; if (((id.charCodeAt(id.length - 1) + S.eye.charCodeAt(S.eye.length - 1)) % 5) < 3) S.greet = .001 }
   }
-  const o = S.eye ? seen.get(S.eye) : null; if (!o) return null
+  const o = S.eye === YOU ? you : S.eye ? seen.get(S.eye) : null; if (!o) return null
   let y = (Math.atan2(o.x - at.x, o.z - at.z) - S.turn) % (Math.PI * 2); if (y > Math.PI) y -= Math.PI * 2; if (y < -Math.PI) y += Math.PI * 2
   return Math.abs(y) < 1.9 ? y : null // nobody turns the head right round
 }
@@ -92,8 +95,8 @@ function Person({ id }: { id: string }) {
     let diff = (turn - S.turn) % (Math.PI * 2); if (diff > Math.PI) diff -= Math.PI * 2; if (diff < -Math.PI) diff += Math.PI * 2
     S.swing += (Math.max(-3, Math.min(3, diff * 7)) - S.swing) * Math.min(1, dt * 5); S.turn += diff * (car ? 1 : Math.min(1, dt * 7)); if (lies) S.turn = spot.face; group.current.rotation.set(lies ? -Math.PI / 2 : 0, S.turn, 0, 'YXZ')
     let v = seen.get(id); if (!v) seen.set(id, v = new THREE.Vector3()); v.copy(G)
-    const { sel } = get(), dist = camera.position.distanceTo(G), age = A.say ? t - A.say.at : 99, hold = A.say ? 1.8 + Math.min(6.5, A.say.text.length * .055) : 0, speaking = age < hold - .5 && age >= -1 && !asleep
-    const here = !asleep && dist < 700 && !(foot.on && !indoors.on && Math.hypot(G.x - foot.x, G.z - foot.z) < .5); S.away = dist > 900; group.current.visible = here && act.by !== 'car'; /* behind the wheel, under the roof */ if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = (!bus || bus.rest > 1.8 || aboard.on?.seat.id === bus.id) && act.by !== 'ambulance' && !(car?.kind === 'taxi' && aboard.on?.seat.id !== car.id) && !(act.by && below(f.x, f.z)); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: S.sits || act.by && !(bus && bus.rest > 1.8) ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase, label: act.label, bend: act.kind === 'walk' && !act.by ? S.swing : 0, look: eye(id, S, G, dist, act, dt), greet: S.greet, rain: wet.value > .3 && !S.room && !act.ride && !act.by && act.pose !== 'sit' && !(stationFloor(spot.x, spot.z) && act.kind !== 'walk') })
+    const { sel } = get(), dist = camera.position.distanceTo(G), body = foot.on && foot.back > 0 && !!get().self, age = A.say ? t - A.say.at : 99, hold = A.say ? 1.8 + Math.min(6.5, A.say.text.length * .055) : 0, speaking = age < hold - .5 && age >= -1 && !asleep
+    const here = !asleep && dist < 700 && !(body && !indoors.on && Math.hypot(camera.position.x - G.x, camera.position.z - G.z) < .8 && Math.abs(camera.position.y - G.y - 1) < 1.3) && !(foot.on && !body && !indoors.on && Math.hypot(G.x - foot.x, G.z - foot.z) < .5); S.away = dist > 900; group.current.visible = here && act.by !== 'car'; /* behind the wheel, under the roof */ if (here !== !!fig.root.parent) { if (here) group.current.add(fig.root); else group.current.remove(fig.root) } /* the bones of who is far away are not worked out */ fig.root.visible = (!bus || bus.rest > 1.8 || aboard.on?.seat.id === bus.id) && act.by !== 'ambulance' && !(car?.kind === 'taxi' && aboard.on?.seat.id !== car.id) && !(act.by && below(f.x, f.z)); if (here && fig.bare) fig.near(dist); if (!asleep && dist < 130) fig.near(dist), fig.update({ kind: act.by ? 'rest' : act.kind, pose: S.sits || act.by && !(bus && bus.rest > 1.8) ? 'sit' : act.pose, anim: act.anim, speaking, mood: A.mood, walked: S.walked, speed: spot.speed, t: performance.now() / 1000, dt, phase: A.gait.phase, label: act.label, bend: act.kind === 'walk' && !act.by ? S.swing : 0, look: eye(id, S, G, dist, act, dt), greet: S.greet, rain: wet.value > .3 && !S.room && !act.ride && !act.by && act.pose !== 'sit' && !(stationFloor(spot.x, spot.z) && act.kind !== 'walk') })
     // One label at a time: speech, else the name when chosen, else a small sign of thinking.
     const talk = age < hold && age >= -1 && !asleep, key = asleep ? '' : talk ? 's' + A.say!.at : sel === id && !(act.kind === 'talk' && mateSpeaks(act.with, t)) ? 'n' : act.kind === 'think' && A.ai ? '…' : ''
     if (key !== S.key) {

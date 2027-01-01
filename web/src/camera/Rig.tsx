@@ -20,7 +20,9 @@ import { boatOf, leaves, ROUTES } from '../scene/ferry'
 import { onMetro, tube, tubeNews } from '../scene/tube'
 import { road } from '../scene/road'
 import { choices } from '../scene/ride'
-import { foot, land, leave, sill, stride } from '../scene/foot'
+import { foot, hop, land, leave, sill, solid, stride } from '../scene/foot'
+import { act, DEEDS, ready, seat, view, zoom } from '../scene/play'
+import { boxBehind, past, shown, wallBehind } from '../scene/shown'
 import { pace } from '../scene/Pace'
 
 /** Is the camera above the roof or the footbridge that somebody stands under? Then the height of that station above the ground (a viaduct), else -1. over: from which height above the platform. */
@@ -104,6 +106,13 @@ function roomView(r: Room, eye: boolean, tall: number, wide: number): [number, n
   if (r.kind === 'hall') { if (eye && r.eye) { const [x, z, a] = r.eye; return [x + Math.sin(a) * 1.4, 1.55, z + Math.cos(a) * 1.4, x, 1.62, z] } if (eye) { const h = r.look ?? [r.cx, r.cz], [cx, cz] = at(-1.5), L = Math.hypot(h[0] - cx, h[1] - cz) || 1; return [cx + (h[0] - cx) / L * 1.4, 1.6, cz + (h[1] - cz) / L * 1.4, cx, 1.62, cz] } const [mx, mz, mr] = r.mid ?? [r.cx, r.cz, r.r], d = (Math.min(mr, 46) * 1.25 + 5) * tall; return [mx, .5, mz, mx + sx * d * .6, d * .95, mz + sz * d * .6] }
   const [x, z] = at(eye ? -10.4 : -30), [cx, cz] = at(eye ? -9 : 16); return eye ? [x, 1.72, z, cx, 1.68, cz] : [x, 0, z, cx, 50 * Math.min(1.5, tall), cz]
 }
+/** The camera behind his own character: how far it is now, and when he last turned it by hand. */
+const cam = { d: 3, open: 3, n: 0 }, turned_ = { at: 0 }
+/** The keys of whoever plays: up from the ground, what he does, and how he looks at it. True for a key that means nothing else. */
+function played(e: KeyboardEvent) {
+  if (e.key === ' ') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); if (!get().room && !aboard.on) hop(); return true }
+  if (!get().self) return false; if (e.key.toLowerCase() === 'v') { if (!e.repeat) view(!foot.back); return true } const d = DEEDS.find(q => q.key === e.key); if (!d || e.repeat || aboard.on) return false; act(d.id); return true
+}
 /** How far a view turns for each point that a finger or the mouse goes. */
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, TURN = .0042, qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler()
 const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.Vector3(), side = new THREE.Vector3()
@@ -115,7 +124,7 @@ export function Rig() {
   useEffect(() => {
     camera.position.set(...HOME[0]); controls.current?.target.set(...HOME[1])
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')
-    const down = (e: KeyboardEvent) => { if (typing() || e.ctrlKey || e.metaKey) return; keys.add(e.key.toLowerCase()); if (/^(w|a|s|d|q|e|arrow)/.test(e.key.toLowerCase())) { touched.current = true; flight.to = null; stop(); loose(); if (!/^(q|e)$/.test(e.key) && !aboard.on) set({ follow: false }) } if (e.key === 'Escape') set(s => ({ sel: null, dialog: null, follow: false, room: s.sel || s.dialog ? s.room : null, walk: s.sel || s.dialog || s.room || s.aboard ? s.walk : false, aboard: s.sel || s.dialog ? s.aboard : null })) }
+    const down = (e: KeyboardEvent) => { if (typing() || e.ctrlKey || e.metaKey) return; if (foot.on && !get().dialog && played(e)) return; keys.add(e.key.toLowerCase()); if (/^(w|a|s|d|q|e|arrow)/.test(e.key.toLowerCase())) { touched.current = true; flight.to = null; stop(); loose(); if (!/^(q|e)$/.test(e.key) && !aboard.on) set({ follow: false }) } if (e.key === 'Escape') set(s => ({ sel: null, dialog: null, follow: false, room: s.sel || s.dialog ? s.room : null, walk: s.sel || s.dialog || s.room || s.aboard ? s.walk : false, aboard: s.sel || s.dialog ? s.aboard : null })) }
     const up = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase()), blur = () => keys.clear()
     addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', blur)
     return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', blur) }
@@ -133,12 +142,14 @@ export function Rig() {
       if (e.pointerType === 'mouse' && !e.buttons) return drop()
       if (!p.far && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return; p.far = true
       if (aboard.on) { const m = aboard.me; if (aboard.place === 'with') aboard.place = 'look'; m.yaw += (e.clientX - p.x) * TURN; m.tilt = THREE.MathUtils.clamp(m.tilt + (e.clientY - p.y) * TURN * .8, -1, .9); if (aboard.to) { aboard.to.yaw = m.yaw; aboard.to.tilt = m.tilt } p.x = e.clientX; p.y = e.clientY; return }
-      if (foot.on && !get().room) { foot.yaw += (e.clientX - p.x) * TURN; foot.tilt = THREE.MathUtils.clamp(foot.tilt + (e.clientY - p.y) * TURN * .8, -1.2, 1.2); p.x = e.clientX; p.y = e.clientY; return }
+      if (foot.on && down.size > 1 && foot.back && !get().room) { const [a, b] = [...down.values()], was = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.clientX; p.y = e.clientY; const is = Math.hypot(a.x - b.x, a.y - b.y); if (was > 8 && is > 8) zoom(was / is); return }
+      if (foot.on && !get().room) { turned_.at = performance.now(); foot.yaw += (e.clientX - p.x) * TURN; foot.tilt = THREE.MathUtils.clamp(foot.tilt + (e.clientY - p.y) * TURN * .8, -1.2, 1.2); p.x = e.clientX; p.y = e.clientY; return }
       held.current = true; if (p.move && get().follow) set({ follow: false })
     }
     const release = (e: PointerEvent) => { down.delete(e.pointerId); if (!down.size) held.current = false }
+    const wheel = (e: WheelEvent) => { if (foot.on && !aboard.on && (!get().room || indoors.eye && shown.pulled)) { e.preventDefault(); e.stopImmediatePropagation(); zoom(Math.exp(Math.max(-1, Math.min(1, e.deltaY * (e.deltaMode ? .03 : .0012))))) } }; el.addEventListener('wheel', wheel, { passive: false, capture: true })
     el.addEventListener('pointerdown', press); addEventListener('pointermove', drag); addEventListener('pointerup', release); addEventListener('pointercancel', release); addEventListener('blur', drop)
-    return () => { el.removeEventListener('pointerdown', press); removeEventListener('pointermove', drag); removeEventListener('pointerup', release); removeEventListener('pointercancel', release); removeEventListener('blur', drop) }
+    return () => { el.removeEventListener('wheel', wheel, { capture: true }); el.removeEventListener('pointerdown', press); removeEventListener('pointermove', drag); removeEventListener('pointerup', release); removeEventListener('pointercancel', release); removeEventListener('blur', drop) }
   }, [events.connected, gl]) // the same element that the controls listen to
   /** The eyes of whoever rides along: they go with the vehicle, and on foot inside it. */
   const ridden = (dt: number, T: THREE.Vector3) => {
@@ -147,15 +158,29 @@ export function Rig() {
     const to = aboard.to; if (to) { const k = 1 - Math.exp(-dt * 5); let d = to.yaw - m.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); m.x += (to.x - m.x) * k; m.z += (to.z - m.z) * k; m.high += (to.high - m.high) * k; m.yaw += d * k; m.tilt += (to.tilt - m.tilt) * k; if (Math.hypot(to.x - m.x, to.z - m.z) + Math.abs(d) < .01) aboard.to = null }
     const lens_ = aboard.place === 'camera' && !aboard.to ? R.lens?.(aboard.t) : null; if (lens_) { const dx = lens_.x - m.x, dz = lens_.z - m.z, k = 1 - Math.exp(-dt * 7), d = Math.atan2(dx, dz) - m.yaw; m.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k; m.tilt += (Math.atan2(lens_.y - m.high, Math.hypot(dx, dz)) - m.tilt) * k }
     qa.setFromEuler(eu.set(at.pitch, at.turn, at.roll, 'YXZ')); camera.position.set(m.x, R.floor + m.high, m.z).applyQuaternion(qa); camera.position.x += at.x; camera.position.y += at.y; camera.position.z += at.z
-    camera.quaternion.copy(qa).multiply(qb.setFromEuler(eu.set(m.tilt, m.yaw + Math.PI, 0, 'YXZ'))); camera.getWorldDirection(v); T.copy(camera.position).addScaledVector(v, 9); aim.copy(T); if (lens_) aim.set(at.x + lens_.x, 1, at.z + lens_.z); lens.far = Math.max(9, Math.min(140, camera.position.y)); air.high = R.seat.kind === 'plane' ? Math.max(.1, camera.position.y - 4) : 0; const deep = air.high > 12 ? 6500 : 2200, close = R.seat.kind === 'plane' ? .2 : .1
+    camera.quaternion.copy(qa).multiply(qb.setFromEuler(eu.set(m.tilt, m.yaw + Math.PI, 0, 'YXZ'))); camera.getWorldDirection(v); T.copy(camera.position).addScaledVector(v, 9); myself(R, at, m, f || l && !R.seated ? 1.7 : 0); aim.copy(T); if (lens_) aim.set(at.x + lens_.x, 1, at.z + lens_.z); lens.far = Math.max(9, Math.min(140, camera.position.y)); air.high = R.seat.kind === 'plane' ? Math.max(.1, camera.position.y - 4) : 0; const deep = air.high > 12 ? 6500 : 2200, close = R.seat.kind === 'plane' ? .2 : .1
     const eyes = camera as THREE.PerspectiveCamera, angle = lens_ ? THREE.MathUtils.lerp(eyes.fov, lens_.fov, 1 - Math.exp(-dt * 3)) : size.height > size.width ? 74 : 60; if (Math.abs(eyes.fov - angle) > .01 || eyes.near !== close || eyes.far !== deep) { eyes.fov = angle; eyes.near = close; eyes.far = deep; eyes.updateProjectionMatrix() }
+  }
+  /** Whoever plays a character of his own sees himself in the vehicle too: from behind in a train or a bus, and from outside on a scooter, in a rickshaw or a taxi. */
+  const myself = (R: NonNullable<typeof aboard.on>, at: NonNullable<typeof aboard.at>, m: typeof aboard.me, speed: number) => {
+    const kind = R.seat.kind, open = /^(auto|taxi|scooter)$/.test(kind), who = get().self; if (!foot.back || !get().walk || !who || !open && !/^(train|metro|bus|ferry)$/.test(kind) || aboard.place === 'with') return
+    const sits = !!R.seated || m.high < 1.36, [x, z] = out(at, m.x, m.z); Object.assign(shown, { where: 'ride', x, z, y: at.y + R.floor + (sits ? m.high - 1.05 * who.look.height - .1 : 0), turn: m.yaw, speed, sits })
+    v.set(0, 0, 1).applyQuaternion(camera.quaternion); if (open) { const k = foot.back + 1.9; eye.set(at.x, at.y + 1.5, at.z); side.copy(eye).addScaledVector(v, k); side.y += .7; const d = Math.min(1, Math.max(.3, (sight(eye.x, eye.y, eye.z, side.x, side.y, side.z) - .4) / eye.distanceTo(side))); camera.position.lerpVectors(eye, side, d); camera.position.y = Math.max(camera.position.y, at.y + .4); return }
+    const c = Math.cos(m.tilt), k = boxBehind([R.half[0] - .22, R.half[1] - .3], m.x, m.z, -Math.sin(m.yaw) * c, -Math.cos(m.yaw) * c, Math.min(1.9, foot.back)); camera.position.addScaledVector(v, k); camera.position.y = Math.min(camera.position.y, at.y + R.floor + 2.05)
   }
   /** The eyes of whoever walks through the city. */
   const walked = (dt: number, T: THREE.Vector3) => {
-    foot.folk = seen
+    foot.folk = seen; shown.where = 'street'; shown.pulled = false
     const typed = (a: string, b = a) => keys.has(a) || keys.has(b) ? 1 : 0, f = typed('w', 'arrowup') - typed('s', 'arrowdown') + foot.stick[1], l = typed('a') - typed('d') + foot.stick[0], turn = typed('q', 'arrowleft') - typed('e', 'arrowright'); foot.yaw += turn * dt * 1.9
     stride(dt, f, l, keys.has('shift') || Math.hypot(foot.stick[0], foot.stick[1]) > .95); const bob = calm ? 0 : Math.sin(foot.gone * 4.4) * .022 * Math.min(1, foot.speed / 2)
-    camera.position.set(foot.x, foot.eye + bob, foot.z); camera.quaternion.setFromEuler(eu.set(foot.tilt, foot.yaw + Math.PI, 0, 'YXZ')); T.set(foot.x + Math.sin(foot.yaw) * 5, foot.y + 1.2, foot.z + Math.cos(foot.yaw) * 5); aim.copy(T); lens.far = 9; air.high = 0
+    camera.quaternion.setFromEuler(eu.set(foot.tilt, foot.yaw + Math.PI, 0, 'YXZ')); T.set(foot.x + Math.sin(foot.yaw) * 5, foot.y + 1.2, foot.z + Math.cos(foot.yaw) * 5)
+    if (foot.back && get().self) { // from behind, over the right shoulder; a wall brings the camera closer, and it goes back softly
+      if (l && Math.abs(f) + Math.abs(l) > .2 && !turn && performance.now() - turned_.at > 900) foot.yaw += l * dt * .75 // the view comes round by itself after whoever runs to the side
+      const h = get().self!.look.height, s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), side_ = size.width > size.height ? Math.min(.42, foot.back * .13) : 0; eye.set(foot.x, foot.eye - 1.62 + (foot.act?.what === 'sit' ? seat.on ? 1.2 + seat.high : .8 : 1.38) * h, foot.z); there.set(-c * side_, 0, s * side_); v.set(0, 0, 1).applyQuaternion(camera.quaternion)
+      const way = (k: number, out: THREE.Vector3) => out.copy(eye).addScaledVector(there, Math.min(1, k)).addScaledVector(v, k); let open = cam.open; if (cam.n++ % 2 === 0) { open = foot.back; way(open, side); open = Math.min(open, sight(eye.x, eye.y, eye.z, side.x, side.y, side.z) - .35); for (let k = .35; k < open; k += .3) { way(k, side); if (solid(side.x, side.y, side.z)) { open = k - .25; break } } cam.open = open } // looked up in every other frame: that is enough for a walker, and half the work
+      open = Math.max(.25, open); cam.d = open < cam.d ? open : cam.d + (open - cam.d) * (1 - Math.exp(-dt * 3.5)); way(cam.d, camera.position); const roof = roofed(camera.position, eye, 3); if (roof >= 0) camera.position.y = Math.min(camera.position.y, roof + PLAT + 2.9); camera.position.y = Math.max(camera.position.y, foot.y + .25, rise(camera.position.x, camera.position.z) + .3); T.set(foot.x, foot.y + 1.2, foot.z)
+    } else camera.position.set(foot.x, foot.eye + bob, foot.z)
+    aim.copy(T); lens.far = 9; air.high = 0
     const eyes = camera as THREE.PerspectiveCamera, angle = size.height > size.width ? 74 : 60; if (eyes.fov !== angle || eyes.near !== .1 || eyes.far !== 2200) { eyes.fov = angle; eyes.near = .1; eyes.far = 2200; eyes.updateProjectionMatrix() }
   }
   /** Keeps the chosen person in the free part of the screen, beside or above the panels, wherever a finger has left them. */
@@ -163,6 +188,7 @@ export function Rig() {
     const tx = (cover.right - cover.left) / 2, ty = Math.max(0, Math.min(cover.up, size.height * .62) - 64) / 2, s = shift.current, k = Math.min(1, dt * 5); s[0] += (tx - s[0]) * k; s[1] += (ty - s[1]) * k
     const cam = camera as THREE.PerspectiveCamera; if (Math.abs(s[0]) + Math.abs(s[1]) > .5) cam.setViewOffset(size.width, size.height, s[0], s[1], size.width, size.height); else if (cam.view?.enabled) cam.clearViewOffset()
   }
+  useFrame(() => { if (shown.pulled) { camera.position.copy(shown.eye); shown.pulled = false } }, -2) // before the controls read where the camera is
   useFrame((_, raw) => {
     const c = controls.current; if (!c) return
     const dt = Math.min(raw, .1), T = c.target as THREE.Vector3, { sel, follow } = get() // the store itself: what the page has drawn can be a frame old
@@ -172,7 +198,7 @@ export function Rig() {
       const s = get(), busy = flight.to !== null || trip.on || s.director || s.replay || s.follow && s.sel
       if (!s.walk || busy) { foot.on = false; if (s.walk) set({ walk: false }); else { cut(); const a = foot.yaw, view = [0, 2.4, 0, -Math.sin(a) * 15, 9, -Math.cos(a) * 15]; T.set(foot.x, foot.y + 2.4, foot.z); camera.position.set(foot.x + view[3], foot.y + 9, foot.z + view[5]); Object.assign(flight, { spot: true, over: false, to: foot.x, z: foot.z, view, k: -1, best: null, late: 0 }) } }
       else {
-        if (!foot.on && !s.room) { camera.getWorldDirection(v); if (land(T.x, T.z, Math.atan2(v.x, v.z), T.y > 5 ? T.y - 1 : 0)) { cut(); touched.current = true; wanted.current = 0; stood.current.on = false } else { set({ walk: false }); toast('There is no ground to stand on here. Look at a street first.') } }
+        if (!foot.on && !s.room) { camera.getWorldDirection(v); if (land(T.x, T.z, Math.atan2(v.x, v.z), T.y > 5 ? T.y - 1 : 0)) { cut(); ready(); cam.d = foot.back; foot.tilt = foot.back ? -.17 : 0; touched.current = true; wanted.current = 0; stood.current.on = false } else { set({ walk: false }); toast('There is no ground to stand on here. Look at a street first.') } }
         if (foot.on && aboard.out && aboard.at) { const q = aboard.at, [x, z] = [out(q, 3, 0), out(q, -3, 0)].sort((a, b) => stationFloors(...b).length - stationFloors(...a).length || Math.sign(aboard.away[0]) * (a[0] === b[0] ? 0 : 1))[0]; aboard.out = false; aboard.at = null; if (land(x, z, Math.atan2(q.x - x, q.z - z), q.y)) cut(); else { foot.on = false; set({ walk: false }) } }
         if (foot.on && !s.room) { c.enabled = false; walked(dt, T); frame(dt); return }
         if (foot.on && indoors.on !== s.room) { c.enabled = false; walked(0, T); frame(dt); return } // the door is still being opened
@@ -212,7 +238,7 @@ export function Rig() {
       side.copy(camera.position).sub(T).applyAxisAngle(UP, Math.max(0, intro.current - 8) * .004); camera.position.copy(T).add(side)
     } else {
       const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + (E ? foot.stick[1] : 0), r = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (E ? foot.stick[0] : 0), u = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)
-      camera.getWorldDirection(v); v.y = 0; v.normalize(); side.set(-v.z, 0, v.x); const speed = (E ? 3.6 : camera.position.distanceTo(T) * .85) * dt
+      camera.getWorldDirection(v); v.y = 0; v.normalize(); side.set(-v.z, 0, v.x); const speed = (E ? foot.on && foot.back && get().self && !keys.has('shift') && Math.hypot(foot.stick[0], foot.stick[1]) < .95 ? 2.2 : 3.6 : camera.position.distanceTo(T) * .85) * dt
       if (f || r) { v.multiplyScalar(f * speed).addScaledVector(side, r * speed); T.add(v); camera.position.add(v) }
       if (u && !E) camera.position.y = THREE.MathUtils.clamp(camera.position.y + u * speed, 1, 320)
       const who = follow && sel ? seen.get(sel) : null, D = get().director
@@ -270,8 +296,13 @@ export function Rig() {
     c.update()
     const L = stood.current; if (!E) L.on = false; else if (!L.on) L.on = true; else { // whoever stands in a room turns on the spot, and walks through doors but not through walls
       side.copy(T).sub(L.t).add(L.p).sub(P); P.add(side); T.add(side); const x0 = L.p.x, z0 = L.p.z, dx = P.x - x0, dz = P.z - z0, far = Math.hypot(dx, dz), s = (ax: number, az: number, bx: number, bz: number, u: number, w: number) => (bx - ax) * (w - az) - (bz - az) * (u - ax)
-      if (far > 1e-4) { const x = P.x + dx / far * .35, z = P.z + dz / far * .35; if (indoors.walls?.some(([px, pz, qx, qz]) => s(px, pz, qx, qz, x0, z0) * s(px, pz, qx, qz, x, z) < 0 && s(x0, z0, x, z, px, pz) * s(x0, z0, x, z, qx, qz) < 0)) { P.x -= dx; P.z -= dz; T.x -= dx; T.z -= dz } } T.y += 1.66 - P.y; P.y = 1.66
+      if (far > 1e-4) { const x = P.x + dx / far * .35, z = P.z + dz / far * .35; if (indoors.walls?.some(([px, pz, qx, qz]) => s(px, pz, qx, qz, x0, z0) * s(px, pz, qx, qz, x, z) < 0 && s(x0, z0, x, z, px, pz) * s(x0, z0, x, z, qx, qz) < 0)) { P.x -= dx; P.z -= dz; T.x -= dx; T.z -= dz } else if (foot.on && get().self) { const [a, b] = past(indoors.blocks, x0, z0, P.x, P.z); T.x += a - P.x; T.z += b - P.z; P.x = a; P.z = b } } T.y += 1.66 - P.y; P.y = 1.66
     } if (E) { L.p.copy(P); L.t.copy(T) }
+    if (E && foot.on && foot.back && get().self) { // in a room he is seen from behind as well, as far as its walls allow
+      const near = shown.where === 'room', dx = P.x - shown.x, dz = P.z - shown.z, way = Math.hypot(dx, dz); camera.getWorldDirection(v); const look = Math.atan2(v.x, v.z), turn = !near ? look : way > .004 ? Math.atan2(dx, dz) : shown.turn, d = Math.atan2(Math.sin(turn - shown.turn), Math.cos(turn - shown.turn))
+      Object.assign(shown, { where: 'room', x: P.x, z: P.z, y: 0, turn: near ? shown.turn + d * Math.min(1, dt * 11) : turn, speed: near && way < 1 ? shown.speed + (way / Math.max(dt, .004) - shown.speed) * Math.min(1, dt * 12) : 0, pulled: true }); if (shown.speed > .3) foot.act = null; shown.eye.copy(P)
+      const flat = Math.hypot(v.x, v.z) || 1, room_ = Math.max(0, wallBehind(indoors.bounds, P.x, P.z, -v.x / flat, -v.z / flat, Math.min(foot.back, 3.1) * flat + .3) - .3) / flat, to = room_ < 1.15 ? 0 : room_, k = near ? cam.d = to < cam.d ? to : cam.d + (to - cam.d) * (1 - Math.exp(-dt * 3.5)) : cam.d = to /* with a wall at his back one looks with his eyes, or there would be nothing but hair in the picture */; P.addScaledVector(v, -k); P.y = Math.min(indoors.high - .25, Math.max(.25, P.y))
+    }
     aim.copy(T); lens.far = camera.position.distanceTo(T); air.high = 0
     const eyes = camera as THREE.PerspectiveCamera, close = THREE.MathUtils.clamp(lens.far * .02, R ? .12 : .3, 4), angle = E ? R!.kind === 'home' || R!.hall?.what === 'home' ? 62 : 50 : 38; if (Math.abs(eyes.fov - angle) > .05) { eyes.fov += (angle - eyes.fov) * Math.min(1, dt * 8); eyes.updateProjectionMatrix() } if (Math.abs(eyes.near - close) > .04 * close || eyes.far !== 2200) { eyes.near = close; eyes.far = 2200; eyes.updateProjectionMatrix() }
     frame(dt)
