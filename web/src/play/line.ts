@@ -17,7 +17,7 @@ const two = (n: number) => Math.round(n * 100) / 100
 /** Where he is and what he does, in one row. */
 export function row(): Row | null {
   const s = get(), what = foot.act?.what ?? '', R = aboard.on, at = aboard.at
-  if (R && at) { const m = aboard.me, sits = !!R.seated || m.high < 1.36; return [mine.id, two(at.x), two(at.z), two(at.y + R.floor), two(at.turn), R.driven ? `drive ${'abcd'[Math.max(0, TONES[wheel.kind].indexOf(wheel.tone))]}${wheel.guest ? ' g' : ''}` : what.startsWith('job') ? '' : what, wordFor(R.seat.kind, R.seat.part, R.seat.id, mine.id), two(m.x), two(m.z), two(m.yaw), sits ? two(m.high) : 0] }
+  if (R && at) { const m = aboard.me, sits = !!R.seated || m.high < 1.36; return [mine.id, two(at.x), two(at.z), two(at.y + R.floor), two(at.turn), R.driven ? `drive ${'abcdefghijkl'[Math.max(0, TONES[wheel.kind].indexOf(wheel.tone))]}${wheel.guest ? ' g' : ''}` : what.startsWith('job') ? '' : what, wordFor(R.seat.kind, R.seat.part, R.seat.id, mine.id), two(m.x), two(m.z), two(m.yaw), sits ? two(m.high) : 0] }
   if (s.aboard) return null // he is just getting in
   if (s.room) { const eye = shown.where === 'room'; return [mine.id, two(eye ? shown.x : aim.x), two(eye ? shown.z : aim.z), .02, two(eye ? shown.turn : foot.yaw), what, 'r:' + s.room] }
   if (!foot.on) return null; const bench = what === 'sit' && seat.on

@@ -30,7 +30,7 @@ road.mate = id => {
   let w = went.get(id); const t = clock(), floor = q.kind === 'bus' ? BUS_IN.floor : SEATS[q.kind as Small].floor; if (!w) went.set(id, w = { m: 0, x: host.x, z: host.z, t, v: 0 })
   if (t > w.t + .02) { const d = Math.hypot(host.x - w.x, host.z - w.z); w.m += d; w.v += (Math.min(25, d / (t - w.t)) - w.v) * Math.min(1, (t - w.t) * 4); w.x = host.x; w.z = host.z; w.t = t }
   const all = { id, x: host.x, z: host.z, y: host.y - floor - .07, turn: host.turn, pitch: 0, v: w.v, mate: o.who.name.split(' ')[0] }
-  const own = /^drive ([a-d])( g)?$/.exec(o.what); if (own && q.kind in TONES) return { ...all, kind: q.kind as Small, tone: TONES[q.kind as Own]['abcd'.indexOf(own[1])] ?? '#e8e4da', went: w.m, driven: true, guest: !!own[2] } satisfies CarNow
+  const own = /^drive ([a-l])( g)?$/.exec(o.what); if (own && q.kind in TONES) return { ...all, kind: q.kind as Small, tone: TONES[q.kind as Own]['abcdefghijkl'.indexOf(own[1])] ?? '#e8e4da', went: w.m, driven: true, guest: !!own[2] } satisfies CarNow
   return q.kind === 'bus' ? { ...all, ref: '', to: '', next: '', far: 0, rest: 0, stops: 0 } satisfies BusNow : { ...all, kind: q.kind as Small, tone: '#e8e4da', went: w.m } satisfies CarNow
 }
 /** The place of the viewer in the words of the others: the same as in play/line.ts, for every frame. */

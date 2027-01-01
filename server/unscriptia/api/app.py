@@ -31,6 +31,7 @@ from ..world import bank, body, characters, courts, feasts, feelings, growth, ha
 from ..world.engine import Engine
 from ..world.prices import rs
 from .bank import Bank
+from .goods import Goods
 from .guards import RateLimit, bad, clean
 from .lives import Lives, No
 from .phone import Phone
@@ -222,6 +223,7 @@ def create_app(config=None):
     ties = Ties(engine, lives, players)
     bank = Bank(engine, lives, c.town_day_hours * 3600)
     phone = Phone(engine, lives, bank, players)
+    goods = Goods(engine, lives, bank, players)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -745,7 +747,7 @@ def create_app(config=None):
 
     @app.post("/api/play/start")
     async def start(u=Depends(user)):
-        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]))
+        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]))
 
     @app.post("/api/play/save")
     async def save(u=Depends(user), body=Depends(played)):
@@ -783,6 +785,12 @@ def create_app(config=None):
         """Contacts, money and calls. Every word of a call is ready-made, and only people who have swapped numbers reach each other."""
         limit("phone" + u["id"], 30, 60, "One thing after the other.")
         return handed(u, body) or dict(lives.state(lives.on[u["id"]]), phone=doing(phone.do, u["id"], body.get("key"), body), bank=bank.show(u["id"]))
+
+    @app.post("/api/play/goods")
+    async def owns(u=Depends(user), body=Depends(played)):
+        """Vehicles, homes and fine things that a player buys and sells again."""
+        limit("goods" + u["id"], 30, 60, "One thing after the other.")
+        return handed(u, body) or dict(goods=doing(goods.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]), bank=bank.show(u["id"]))
 
     @app.post("/api/play/folk")
     async def folk(u=Depends(user), body=Depends(played)):

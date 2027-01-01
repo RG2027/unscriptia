@@ -22,6 +22,9 @@ def test_the_bank_pays_a_bill(make):
     was = town.worth("u1")
     assert town.go("u1", key, "bill", k="rent", n=1500)["sav"]["n"] == 2500 and town.worth("u1") == was - 1500
     assert town.bank.b["u1"]["book"][-1]["t"] == "Rent" and town.lives.on["u1"]["free"] >= 0
+    town.go("u1", key, "bill", k="care", n=400)
+    was -= 400
+    assert town.bank.b["u1"]["book"][-1]["t"] == "Upkeep of a home"
     for bad in (dict(k="gift", n=10), dict(n=10), dict(k="rent", n=0), dict(k="rent", n=-5), dict(k="power", n=1.5), dict(k="power")):
         with pytest.raises(L.No):
             town.go("u1", key, "bill", **bad)

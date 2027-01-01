@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import type { Layout } from '../../net'
 import { aboard, type Pose, type Ride } from '../aboard'
+import { fine as grand } from '../../play/wheel'
 import { lacquerMat, Parts, uNight } from '../geo'
+import { mahal, vayu } from '../luxury'
 import { townHour, fare, road, type Small } from '../road'
 import { bulb, car, driver, passenger, plate, rickshaw, rod, scooter } from '../vehicles'
 import { cabinMat, FONT, Shell } from './shape'
@@ -61,7 +63,7 @@ export class SmallInside extends Shell {
     if (first?.driven && kind !== 'taxi') {
       if (kind === 'scooter') { this.build(scooter('none'), this.group, paint); this.display(.1, .035, [0, 1.002, .33], [-.9, Math.PI, 0], fine) }
       else if (kind === 'auto') { this.build(auto(true), this.group, cabinMat); this.display(.17, .1, [.348, 1.205, .69], [0, Math.PI - .25, 0], fine); const k = new Parts(99); passenger(k, [0, .94, -.66]); this.guest = new THREE.Group(); this.build(k, this.guest, cabinMat); this.group.add(this.guest) }
-      else { this.body = new THREE.Group(); this.cabin = new THREE.Group(); this.group.add(this.body, this.cabin); const coat = lacquerMat.clone(); coat.onBeforeCompile = lacquerMat.onBeforeCompile; coat.color.copy(paint.color); this.dead.push(() => coat.dispose()); this.build(car(), this.body, coat); this.build(taxi(first.tone), this.cabin, cabinMat); this.display(.18, .095, [.03, 1.015, .546], [0, Math.PI, 0], fine); this.hand(this.cabin) }
+      else { this.body = new THREE.Group(); this.cabin = new THREE.Group(); this.group.add(this.body, this.cabin); const coat = lacquerMat.clone(); coat.onBeforeCompile = lacquerMat.onBeforeCompile; coat.color.copy(paint.color); this.dead.push(() => coat.dispose()); const F = grand(kind, first.tone); this.build(F === 'vayu' ? vayu() : F === 'mahal' ? mahal() : car(), this.body, coat); this.build(taxi(first.tone), this.cabin, cabinMat); this.display(.18, .095, [.03, 1.015, .546], [0, Math.PI, 0], fine); this.hand(this.cabin) }
     } else if (kind === 'scooter') {
       this.back = new THREE.Group(); this.front = new THREE.Group(); this.group.add(this.back, this.front); this.build(scooter(), this.back, paint); this.build(scooter('limbs'), this.front, paint); this.display(.1, .035, [0, 1.002, .33], [-.9, Math.PI, 0], fine)
     } else {

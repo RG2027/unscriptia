@@ -1872,3 +1872,28 @@ Until now a rented room cost ₹400 for each night. Now there is a month, as wit
 Checked: `server/tests/test_bills.py` with `bills.mjs` (228 checks, among them 200 lives in which bills come, are paid and get late in any order, and the sums are right to the rupee), a week of an ordinary life in `life.mjs`, and the bills on a computer and a phone.
 
 Weak: there is one kind of room so far, whatever the house and the part of the city. Homes of one's own come next.
+
+## Level 120: a home, a vehicle and fine things (2 Jan)
+
+| What | Price | Back when sold |
+|---|---|---|
+| Scooter, rickshaw, car | ₹18,000, ₹45,000, ₹1,20,000 | 60% |
+| Rajhans Vayu, Rajhans Mahal | ₹12,00,000, ₹16,00,000 | 60% |
+| Sunglasses, suit, sherwani, gold watch, gold chain | ₹900, ₹6,000, ₹9,000, ₹12,000, ₹35,000 | 40% |
+| A home | ₹1,20,000 at the far edge to about ₹9,00,000 at the southern tip | 90% |
+
+**A home of one's own.** Stand before a house with homes, or go in, and buy one of them. It costs no rent any more, only ₹400 upkeep a month and the power, and a night in it does more good than one in a rented room. One can have three.
+
+**Vehicles.** What is bought stays. Somebody brings it to any road for ₹100, each keeps what is in its own tank, and only one stands in the street at a time. The two fine cars are drawn for this city and after nobody else's: a long, low one for two with a round back, and a tall quiet one with a front like an old palace window. Their maker, Rajhans, and its mark, a swan in a ring, exist only here. Some of them drive about in the traffic, most of them in the south.
+
+**Fine things.** Everyday clothes still cost nothing. The five fine things are sold in the shops for clothes, shoes, jewellery and spectacles; one sees oneself in them before one pays. Only who owns them can put them on.
+
+**Nothing out of nothing.** The server keeps what somebody owns and works out every price itself. Whatever is sold was bought before, and brings less than it cost. Nobody is seen in a fine car or a sherwani that he has not bought, even if his browser says so. A new life begins without homes and vehicles.
+
+**Against made-up money.** A life is played in the browser, and the server checks what it hands over. Until now each time could bring up to ₹2,500 on top of what the time allowed, so a program that handed over its life again and again could have become rich. Now there is one purse for each player that fills up with the time he plays: by ₹18 a second for somebody who has learned nothing, and up to ₹40 for a director, a little more than the best honest player gets without ever pausing. Whatever he earns takes of it. Shifts in a great house and lessons take their time in the same way, so that nobody is a director at once. What is left to a cheater is to do what an honest player does, and as long.
+
+**The load.** Buying, selling and looking are single short requests. Measured in our own copy (`server/tests/load.py`), with 63 agents and 70 viewers: 30 players who buy something and sell it again every six seconds without a pause, far more than anybody does, take 7.4% of one processor core, and 30 who only walk about in a crowd 4.7% in the same run. The memory stays at 395 MB.
+
+Checked: `server/tests/test_goods.py` (the same prices in page and server, 600 random deals in which nobody gets richer, homes, looks, a hard restart, a new life), `test_players.py` (a fine car is seen only under its owner; 16,000 small lies bring no more than one; every honest way to earn stays below the limit, and a whole honest career up to director passes), `wheel.mjs`, `bills.mjs`, and every sheet, both cars and all five things on a computer and a phone.
+
+Weak: homes look inside as they did before, one cannot furnish them yet.

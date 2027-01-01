@@ -303,11 +303,11 @@ class Bank:
             self.put(b, "sav", n, f"Loan, back in {m} instalments")
             self.put(b, "sav", -math.ceil(n * FEE), "Fee for the loan")
         elif what == "bill":  # the rent or the power of his room: money that leaves the city's pockets for good
-            if d.get("k") not in ("rent", "power"):
+            if d.get("k") not in ("rent", "power", "care"):
                 raise No("The bank does not know this bill.")
             if n > b["sav"]["n"]:
                 raise No("There is not as much in the savings account.")
-            self.put(b, "sav", -n, "Rent" if d["k"] == "rent" else "Power bill")
+            self.put(b, "sav", -n, dict(rent="Rent", power="Power bill", care="Upkeep of a home")[d["k"]])
         elif what == "repay":
             q = b["loan"]
             if not q:

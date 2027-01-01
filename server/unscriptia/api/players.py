@@ -20,6 +20,9 @@ def place_of(v):
     return v if v.startswith("r:") or v.split(":")[0] in RIDES else ""
 
 
+FINE = {**dict.fromkeys("efgh", "vayu"), **dict.fromkeys("ijkl", "mahal")}  # the paints of the two fine cars, as web/src/play/wheel.ts has them
+
+
 class Player:
     def __init__(self, user, pid, name):
         self.user, self.id, self.name = user, pid, name
@@ -41,6 +44,7 @@ class Players:
         self.hub, self.lives = hub, lives
         self.on, self.at, self.knows = {}, {}, {}  # by the queue of the connection: the player, the cell that is looked at, and whom the viewer has been shown
         self.gone_ = lambda pid, p: None  # somebody has stopped playing (ties.py)
+        self.owns = lambda user, k: False  # has he bought this fine car? (goods.py)
         lives.tell, lives.near, lives.serves, lives.stands = self.tell, self.near, self.serves, self.stands
 
     # --- what the connections say ---
@@ -89,6 +93,8 @@ class Players:
             return
         p.x, p.z = v[0], v[1]
         p.what = v[4] if isinstance(v[4], str) and len(v[4]) <= 20 and all(c.isalpha() or c == " " for c in v[4]) else ""
+        if p.what[:6] == "drive " and (k := FINE.get(p.what[6:7])) and not self.owns(p.user, k):
+            p.what = "drive a" + p.what[7:]  # nobody is seen in a car that he has not bought
         p.place = place_of(v[5])
         if not p.place:
             p.street = (p.x, p.z)

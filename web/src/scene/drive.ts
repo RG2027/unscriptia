@@ -1,5 +1,5 @@
 import { get, type Layout } from '../net'
-import { drinks, limit, MAKES, needs, roll, within, type Own, type Rule } from '../play/wheel'
+import { drinks, fine, limit, make, needs, roll, within, type Own, type Rule } from '../play/wheel'
 import type { News, Ride, Seat } from './aboard'
 import { foot, wheels } from './foot'
 import { rolls } from './heard'
@@ -65,12 +65,12 @@ function rules(t: number) {
 /** Goes on to a time of the city's clock: once a frame, before anything else is drawn. */
 export function goes(t: number) {
   const W = wheel; if (W.t < 0 || t < W.t) { W.t = t; return } const dt = get().paused ? 0 : Math.min(.1, t - W.t); W.t = t; if (dt <= 0) return
-  const Q = MAKES[W.kind], half = Q.half, free = folk(half); W.people = W.v > .5 ? free < needs(W.v, wet.value) + 1.2 : free < 1.2 && W.gas > 0; const onRoad = !!lane && Math.abs(lane.off) < lane.e.w + .8 || W.y > 1
+  const Q = make(W), half = Q.half, free = folk(half); W.people = W.v > .5 ? free < needs(W.v, wet.value) + 1.2 : free < 1.2 && W.gas > 0; const onRoad = !!lane && Math.abs(lane.off) < lane.e.w + .8 || W.y > 1
   const m = Math.max(1, Math.ceil(Math.abs(W.v) * dt / .4)); for (let i = 0; i < m; i++) {
-    const x0 = W.x, z0 = W.z, turn0 = W.turn, went = roll(W, W.kind, { gas: W.gas, left: W.left, stop: W.stop, road: onRoad, wet: wet.value, fuel: W.fuel > 0, most: W.v < 0 ? 99 : Math.max(0, within(free, wet.value)) }, dt / m); if (!went) break; const x1 = W.x, z1 = W.z; W.x = x0; W.z = z0
+    const x0 = W.x, z0 = W.z, turn0 = W.turn, went = roll(W, W.kind, { gas: W.gas, left: W.left, stop: W.stop, road: onRoad, wet: wet.value, fuel: W.fuel > 0, most: W.v < 0 ? 99 : Math.max(0, within(free, wet.value)) }, dt / m, Q); if (!went) break; const x1 = W.x, z1 = W.z; W.x = x0; W.z = z0
     const r = wheels(x0, z0, W.y, x1, z1, W.turn, half); if (typeof r === 'string') { if (r.length > 9) say(r); hit(W.v); W.turn = turn0; W.v *= -.15; break }
     if (bumps(r.x, r.z, half)) { hit(W.v); W.turn = turn0; W.v *= -.15; break }
-    const go = went / (dt / m), lost = r.push > .004 ? Math.max(0, 1 - Math.hypot(r.x - x0, r.z - z0) / went) : 0; if (lost > .25) { hit(W.v * lost); W.v *= 1 - lost * .9 } if (lost > .8) W.turn = turn0; W.x = r.x; W.z = r.z; W.y += (r.y - W.y) * Math.min(1, dt / m * (2 + go * 1.2)); W.went += went; if (W.gas) W.fuel = Math.max(0, W.fuel - drinks(W.kind, went))
+    const go = went / (dt / m), lost = r.push > .004 ? Math.max(0, 1 - Math.hypot(r.x - x0, r.z - z0) / went) : 0; if (lost > .25) { hit(W.v * lost); W.v *= 1 - lost * .9 } if (lost > .8) W.turn = turn0; W.x = r.x; W.z = r.z; W.y += (r.y - W.y) * Math.min(1, dt / m * (2 + go * 1.2)); W.went += went; if (W.gas) W.fuel = Math.max(0, W.fuel - drinks(W, went))
   }
   const s = Math.sin(W.turn), c = Math.cos(W.turn), nose = W.y > .25 ? deckAt(W.x + s * 1.5, W.z + c * 1.5, W.y) - deckAt(W.x - s * 1.5, W.z - c * 1.5, W.y) : 0; W.pitch += (-Math.atan2(nose, 3) - W.pitch) * Math.min(1, dt * 6)
   rules(t); foot.x = W.x; foot.z = W.z; foot.y = W.y; foot.speed = 0; foot.turn = W.turn; rolls(ME, W.kind === 'car' ? 'car' : W.kind, W.x, W.y, W.z, W.turn, Math.abs(W.v), half[1] * 2, performance.now() - W.horn < 200, dt);
@@ -79,14 +79,14 @@ const hit = (v: number) => { const a = Math.abs(v); if (a > 1.6) wheel.hit = Mat
 road.own = () => wheel.on ? { id: ME, kind: wheel.kind, x: wheel.x, y: wheel.y, z: wheel.z, turn: wheel.turn, pitch: wheel.pitch, v: Math.abs(wheel.v), tone: wheel.tone, went: wheel.went, driven: true, guest: wheel.guest } satisfies CarNow : null
 /** Driving as a ride, so that the camera, the seats and the friends beside him are the same as in everything else one can sit in. */
 export function driveRide(_: Layout, seat: Seat): Ride | null {
-  if (!wheel.on) return null; const S = SEATS[wheel.kind], at = WHEEL[wheel.kind]; let lean = 0, last = 0
+  if (!wheel.on) return null; const F = fine(wheel.kind, wheel.tone), S = SEATS[wheel.kind], at = WHEEL[wheel.kind]; let lean = 0, last = 0
   return {
-    seat, driven: true, seated: true, floor: S.floor, half: S.half, away: [5.5, -4, 2.6], places: [{ id: 'wheel', name: 'Drive', ...at }, ...(wheel.kind === 'scooter' ? S.places.slice(0, 1) : S.places.filter(p => p.id !== 'back'))], partFor: () => 0, step: (x, z) => [x, z],
+    seat, driven: true, seated: true, floor: S.floor, half: F ? make(wheel).half : S.half, away: F ? [6.4, -4.6, 2.5] : [5.5, -4, 2.6], places: [{ id: 'wheel', name: 'Drive', ...at }, ...(wheel.kind === 'scooter' ? S.places.slice(0, 1) : S.places.filter(p => p.id !== 'back'))], partFor: () => 0, step: (x, z) => [x, z],
     pose: t => {
       if (!wheel.on) return null; goes(t); const W = wheel, s = Math.min(1, Math.abs(W.v) / 9), a = S.shake[0] * (1 - s) + S.shake[1] * s, dt = Math.min(.1, Math.max(0, t - last)); last = t
       const want = W.kind === 'scooter' ? -Math.atan(W.bend * W.v * W.v / 9.8) : W.bend * W.v * W.v * .011; lean += (Math.max(-.5, Math.min(.5, want)) - lean) * Math.min(1, dt * 7)
       return { x: W.x, z: W.z, y: W.y + .07 + a * (Math.sin(t * 9.7) * .6 + Math.sin(t * 17.3 + 1) * .4), turn: W.turn, pitch: W.pitch + a * .5 * Math.sin(t * 7.1), roll: lean + a * .7 * Math.sin(t * 5.7 + 2), moving: Math.abs(W.v) }
     },
-    news: (): News => ({ title: MAKES[wheel.kind].name, text: '', left: 1e3, next: '', gone: null }),
+    news: (): News => ({ title: make(wheel).name, text: '', left: 1e3, next: '', gone: null }),
   }
 }

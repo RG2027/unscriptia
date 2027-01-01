@@ -41,7 +41,7 @@ class World:
         return dict(dict(money=self.lives.have(r), debt=0, got=r["seq"]), **more)
 
     def earn(self, user, key, n):
-        self.t += n / L.RATE + 1
+        self.t += n / L.LOW + 1
         assert self.lives.save(user, key, self.life(user, money=self.lives.have(self.lives.on[user]) + n))
 
 
@@ -86,7 +86,7 @@ def test_the_last_device_plays(town):
     assert v.save("u1", new, town.life("u1"))
     v.flush()
     later = L.Lives(v.store)  # after a restart the browser goes on with the key that it has
-    assert later.save("u1", new, dict(money=4000 + 300 * L.RATE, debt=0, got=0)), "and with what he has earned in the meantime"
+    assert later.save("u1", new, dict(money=4000 + 300 * L.LOW, debt=0, got=0)), "and with what he has earned in the meantime"
     with pytest.raises(L.No):
         later.save("u1", key, dict(money=4000, debt=0, got=0))
     assert not later.save("u1", new, dict(money=9 ** 9, debt=0, got=0))
@@ -107,7 +107,7 @@ def test_money_out_of_nowhere_is_refused(town):
     v, (key, _) = town.lives, town.join("u1", "Asha")
     assert not v.save("u1", key, town.life("u1", money=10 ** 6))
     town.t += 60
-    assert not v.save("u1", key, town.life("u1", money=4000 + 60 * L.RATE + L.BURST + 1))
+    assert not v.save("u1", key, town.life("u1", money=4000 + 60 * L.LOW + L.BURST + 1))
     assert v.save("u1", key, town.life("u1", money=4000 + 1400))
     town.t += 86400 * 9  # somebody who was away for long has not earned all that time
     assert not v.save("u1", key, town.life("u1", money=10 ** 6))
@@ -121,6 +121,43 @@ def test_money_out_of_nowhere_is_refused(town):
     with pytest.raises(L.No):
         v.save("u1", key, town.life("u1", lines=["x" * 200] * 200))
     assert v.have(v.on["u1"]) == 5400
+
+
+def test_many_small_lies_bring_no_more_than_one(town):
+    v, (key, _) = town.lives, town.join("u1", "Asha")
+    got = 0
+    for _ in range(4000):  # a program that hands over a life ten times a second, a little richer each time, by every sum that could pass
+        town.t += .1
+        for n in (2000, 200, 20, 2):
+            got += n * v.save("u1", key, town.life("u1", money=4000 + got + n))
+    assert got <= 400 * L.LOW + L.BURST, got
+    v.start("u1")  # to begin again on another device gives nothing new
+    key = v.on["u1"]["key"]
+    assert not v.save("u1", key, town.life("u1", money=4000 + got + 1000))
+
+
+def test_nobody_is_a_director_at_once(town):
+    v, (key, _) = town.lives, town.join("u1", "Asha")
+    town.t += 60
+    grand = dict(certs=["accounts", "business", "law"], study=dict(accounts=4, business=4, law=6), degrees=["law"], trades={"office helper": 10, "junior officer": 25, "manager": 60})
+    assert not v.save("u1", key, town.life("u1", **grand)), "that takes more than an hour"
+    assert not v.save("u1", key, town.life("u1", certs=["medicine"])), "a doctor who was never taught"
+    assert not v.save("u1", key, town.life("u1", degrees=["medicine"]))
+    life = dict(certs=[], study={}, degrees=[], trades={})
+    for c, n in (("accounts", 4), ("business", 4), ("law", 6)):  # the honest way: every lesson and every shift takes its time
+        for i in range(n):
+            town.t += 30
+            life["study"][c] = i + 1
+            life["certs"] = life["certs"] + [c] * (i + 1 == n)
+            assert v.save("u1", key, town.life("u1", **life))
+    for trade, pay, n in (("office helper", 340, 10), ("junior officer", 560, 25), ("manager", 900, 60), ("director", 1400, 30)):
+        life["degrees"] = ["law"] * (trade == "director")
+        for i in range(n):
+            town.t += 45
+            life["trades"][trade] = i + 1
+            assert v.save("u1", key, town.life("u1", money=v.have(v.on["u1"]) + pay + 100 * (i >= 40) + 100 * (trade == "director"), **life)), (trade, i)
+    for bad in (dict(trades=[1]), dict(trades={"manager": "x"}), dict(certs="law"), dict(certs=[[1]]), dict(study=None), dict(degrees={"a": 1})):
+        v.save("u1", key, town.life("u1", **bad))  # nonsense stops nobody else
 
 
 def test_debts_cannot_hide_money(town):
@@ -312,13 +349,21 @@ def test_nobody_gains_by_trading_with_himself(town):
 def test_the_numbers_are_those_of_the_page():
     """The page shows what things cost and how they go: both sides have to count alike."""
     js = ("import('%s/web/src/play/firm.ts').then(async m=>{const l=await import('%s/web/src/play/life.ts'),o=await import('%s/web/src/play/offers.ts'),s=await import('%s/web/src/play/school.ts');const d=JSON.parse(require('fs').readFileSync('%s/web/src/play/errands.json'));"
-          "const best=Math.max(...[...d.jobs.map(([t,c,n])=>({trade:t,course:c,needed:!!n})),...Object.values(o.POSTS).flat()].map(j=>o.pays(d,{trades:{[j.trade]:99},certs:[j.course],degrees:Object.keys(s.DEGREES)},j)));"
-          "console.log(JSON.stringify({trades:m.TRADES,levels:m.LEVELS,wage:m.WAGE,mates:m.MATES,start:l.START,best,shift:l.SHIFT,parcel:m.handed({pay:m.fee(900)},false)}))})") % ((ROOT.as_posix(),) * 5)
+          "const h=await import('%s/web/src/play/houses.ts'),w=await import('%s/web/src/play/wheel.ts');const posts=[...d.jobs.map(([t,c,n])=>({trade:t,course:c,needed:!!n})),...Object.values(o.POSTS).flat()].map(j=>[j.trade,j.course,o.pays(d,{trades:{[j.trade]:99},certs:[j.course],degrees:Object.keys(s.DEGREES)},j)]),best=Math.max(...posts.map(p=>p[2]));"
+          "console.log(JSON.stringify({trades:m.TRADES,levels:m.LEVELS,wage:m.WAGE,mates:m.MATES,start:l.START,best,shift:l.SHIFT,parcel:m.handed({pay:m.fee(900)},false),posts,ranks:h.RANKS.map(r=>[r.trade,r.pay,r.after,r.course]),extra:s.EXTRA,lesson:l.LESSON,"
+          "ways:[100,200,350,600,900,2200].flatMap(n=>[m.handed({pay:m.fee(n)},false)/(n/w.MAKES.car.top+6),w.fareFor(Math.max(350,n))/(Math.max(350,n)/w.MAKES.auto.top+6)])}))})") % ((ROOT.as_posix(),) * 7)
     out = subprocess.run(["node", "--experimental-strip-types", "-e", js], capture_output=True, text=True)
     d = json.loads(out.stdout.strip().splitlines()[-1])
     assert {k: (t["cost"], t["go"], tuple(map(tuple, t["best"]))) for k, t in d["trades"].items()} == {k: (a, b, tuple(c)) for k, (a, b, c) in L.TRADES.items()}
     assert tuple((q["cost"], q["rate"], q["staff"], q["till"]) for q in d["levels"]) == L.LEVELS
     assert (d["wage"], d["mates"], d["start"]) == (L.WAGE, L.MATES, L.START)
+    assert tuple(map(tuple, d["ranks"])) == L.RANKS and d["extra"] == L.EXTRA and d["lesson"] > L.LESSON and d["shift"] > L.SHIFT
+    for trade, course, pay in d["posts"]:  # whoever does nothing but work, and never stops
+        assert pay / d["shift"] < L.fastest(dict(certs=[course], trades={trade: 99})), (trade, pay)
+    steps = {t: 99 for t, *_ in L.RANKS}
+    for i, (_, pay, _, _) in enumerate(L.RANKS):
+        assert (pay + 200) / d["shift"] < L.fastest(dict(certs=[r[3] for r in L.RANKS[:i + 1]], trades=steps)) <= L.RATE
+    assert max(d["ways"]) < L.LOW, "parcels by car and passengers without a pause"
     assert d["best"] / d["shift"] * 1.4 < L.RATE and d["best"] + d["parcel"] < L.BURST, "an honest player is never refused"
 
 
@@ -379,6 +424,14 @@ def test_players_see_who_is_near_and_nobody_else(street):
 
 def town_id(p, user):
     return p.lives.row(user)["id"]
+
+
+def test_fine_cars_are_seen_only_under_their_owners(street):
+    p = street
+    p.owns = lambda user, k: (user, k) == ("u2", "vayu")
+    for q, said, seen in (("a", "drive e", "drive a"), ("a", "drive l g", "drive a g"), ("a", "drive c g", "drive c g"), ("b", "drive e g", "drive e g"), ("b", "drive h", "drive h"), ("b", "drive i", "drive a"), ("b", "drive z", "drive z")):
+        go(p, q, 10, 10, what=said)
+        assert p.on[q].what == seen, (q, said)
 
 
 def test_a_crowd_has_an_end(town):

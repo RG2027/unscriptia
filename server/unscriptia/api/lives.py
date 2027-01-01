@@ -8,10 +8,13 @@ import math
 import secrets
 import time
 
+from ..world.life import COURSES, RISE, SKILLED, WAGE as PAID
 from .guards import bad, clean
 
 START = 4000  # what somebody comes with, as in web/src/play/life.ts
-RATE, BURST, AWAY = 50, 2500, 3600  # rupees a second that a life can bring in at the very most, something on top, and the longest time for which that counts
+RATE, LOW, BURST, AWAY = 50, 18, 2500, 3600  # rupees a second that a life can bring in at the very most, and without having learned anything; something on top, once; and the longest time for which that counts
+RANKS = (("office helper", 340, 0, ""), ("junior officer", 560, 10, "accounts"), ("manager", 900, 25, "business"), ("director", 1400, 60, "law"))  # as in web/src/play/houses.ts: the steps in a great house, what a shift there brings, the shifts on the step before, and the course
+EXTRA, LESSON, READY = 100, 27, 120  # what a degree adds to a shift, the seconds of a lesson, and how many seconds somebody may be ahead of the clock
 # The same numbers as in web/src/play/firm.ts: what a stall costs, how well it goes and its best hours; and for each step what it costs, rupees a minute, people, what the till holds.
 TRADES = {"chai": (6000, 1, ((7, 11), (16, 20))), "flowers": (6500, 1, ((6, 11), (17, 20))), "fruit": (7000, 1.06, ((9, 20),)), "bhel": (8000, 1.16, ((16, 23),)), "vadapav": (9000, 1.26, ((8, 11), (17, 22))), "books": (10000, 1.3, ((10, 20),))}
 LEVELS = ((0, 90, 1, 2000), (15000, 220, 2, 5000), (50000, 650, 4, 15000), (200000, 2200, 12, 50000), (800000, 8000, 40, 200000))
@@ -56,6 +59,35 @@ def body_of(raw):
     return dict(name=name, look=look, gait={k: v for k, v in gait.items() if k in GAIT and number(v, -10, 10) is not None})
 
 
+def table(life, k):
+    return {n: v for n, v in t.items() if number(v, 0, 1e7)} if isinstance(t := life.get(k), dict) else {}
+
+
+def words(life, k):
+    return {c for c in t if isinstance(c, str)} if isinstance(t := life.get(k), list) else set()
+
+
+def fastest(life):
+    """The most that an honest player of this life can earn in a second: with what he has learned, on the step that he has reached, without ever pausing."""
+    certs, trades = words(life, "certs"), table(life, "trades")
+    best = max([PAID, *(max(SKILLED, 150 * COURSES[c][2]) for c in certs if c in COURSES)])
+    for (before, *_), (_, pay, after, course) in zip(RANKS, RANKS[1:]):
+        if trades.get(before, 0) < after or course not in certs:
+            break
+        best = max(best, pay)
+    return min(RATE, max(LOW, (best + 2 * RISE + EXTRA) / SHIFT))
+
+
+def toil(was, life):
+    """The seconds that the new steps of a life take at the very least: shifts in a great house and lessons. None if somebody has learned what he was never taught."""
+    old, new, a, b = table(was, "trades"), table(life, "trades"), table(was, "study"), table(life, "study")
+    if any(c not in COURSES or b.get(c, 0) < COURSES[c][2] for c in words(life, "certs") - words(was, "certs")):
+        return None
+    if words(life, "degrees") - words(was, "degrees") and len(words(life, "certs")) < 2:
+        return None
+    return SHIFT * sum(max(0, new.get(t, 0) - old.get(t, 0)) for t, *_ in RANKS) + LESSON * sum(max(0, n - a.get(c, 0)) for c, n in b.items())
+
+
 def crowd(kind, hour):
     """How many come at this hour: none in the night, and most when the goods are wanted."""
     return 0 if hour < 6 or hour >= 23.5 else 1.35 if any(a <= hour < b for a, b in TRADES[kind][2]) else .7
@@ -70,6 +102,7 @@ class Lives:
     def __init__(self, store, hour=lambda: 12.0, clock=time.time, day=lambda: 0):
         self.store, self.hour, self.clock, self.day = store, hour, clock, day
         self.on = {}  # user: his row, while he plays or something of it is not yet written
+        self.room = {}  # user: the rupees that he could have earned by now and has not, and the seconds in which he could have worked or learned
         self.asked = {}  # player: (business, who asks, until when)
         self.tell = lambda user, what: None  # how a player hears of something (players.py)
         self.near = lambda a, b: True  # do two players stand together? (players.py)
@@ -80,6 +113,7 @@ class Lives:
         self.earned = lambda user, n: None  # somebody has made money himself
         self.purse = lambda user, n: n  # what reaches the pocket of money that comes in
         self.closes = lambda user, gone=False: []  # a life is over, and its accounts are
+        self.wears = lambda user, look: None  # what he would have to buy before he can be seen like this (goods.py)
         self.stands = lambda pid, f: True  # does a player stand at that counter? (players.py)
         self.firms = {r["id"]: json.loads(r["data"]) for r in store.all("SELECT id,data FROM firms")}
         self.mine = {}  # player: his businesses, the first one first. In the table stands only the first of them, as before there could be more
@@ -144,6 +178,8 @@ class Lives:
     def dress(self, user, raw):
         """Makes the one character of a login, or changes how it looks."""
         me, r = body_of(raw), self.row(user)
+        if missing := self.wears(user, me["look"]):
+            raise No(f"You have to buy {missing} first.")
         if r:
             r["self"] = me
             for i in self.of(r):
@@ -195,9 +231,16 @@ class Lives:
         got, had = life.get("got", 0), was.get("got", 0)
         if money is None or debt is None or not isinstance(got, int) or isinstance(got, bool) or not had <= got <= r["seq"]:
             return False
-        gain = money - debt - was.get("money", START) + was.get("debt", 0) - sum(q["n"] for q in r["news"] if had < q["i"] <= got)
-        if gain > RATE * min(AWAY, max(0, now - r["seen"])) + BURST:
+        work, left = toil(was, life), self.room.get(user, (BURST, READY))
+        if work is None:
             return False
+        gain = money - debt - was.get("money", START) + was.get("debt", 0) - sum(q["n"] for q in r["news"] if had < q["i"] <= got)
+        # What he may earn fills up with the time that has passed, and whatever he earns takes of it: many small lies bring no more than one.
+        pace, gone = fastest(life), min(AWAY, max(0, now - r["seen"]))
+        purse, hours = min(BURST + pace * AWAY, left[0] + pace * gone), min(READY + AWAY, left[1] + gone)
+        if gain > purse or work > hours:
+            return False
+        self.room[user] = purse - max(0, gain), hours - work
         r["free"] += max(0, int(gain))
         self.earned(user, gain)
         r["seen"] = now

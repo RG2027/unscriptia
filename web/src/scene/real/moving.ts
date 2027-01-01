@@ -30,6 +30,9 @@ import { sees, Swarm, thin, view, weld } from './far'
 import { grown, schoolRun, type Stander } from './street'
 import { closed, shut } from '../shut'
 import { linkAt } from '../strip'
+import { rate } from '../../play/goods'
+import { PLAIN, TONES as PAINT } from '../../play/wheel'
+import { mahal, vayu } from '../luxury'
 import { boarding, coming, forWhom, halted, herPlaces, leaving, partEnd, woman, type Halted } from '../platform'
 import { along, deckAt, nodes, signal, state, tiles, WALK, type Edge, type Node, type Post, treads } from './tiles'
 
@@ -177,7 +180,7 @@ export function ambulance() {
 const D2 = '#2b2d33'
 
 const at_ = { x: 0, z: 0, dx: 0, dz: 0, half: 4 }, A2 = { ...at_ }, B2 = { ...at_ }, BUS_CELLS = new Set(BUS.has.split(' ')), at = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }, ahead = { x: 0, z: 0, y: 0, dx: 0, dz: 0 }
-type Car = { kind: number; own: number; e: Edge | null; way: 1 | -1; s: number; v: number; max: number; len: number; x: number; z: number; y: number; turn: number; tone: number; stuck: number; lane: number; /** Ridden by the viewer: its own clock, and the metres since he got in. */ t?: number; went?: number; /** Where he will turn at the next corner. */ next?: { e: Edge; way: 1 | -1 } | null }
+type Car = { kind: number; own: number; e: Edge | null; way: 1 | -1; s: number; v: number; max: number; len: number; x: number; z: number; y: number; turn: number; tone: number; stuck: number; lane: number; /** 1 or 2 for one of the fine cars. */ fine: number; /** Ridden by the viewer: its own clock, and the metres since he got in. */ t?: number; went?: number; /** Where he will turn at the next corner. */ next?: { e: Edge; way: 1 | -1 } | null }
 type Bus = { id: string; line: Way; s: number; v: number; rest: number; halt: number; x: number; z: number; y?: number; turn: number; gone: boolean; /** Ridden by the viewer: its own clock, and how many stops lie behind it. */ t?: number; stops?: number }
 export type Body = { x: number; z: number }
 /** Has the viewer just come to a new place? Then streets and platforms fill at once, before his eyes; otherwise people and cars come in from out of sight. */
@@ -192,10 +195,10 @@ const KINDS = ['auto', 'car', 'scooter', 'truck'] as const, LEN = [2.6, 4, 1.9, 
 /** The Sea Link has cars of its own (strip.ts). */
 const links = new WeakMap<Edge, boolean>(), bridge = (e: Edge) => { let b = links.get(e); if (b === undefined) { if (e.c > 2) b = false; else { along(e, e.L / 2, ahead); b = linkAt(ahead.x, ahead.z) } links.set(e, b) } return b }
 export class Traffic {
-  group = new THREE.Group(); private fleets: Fleet[]; private cars: Car[] = []; private busy: Fleet; private cab: Fleet; private buses = new Map<string, Bus>(); private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private shut = ''; private at = { x: 1e9, z: 0 }; private r = seeded(5); private ways = new Ways(BUS.cell); private old: Way[] | null = null; private asked = new Set<string>(); private askAt = 0; private passes: { way: Way; on: [number, number][] }[] | null = null; private passed = { x: 0, z: 0, v: -1 }; private done = new Set<string>(); private fronts = new Fronts(); private boards = new StopBoards(); private gone = false; private here = new Arrival(); beams: [number, number, number, number][] = []; private stops: Post[] = []
+  group = new THREE.Group(); private fleets: Fleet[]; private cars: Car[] = []; private busy: Fleet; private cab: Fleet; /** The two fine cars (luxury.ts). Few of them drive about, and most of those where homes cost most. */ private grand: Fleet[]; private buses = new Map<string, Bus>(); private roads: Edge[] = []; private sum: number[] = []; private seen = -1; private shut = ''; private at = { x: 1e9, z: 0 }; private r = seeded(5); private ways = new Ways(BUS.cell); private old: Way[] | null = null; private asked = new Set<string>(); private askAt = 0; private passes: { way: Way; on: [number, number][] }[] | null = null; private passed = { x: 0, z: 0, v: -1 }; private done = new Set<string>(); private fronts = new Fronts(); private boards = new StopBoards(); private gone = false; private here = new Arrival(); beams: [number, number, number, number][] = []; private stops: Post[] = []
   constructor(public base: THREE.Vector3, n: number) {
-    this.fleets = [new Fleet(rickshaw(), n, base, undefined, 2), new Fleet(car(), n, base, undefined, 2.5), new Fleet(scooter(), n, base, undefined, 1.6), new Fleet(truck(), 12, base, undefined, 4)]; this.open(); this.busy = new Fleet(cityBus(), Math.max(8, Math.round(n / 3)), base); this.cab = new Fleet(taxi(), n, base, undefined, 2.5); this.group.add(...[...this.fleets, this.busy, this.cab].flatMap(f => f.m), this.fronts.mesh, this.boards.group)
-    for (let i = 0; i < n; i++) { const q = this.r(), kind = q < .5 ? 0 : q < .74 ? 1 : q < .95 ? 2 : 3; this.cars.push({ kind, own: kind, e: null, way: 1, s: 0, v: 0, max: (kind === 3 ? 6.5 : kind === 2 ? 9 : 7.6) + this.r() * 2, len: LEN[kind], x: 0, z: 0, y: 0, turn: 0, tone: Math.floor(this.r() * 7), stuck: 0, lane: this.r() }) }
+    this.fleets = [new Fleet(rickshaw(), n, base, undefined, 2), new Fleet(car(), n, base, undefined, 2.5), new Fleet(scooter(), n, base, undefined, 1.6), new Fleet(truck(), 12, base, undefined, 4)]; this.open(); this.busy = new Fleet(cityBus(), Math.max(8, Math.round(n / 3)), base); this.cab = new Fleet(taxi(), n, base, undefined, 2.5); this.grand = [new Fleet(vayu(), 5, base, undefined, 2.6), new Fleet(mahal(), 5, base, undefined, 2.8)]; this.group.add(...[...this.fleets, this.busy, this.cab, ...this.grand].flatMap(f => f.m), this.fronts.mesh, this.boards.group)
+    for (let i = 0; i < n; i++) { const q = this.r(), kind = q < .5 ? 0 : q < .74 ? 1 : q < .95 ? 2 : 3; this.cars.push({ kind, own: kind, e: null, way: 1, s: 0, v: 0, max: (kind === 3 ? 6.5 : kind === 2 ? 9 : 7.6) + this.r() * 2, len: LEN[kind], x: 0, z: 0, y: 0, turn: 0, tone: Math.floor(this.r() * 7), stuck: 0, lane: this.r(), fine: 0 }) }
   }
   /** Which roads may a car use? */
   private static fit = (e: Edge, kind: number) => !bridge(e) && e.c <= (kind === 3 ? 3 : kind === 1 ? 4 : 5) && e.w >= (kind === 3 ? 3.4 : e.one ? 1.6 : kind === 1 ? 2.5 : 1.9)
@@ -206,6 +209,7 @@ export class Traffic {
   private place(c: Car, first: boolean, cam: THREE.Camera) {
     if (!this.roads.length) return
     if (c.own === 0) { const cab = onlyTaxis(this.at.x, this.at.z); c.kind = cab ? 1 : 0; c.len = LEN[c.kind]; if (cab) c.tone = 5 }
+    if (c.own === 1) { const q = this.r() * 30; c.fine = q < rate(this.at.x, this.at.z) ? this.r() < .5 ? 1 : 2 : 0; c.len = [LEN[1], 4.5, 5.2][c.fine]; if (c.fine) c.tone = Math.floor(this.r() * 4) }
     for (let i = 0; i < 6; i++) { const v = this.r() * this.sum[this.sum.length - 1]; let lo = 0, hi = this.sum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (this.sum[m] < v) lo = m + 1; else hi = m } const e = this.roads[lo]; if (!Traffic.fit(e, c.kind)) continue; const s = 4 + this.r() * (e.L - 8), d = Math.hypot(along(e, s, at).x - this.at.x, at.z - this.at.z); if (!first && d < 120) continue
       P.set(at.x - this.base.x, 1, at.z - this.base.z); if (!first && d < 200) { cam.getWorldDirection(S); const dx = at.x - (cam.position.x), dz = at.z - cam.position.z; if (dx * S.x + dz * S.z > 0) continue }
       if (this.cars.some(o => o !== c && o.e && Math.hypot(o.x - at.x, o.z - at.z) < 7) || [...this.buses.values()].some(o => Math.hypot(o.x - at.x, o.z - at.z) < 11)) continue; c.e = e; c.way = e.one || this.r() < .5 ? 1 : -1; c.s = s; c.v = 3; c.stuck = 0; this.spot(c, 1); return }
@@ -250,17 +254,17 @@ export class Traffic {
     if (below(c.x, c.z)) return false; rolls(id, c.len > 9 ? 'bus' : c.kind === 1 && c.tone === 5 ? 'taxi' : KINDS[c.kind], c.x, c.y, c.z, c.turn, c.v, c.len, free < 3.2, dt); return true
   }
   update(l: Layout, t: number, raw: number, x: number, z: number, people: Body[], cam: THREE.Camera, dark: number, hush: (x: number, z: number, w: number) => boolean) {
-    const own = aboard.on?.seat.id ?? '', dt = Math.min(raw, .08), fresh = this.here.now(x, z); this.folk = people; this.gather(x, z); this.beams = []; [...this.fleets, this.busy, this.cab].forEach(f => f.begin()); const tones = TONES, col = new THREE.Color()
+    const own = aboard.on?.seat.id ?? '', dt = Math.min(raw, .08), fresh = this.here.now(x, z); this.folk = people; this.gather(x, z); this.beams = []; [...this.fleets, this.busy, this.cab, ...this.grand].forEach(f => f.begin()); const tones = TONES, col = new THREE.Color()
     // Where the vehicles of agents are now. Other traffic makes room.
     lanes.rides(world.agents.values(), x, z); this.rides = []; for (const a of world.agents.values()) { const by = a.act.by, o = by === 'auto' || by === 'cab' || by === 'bike' || by === 'car' ? road.car(MARK + a.id) : by === 'bus' ? road.bus(MARK + a.id) : null; if (!o || Math.hypot(o.x - x, o.z - z) > 260 || below(o.x, o.z)) continue; const w = { x: o.x, z: o.z, turn: o.turn, v: o.v, len: by === 'bus' ? 10.6 : by === 'bike' ? 1.9 : 3.8 }; this.rides.push(w); for (const c of this.cars) if (c.e && c.t === undefined && by !== 'bus') { const [p, q] = into(o, c.x, c.z); if (Math.abs(p) < 1.5 && Math.abs(q) < (w.len + c.len) / 2) c.e = null } }
     let nr = 0; for (const c of this.cars) {
       const id = 'c' + nr++; if (!c.e || !tiles.has(c.e.tile) || Math.hypot(c.x - x, c.z - z) > RANGE + 25 || c.stuck > 14 && c.t === undefined) { const first = fresh || !c.e && c.v === 0; c.e = null; this.place(c, first, cam); if (!c.e) continue }
       if (id === own) { if (dark > .3) this.beams.push([c.x + Math.sin(c.turn) * (c.len / 2 + 5), c.y + .13, c.z + Math.cos(c.turn) * (c.len / 2 + 5), c.turn]); continue } c.t = c.next = undefined; if (!this.move(c, id, t, dt, people)) continue // the one that is ridden has moved already (road.ts)
-      if (hush(c.x, c.z, c.len / 2 + .7)) continue; const black = c.kind === 1 && c.tone === 5, f = black ? this.cab : this.fleets[c.kind], i = f.put(c.x, .07 + c.y, c.z, c.turn); if (!black && (c.kind === 1 || c.kind === 2)) f.tint(i, col.set(tones[c.tone])); if (dark > .05) this.beams.push([c.x + Math.sin(c.turn) * (c.len / 2 + 2.3), c.y + .13, c.z + Math.cos(c.turn) * (c.len / 2 + 2.3), c.turn])
+      if (hush(c.x, c.z, c.len / 2 + .7)) continue; const black = c.kind === 1 && c.tone === 5, f = c.fine ? this.grand[c.fine - 1] : black ? this.cab : this.fleets[c.kind], i = f.put(c.x, .07 + c.y, c.z, c.turn); if (!black && (c.kind === 1 || c.kind === 2)) f.tint(i, col.set(c.fine ? PAINT.car[c.fine * PLAIN + c.tone] : tones[c.tone])); if (dark > .05) this.beams.push([c.x + Math.sin(c.turn) * (c.len / 2 + 2.3), c.y + .13, c.z + Math.cos(c.turn) * (c.len / 2 + 2.3), c.turn])
     }
     for (const a of world.agents.values()) { if (a.act.by !== 'bike') continue; const o = road.car(MARK + a.id); if (!o || Math.hypot(o.x - x, o.z - z) > 420 || below(o.x, o.z)) continue; rolls('a' + a.id, 'scooter', o.x, o.y, o.z, o.turn, o.v, 1.9, false, dt); if (own !== MARK + a.id && (get().sel === a.id || !hush(o.x, o.z, 1.6))) this.fleets[2].tint(this.fleets[2].put(o.x, .07 + o.y, o.z, o.turn), col.set(o.tone)) } // the back seat of a scooter: he himself is drawn in People.tsx
     for (const a of world.agents.values()) { if (a.act.by !== 'car') continue; const o = road.car(MARK + a.id); if (!o || Math.hypot(o.x - x, o.z - z) > 420 || below(o.x, o.z)) continue; rolls('a' + a.id, 'car', o.x, o.y, o.z, o.turn, o.v, 4, false, dt); if (get().sel === a.id || !hush(o.x, o.z, 2.2)) { this.fleets[1].tint(this.fleets[1].put(o.x, .07 + o.y, o.z, o.turn), col.set(tones[a.home % 5])); if (dark > .05) this.beams.push([o.x + Math.sin(o.turn) * 4.3, o.y + .13, o.z + Math.cos(o.turn) * 4.3, o.turn]) } } // somebody of the city in their own car
-    this.runBuses(l, t, dt, x, z, people, dark, hush, fresh); if (his.on) { mine.cars = [...this.cars.filter(c => c.e), ...this.rides, ...[...this.buses.values(), ...this.lifts.values()].map(o => ({ x: o.x, z: o.z, turn: o.turn, v: 0, len: 10.6 }))]; if (dark > .3) { const k = his.kind === 'car' ? 6.4 : 5.6; this.beams.unshift([his.x + Math.sin(his.turn) * k, his.y + .13, his.z + Math.cos(his.turn) * k, his.turn]) } } [...this.fleets, this.busy, this.cab].forEach(f => f.end())
+    this.runBuses(l, t, dt, x, z, people, dark, hush, fresh); if (his.on) { mine.cars = [...this.cars.filter(c => c.e), ...this.rides, ...[...this.buses.values(), ...this.lifts.values()].map(o => ({ x: o.x, z: o.z, turn: o.turn, v: 0, len: 10.6 }))]; if (dark > .3) { const k = his.kind === 'car' ? 6.4 : 5.6; this.beams.unshift([his.x + Math.sin(his.turn) * k, his.y + .13, his.z + Math.cos(his.turn) * k, his.turn]) } } [...this.fleets, this.busy, this.cab, ...this.grand].forEach(f => f.end())
   }
   /** Loads the bus routes around the viewer, and finds out which of them pass close by, and where. */
   private routes(x: number, z: number) {
@@ -298,7 +302,7 @@ export class Traffic {
   private goes(o: { ref: string; to: string; x: number; z: number; y: number; turn: number }, t: number) {
     let e: Edge | null = null, best = 7, s = 0, way: 1 | -1 = 1; const ux = Math.sin(o.turn), uz = Math.cos(o.turn)
     for (const q of this.roads) { if (q.w < 1.8 || q.c > 5 || Math.hypot(q.a.x - o.x, q.a.z - o.z) > q.L + 9) continue; for (let d = 1; d < q.L; d += 3) { along(q, d, at); const far = Math.hypot(at.x - o.x, at.z - o.z), dot = at.dx * ux + at.dz * uz; if (far < best && Math.abs(dot) > .8 && (dot > 0 || !q.one)) { best = far; e = q; s = d; way = dot > 0 ? 1 : -1 } } }
-    if (e) this.left.push({ kind: 1, own: 1, e, way, s, v: 0, max: 8, len: 10.6, x: o.x, z: o.z, y: o.y, turn: o.turn, tone: 0, stuck: 0, lane: .2, t, ref: o.ref, to: o.to, until: t })
+    if (e) this.left.push({ kind: 1, own: 1, e, way, s, v: 0, max: 8, len: 10.6, x: o.x, z: o.z, y: o.y, turn: o.turn, tone: 0, stuck: 0, fine: 0, lane: .2, t, ref: o.ref, to: o.to, until: t })
   }
   private carries(a: Agent, t: number): BusNow | null {
     const q = lift(a, t, 3.2, true); if (!q) return null; let o = this.lifts.get(a.id); if (!o || o.t0 !== a.act.t0) { this.lifts.set(a.id, o = { t0: a.act.t0, ref: '', to: '', x: q.x, z: q.z, y: deckAt(q.x, q.z), turn: q.turn }) }
@@ -339,7 +343,7 @@ export class Traffic {
   /** How far left of the middle of its road a bus drives. */
   /** For the crowd: is something driving close by? */
   near(x: number, z: number) { return this.cars.some(c => c.e && Math.hypot(c.x - x, c.z - z) < 4) }
-  dispose() { this.gone = true; this.fronts.dispose(); this.boards.dispose(); this.fleets.forEach(f => f.dispose()); this.busy.dispose(); this.cab.dispose() }
+  dispose() { this.gone = true; this.fronts.dispose(); this.boards.dispose(); this.fleets.forEach(f => f.dispose()); this.busy.dispose(); this.cab.dispose(); this.grand.forEach(f => f.dispose()) }
 }
 
 /** The bodies of all strangers here, on foot and on trains: full figures near the camera, light ones further away. A number decides who somebody is, so he stays the same wherever he is drawn. */
