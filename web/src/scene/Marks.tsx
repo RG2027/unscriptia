@@ -2,11 +2,12 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { open, useMission } from '../play/mission'
+import { useContest } from '../play/contest'
 import { whereabouts } from '../play/now'
 import { foot } from './foot'
 import { uTime } from './geo'
 
-// Where a mission wants him: a ring on the ground and a faint light over it, one draw call for all of them.
+// Where a mission wants him, and the gates of a race: a ring on the ground and a faint light over it, one draw call for all of them.
 const MOST = 8, M = new THREE.Matrix4()
 /** A ring, and a tube of light that fades upwards. */
 function shape() {
@@ -16,10 +17,11 @@ function shape() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone, 4)); g.setIndex(idx); return g
 }
 export function Marks() {
-  const m = useMission(s => s.on), ref = useRef<THREE.InstancedMesh>(null!), geo = useMemo(shape, []), mat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), []); useEffect(() => () => { geo.dispose(); mat.dispose() }, [])
+  const m = useMission(s => s.on), r = useContest(s => s.race), ref = useRef<THREE.InstancedMesh>(null!), geo = useMemo(shape, []), mat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), []); useEffect(() => () => { geo.dispose(); mat.dispose() }, [])
   useFrame(() => {
     const mesh = ref.current; if (!mesh) return; let n = 0; if (m && foot.on) for (const s of open(m)) { const p = s.who ? whereabouts(s.who) ?? s : s, d = Math.hypot(p.x - foot.x, p.z - foot.z); if (d > 600 || n >= MOST) continue; const k = (s.who ? .55 : 1) * (1 + Math.sin(uTime.value * 2.4) * .05); M.makeScale(k, 1, k).setPosition(p.x, 0, p.z); mesh.setMatrixAt(n++, M) }
+    if (r && foot.on) for (const [i, g] of r.gates.entries()) if ((i === r.at || i === r.at + 1) && n < MOST && Math.hypot(g.x - foot.x, g.z - foot.z) < 900) { const k = i === r.at ? 2.6 + Math.sin(uTime.value * 2.4) * .12 : 1.2; M.makeScale(k, i === r.at ? 1.6 : .6, k).setPosition(g.x, 0, g.z); mesh.setMatrixAt(n++, M) }
     mesh.count = n; mesh.visible = n > 0; if (n) mesh.instanceMatrix.needsUpdate = true
   })
-  return m && <instancedMesh ref={ref} args={[geo, mat, MOST]} frustumCulled={false} renderOrder={5} raycast={() => null} />
+  return (m || r) && <instancedMesh ref={ref} args={[geo, mat, MOST]} frustumCulled={false} renderOrder={5} raycast={() => null} />
 }

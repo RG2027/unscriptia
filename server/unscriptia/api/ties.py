@@ -60,6 +60,7 @@ class Ties:
         lives.helps = lambda i: MORE if any(f == i and engine.t < until for f, until in self.hands.values()) else 0
         lives.ties = lambda user, forget=False: self.forget(user) or {} if forget else self.all(user)
         players.gone_ = self.left
+        self.gone = []  # who else wants to hear of it
 
     # --- who is who ---
     def person(self, aid):
@@ -438,6 +439,8 @@ class Ties:
         """A player has gone: whoever was with him goes home."""
         for a in self.with_(pid):
             self.ends(a, p)
+        for go in self.gone:
+            go(pid)
 
     # --- customers ---
     def buys(self, a, q):

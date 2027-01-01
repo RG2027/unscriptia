@@ -65,7 +65,7 @@ async def watch(stats, stop, at=None):
                 pass
 
 
-async def plays(i, stats, stop, talks, drives, firms, phones, shops, quests, laws, ids):
+async def plays(i, stats, stop, talks, drives, firms, phones, shops, quests, laws, games, ids):
     """One who plays as a browser does: he walks without a rest among ten others, and hands over his life once a minute."""
     look = dict(form="man", height=1, build=1, skin="#b5794c", hair="short", hairColor="#1d1716", top="shirt", topColor="#2f7f94", bottom="trousers", bottomColor="#2f4a74", shoes="#3c2a20")
     async with httpx.AsyncClient(base_url=BASE, timeout=60, transport=httpx.AsyncHTTPTransport(local_address=f"127.0.0.{10 + i}")) as c:
@@ -130,6 +130,11 @@ async def plays(i, stats, stop, talks, drives, firms, phones, shops, quests, law
                     q = await c.post("/api/play/law", json=dict(key=key, life=life, **(dict(do="steal", to=ids[i ^ 1]), dict(do="report"), dict(do="plead", say="guilty", by="fine"))[n // 6 % 3]))
                     assert q.status_code in (200, 400), q.text
                     stats["laws"] = stats.get("laws", 0) + 1
+                if games.is_set() and n % 4 == i % 4:  # an over of lane cricket, the board of the races, the list of the richest
+                    what = ("bat", "ball", "hit", "ball", "hit", "look", "rich", "leave")[n // 4 % 8]
+                    q = await c.post("/api/play/contest", json=dict(key=key, life=life, do=what, off=.03, side=0))
+                    assert q.status_code in (200, 400), q.text
+                    stats["games"] = stats.get("games", 0) + 1
                 if a and n % 12 == i % 12:  # a question every six seconds
                     done += 1
                     if done % 2:  # the card, an account, and then money into it: every step at the bank is written to the disk at once
@@ -174,9 +179,9 @@ async def main(seconds):
     (c3, m3), took = usage(pid), time.time() - t0
     print(f"{there} agents, 50 viewers: CPU {(c3 - c2) / took * 100:.1f}% of one core, memory {m3:.0f} MB")
     print(f"each viewer: {stats['hello'] / 1000:.0f} kB at the start, then {(stats['bytes'] - b0) / 50 / took:.0f} bytes per second before compression")
-    talks, drives, firms, phones, shops, quests, laws, ids = asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), {}
+    talks, drives, firms, phones, shops, quests, laws, games, ids = asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(), {}
     more, seen = dict(bytes=0, messages=0, hello=0, heard=0, said=0, asked=0, told=0, shifts=0, calls=0, deals=0), [asyncio.create_task(watch(dict(bytes=0, messages=0, hello=0), stop, [2000 * (k % 3), 10])) for k in range(20)]
-    seen += [asyncio.create_task(plays(i, more, stop, talks, drives, firms, phones, shops, quests, laws, ids)) for i in range(30)]
+    seen += [asyncio.create_task(plays(i, more, stop, talks, drives, firms, phones, shops, quests, laws, games, ids)) for i in range(30)]
     await asyncio.sleep(15)
     on = len(httpx.get(BASE + "/api/players").json()["players"])
     h0, s0, t0, (c4, _) = more["heard"], more["said"], time.time(), usage(pid)
@@ -232,6 +237,13 @@ async def main(seconds):
     await asyncio.sleep(seconds)
     (c19, m19), took = usage(pid), time.time() - t0
     print(f"the same 30 before the law, two and two, every three seconds: {more['laws'] - n0} steps, CPU {(c19 - c18) / took * 100:.1f}% of one core, memory {m19:.0f} MB")
+    laws.clear()
+    games.set()
+    await asyncio.sleep(3)
+    t0, (c18, _), n0 = time.time(), usage(pid), more.get("games", 0)
+    await asyncio.sleep(seconds)
+    (c19, m19), took = usage(pid), time.time() - t0
+    print(f"the same 30 play lane cricket and look at the boards, every two seconds: {more['games'] - n0} steps, CPU {(c19 - c18) / took * 100:.1f}% of one core, memory {m19:.0f} MB")
     stop.set()
     assert on == 30 and not [r for r in await asyncio.gather(*jobs, *seen, return_exceptions=True) if isinstance(r, Exception)]
     kill(pid)

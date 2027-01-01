@@ -112,6 +112,7 @@ class Lives:
         self.store, self.hour, self.clock, self.day, self.air = store, hour, clock, day, air
         self.on = {}  # user: his row, while he plays or something of it is not yet written
         self.room = {}  # user: the rupees that he could have earned by now and has not, and the seconds in which he could have worked or learned
+        self.noes = {}  # (who asked, who said no): until when he does not ask again
         self.asked = {}  # player: (business, who asks, until when)
         self.tell = lambda user, what: None  # how a player hears of something (players.py)
         self.near = lambda a, b: True  # do two players stand together? (players.py)
@@ -293,6 +294,15 @@ class Lives:
         if n > 0 and not own:
             r["free"] += int(n)
         self.touch(r)
+
+    def refuses(self, pid, by):
+        """Somebody has said no. He is not asked again by the same one for half an hour."""
+        now = self.clock()
+        self.noes = {k: t for k, t in self.noes.items() if t > now} | {(by, pid): now + 1800}
+
+    def bothers(self, r, o):
+        if self.noes.get((r["id"], o["id"]), 0) > self.clock():
+            raise No(f"{o['self']['name']} has said no. Let it rest for a while.")
 
     def gives(self, r, n):
         """Only what somebody has earned himself, or a new life would be worth four thousand rupees to a friend; and nothing that is borrowed."""

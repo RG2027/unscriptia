@@ -189,6 +189,11 @@ class Bank:
         m = int(self.e.t // self.month)
         return [self.e.day(), n if day == self.e.day() else 0, m, times if month == m else 0]
 
+    def worth(self, user):
+        """All that lies in his accounts, less what he owes."""
+        b = self.of(user)
+        return sum(a["n"] for a in (b["sav"], b["cur"]) if a) + sum(f["n"] for f in b["fds"]) - (b["loan"]["left"] if b["loan"] else 0)
+
     def show(self, user):
         b, t = self.of(user), self.e.t
         if not b["card"]:

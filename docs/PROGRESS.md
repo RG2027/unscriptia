@@ -1969,3 +1969,21 @@ Weak: whoever was on a mission when the server starts again has to take it once 
 Checked: `server/tests/test_law.py` (each of these rules, a hard restart, nonsense, and 4,000 random steps of two friends who rob, report, deny and bail each other: together they never have more, but for the wages of the workshop).
 
 Weak: the police are not seen running; one hears of them.
+
+## Level 124: teams, races, lane cricket and the richest (2 Jan)
+
+**Races.** The nearest station is the start and the finish. In between lie four gates for a run and five for a ride, drawn anew each week out of the places of the map, in the order that makes a round. Whoever calls a race waits 45 seconds for others. The server looks itself who is at which gate, and nobody gets there faster than it can be done. The twenty best times of a course are kept for the week.
+
+**The pot.** What all put in is what the first ones get: alone all of it back, two 70 and 30, three and more 60, 30 and 10 of a hundred. Whoever leaves before the start has his money back; if nobody comes home, all have.
+
+**Lane cricket.** Six balls each. The server bowls, sometimes slow and sometimes fast, left, straight or right, and works out the runs from the moment in which the bat moves. There is no money in it, so there is nothing to win by cheating.
+
+**Teams.** Up to eight, by asking somebody who stands beside one. A race won against others brings as many points as have come home, up to five, and a match two.
+
+**The richest.** Pocket, bank, homes, vehicles and tills, less the debts, worked out at most every five minutes. One press takes oneself out of it.
+
+**The load.** Thirty players who play lane cricket and look at the boards every two seconds: 9.2% of one core of a small server, 399 MB.
+
+Checked: `server/tests/test_contests.py` (the same course for everybody, the way from gate to gate, the pot to the last rupee, leaving before and after the start, a hard restart, cricket from both sides, teams, nonsense).
+
+Weak: a match is played on the screen, and others in the lane do not see it.
