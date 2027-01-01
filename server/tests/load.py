@@ -81,7 +81,7 @@ async def plays(i, stats, stop, talks):
                     if m[:9] == '{"hello":':
                         people.extend(a for a in json.loads(m)["hello"]["agents"].values() if a["act"]["kind"] not in ("walk", "sleep", "rough", "hospital", "jail"))
                     stats["heard"] += len(m) * (m[:5] in ('{"w":', '{"nea'))
-            ear, n, people = asyncio.create_task(hear()), 0, []
+            ear, n, people, done = asyncio.create_task(hear()), 0, [], 0
             while not stop.is_set():
                 x = 2000 * (i // 10) + 20 * math.sin(n / 9 + i)
                 z, a = i % 10 * 3 + n % 7 / 5, people[i % len(people)] if talks.is_set() and people else None
@@ -89,7 +89,11 @@ async def plays(i, stats, stop, talks):
                     x, z = a["act"]["x"] + 1 + n % 5 / 5, a["act"]["z"] + 1
                 await ws.send(json.dumps(dict(p=[round(x, 2), round(z, 2), 0, round(n % 6 / 2, 2), "", ""])))
                 if a and n % 12 == i % 12:  # a question every six seconds
-                    q = await c.post("/api/play/folk", json=dict(key=key, life=life, do="talk", who=a["id"], say=("hello", "how", "work", "news", "eat", "dream")[n // 12 % 6]))
+                    done += 1
+                    if done % 2:  # the card, an account, and then money into it: every step at the bank is written to the disk at once
+                        q = await c.post("/api/play/bank", json=dict(key=key, do=("card", "open", "in")[min(2, done // 2)], n=1))
+                    else:
+                        q = await c.post("/api/play/folk", json=dict(key=key, life=life, do="talk", who=a["id"], say=("hello", "how", "work", "news", "eat", "dream")[n // 12 % 6]))
                     stats["asked"] += 1
                     stats["told"] += q.status_code == 200
                     assert q.status_code in (200, 400, 409), q.text
@@ -143,7 +147,7 @@ async def main(seconds):
     t0, (c6, _), a0, g0 = time.time(), usage(pid), more["asked"], more["told"]
     await asyncio.sleep(seconds)
     (c7, m7), took = usage(pid), time.time() - t0
-    print(f"the same 30 each ask one of the people something every six seconds: {more['asked'] - a0} questions, {more['told'] - g0} answers, CPU {(c7 - c6) / took * 100:.1f}% of one core, memory {m7:.0f} MB")
+    print(f"the same 30 each ask one of the people something or go to the bank, every six seconds: {more['asked'] - a0} questions, {more['told'] - g0} answers, CPU {(c7 - c6) / took * 100:.1f}% of one core, memory {m7:.0f} MB")
     stop.set()
     assert on == 30 and not [r for r in await asyncio.gather(*jobs, *seen, return_exceptions=True) if isinstance(r, Exception)]
     kill(pid)

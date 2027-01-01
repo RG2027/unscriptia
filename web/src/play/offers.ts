@@ -3,12 +3,15 @@ import { DOCTOR, HOTEL, RENT, START, unfit, wage, type Life } from './life.ts'
 import { rs } from '../rupees.ts'
 import { full as brim, TRADES } from './firm.ts'
 
+/** The bank of the city. It exists nowhere else. */
+export const BANK = 'Seven Islands Bank'
 export type Row = [id: string, x: number, z: number, good: number, price: number, ...jobs: number[]]
 export type Data = { jobs: [name: string, course: string, needed: number, does: string][]; goods: [string, number][]; courses: Record<string, [name: string, school: string, lessons: number, price: number]>; wage: [number, number, number]; menu: Record<string, [number, number][]>; places: Row[] }
 export type Post = { trade: string; course: string; needed: boolean; does: string }
-export type Offer = { id: string; kind: 'eat' | 'plate' | 'work' | 'doctor' | 'sleep' | 'rent' | 'learn' | 'firm' | 'parcel' | 'mate' | 'folk' | 'trade' | 'help'; icon: string; text: string; /** What it costs or brings. */ n?: number; /** Why it does not go now. */ no?: string; food?: [what: string, filling: number]; post?: Post; bed?: 'room' | 'hotel' | 'bench'; at?: string }
+export type Offer = { id: string; kind: 'eat' | 'plate' | 'work' | 'doctor' | 'sleep' | 'rent' | 'learn' | 'firm' | 'parcel' | 'mate' | 'folk' | 'trade' | 'help' | 'bank' | 'atm'; icon: string; text: string; /** What it costs or brings. */ n?: number; /** Why it does not go now. */ no?: string; food?: [what: string, filling: number]; post?: Post; bed?: 'room' | 'hotel' | 'bench'; at?: string }
 /** Where he is: what the city has within reach, the room he stands in (the letter of its trade, or the word for what it is), and what there is to lie on. */
 export type Here = { rows: { row: Row; name: string }[]; kind: string; name: string; hour: number; bench: boolean; home: string; own: boolean; /** Metres to his own business, in the street. */ firm?: number; /** Has he a parcel already? */ carries?: boolean; /** Is there room for one in the street before him? */ free?: boolean; /** Another player beside him. */ mate?: string
+  /** At the counter of the bank, or at a cash machine. */ counter?: boolean; machine?: boolean
   /** One of the people of the city beside him: what he is called, whether the two know each other, and whether he goes along already. */ folk?: { name: string; known: boolean; with: boolean }; /** The stall of one of them: what it sells. */ stall?: { name: string; item: string; price: number; stock: number; food: number } }
 
 /** Who is wanted behind a board that the map knows only by its trade: what one is called, the course that pays better, whether one cannot do without it, and what one does. */
@@ -48,12 +51,13 @@ export function offers(d: Data, l: Life, h: Here): Offer[] {
   if (h.mate) out.push({ id: 'mate', kind: 'mate', icon: 'people', text: h.mate, at: 'Go together, give money, share a business' })
   if (h.folk) out.push({ id: 'folk', kind: 'folk', icon: 'people', text: `${h.folk.with ? 'Speak with' : 'Talk to'} ${h.folk.name.split(' ')[0]}`, at: h.folk.with ? 'Goes along with you' : h.folk.known ? 'You know each other' : '' })
   if (h.stall) { const q = h.stall; out.push({ id: 'trade', kind: 'trade', icon: q.food ? 'food' : 'shop', text: `Buy ${some(q.item)}`, n: -q.price, at: q.name, no: q.stock < 1 ? 'Sold out.' : q.food && full ? full : q.price > l.money ? 'Not enough money.' : '' }); out.push({ id: 'help', kind: 'help', icon: 'work', text: `Work at ${q.name}`, n: pays(d, l, shop), post: shop, at: q.name, no: unfit(l) }) }
-  const need = (o: Offer) => o.no ? 5 : o.kind === 'folk' ? h.folk!.with ? 4 : 1.2 : o.kind === 'trade' ? h.stall!.food ? l.food < 45 ? .5 : 1.9 : 2.2 : o.kind === 'help' ? 1.95 : o.kind === 'mate' ? .8 : o.kind === 'plate' ? 0 : o.kind === 'doctor' ? l.health < 50 ? 0 : 3.5 : o.kind === 'eat' ? l.food < 45 ? .5 : 3 : o.kind === 'sleep' ? l.rest < 30 ? .7 : 3 : o.kind === 'rent' ? l.room ? 4.5 : 2.5 : o.kind === 'learn' ? 2.6 : o.id === 'till' ? 1 : o.id === 'serve' ? 1.5 : o.id === 'office' ? l.firm ? 1.6 : 2.3 : o.kind === 'parcel' ? 2.4 : 2
+  if (h.counter) out.push({ id: 'bank', kind: 'bank', icon: 'bank', text: 'Go to the bank counter', at: BANK, no: h.hour < 9 || h.hour >= 18 ? 'Open from 9:00 to 18:00.' : '' }); if (h.machine) out.push({ id: 'atm', kind: 'atm', icon: 'rupee', text: 'Use the cash machine', at: BANK })
+  const need = (o: Offer) => o.no ? 5 : o.kind === 'bank' ? 1.7 : o.kind === 'atm' ? h.kind === 'i' ? 1 : 2.9 : o.kind === 'folk' ? h.folk!.with ? 4 : 1.2 : o.kind === 'trade' ? h.stall!.food ? l.food < 45 ? .5 : 1.9 : 2.2 : o.kind === 'help' ? 1.95 : o.kind === 'mate' ? .8 : o.kind === 'plate' ? 0 : o.kind === 'doctor' ? l.health < 50 ? 0 : 3.5 : o.kind === 'eat' ? l.food < 45 ? .5 : 3 : o.kind === 'sleep' ? l.rest < 30 ? .7 : 3 : o.kind === 'rent' ? l.room ? 4.5 : 2.5 : o.kind === 'learn' ? 2.6 : o.id === 'till' ? 1 : o.id === 'serve' ? 1.5 : o.id === 'office' ? l.firm ? 1.6 : 2.3 : o.kind === 'parcel' ? 2.4 : 2
   let posts = 0; return out.map((o, i) => [need(o) + (o.kind === 'work' && !o.no && ++posts > 2 ? .9 : 0), i, o] as const).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(q => q[2])
 }
 /** The nearest place of the city for a need, from a point. */
-export function nearest(d: Data, x: number, z: number, want: 'food' | 'work' | 'doctor' | 'school' | 'plate'): Row | null {
-  let best: Row | null = null, far = 1e12; for (const r of d.places) { if (!(want === 'food' ? r[3] >= 0 : want === 'plate' ? /_temple$/.test(r[0]) : want === 'doctor' ? /_clinic$/.test(r[0]) : want === 'school' ? /_school$/.test(r[0]) : r.slice(5).some(k => !d.jobs[k as number][2]))) continue; const q = (r[1] - x) ** 2 + (r[2] - z) ** 2; if (q < far) { far = q; best = r } } return best
+export function nearest(d: Data, x: number, z: number, want: 'food' | 'work' | 'doctor' | 'school' | 'plate' | 'bank'): Row | null {
+  let best: Row | null = null, far = 1e12; for (const r of d.places) { if (!(want === 'food' ? r[3] >= 0 : want === 'plate' ? /_temple$/.test(r[0]) : want === 'doctor' ? /_clinic$/.test(r[0]) : want === 'school' ? /_school$/.test(r[0]) : want === 'bank' ? /_office$/.test(r[0]) : r.slice(5).some(k => !d.jobs[k as number][2]))) continue; const q = (r[1] - x) ** 2 + (r[2] - z) ** 2; if (q < far) { far = q; best = r } } return best
 }
 /** Somewhere to carry a parcel to: a place a few streets away. dice: a number from 0 to 1. */
 export function goal(d: Data, x: number, z: number, dice: number): Row | null { const far = (r: Row) => Math.hypot(r[1] - x, r[2] - z), near = d.places.filter(r => far(r) > 180 && far(r) < 900); return near.length ? near[Math.floor(dice * near.length * .9999)] : null }

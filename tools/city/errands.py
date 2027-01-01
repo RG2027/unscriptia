@@ -19,6 +19,7 @@ DOES = {
     "porter": "carrying bags", "programmer": "fixing a program", "projectionist": "setting up the screen", "reporter": "writing a report", "singer": "singing for the people", "street cook": "frying and serving", "street painter": "painting a wall", "student": "helping in the library", "sweeper": "sweeping",
     "tailor": "taking measurements and sewing", "taxi driver": "driving passengers", "teacher": "teaching a class", "traffic police": "directing the traffic", "watchman": "watching the gate", "writer": "writing letters for people",
 }
+WATER = {"boatman": ("gateway", "dock")}  # nobody looks for a boatman in a street far from the sea
 NOT_FOR_ALL = ("actor", "director", "judge", "editor", "student")  # one is asked for these
 
 
@@ -34,7 +35,8 @@ def made():
     goods, work = sorted(layout.FOOD), {}
     for j in jobs:
         for k in dict.fromkeys([layout.JOBS[j][0], *(p for p, *_ in layout.ALSO.get(j, []))]):
-            work.setdefault(k, []).append(jobs.index(j))
+            if j not in WATER or k in WATER[j]:
+                work.setdefault(k, []).append(jobs.index(j))
     rows = []
     for k in sorted({*(k for k, x in layout.SHOPS.items() if x[0] in layout.FOOD), *work}):
         item, price, *_ = layout.SHOPS.get(k, ("", 0))

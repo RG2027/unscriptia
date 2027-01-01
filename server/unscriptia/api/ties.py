@@ -229,8 +229,7 @@ class Ties:
             raise No(f"From ₹1 to {prices.rs(GIFT)}.")
         if n > self.lives.have(r):
             raise No("Not enough money.")
-        if n > r["free"]:
-            raise No(f"You can give away what you have earned yourself: {prices.rs(r['free'])} so far." if r["free"] else "You can give away what you have earned yourself. Work first.")
+        self.lives.gives(r, n)
         q = self.known.setdefault(user, {}).setdefault(aid, dict(n=0))
         day, given = q.get("gave", (0, 0))
         given = given if day == self.e.day() else 0

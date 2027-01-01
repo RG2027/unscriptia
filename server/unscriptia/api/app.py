@@ -30,6 +30,7 @@ from ..store.db import Store, check_password, hash_password
 from ..world import bank, body, characters, courts, feasts, feelings, growth, habits, heart, layout, life, outside, rules, social, state, tasks, wire
 from ..world.engine import Engine
 from ..world.prices import rs
+from .bank import Bank
 from .guards import RateLimit, bad, clean
 from .lives import Lives, No
 from .players import Players
@@ -218,6 +219,7 @@ def create_app(config=None):
     lives = Lives(store, lambda: engine.hour)
     players = Players(hub, lives)
     ties = Ties(engine, lives, players)
+    bank = Bank(engine, lives, c.town_day_hours * 3600)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -233,9 +235,12 @@ def create_app(config=None):
             if n % 40 == 0:  # every ten seconds: the clock, how many people watch and how many play
                 lives.tick(0 if engine.s["paused"] else 10)
                 ties.tick()
+                if not engine.s["paused"]:
+                    bank.tick(10)
                 if n % 120 == 0:
                     lives.flush()
                     ties.keep()
+                    bank.keep()
                 text = json.dumps(dict(v=hub.count(), p=len(players.on), now=round(engine.t, 2)))
                 for q in list(hub.viewers):
                     hub.put(q, text)
@@ -294,11 +299,13 @@ def create_app(config=None):
         engine.snapshot()
         lives.flush()
         ties.keep()
+        bank.keep()
         store.set_meta("clock", engine.t)
         store.close()
 
     app = FastAPI(title="Unscriptia", lifespan=awake, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.engine, app.state.hub, app.state.store, app.state.gateway, app.state.files, app.state.lives, app.state.players, app.state.ties = engine, hub, store, gateway, files, lives, players, ties
+    app.state.bank = bank
     own_host = urlsplit(c.origin).netloc
 
     def same_site(headers):
@@ -736,7 +743,7 @@ def create_app(config=None):
 
     @app.post("/api/play/start")
     async def start(u=Depends(user)):
-        return doing(lives.start, u["id"])
+        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]))
 
     @app.post("/api/play/save")
     async def save(u=Depends(user), body=Depends(played)):
@@ -757,6 +764,12 @@ def create_app(config=None):
         out = handed(u, body) or doing(lives.do, u["id"], body.get("key"), body)
         players.dress(u["id"])
         return out
+
+    @app.post("/api/play/bank")
+    async def at_the_bank(u=Depends(user), body=Depends(played)):
+        """The card of the city, accounts, deposits and loans of a player."""
+        limit("bank" + u["id"], 40, 60, "One thing after the other.")
+        return handed(u, body) or doing(bank.do, u["id"], body.get("key"), body)
 
     @app.post("/api/play/folk")
     async def folk(u=Depends(user), body=Depends(played)):

@@ -75,6 +75,10 @@ class Lives:
         self.serves = lambda f: 0  # how many of its owners stand behind the counter (players.py)
         self.helps = lambda i: 0  # how much better it sells because one of the people of the city works there (ties.py)
         self.ties = lambda user, forget=False: {}  # whom of the people a player knows, and how well (ties.py)
+        self.owes = lambda user: 0  # what is left of a loan (bank.py)
+        self.earned = lambda user, n: None  # somebody has made money himself
+        self.purse = lambda user, n: n  # what reaches the pocket of money that comes in
+        self.closes = lambda user, gone=False: []  # a life is over, and its accounts are
         self.firms = {r["id"]: json.loads(r["data"]) for r in store.all("SELECT id,data FROM firms")}
 
     # --- rows ---
@@ -99,7 +103,7 @@ class Lives:
         r["dirty"] = True
         self.on[r["user"]] = r
 
-    def write(self, *rows, firms=()):
+    def write(self, *rows, firms=(), also=()):
         """Everything in one go, so that money never leaves one without reaching the other."""
         db = self.store.db
         db.execute("BEGIN IMMEDIATE")
@@ -112,6 +116,8 @@ class Lives:
                     db.execute("INSERT INTO firms(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data", (i, pack(self.firms[i])))
                 else:
                     db.execute("DELETE FROM firms WHERE id=?", (i,))
+            for q in also:
+                db.execute(*q)
             db.execute("COMMIT")
         except BaseException:
             db.execute("ROLLBACK")
@@ -183,6 +189,7 @@ class Lives:
         if gain > RATE * min(AWAY, max(0, now - r["seen"])) + BURST:
             return False
         r["free"] += max(0, int(gain))
+        self.earned(user, gain)
         r["seen"] = now
         r["news"] = [q for q in r["news"] if q["i"] > got]
         r["life"] = {k: v for k, v in life.items() if k != "firm"}
@@ -194,7 +201,7 @@ class Lives:
         r = self.hold(user, key)
         changed = self.part(r)
         r.update(life={"got": r["seq"]}, news=[], free=0, firm=None, seen=self.clock())
-        self.write(r, *changed[0], firms=changed[1])
+        self.write(r, *changed[0], firms=changed[1], also=self.closes(user))
         return dict(self.state(r), got=r["seq"], ties=self.ties(user, True))
 
     def forget(self, user):
@@ -202,7 +209,7 @@ class Lives:
         if r := self.row(user):
             rows, firms = self.part(r)
             self.on.pop(user, None)
-            self.write(*[q for q in rows if q["user"] != user], firms=firms)
+            self.write(*[q for q in rows if q["user"] != user], firms=firms, also=self.closes(user, True))
             self.store.run("DELETE FROM players WHERE user=?", user)
             self.ties(user, True)
 
@@ -211,13 +218,23 @@ class Lives:
         """What he has in the pocket, with what he has not heard of yet."""
         return r["life"].get("money", START) + sum(q["n"] for q in r["news"] if q["i"] > r["life"].get("got", 0))
 
-    def book(self, r, n, text, earned=False):
-        """Rupees that come or go here. The browser hears of it and writes it into the life."""
+    def book(self, r, n, text, earned=False, own=False):
+        """Rupees that come or go here. The browser hears of it and writes it into the life. own: it was his before, and lay in the bank."""
+        n = n if own else self.purse(r["user"], n)
+        if earned:
+            self.earned(r["user"], n)
         r["seq"] += 1
         r["news"] = [*r["news"], dict(i=r["seq"], n=int(n), text=text, **(dict(e=1) if earned else {}))][-200:]
-        if n > 0:
+        if n > 0 and not own:
             r["free"] += int(n)
         self.touch(r)
+
+    def gives(self, r, n):
+        """Only what somebody has earned himself, or a new life would be worth four thousand rupees to a friend; and nothing that is borrowed."""
+        if n > r["free"]:
+            raise No(f"You can give away what you have earned yourself: ₹{r['free']:,} so far." if r["free"] else "You can give away what you have earned yourself. Work first.")
+        if (owed := self.owes(r["user"])) and n > r["free"] - owed:
+            raise No(f"You owe the bank ₹{owed:,}. Pay that back first.")
 
     def give(self, user, key, to, n):
         """Hands money to somebody who stands beside him."""
@@ -229,8 +246,7 @@ class Lives:
             raise No("How many rupees?")
         if n > self.have(r):
             raise No("Not enough money.")
-        if n > r["free"]:  # or a new life would be worth four thousand rupees to a friend
-            raise No(f"You can give away what you have earned yourself: ₹{r['free']:,} so far." if r["free"] else "You can give away what you have earned yourself. Work first.")
+        self.gives(r, n)
         r["free"] -= int(n)
         self.book(r, -n, f"Gave money to {o['self']['name']}.")
         self.book(o, n, f"Money from {r['self']['name']}.")
@@ -287,6 +303,37 @@ class Lives:
             self.book(q, 0, f"{r['self']['name']} is no longer at {f['name']}.")
         return [r, *left], [i]
 
+    def till(self, f):
+        """What the till holds."""
+        return LEVELS[f["level"]][3]
+
+    def takings(self, f, bank=None):
+        """Empties the till, in equal shares. bank: by the machine, into the current account of whoever has one, for one rupee in a hundred."""
+        share, rows = int(f["till"]) // len(f["mates"]), self.owners(f)
+        if share < 1:
+            raise No("The till is empty.")
+        f["till"] -= share * len(f["mates"])
+        for q in rows:
+            text = f"The takings of {f['name']}" if len(f["mates"]) == 1 else f"Your share of the takings of {f['name']}"
+            if bank and (b := bank.b.get(q["user"])) and b["cur"] and not (b["loan"] and b["loan"].get("late")):
+                n = share - math.ceil(share * bank.MACHINE)
+                bank.put(b, "cur", n, text)
+                q["free"] += n
+                self.earned(q["user"], n)
+            else:
+                self.book(q, share, text + ".", True)
+        return rows
+
+    def sweep(self, i, bank):
+        """The till is full, and one of its owners has a current account: the takings go to the bank by themselves."""
+        f = self.firms[i]
+        rows = self.takings(f, bank)
+        f.pop("dirty", None)
+        self.write(*rows, firms=[i], also=bank.rows(*[q["user"] for q in rows if q["user"] in bank.b]))
+        for q in rows:
+            if q["plays"]:
+                self.tell(q["user"], dict(self.state(q), **(dict(bank=bank.show(q["user"]), say=f"The takings of {f['name']} went to your current account.") if (bank.b.get(q["user"]) or {}).get("cur") else {})))
+
     def do(self, user, key, d):
         """One step in the business."""
         r, what = self.hold(user, key), d.get("do")
@@ -334,13 +381,7 @@ class Lives:
             n = number(d.get("n"), -40, 40)
             f["staff"] = max(0, min(LEVELS[f["level"]][2], f["staff"] + int(n or 0)))
         elif what == "empty":
-            share = int(f["till"]) // len(f["mates"])
-            if share < 1:
-                raise No("The till is empty.")
-            f["till"] -= share * len(f["mates"])
-            for q in self.owners(f):
-                self.book(q, share, f"The takings of {f['name']}." if len(f["mates"]) == 1 else f"Your share of the takings of {f['name']}.", True)
-                rows.append(q)
+            rows += self.takings(f)
         elif what == "ask":
             o = self.by_id(d.get("to")) if isinstance(d.get("to"), str) else None
             if not boss:

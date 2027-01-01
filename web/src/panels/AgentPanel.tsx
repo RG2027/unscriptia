@@ -6,6 +6,7 @@ import { whereIs } from '../where'
 import { call, greet, own, useFolk } from '../play/folk'
 import { mine as self } from '../play/line'
 import { find, playing } from '../play/now'
+import { showCard } from './Card'
 import { ago, Go, Icon, usd } from './ui'
 import { clock, Cost, Flags, lasting, Log } from './Log'
 import { Slide } from './slide'
@@ -108,6 +109,7 @@ function Life({ a, p, mine }: any) {
       {!!p?.skillNames?.length && <><dt>Skills</dt><dd>{p.skillNames.join(', ')}</dd></>}</dl>
     {p?.case && <p className="case"><b>{p.case.role === 'judge' ? 'Judge in' : p.case.role === 'lawyer' ? 'Lawyer in' : 'In court:'}</b> {p.case.title}, about {p.case.what}. {p.case.court}, {clock(p.case.at, true)}.</p>}
     {p?.heart && <Heart h={p.heart} name={a.name.split(' ')[0]} />}{p?.inner && <Inner n={p.inner} name={a.name.split(' ')[0]} />}{p?.body && <Body b={p.body} name={a.name.split(' ')[0]} />}
+    <button className="soft storylink" onClick={() => showCard(a.id)}><Icon n="badge" s={18} /> City card</button>
     <button className="soft storylink" onClick={() => { location.hash = '/life/' + a.id }}><Icon n="book" s={18} /> Read {a.name.split(' ')[0]}’s life story</button>
     {!!p?.bonds?.length && <><h3>People</h3><ul className="folk">{p.bonds.map((b: any) => <li key={b.id}><button className="name" onClick={() => select(b.id)}>{b.name}</button><em className={b.kind}>{b.kind === 'close' ? 'closest friend' : b.kind === 'friends' ? 'friend' : 'rival'}</em></li>)}</ul></>}
     {!!p?.record?.length && <><h3>Police record</h3><ul className="mem">{[...p.record].reverse().slice(0, 6).map((r: any, i: number) => <li key={i}>{r.text ?? r.what}, {clock(r.t, true)}</li>)}</ul></>}

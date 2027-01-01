@@ -1,0 +1,16 @@
+// The card of the city and the counter of the bank, without a page: numbers that exist only once, the same sums as on the server, and what is offered where. node --experimental-strip-types server/tests/purse.mjs <JSON of the server's numbers>
+import fs from 'node:fs'
+import { account, cardNo, stripes } from '../../web/src/play/card.ts'
+import { born } from '../../web/src/play/life.ts'
+import { nearest, offers } from '../../web/src/play/offers.ts'
+import { emi, FEE, FIXED, KEEP, lasts, LOAN, ONCE, percent, ripe, SAVINGS } from '../../web/src/play/purse.ts'
+let bad = 0; const ok = (name, yes, note = '') => { if (!yes) bad++; console.log(yes ? 'ok  ' : 'BAD ', name, note) }
+const all = new Set(); let n = 0; for (let i = 0; i < 120000; i++) { const k = i < 60000 ? i : Math.floor(i * 35791.394) ; for (const id of ['a' + (k % 2 ** 32).toString(16).padStart(8, '0'), k.toString(16).padStart(10, '0')]) { all.add(cardNo(id)); n++ } }
+ok('no two cards have the same number', all.size === n, `${n}`); ok('nine signs that nobody mixes up', [...all].every(q => /^[2-9A-HJKMNP-TV-Z]{3}(-[2-9A-HJKMNP-TV-Z]{3}){2}$/.test(q)), cardNo('a00000000')); ok('it never looks like twelve digits', ![...all].some(q => /^[\d-]+$/.test(q) && q.replace(/-/g, '').length > 9))
+ok('always the same one', cardNo('fb8a287353') === cardNo('fb8a287353') && cardNo('whatever').length === 11); ok('stripes', stripes(cardNo('a1')).length === 45 && stripes(cardNo('a1')).every(w => w > 0)); ok('an account has the end of it', account('AAA-BBB-CCC', 'S') === 'S-BBB-CCC')
+const s = JSON.parse(process.argv[2] ?? 'null'); if (s) { ok('the same rates', s.savings === SAVINGS && s.loan === LOAN && s.keep === KEEP && s.once === ONCE && s.fee === FEE && JSON.stringify(s.fixed) === JSON.stringify(FIXED)); ok('the same instalments', s.emi.every(([a, m, x]) => emi(a, m) === x)); ok('the same deposits', s.ripe.every(([a, m, x]) => ripe(a, m) === x)) }
+ok('times in words', lasts(20) === '1 minute' && lasts(2400) === '40 minutes' && lasts(72000) === '20 hours' && lasts(864000) === '10 days' && percent(.0725) === '7.25%')
+const d = JSON.parse(fs.readFileSync(new URL('../../web/src/play/errands.json', import.meta.url))), h = { rows: [], kind: '', name: '', hour: 12, bench: false, home: '', own: false }, l = born(), at = (o, id) => o.find(q => q.id === id)
+ok('the counter by day', !at(offers(d, l, { ...h, counter: true, machine: true }), 'bank').no && at(offers(d, l, { ...h, counter: true }), 'bank').no === undefined || !at(offers(d, l, { ...h, counter: true }), 'bank').no); ok('and not at night, when the machine still works', !!at(offers(d, l, { ...h, hour: 20, counter: true, machine: true }), 'bank').no && !at(offers(d, l, { ...h, hour: 3, machine: true }), 'atm').no); ok('elsewhere there is none', !offers(d, l, h).some(q => /bank|atm/.test(q.id)))
+ok('the way to the bank', /_office$/.test(nearest(d, -27000, -2000, 'bank')[0])); const boat = d.jobs.findIndex(j => j[0] === 'boatman'); ok('a boatman is wanted only at the sea', d.places.filter(r => r.slice(5).includes(boat)).every(r => /^(gateway|dock)$/.test(r[0])) && d.places.some(r => r.slice(5).includes(boat)))
+console.log(bad ? `${bad} BAD` : 'all good'); process.exit(bad ? 1 : 0)

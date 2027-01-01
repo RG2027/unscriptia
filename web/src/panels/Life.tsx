@@ -9,6 +9,7 @@ import { townHour } from '../scene/road'
 import { bye, company, greet, hearts, LEVEL, own, useFolk } from '../play/folk'
 import { anew, beat, find, firm, guide, KEYS, lesson, playing, stopWork, take, useNow } from '../play/now'
 import { walk } from './Walk'
+import { AtBank } from './Bank'
 import { Icon, Sheet } from './ui'
 
 const BARS = [['food', 'food', 'Food'], ['rest', 'bed', 'Rest'], ['health', 'heart', 'Health']] as const
@@ -58,13 +59,14 @@ export function LifeSheet() {
     <div className="gauges">{BARS.map(([k, icon, name]) => <span key={k} className={'gauge ' + k + (l[k] < 25 ? ' low' : '')}><Icon n={icon} s={17} /><small>{name}</small><i className="fill"><i style={{ width: `${l[k]}%` }} /></i><small>{Math.round(l[k])}</small></span>)}</div>
     <p className="hint">Time passes only while you play. Eat, sleep and earn: whoever has an empty stomach or no sleep gets weak, then ill, and can die.</p>
     {on && data && <><h3>Show me the way to the nearest</h3><div className="row wants">{WANTS.map(([w, icon, name]) => <button key={w} className="soft" onClick={() => guide(w)}><Icon n={icon} s={17} /> {name}</button>)}{l.room && <button className="soft" onClick={() => guide('home')}><Icon n="home" s={17} /> My home</button>}</div></>}
+    <AtBank on={on} />
     {on && <Known />}
     <h3>Home</h3><p>{l.room ? `A rented room${l.room.area ? ` in ${l.room.area}` : ''}, ${rs(400)} for each night you sleep there.` : `None yet. Walk to the door of a house with homes and rent a room: ${rs(400)} a night. A bench costs nothing, and the back pays for it.`}</p>
     <h3>Business</h3>{l.firm ? <p><b>{l.firm.name}</b>, {LEVELS[l.firm.level].is}{l.firm.area && ` in ${l.firm.area}`}. {full(l.firm) ? 'The till is full.' : `${rs(l.firm.till)} in the till.`}</p> : <p>None yet. With {rs(6000)} you can open a stall of your own, and it can grow into a company.</p>}{on && <div className="row"><button className="soft" onClick={() => set({ dialog: 'firm' })}><Icon n="shop" s={17} /> {l.firm ? 'Look after it' : 'Open a business'}</button>{l.firm && <button className="soft" onClick={() => guide('firm')}><Icon n="way" s={17} /> Show the way</button>}</div>}
     <h3>Work</h3>{trades.length ? <ul className="plain">{trades.slice(0, 6).map(([t, n]) => <li key={t}><b>{t[0].toUpperCase() + t.slice(1)}</b> {n} {n === 1 ? 'shift' : 'shifts'}{n < 40 && `, a better wage after ${n < 15 ? 15 : 40}`}</li>)}</ul> : <p>No shift so far. Stalls, shops, offices, stations and hospitals all need hands: stand there, and the work is offered.</p>}
     {(l.certs.length > 0 || Object.keys(l.study).length > 0) && data && <><h3>Learned</h3><ul className="plain">{Object.entries(l.study).filter(([k]) => data.courses[k]).map(([k, n]) => <li key={k}><b>{data.courses[k][0]}</b> {l.certs.includes(k) ? 'finished' : `${n} of ${data.courses[k][2]} lessons`}</li>)}</ul></>}
     <h3>What happened</h3><ol className="plain lines">{[...l.lines].reverse().slice(0, 30).map((q, i) => <li key={l.lines.length - i}><small>Day {q.day}</small><span>{q.text}</span>{q.n ? <b className={q.n > 0 ? 'plus' : ''}>{q.n > 0 ? '+' : ''}{rs(q.n)}</b> : null}</li>)}</ol>
-    <button className="bad" onClick={() => { if (confirm('Begin a new life? Money, home, trades and courses of this one are gone.')) { set({ dialog: null }); void anew() } }}>Begin a new life</button></Sheet>
+    <button className="bad" onClick={() => { if (confirm('Begin a new life? Money, the accounts at the bank, home, trades and courses of this one are gone.')) { set({ dialog: null }); void anew() } }}>Begin a new life</button></Sheet>
 }
 /** Whom of the people he knows, the best friends first, and his own agents. */
 function Known() {

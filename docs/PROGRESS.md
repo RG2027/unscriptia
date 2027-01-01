@@ -1722,3 +1722,33 @@ Until now a player and the agents lived side by side. Now they live with each ot
 Checked: `server/tests/test_ties.py` (13 tests), `server/tests/folk.mjs` (50 checks: he keeps up at 20, 60 and 144 pictures a second, stands still when the other does, does not go through the corner of a house), and pictures on a computer and a phone, upright and lying: the talk, a walk, a rickshaw, a local, a hotel, a stall, a hired hand.
 
 Weak: what people say comes from a few sentences for each question, so whoever talks for long hears some of them again. Who goes along does not step round other people in the street.
+
+## Level 114: a card of the city, and a bank (1 Jan)
+
+**The card.** Everybody in Unscriptia has one: players, agents and the people of the city. It shows a photograph, the name, where somebody lives and what he works as, and a number of nine signs such as `3NY-TVK-Q62`. The number is worked out from the name under which the city knows somebody, in steps that can each be undone, so two people can never have the same one and nobody has to keep a list (`web/src/play/card.ts`; 600,000 numbers tried, all different). The photograph is taken by the renderer that draws the city, in one frame, when somebody opens the card (`scene/portrait.tsx`). The design is our own, with the seven islands and the sea, and says on its face that it is a card of a game and no document. It can be saved as a picture.
+
+**The bank.** The Seven Islands Bank exists nowhere else. It has counters in the offices beside the stations and in the rooms behind the boards of banks (9:00 to 18:00), and machines there and at every station, day and night. All its money is money of the game, and it says so on every page.
+
+| | |
+|---|---|
+| Clock | a month is five days of the city (20 hours), a year sixty (10 days) |
+| Savings account | 3% a year, added every quarter; no smallest sum |
+| Current account | for who runs a business: a full till goes to the bank by itself, for 1%; no interest; ₹5,000 stays in it |
+| Fixed deposit | 5.5% for 3 months, 6.5% for 6, 7.25% for 12, from ₹1,000; ended early: the rate for the time that it was there, less 1% |
+| Cash machine | notes of ₹100, ₹200 and ₹500, up to ₹10,000 at a time and ₹25,000 a day, five times a month free, then ₹23 |
+| Loan | 12% a year and 1% at the start, in 3, 6 or 12 instalments; up to a half of what somebody has earned himself |
+| Score | from 300 to 900, 700 for who is new: paid instalments raise it, missed ones lower it |
+
+**Fair to who is away.** An instalment falls due for every 40 minutes that somebody plays, so nobody comes back to a debt that has grown.
+
+**No trick makes money.** The server alone holds the accounts (`api/bank.py`), and what leaves the pocket reaches the account in the same step on the disk. Borrowed money cannot be given away, a loan costs more than any deposit brings, there is one at a time, and whoever misses three instalments loses what is in his accounts; until the rest is paid, a half of what his business brings goes to the bank. A new life closes the accounts, and who begins one with a loan gets no other for a year of the bank. What lay in the accounts is written down for the day when people can inherit.
+
+**What was there stays.** Nobody's money was touched: it lies in the pocket until somebody brings it to the bank.
+
+Also: nobody is offered work as a boatman any more in streets far from the sea.
+
+**The load.** Nothing runs for the bank in between: interest is worked out when somebody looks. Measured in a copy with 63 agents, 50 viewers and 30 players on their feet: 4.2% of one processor core while they walk, 5.6% while each of them also asks somebody something or goes to the bank every six seconds, and 396 MB of memory, as before. After a hard kill in the middle of it nothing was lost.
+
+Checked: `server/tests/test_purse.py` (17 tests, among them 4,000 steps by chance that never make a rupee), `server/tests/purse.mjs` (the card, and that page and server count alike), and pictures on a computer and a phone.
+
+Weak: the bank in the rooms of the city has no clerk who speaks. Agents have a card, but still borrow in their own, older way.
