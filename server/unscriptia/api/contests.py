@@ -36,6 +36,7 @@ class Contests:
         self.best = {r["key"]: json.loads(r["data"]) for r in lives.store.all("SELECT key,data FROM boards")}  # the best times of a course, and who does not want to stand in the list of the richest
         self.asks, self.races, self.run, self.games, self.bat = {}, {}, {}, {}, {}  # who is asked into which team or game; races; player: his race; games of cricket; player: his game
         self.rich = (0, [])
+        self.shares = lambda user: 0  # what his shares are worth
         closes = lives.closes
         lives.closes = lambda user, gone=False: [*closes(user, gone), *self.closes(user, gone)]
 
@@ -369,7 +370,7 @@ class Contests:
             shy, rows = set(self.best.get("shy", [])), []
             for q in self.lives.store.all("SELECT user,id FROM players"):
                 if r := self.lives.row(q["user"]):
-                    n = self.lives.have(r) + self.goods.worth(r["user"]) + self.bank.worth(r["user"]) - r["life"].get("debt", 0)
+                    n = self.lives.have(r) + self.goods.worth(r["user"]) + self.shares(r["user"]) + self.bank.worth(r["user"]) - r["life"].get("debt", 0)
                     n += sum(f["till"] for i in self.lives.of(r) if (f := self.lives.firms.get(i)) and f["mates"][0]["id"] == r["id"])
                     rows.append((int(n), r["id"], r["self"]["name"], len(self.lives.of(r))))
             self.rich = (now + 300, sorted((q for q in rows if q[1] not in shy), reverse=True), {q[1]: q[0] for q in rows})

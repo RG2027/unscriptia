@@ -17,6 +17,7 @@ import { DEGREES, EXAM, EXTRA, missing, UNIVERSITY, waits } from '../play/school
 import { AtBank } from './Bank'
 import { AtHome, Due } from './Home'
 import { Certificate } from './Exam'
+import { held, useShares } from '../play/shares'
 import { ContestBar } from './Contest'
 import { Calm, LawBar } from './Law'
 import { OnMission } from './Mission'
@@ -89,7 +90,7 @@ export function LifeSheet() {
 function Weather() { const soak = useNow(s => Math.round(s.life.soak / 20)), cold = useNow(s => s.life.cold), list = told(sky(), { soak: soak * 20, cold }); return list.length ? <ul className="plain sky">{list.map(q => <li key={q}>{q}</li>)}</ul> : null }
 /** All that he has, in one word, and how far it is to the next. */
 function Worth() {
-  const l = useNow(s => s.life), b = useBank(s => s.b), put = (b?.sav?.n ?? 0) + (b?.cur?.n ?? 0) + (b?.fds ?? []).reduce((n, f) => n + f.now, 0), owed = l.debt + (b?.loan?.left ?? 0), firms = l.firms.reduce((n, f) => n + share(f, mine.id), 0), all = l.money + put + firms + worth(useGoods(s => s.g)) - owed, q = standing(all)
+  const l = useNow(s => s.life), b = useBank(s => s.b), put = (b?.sav?.n ?? 0) + (b?.cur?.n ?? 0) + (b?.fds ?? []).reduce((n, f) => n + f.now, 0), owed = l.debt + (b?.loan?.left ?? 0), firms = l.firms.reduce((n, f) => n + share(f, mine.id), 0), all = l.money + put + firms + worth(useGoods(s => s.g)) + held(useShares(s => s.m), useShares(s => s.own)) - owed, q = standing(all)
   return <div className="worth"><p><b>{q.name}</b><small>{rs(Math.round(all))} in all: pocket, bank, business and what you own{owed > 0 && ', less what is owed'}</small></p>{q.next && <><i className="fill"><i style={{ width: `${q.k * 100}%` }} /></i><small>{q.next}: from {rs(q.to)}</small></>}</div>
 }
 /** Whom of the people he knows, the best friends first, and his own agents. */

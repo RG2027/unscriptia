@@ -38,6 +38,7 @@ from .contests import Contests
 from .law import Law
 from .missions import Missions
 from .phone import Phone
+from .shares import Shares
 from .players import Players
 from .ties import Ties
 
@@ -231,6 +232,8 @@ def create_app(config=None):
     law = Law(lives, players)
     contests = Contests(engine, lives, players, bank, goods)
     ties.gone.append(contests.left)
+    shares = Shares(engine, lives, goods)
+    contests.shares = shares.worth
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -249,6 +252,7 @@ def create_app(config=None):
             if n % 40 == 0:  # every ten seconds: the clock, how many people watch and how many play
                 lives.tick(0 if engine.s["paused"] else 10)
                 ties.tick()
+                shares.tick()
                 if not engine.s["paused"]:
                     bank.tick(10)
                 if n % 120 == 0:
@@ -757,7 +761,7 @@ def create_app(config=None):
 
     @app.post("/api/play/start")
     async def start(u=Depends(user)):
-        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]), law=law.show(u["id"], lives.on[u["id"]]["id"]), contest=contests.show(lives.on[u["id"]]["id"]))
+        return dict(doing(lives.start, u["id"]), bank=bank.show(u["id"]), phone=phone.show(u["id"]), goods=goods.show(u["id"]), mission=missions.show(u["id"], lives.on[u["id"]]["id"]), law=law.show(u["id"], lives.on[u["id"]]["id"]), contest=contests.show(lives.on[u["id"]]["id"]), shares=shares.show(u["id"]))
 
     @app.post("/api/play/save")
     async def save(u=Depends(user), body=Depends(played)):
@@ -813,6 +817,17 @@ def create_app(config=None):
         """A hand in a pocket, a call to the police, the court and the jail. Small by design, and it can be given back."""
         limit("law" + u["id"], 30, 60, "One thing after the other.")
         return handed(u, body) or dict(law=doing(law.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]))
+
+    @app.get("/api/market")
+    async def market():
+        """What the great houses take, and what a share of each costs. The same for everybody."""
+        return shares.board()
+
+    @app.post("/api/play/shares")
+    async def at_the_market(u=Depends(user), body=Depends(played)):
+        """Shares of the great houses, for money of the game."""
+        limit("shares" + u["id"], 40, 60, "One thing after the other.")
+        return handed(u, body) or dict(market=doing(shares.do, u["id"], body.get("key"), body), **lives.state(lives.on[u["id"]]), bank=bank.show(u["id"]))
 
     @app.post("/api/play/contest")
     async def in_a_contest(u=Depends(user), body=Depends(played)):

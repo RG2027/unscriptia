@@ -1987,3 +1987,19 @@ Weak: the police are not seen running; one hears of them.
 Checked: `server/tests/test_contests.py` (the same course for everybody, the way from gate to gate, the pot to the last rupee, leaving before and after the start, a hard restart, cricket from both sides, teams, nonsense).
 
 Weak: a match is played on the screen, and others in the lane do not see it.
+
+## Level 125: a share market (2 Jan)
+
+**What moves a price.** Each of the six great houses has its luck, a walk that the server takes once in an hour of the city, with a die that cannot be worked out beforehand. The takings of the house follow from it, and the price of its shares in the same moment. Whoever has seen the one has seen the other. Now and then something happens that is worth a line, and moves it more.
+
+**What does not.** What players buy and sell. So friends cannot push a price, and nobody can sell dear to a friend.
+
+**What it costs and brings.** Half a percent of each trade, ₹5 at the least. Every seventh day a share brings 0.3% of its price. Nobody holds more than one part in two hundred of a house. One pays from the pocket or the savings, at the price that one has seen, or not at all. What shares bring cannot be handed on to friends as earned money. When a life ends, its shares are sold, and the sum is written down for who may inherit.
+
+**While the server is away.** It makes up for the hours, at most thirty days of them.
+
+**The load.** Thirty players who buy a share or look at the market, the mayor, a family or the prices (Levels 125 to 129 together) every two seconds: 8.9% of one core of a small server, 399 MB. The prices themselves cost one sum an hour of the city.
+
+Checked: `server/tests/test_shares.py` (price and takings together, every wrong order, the fee to the rupee, the weekly part once and not for shares that were bought after it, three plans that look only at prices over forty runs of sixty days, a hard restart, 600 random steps of two friends who never gain in one moment).
+
+Weak: businesses of players are not on the market; one shares them as before, with a friend.

@@ -65,6 +65,9 @@ async def watch(stats, stop, at=None):
                 pass
 
 
+SHEETS = (("shares", dict(do="buy", k="kesar", n=1)), ("shares", dict(do="look")))  # a share bought, and what one looks at
+
+
 async def plays(i, stats, stop, talks, drives, firms, phones, shops, quests, laws, games, ids):
     """One who plays as a browser does: he walks without a rest among ten others, and hands over his life once a minute."""
     look = dict(form="man", height=1, build=1, skin="#b5794c", hair="short", hairColor="#1d1716", top="shirt", topColor="#2f7f94", bottom="trousers", bottomColor="#2f4a74", shoes="#3c2a20")
@@ -135,6 +138,11 @@ async def plays(i, stats, stop, talks, drives, firms, phones, shops, quests, law
                     q = await c.post("/api/play/contest", json=dict(key=key, life=life, do=what, off=.03, side=0))
                     assert q.status_code in (200, 400), q.text
                     stats["games"] = stats.get("games", 0) + 1
+                if "sheets" in ids and n % 4 == i % 4:  # the share market
+                    path, say = SHEETS[n // 4 % len(SHEETS)]
+                    q = await c.post("/api/play/" + path, json=dict(say, key=key, life=life))
+                    assert q.status_code in (200, 400), q.text
+                    ids["sheets"] += 1
                 if a and n % 12 == i % 12:  # a question every six seconds
                     done += 1
                     if done % 2:  # the card, an account, and then money into it: every step at the bank is written to the disk at once
@@ -244,6 +252,13 @@ async def main(seconds):
     await asyncio.sleep(seconds)
     (c19, m19), took = usage(pid), time.time() - t0
     print(f"the same 30 play lane cricket and look at the boards, every two seconds: {more['games'] - n0} steps, CPU {(c19 - c18) / took * 100:.1f}% of one core, memory {m19:.0f} MB")
+    games.clear()
+    ids["sheets"] = 0
+    await asyncio.sleep(3)
+    t0, (c20, _), n0 = time.time(), usage(pid), ids["sheets"]
+    await asyncio.sleep(seconds)
+    (c21, m21), took = usage(pid), time.time() - t0
+    print(f"the same 30 buy shares and look at the market, every two seconds: {ids['sheets'] - n0} steps, CPU {(c21 - c20) / took * 100:.1f}% of one core, memory {m21:.0f} MB")
     stop.set()
     assert on == 30 and not [r for r in await asyncio.gather(*jobs, *seen, return_exceptions=True) if isinstance(r, Exception)]
     kill(pid)
