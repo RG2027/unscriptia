@@ -12,7 +12,7 @@ from ..world.life import COURSES, RISE, SKILLED, WAGE as PAID
 from .guards import bad, clean
 
 START = 4000  # what somebody comes with, as in web/src/play/life.ts
-RATE, LOW, BURST, AWAY = 50, 18, 2500, 3600  # rupees a second that a life can bring in at the very most, and without having learned anything; something on top, once; and the longest time for which that counts
+RATE, LOW, BURST, AWAY = 50, 20, 2500, 3600  # rupees a second that a life can bring in at the very most, and without having learned anything; something on top, once; and the longest time for which that counts
 RANKS = (("office helper", 340, 0, ""), ("junior officer", 560, 10, "accounts"), ("manager", 900, 25, "business"), ("director", 1400, 60, "law"))  # as in web/src/play/houses.ts: the steps in a great house, what a shift there brings, the shifts on the step before, and the course
 EXTRA, LESSON, READY = 100, 27, 120  # what a degree adds to a shift, the seconds of a lesson, and how many seconds somebody may be ahead of the clock
 # The same numbers as in web/src/play/firm.ts: what a stall costs, how well it goes and its best hours; and for each step what it costs, rupees a minute, people, what the till holds.
@@ -20,6 +20,8 @@ TRADES = {"chai": (6000, 1, ((7, 11), (16, 20))), "flowers": (6500, 1, ((6, 11),
 LEVELS = ((0, 90, 1, 2000), (15000, 220, 2, 5000), (50000, 650, 4, 15000), (200000, 2200, 12, 50000), (800000, 8000, 40, 200000))
 WAGE, MATES, FIRMS = 7, 4, 5  # rupees a minute for everybody who is paid, how many can run a business together, and how many businesses one person can have
 JOBS, MORE, BETTER, SHIFT = (220, 260, 320, 380, 450), .25, ((40, 1.5), (15, 1.25)), 40  # what a shift at somebody else's business brings by its size, what the owner has of it, the better wage after so many shifts there, and the seconds of one
+WET = dict(chai=1.25, vadapav=1.2, bhel=.65, fruit=.65, flowers=.7, books=.55)  # as in web/src/play/sky.ts: what people want to buy in a cloudburst, as a part of a dry day, and in the heat
+HEAT, HOT = dict(chai=.85, vadapav=.9, bhel=1, fruit=1.25, flowers=1, books=.95), 33
 SELF = {"form", "height", "build", "skin", "hair", "hairColor", "beard", "eyes", "eyeSize", "nose", "face", "brow", "cheeks", "freckles", "glasses", "top", "topColor", "accent", "bottom", "bottomColor", "shoes", "hat", "hatColor", "extra", "extraColor"}
 GAIT = {"speed", "stride", "bounce", "sway", "arms", "lean", "phase"}
 
@@ -57,6 +59,13 @@ def body_of(raw):
     if any(not (c.isalnum() or c in " .'-" or ord(c) > 0x300) for c in name):
         raise No("Only letters, numbers and spaces in a name.")
     return dict(name=name, look=look, gait={k: v for k, v in gait.items() if k in GAIT and number(v, -10, 10) is not None})
+
+
+def weathers(kind, level, air):
+    """What the weather makes of a business: in a cloudburst people want chai and no books. Under a roof, from the shop on, bad weather takes only a half of it."""
+    weather, much, temp = air
+    q = 1 + (WET[kind] - 1) * much if weather == "rain" else HEAT[kind] if temp >= HOT + 1 else 1
+    return (1 + q) / 2 if q < 1 and level >= 2 else q
 
 
 def table(life, k):
@@ -99,8 +108,8 @@ def worth(f):
 
 
 class Lives:
-    def __init__(self, store, hour=lambda: 12.0, clock=time.time, day=lambda: 0):
-        self.store, self.hour, self.clock, self.day = store, hour, clock, day
+    def __init__(self, store, hour=lambda: 12.0, clock=time.time, day=lambda: 0, air=lambda: ("clear", 1, 27)):
+        self.store, self.hour, self.clock, self.day, self.air = store, hour, clock, day, air
         self.on = {}  # user: his row, while he plays or something of it is not yet written
         self.room = {}  # user: the rupees that he could have earned by now and has not, and the seconds in which he could have worked or learned
         self.asked = {}  # player: (business, who asks, until when)
@@ -568,11 +577,11 @@ class Lives:
 
     def tick(self, dt):
         """`dt` seconds of business, for those of whom an owner is playing. Wages go off what comes in."""
-        hour = self.hour()
+        hour, air = self.hour(), self.air()
         for i in {i for r in self.on.values() if r["plays"] for i in self.of(r)}:
             f = self.firms[i]
             _, rate, people, _ = LEVELS[f["level"]]
             better = self.helps(i)
-            n = (rate * TRADES[f["kind"]][1] * (1 + better) * min(1, (f["staff"] + self.serves(f) + (better > 0)) / people) * (c := crowd(f["kind"], hour)) - f["staff"] * WAGE * (c > 0)) * dt / 60
+            n = (rate * weathers(f["kind"], f["level"], air) * TRADES[f["kind"]][1] * (1 + better) * min(1, (f["staff"] + self.serves(f) + (better > 0)) / people) * (c := crowd(f["kind"], hour)) - f["staff"] * WAGE * (c > 0)) * dt / 60
             if n > 0:
                 self.sells(f, n)

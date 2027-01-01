@@ -1897,3 +1897,25 @@ Weak: there is one kind of room so far, whatever the house and the part of the c
 Checked: `server/tests/test_goods.py` (the same prices in page and server, 600 random deals in which nobody gets richer, homes, looks, a hard restart, a new life), `test_players.py` (a fine car is seen only under its owner; 16,000 small lies bring no more than one; every honest way to earn stays below the limit, and a whole honest career up to director passes), `wheel.mjs`, `bills.mjs`, and every sheet, both cars and all five things on a computer and a phone.
 
 Weak: homes look inside as they did before, one cannot furnish them yet.
+
+## Level 121: weather and hours that are felt (2 Jan)
+
+The rain, the fog and the heat of Mumbai have been in the sky of this city for long, and trains came late and streets were flooded. Now they are felt by whoever plays. It is still the real weather: outside the monsoon it hardly ever rains here either.
+
+| | What it does |
+|---|---|
+| Rain on the roads | the traffic and the buses at 62% of their speed in a cloudburst; one needs longer to stand, as before |
+| Rain on people | under the umbrella one stays dry; running or on a scooter one is wet through after a minute, and has a cold: tired sooner, until a night in a bed or a doctor |
+| Rain and business | chai +25%, vada pav +20%, bhel and fruit -35%, flowers -30%, books -45%; from the shop on, under a roof, only half of what it takes |
+| Rain, or before five in the morning | parcels and passengers pay a quarter more |
+| Heat from 34 degrees | hunger and tiredness come sooner in the sun; fruit +25%, chai -15% |
+| Night | whoever is awake tires a third sooner |
+| Fog | the traffic at three quarters of its speed |
+
+Each is said once when it begins, and "Your life" and the sheet of the business tell what it does just now.
+
+**The load.** Nothing new is sent. The server multiplies the takings of a business by one more number. What somebody can have earned at the most went from ₹18 to ₹20 a second, because of the quarter more in the rain.
+
+Checked: `server/tests/test_sky.py` with `sky.mjs` (446 checks: page and server count alike, nothing falls below zero in any weather, old lives go on), and rain, heat and night on a computer and a phone.
+
+Weak: the rides of agents go by their own clock and are not slower in the rain.

@@ -218,7 +218,7 @@ def create_app(config=None):
     source, listed = outside.sky(c, VERSION), wire.source(c, VERSION)
     hub, rate = Hub(engine), RateLimit()
     planes = Flights(c, hub, engine)
-    lives = Lives(store, lambda: engine.hour, day=lambda: engine.day())
+    lives = Lives(store, lambda: engine.hour, day=lambda: engine.day(), air=lambda: (engine.s["weather"], (a := engine.s["air"] or {}).get("much", 1), a.get("temp", 27)))
     players = Players(hub, lives)
     ties = Ties(engine, lives, players)
     bank = Bank(engine, lives, c.town_day_hours * 3600)

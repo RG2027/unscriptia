@@ -21,11 +21,11 @@ const level = (f: Firm) => LEVELS[f.level]
 /** How many come at this hour: none in the night, and most when the goods are wanted. */
 export const crowd = (kind: string, h: number) => h < 6 || h >= 23.5 ? 0 : TRADES[kind].best.some(([a, b]) => h >= a && h < b) ? 1.35 : .7
 /** Rupees a minute now. here: does he stand behind the counter himself? */
-export const rate = (f: Firm, h: number, here: boolean) => level(f).rate * TRADES[f.kind].go * crowd(f.kind, h) * Math.min(1, (f.staff + (here ? 1 : 0)) / level(f).staff)
+export const rate = (f: Firm, h: number, here: boolean, /** What the weather makes of it (sky.ts). */ sky = 1) => level(f).rate * sky * TRADES[f.kind].go * crowd(f.kind, h) * Math.min(1, (f.staff + (here ? 1 : 0)) / level(f).staff)
 /** What its people cost a minute, now. */
 export const wages = (f: Firm, h: number) => crowd(f.kind, h) ? f.staff * WAGE : 0
 /** `dt` seconds of business. What does not fit into the till is not sold. */
-export function trade(f: Firm, dt: number, h: number, here: boolean): Firm { const n = Math.min(level(f).till - f.till, (rate(f, h, here) - wages(f, h)) * dt / 60); return n > 0 ? { ...f, till: f.till + n, took: f.took + n, days: counted(f, n) } : f }
+export function trade(f: Firm, dt: number, h: number, here: boolean, sky = 1): Firm { const n = Math.min(level(f).till - f.till, (rate(f, h, here, sky) - wages(f, h)) * dt / 60); return n > 0 ? { ...f, till: f.till + n, took: f.took + n, days: counted(f, n) } : f }
 const counted = (f: Firm, n: number): Firm['days'] => { const last = f.days.at(-1); return last && last[0] === f.today ? [...f.days.slice(0, -1), [last[0], last[1] + n]] : [...f.days, [f.today, n] as [number, number]].slice(-7) }
 /** What it took on a day of the city. */
 export const tookOn = (f: Firm, day: number) => f.days.find(d => d[0] === day)?.[1] ?? 0

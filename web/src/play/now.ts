@@ -9,6 +9,9 @@ import { act, bench, hands } from '../scene/play'
 import { fare, townHour } from '../scene/road'
 import { byDoor, roomOf, type Room } from '../scene/rooms'
 import { born, collapse, doctor, earn, eat, fed, FINE, hears, LESSON, learn, live, note, owe, plate, SHIFT, sleep, tired, warning, weak, whole, work, type Booked, type Life } from './life'
+import { stationFloor } from '../scene/rails'
+import { murk, night, wet } from '../scene/weather'
+import { more, SAYS, sells, weathers, word, type Sky } from './sky'
 import { leaves, month, moves, settles } from './bills'
 import { isHome, NAMES, price, sort, whole as things, type Good } from './goods'
 import { fee, FIRMS, full, handed, LEVELS, meant, seconds, trade, TRADES, wholeFirm, type Firm, type Parcel } from './firm'
@@ -132,7 +135,7 @@ export function take(o: Offer) {
   else if (o.id === 'office') set({ dialog: 'firm' })
   else if (o.id === 'open') { opening.on = true; set({ dialog: 'firm' }) }
   else if (o.kind === 'parcel') {
-    const r = errand(data, foot.x, foot.z, Math.random()), p = r && get().layout?.places[r[0]]; if (!r || !p) return toast('Nothing to carry just now.'); const far = Math.hypot(r[1] - foot.x, r[2] - foot.z), all = seconds(far), pay = fee(far)
+    const r = errand(data, foot.x, foot.z, Math.random()), p = r && get().layout?.places[r[0]]; if (!r || !p) return toast('Nothing to carry just now.'); const far = Math.hypot(r[1] - foot.x, r[2] - foot.z), all = seconds(far), pay = Math.round(fee(far) * more(sky()) / 10) * 10
     put({ parcel: { to: p.name, x: r[1], z: r[2], pay, all, until: life.age + all }, goal: { name: p.name, x: r[1], z: r[2] } }); toast(`To ${p.name}: ${rs(pay)}, and a quarter more if you are there in time.`)
   }
   else if (o.kind === 'learn') set({ dialog: 'learn' })
@@ -232,12 +235,19 @@ function fares() {
   const way = k === 'train' ? 'The local' : k === 'metro' ? 'The metro' : k === 'bus' ? 'The bus' : k === 'ferry' ? 'The ferry' : k === 'auto' ? 'The rickshaw' : k === 'taxi' ? 'The taxi' : 'The back seat of a scooter'
   if (life.money >= n) { save(owe(life, n, `${way}.`)); toast(`${way}: ${rs(n)}.`) } else if (k === 'train' || k === 'metro') { save(owe(life, FINE, 'Caught without a ticket.')); toast(`No money for a ticket, and the checker saw it: a fine of ${rs(FINE)}.`) } else { save(owe(life, n, `${way}.`)); toast(`${way}: ${rs(n)}. What you could not pay is owed.`) }
 }
-let far = 0
+let far = 0, said = ''
+/** The weather and the hour as they are for him now. */
+export const sky = (): Sky => ({ wet: wet.value, fog: murk.value, night: night(), temp: get().air?.temp ?? 27, hour: townHour(get().layout!, clock()) })
+/** What the weather makes of a business now. */
+export const custom = (q: Pick<Firm, 'kind' | 'level'>) => sells(q.kind, q.level, get().weather, get().air?.much ?? 1, get().air?.temp ?? 27)
 /** Half a second of his life. */
 export function beat() {
   const t = performance.now(), dt = Math.min(1.2, (t - last) / 1000); last = t; const s = get(); if (!playing(s) && !company.going && N().on === 'yes') void leave(); if (!playing(s) || document.hidden || !s.layout) { foot.slow = 1; follow(); if (N().offers.length) put({ offers: [] }); return } if (N().on !== 'yes') { if (!N().on) void open(); return }
   load(); const { data, busy, dark } = N(); let { life } = N(); if (life.over) { foot.slow = .35; if (N().offers.length) put({ offers: [] }); return } if (!told) { told = true; Object.assign((window as unknown as { town?: object }).town ?? {}, { life: useNow, phoneStore: usePhone }); if (life.age < 1) toast(HELLO) }
-  if (!dark && s.dialog !== 'self') life = bills(live(life, dt, foot.speed > 3.2, foot.act?.what === 'sit')); foot.slow = weak(life) ? .6 : 1
+  const now_ = sky(), was_ = life.soak, out = !s.room && (s.aboard ? s.aboard.kind === 'scooter' : !stationFloor(foot.x, foot.z))
+  if (!dark && s.dialog !== 'self') life = bills(weathers(live(life, dt, foot.speed > 3.2, foot.act?.what === 'sit'), now_, { out, bare: !!s.aboard || foot.speed > 3.2 }, dt)); foot.slow = weak(life) ? .6 : 1
+  if (life.cold && !N().life.cold) toast('You are wet through, and now you have a cold. You tire quickly until you have slept in a bed or seen a doctor.'); else if (life.soak > 60 && was_ <= 60) toast('You are nearly wet through. Walk under your umbrella, or get under a roof.')
+  const air = word(now_); if (air !== said) { said = air; if (air) toast(SAYS[air]) }
   const [key, text] = warning(life); if (key === 'end') { const l = collapse(life); save(l); put({ busy: null, goal: null, parcel: null }); if (l.over) { foot.act = null } else { fade('In hospital', () => {}); toast(l.lines[l.lines.length - 1].text) } return }
   if (key !== life.told) { life = { ...life, told: key }; if (text) toast(text) }
   if (busy) { const gone = busy.room !== s.room || !s.room && Math.hypot(foot.x - busy.x, foot.z - busy.z) > 5; if (gone) stopWork(); else if (t >= busy.until) { put({ busy: null, life }); foot.act = null; busy.done(); life = N().life } else if (!foot.act && foot.speed < .05) act('job ' + busy.hands) }
@@ -245,7 +255,7 @@ export function beat() {
   life = drives(life); ({ goal } = N())
   if (goal && !N().guest && (!s.aboard || wheel.on) && Math.hypot(goal.x - foot.x, goal.z - foot.z) < (wheel.on ? 20 : goal.who ? 6 : 12)) { put({ goal: null }); if (!N().parcel) toast(goal.name === 'Home' ? 'You are home.' : `Here it is: ${goal.name}.`) }
   const { parcel } = N(); if (parcel) { const late = life.age > parcel.until; if ((!s.aboard || wheel.on && Math.abs(wheel.v) < 1) && Math.hypot(parcel.x - foot.x, parcel.z - foot.z) < (wheel.on ? 20 : 12)) { const n = handed(parcel, late); life = earn(life, n, `Carried a parcel to ${parcel.to}.`); put({ parcel: null }); toast(late ? `Too late, so only a half: ${rs(n)}.` : `In time: ${rs(n)}.`) } else if (life.age > parcel.until + parcel.all) { put({ parcel: null, goal: null }); toast('The parcel is so late that nobody wants it any more.') } }
-  if (life.firms.length) { const h = townHour(s.layout, clock()), firms = life.firms.map(q => { const was = full(q), f = trade(q, dt, h, foot.act?.what === 'job serve' && !N().busy && Math.hypot(q.x - foot.x, q.z - foot.z) < 9); if (!was && full(f)) toast(`The till of ${f.name} is full. Empty it, or nothing more is sold.`); return f }); life = { ...life, firms, firm: meant(firms, foot.x, foot.z, s.dialog === 'firm' ? '' : chosen) }; if (s.dialog === 'firm') life.firm = firms.find(f => f.id === (N().life.firm as Firm | null)?.id) ?? life.firm }
+  if (life.firms.length) { const h = townHour(s.layout, clock()), firms = life.firms.map(q => { const was = full(q), f = trade(q, dt, h, foot.act?.what === 'job serve' && !N().busy && Math.hypot(q.x - foot.x, q.z - foot.z) < 9, custom(q)); if (!was && full(f)) toast(`The till of ${f.name} is full. Empty it, or nothing more is sold.`); return f }); life = { ...life, firms, firm: meant(firms, foot.x, foot.z, s.dialog === 'firm' ? '' : chosen) }; if (s.dialog === 'firm') life.firm = firms.find(f => f.id === (N().life.firm as Firm | null)?.id) ?? life.firm }
   void boards()
   follow(); useFolk.setState({ near: person() }); const mate = beside(), list = data && !N().busy && !dark ? offers(data, life, { ...here(data), ...(s.aboard && { rows: [], kind: 'ride', bench: false, free: false, firm: undefined, home: '', own: false }) }) : []; if (data && !N().busy && !dark) { const own = ownOffers(life, !s.aboard && !s.room && near.some(q => /_station$/.test(q.row[0]))); for (const o of own) list.splice(o.kind === 'hire' ? Math.min(1, list.length) : 0, 0, o) } put({ life, offers: list, mate, along: company.trail?.to ?? '' }); fares(); if (t - kept > 60000 || soon && t > soon) void ask('save')
 }

@@ -363,7 +363,7 @@ def test_the_numbers_are_those_of_the_page():
     steps = {t: 99 for t, *_ in L.RANKS}
     for i, (_, pay, _, _) in enumerate(L.RANKS):
         assert (pay + 200) / d["shift"] < L.fastest(dict(certs=[r[3] for r in L.RANKS[:i + 1]], trades=steps)) <= L.RATE
-    assert max(d["ways"]) < L.LOW, "parcels by car and passengers without a pause"
+    assert max(d["ways"]) * 1.25 < L.LOW, "parcels by car and passengers without a pause, all in the rain"
     assert d["best"] / d["shift"] * 1.4 < L.RATE and d["best"] + d["parcel"] < L.BURST, "an honest player is never refused"
 
 

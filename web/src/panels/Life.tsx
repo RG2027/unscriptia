@@ -3,6 +3,7 @@ import { phone, set, useStore, world } from '../net'
 import { foot } from '../scene/foot'
 import { rs } from '../rupees'
 import { full, LEVELS, share } from '../play/firm'
+import { told } from '../play/sky'
 import { standing, trades } from '../play/houses'
 import { useBank } from '../play/purse'
 import { worth } from '../play/goods'
@@ -10,7 +11,7 @@ import { mine } from '../play/line'
 import { others } from '../play/others'
 import { leave as alone } from '../play/together'
 import { bye, company, greet, hearts, LEVEL, own, useFolk } from '../play/folk'
-import { anew, beat, exam, find, firm, guide, KEYS, lesson, playing, stopWork, take, useGoods, useNow } from '../play/now'
+import { anew, beat, exam, find, firm, guide, KEYS, lesson, playing, sky, stopWork, take, useGoods, useNow } from '../play/now'
 import { walk } from './Walk'
 import { DEGREES, EXAM, EXTRA, missing, UNIVERSITY, waits } from '../play/school'
 import { AtBank } from './Bank'
@@ -67,6 +68,7 @@ export function LifeSheet() {
   return <Sheet title={self?.name ? `The life of ${self.name}` : 'Your life'}><dl className="sums"><div><dt>In the pocket</dt><dd>{rs(l.money)}</dd></div>{l.debt > 0 && <div><dt>Owed</dt><dd className="due">{rs(l.debt)}</dd></div>}<div><dt>Earned so far</dt><dd>{rs(l.earned)}</dd></div><div><dt>Day</dt><dd>{l.day}</dd></div></dl><Worth />
     <div className="gauges">{BARS.map(([k, icon, name]) => <span key={k} className={'gauge ' + k + (l[k] < 25 ? ' low' : '')}><Icon n={icon} s={17} /><small>{name}</small><i className="fill"><i style={{ width: `${l[k]}%` }} /></i><small>{Math.round(l[k])}</small></span>)}</div>
     <p className="hint">Time passes only while you play. Eat, sleep and earn: whoever has an empty stomach or no sleep gets weak, then ill, and can die.</p>
+    {on && <Weather />}
     {on && data && <><h3>Show me the way to the nearest</h3><div className="row wants">{WANTS.map(([w, icon, name]) => <button key={w} className="soft" onClick={() => guide(w)}><Icon n={icon} s={17} /> {name}</button>)}{l.room && <button className="soft" onClick={() => guide('home')}><Icon n="home" s={17} /> My home</button>}</div></>}
     <AtBank on={on} />
     {on && <Known />}
@@ -79,6 +81,8 @@ export function LifeSheet() {
     <h3>What happened</h3><ol className="plain lines">{[...l.lines].reverse().slice(0, 30).map((q, i) => <li key={l.lines.length - i}><small>Day {q.day}</small><span>{q.text}</span>{q.n ? <b className={q.n > 0 ? 'plus' : ''}>{q.n > 0 ? '+' : ''}{rs(q.n)}</b> : null}</li>)}</ol>
     <button className="bad" onClick={() => { if (confirm('Begin a new life? Money, the accounts at the bank, home, trades and courses of this one are gone.')) { set({ dialog: null }); void anew() } }}>Begin a new life</button></Sheet>
 }
+/** What the weather and the hour do to him and to the city just now. */
+function Weather() { const soak = useNow(s => Math.round(s.life.soak / 20)), cold = useNow(s => s.life.cold), list = told(sky(), { soak: soak * 20, cold }); return list.length ? <ul className="plain sky">{list.map(q => <li key={q}>{q}</li>)}</ul> : null }
 /** All that he has, in one word, and how far it is to the next. */
 function Worth() {
   const l = useNow(s => s.life), b = useBank(s => s.b), put = (b?.sav?.n ?? 0) + (b?.cur?.n ?? 0) + (b?.fds ?? []).reduce((n, f) => n + f.now, 0), owed = l.debt + (b?.loan?.left ?? 0), firms = l.firms.reduce((n, f) => n + share(f, mine.id), 0), all = l.money + put + firms + worth(useGoods(s => s.g)) - owed, q = standing(all)

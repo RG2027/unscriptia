@@ -1,7 +1,8 @@
 import { foot } from '../foot'
 import { grab } from '../../files'
 import { heard, rolls, sparkAt } from '../heard'
-import { wet } from '../weather'
+import { roads } from '../../play/sky'
+import { murk, wet } from '../weather'
 import { aboard, aside, into, out } from '../aboard'
 import { adult, crush, EDGES, hanging, leans, outside, PACKED, room } from '../hang'
 import { IN } from '../ride'
@@ -250,7 +251,7 @@ export class Traffic {
     if (end > .1) { const d = left - end - 2.9 - c.len / 2; if (d > -1.2 && signal(n.x, n.z, t) < WALK) free = Math.min(free, Math.max(0, d)) } else if (n.e.length > 2 && left < 9) free = Math.min(free, 3.4 + left) // slower into a corner
     const behind = own ? undefined : this.rides.find(o => { if (o.v < 2) return false; const a = c.x - o.x, b = c.z - o.z, s = Math.sin(o.turn), q = Math.cos(o.turn), k = a * s + b * q; return k > 0 && k < 17 && Math.abs(a * q - b * s) < 1.7 && s * dx + q * dz > .5 }); if (behind) free = Math.max(free, 14) // an agent's ride is on its way by its own clock: who drives before it makes haste
     if (own && c.stuck > 9) free = Math.max(free, 2.5) // whoever is ridden finds a gap in the end
-    const want = behind ? behind.v + 1.5 : Math.min(c.max * [1.25, 1.2, 1.1, 1, .72, .55][e.c], Math.sqrt(Math.max(0, 7.6 * Math.max(0, free - .3)))); c.v += THREE.MathUtils.clamp(want - c.v, -9 * dt, 2.6 * dt); if (free < .3) c.v = 0; c.stuck = c.v < .2 && !(end > .1 && signal(n.x, n.z, t) < WALK + 4) ? c.stuck + dt : 0; if (own) this.steer(c, dt); else { c.s += c.v * c.way * dt; if (c.s > e.L || c.s < 0) this.onward(c); if (c.e) this.spot(c, 1 - Math.exp(-dt * (2 + c.v))) } if (!c.e) return false
+    const want = behind ? behind.v + 1.5 : Math.min(c.max * roads({ wet: wet.value, fog: murk.value }) * [1.25, 1.2, 1.1, 1, .72, .55][e.c], Math.sqrt(Math.max(0, 7.6 * Math.max(0, free - .3)))); c.v += THREE.MathUtils.clamp(want - c.v, -9 * dt, 2.6 * dt); if (free < .3) c.v = 0; c.stuck = c.v < .2 && !(end > .1 && signal(n.x, n.z, t) < WALK + 4) ? c.stuck + dt : 0; if (own) this.steer(c, dt); else { c.s += c.v * c.way * dt; if (c.s > e.L || c.s < 0) this.onward(c); if (c.e) this.spot(c, 1 - Math.exp(-dt * (2 + c.v))) } if (!c.e) return false
     if (below(c.x, c.z)) return false; rolls(id, c.len > 9 ? 'bus' : c.kind === 1 && c.tone === 5 ? 'taxi' : KINDS[c.kind], c.x, c.y, c.z, c.turn, c.v, c.len, free < 3.2, dt); return true
   }
   update(l: Layout, t: number, raw: number, x: number, z: number, people: Body[], cam: THREE.Camera, dark: number, hush: (x: number, z: number, w: number) => boolean) {
@@ -285,7 +286,7 @@ export class Traffic {
     const next = b.halts.find(h => h > o.s - .5 && h !== o.halt && h > 1); if (next !== undefined) { const d = next - o.s; free = Math.min(free, d + .4); if (d < 1 && o.v < .6) { o.halt = next; o.rest = own ? 14 : 9; o.stops = (o.stops ?? 0) + 1 } }
     // It looks along the line between its two axles, and takes a corner slowly.
     const way = (s: number) => { const a = b.point(s + 3.2, A2), c = b.point(s - 3.2, B2), p = a && c ? [A2.x - B2.x, A2.z - B2.z] : a ? [A2.dx, A2.dz] : c ? [B2.dx, B2.dz] : null; return p ? Math.atan2(p[0], p[1]) : o.turn }, bend = (a: number, c: number) => Math.atan2(Math.sin(a - c), Math.cos(a - c)), now_ = way(o.s), soon = Math.max(Math.abs(bend(way(o.s + 9), now_)), Math.abs(bend(way(o.s + 4), now_)), Math.abs(bend(now_, o.turn))), most = soon > .9 ? 3 : soon > .35 ? 4.6 : 9
-    if (o.rest > 0) { o.rest -= dt; o.v = 0 } else { const want = Math.min(most, Math.sqrt(Math.max(0, 6 * Math.max(0, free - .2)))); o.v += THREE.MathUtils.clamp(want - o.v, (free < 14 ? -8 : -2.4) * dt, 1.7 * dt); if (free < .2) o.v = 0 }
+    if (o.rest > 0) { o.rest -= dt; o.v = 0 } else { const want = Math.min(most * roads({ wet: wet.value, fog: murk.value }), Math.sqrt(Math.max(0, 6 * Math.max(0, free - .2)))); o.v += THREE.MathUtils.clamp(want - o.v, (free < 14 ? -8 : -2.4) * dt, 1.7 * dt); if (free < .2) o.v = 0 }
     if (!b.point(o.s + o.v * dt, at_)) { if (own && this.asked.size) { o.v = 0; return true } return false } o.s += o.v * dt // the next piece of its way is still being fetched
     const to = way(o.s), ux = Math.sin(to), uz = Math.cos(to), side = busSide(at_.half), k = 1 - Math.exp(-dt * (.8 + o.v * .55)), d = THREE.MathUtils.clamp(bend(to, o.turn), -dt * 1.1 / Math.max(.001, k * .8), dt * 1.1 / Math.max(.001, k * .8)); o.x += (at_.x + uz * side - o.x) * k; o.z += (at_.z - ux * side - o.z) * k; o.turn += d * k * .8; o.y = deckAt(o.x, o.z, o.y ?? 0); rolls('b' + o.id, 'bus', o.x, 0, o.z, o.turn, o.v, 10.6, free < 3 && o.rest <= 0, dt); return true
   }
