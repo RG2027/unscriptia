@@ -1,5 +1,6 @@
 // What somebody can do where he stands: eat, work, learn, sleep, see a doctor. Only words and numbers, so that the tests read it too. What the city sells and whom it needs stands in errands.json (tools/city/errands.py).
-import { DOCTOR, HOTEL, RENT, START, unfit, wage, type Life } from './life.ts'
+import { RENT } from './bills.ts'
+import { dark, DOCTOR, HOTEL, START, unfit, wage, type Life } from './life.ts'
 import { rs } from '../rupees.ts'
 import { crowd, full as brim, TRADES, wageAt } from './firm.ts'
 import { rank, RANKS, type House } from './houses.ts'
@@ -39,8 +40,8 @@ export function offers(d: Data, l: Life, h: Here): Offer[] {
   for (const [g, n] of d.menu[CARD[h.kind] ?? h.kind] ?? []) eat(g, n, h.kind === 'home' ? '' : h.name, h.kind === 'home')
   if (l.money < 60 && l.fed !== l.day && l.food < 60 && (/^(temple|jain|gurudwara|church|mosque|vihar)$/.test(h.kind) || h.rows.some(q => /_temple$/.test(q.row[0])))) out.push({ id: 'plate', kind: 'plate', icon: 'food', text: 'Take a free plate', at: h.rows[0]?.name ?? h.name })
   if (h.kind === 'd' || h.kind === 'hospital' || h.rows.some(q => /_clinic$/.test(q.row[0]))) if (l.health < 90) out.push({ id: 'doctor', kind: 'doctor', icon: 'cross', text: 'See the doctor', n: -DOCTOR, no: l.money < DOCTOR ? 'Not enough money.' : '' })
-  if (h.own) out.push({ id: 'sleep', kind: 'sleep', bed: 'room', icon: 'bed', text: 'Sleep at home', n: -RENT, no: l.rest > 80 ? 'Not tired yet.' : l.money < RENT ? 'No money for the rent.' : '' })
-  else if (h.home) out.push({ id: 'rent', kind: 'rent', icon: 'home', text: l.room ? 'Move in here' : 'Rent a room here', at: h.home })
+  if (h.own) out.push({ id: 'sleep', kind: 'sleep', bed: 'room', icon: 'bed', text: 'Sleep at home', at: dark(l) ? 'No power: the bill is not paid' : '', no: l.rest > 80 ? 'Not tired yet.' : '' })
+  else if (h.home) out.push({ id: 'rent', kind: 'rent', icon: 'home', text: l.room ? 'Move in here' : 'Rent a room here', n: -RENT, at: `a month, in ${h.home}`, no: l.bills.length ? 'Pay the bills of your room first.' : l.money < RENT ? 'Not enough money for the first rent.' : '' })
   if (h.kind === 'hotel' || h.kind === 'z') out.push({ id: 'hotel', kind: 'sleep', bed: 'hotel', icon: 'bed', text: 'Take a room for the night', n: -HOTEL, no: l.rest > 80 ? 'Not tired yet.' : l.money < HOTEL ? 'Not enough money.' : '' })
   if (h.bench && l.rest < 55) out.push({ id: 'bench', kind: 'sleep', bed: 'bench', icon: 'bed', text: 'Sleep on the bench' })
   const jobs = new Map<string, [Post, string]>(); for (const { row, name } of h.rows) for (const k of row.slice(5) as number[]) { const [trade, course, needed, does] = d.jobs[k]; if (!jobs.has(trade)) jobs.set(trade, [{ trade, course, needed: !!needed, does }, name]) } for (const j of POSTS[h.kind] ?? []) if (!jobs.has(j.trade)) jobs.set(j.trade, [j, h.name])

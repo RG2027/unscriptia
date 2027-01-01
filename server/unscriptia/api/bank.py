@@ -235,7 +235,7 @@ class Bank:
             n = b["cur"]["n"]
             self.put(b, "sav", n, "From the current account, which is closed")
             b["cur"] = None
-        elif not whole and what in ("in", "out", "atm", "move", "fd", "loan", "repay"):
+        elif not whole and what in ("in", "out", "atm", "move", "fd", "loan", "repay", "bill"):
             raise No("How many rupees?")
         elif what == "in":
             if not b[which]:
@@ -302,6 +302,12 @@ class Bank:
             b["loan"] = dict(n=n, left=n, emi=instalment(n, m), missed=0, due=EMI)
             self.put(b, "sav", n, f"Loan, back in {m} instalments")
             self.put(b, "sav", -math.ceil(n * FEE), "Fee for the loan")
+        elif what == "bill":  # the rent or the power of his room: money that leaves the city's pockets for good
+            if d.get("k") not in ("rent", "power"):
+                raise No("The bank does not know this bill.")
+            if n > b["sav"]["n"]:
+                raise No("There is not as much in the savings account.")
+            self.put(b, "sav", -n, "Rent" if d["k"] == "rent" else "Power bill")
         elif what == "repay":
             q = b["loan"]
             if not q:

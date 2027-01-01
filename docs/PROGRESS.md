@@ -1846,3 +1846,29 @@ Weak: the questions are in English only, like the rest of the page.
 Checked: `server/tests/test_phone.py` (numbers, blocking, ready words only, money of 1,500 random payments stays the same to the rupee, a player who is away, a deleted login), and the whole way between two players in our own copy: swap, pay, call, answer.
 
 Weak: the phone rings only while one plays; there are no notices when the page is closed.
+
+## Level 119: what a month costs (2 Jan)
+
+Until now a rented room cost ₹400 for each night. Now there is a month, as with the instalments of a loan.
+
+| | |
+|---|---|
+| A month | 40 minutes of play. It stands still while one is away |
+| Rent | ₹1,500, the first one when one moves in |
+| Power | ₹7.50 a unit: 30 units a month, 8 for each night, 70 for a cooler |
+| Time to pay | 10 minutes of play |
+| A late bill | 5% more, once |
+| A late power bill | the light is out: the nights are hot, and one wakes up less rested |
+| Three late rents | the room goes to somebody else, and what was unpaid is owed: a half of what one earns pays it back |
+
+**Fair to who is away.** All of it counts by the time of play and not by the clock. Somebody who comes back after a week finds the same bills that he left, and the same time to pay them. Whoever had a room from before gets his first bill after a whole month.
+
+**Paying.** Cash, from the savings account, or by itself: then the bank pays each bill as it comes, as long as there is money. The instalments of a loan already went this way.
+
+**No way around it.** Nobody can move to another room while bills are open, and giving a room up costs the power that was used. The bills take less than a half of what the simplest work brings in the same month.
+
+**The load.** The browser counts the months. The server hears of it only when the bank pays: one short step, like any other at the counter.
+
+Checked: `server/tests/test_bills.py` with `bills.mjs` (228 checks, among them 200 lives in which bills come, are paid and get late in any order, and the sums are right to the rupee), a week of an ordinary life in `life.mjs`, and the bills on a computer and a phone.
+
+Weak: there is one kind of room so far, whatever the house and the part of the city. Homes of one's own come next.

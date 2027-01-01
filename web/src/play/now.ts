@@ -8,7 +8,8 @@ import { foot, space } from '../scene/foot'
 import { act, bench, hands } from '../scene/play'
 import { fare, townHour } from '../scene/road'
 import { byDoor, roomOf, type Room } from '../scene/rooms'
-import { born, collapse, doctor, earn, eat, fed, FINE, hears, LESSON, learn, live, note, owe, plate, SHIFT, sleep, tired, warning, weak, whole, work, type Booked, type Life } from './life'
+import { born, collapse, doctor, earn, eat, fed, FINE, hears, LESSON, learn, live, owe, plate, SHIFT, sleep, tired, warning, weak, whole, work, type Booked, type Life } from './life'
+import { leaves, month, moves, settles } from './bills'
 import { fee, FIRMS, full, handed, LEVELS, meant, seconds, trade, TRADES, wholeFirm, type Firm, type Parcel } from './firm'
 import { boardHere, boards, houseAt, opening, useJobs } from './jobs'
 import { nearest as person, own, stand, trade as buys, helped, greet, useFolk, wire, type Answer } from './folk'
@@ -109,7 +110,7 @@ export function take(o: Offer) {
   else if (o.kind === 'plate') { save(plate(life, o.at ?? '')); act('job eat'); if (foot.act) foot.act.until = performance.now() + 4500 }
   else if (o.kind === 'work') { const j = o.post as Post, pay = o.n!; start('work', `${j.does[0].toUpperCase()}${j.does.slice(1)}`, SHIFT, HANDS[j.trade] ?? 'serve', () => { const l = work(N().life, j.trade, pay, o.at ?? ''); save(l); toast(`The shift is over: ${rs(pay)}.`) }) }
   else if (o.kind === 'doctor') { const l = doctor(life); if (l) { save(l); toast('The doctor has given you medicine. You feel better.') } }
-  else if (o.kind === 'rent') { const r = get().room ? roomOf(get().room) : byDoor.home?.(foot.x, foot.z, 9); if (r) { save(note({ ...life, room: { x: r.x, z: r.z, area: o.at!, name: r.name } }, `Took a room in ${o.at}.`)); toast('This is your home now. The rent is paid each time you sleep here.') } }
+  else if (o.kind === 'rent') { const r = get().room ? roomOf(get().room) : byDoor.home?.(foot.x, foot.z, 9), l = r && moves(life, { x: r.x, z: r.z, area: areaAt(get().layout!, r.x, r.z).name, name: r.name }); if (l) { save(l); toast('This is your home now. Rent and power come once a month, and a month is 40 minutes of play.') } }
   else if (o.kind === 'sleep') { const l = sleep(life, o.bed!); if (!l) return toast('Not enough money.'); if (o.bed === 'bench' && foot.act?.what !== 'sit') act('sit'); fade(`Day ${l.day}`, () => { const q = sleep(N().life, o.bed!); if (q) save(q) }) }
   else if (o.kind === 'hire' || o.kind === 'drive' || o.kind === 'fuel' || o.kind === 'guest') takeOwn(o, data, save)
   else if (o.kind === 'mate') set({ dialog: 'mate' })
@@ -157,6 +158,24 @@ export const exam = {
   /** Whoever gets up before the end has not passed. */
   close() { const { p } = useExam.getState(); if (p && p.said.length < p.list.length) { save(result(N().life, { ...p, said: p.said.slice(0, 0) })); toast(isTalk(p) ? 'You left before the end. Come again later.' : 'You left before the end of the exam.') } useExam.setState({ p: null }) },
 }
+/** His home: the bills of a month, the cooler, and giving the room up. */
+let paying = false
+export const home = {
+  /** One of the bills, out of the pocket or the savings account. */
+  async pay(i: number, by: 'cash' | 'bank') {
+    const b = N().life.bills[i]; if (!b || paying) return; if (by === 'cash') { const l = settles(N().life, i); if (!l) return toast('Not enough money.'); save(l); return }
+    paying = true; const ok = await bank({ do: 'bill', k: b.k, n: b.n }); paying = false; if (!ok) return; const at = N().life.bills.findIndex(q => q.k === b.k && q.due === b.due), l = at < 0 ? null : settles(N().life, at, true); if (l) { save(l); toast(`${b.k === 'rent' ? 'The rent' : 'The power bill'} is paid: ${rs(b.n)} from the savings account.`) }
+  },
+  cooler(on: boolean) { const { life } = N(); if (life.home) save({ ...life, home: { ...life.home, cooler: on } }) },
+  /** The bank pays every bill by itself as soon as it comes, as long as there is money in the account. */
+  auto(on: boolean) { const { life } = N(); if (life.home) save({ ...life, home: { ...life.home, auto: on } }) },
+  leave() { const l = leaves(N().life); if (l) { save(l); toast('You have given the room up.') } else toast(N().life.bills.length ? 'Pay the bills first.' : 'Not enough money for the last power bill.') },
+}
+/** Once in half a second: bills that come, and those that the bank pays. */
+function bills(life: Life): Life {
+  const l = month(life), sav = useBank.getState().b?.sav?.n ?? 0; if (l.bills !== life.bills || l.room !== life.room) { soon ||= performance.now() + 4000; toast(l.lines.at(-1)!.text) }
+  if (l.home?.auto && l.bills.length && !paying && l.bills[0].n <= sav) void home.pay(0, 'bank'); return l
+}
 /** One lesson of a course, where there is a school. */
 export function lesson(id: string) {
   const { life, data } = N(), c = data?.courses[id]; if (!c || N().busy) return; if (life.money < c[3]) return toast('Not enough money.'); if (life.rest < 8) return toast('Too tired to learn. Sleep first.'); set({ dialog: null })
@@ -197,7 +216,7 @@ let far = 0
 export function beat() {
   const t = performance.now(), dt = Math.min(1.2, (t - last) / 1000); last = t; const s = get(); if (!playing(s) && !company.going && N().on === 'yes') void leave(); if (!playing(s) || document.hidden || !s.layout) { foot.slow = 1; follow(); if (N().offers.length) put({ offers: [] }); return } if (N().on !== 'yes') { if (!N().on) void open(); return }
   load(); const { data, busy, dark } = N(); let { life } = N(); if (life.over) { foot.slow = .35; if (N().offers.length) put({ offers: [] }); return } if (!told) { told = true; Object.assign((window as unknown as { town?: object }).town ?? {}, { life: useNow, phoneStore: usePhone }); if (life.age < 1) toast(HELLO) }
-  if (!dark && s.dialog !== 'self') life = live(life, dt, foot.speed > 3.2, foot.act?.what === 'sit'); foot.slow = weak(life) ? .6 : 1
+  if (!dark && s.dialog !== 'self') life = bills(live(life, dt, foot.speed > 3.2, foot.act?.what === 'sit')); foot.slow = weak(life) ? .6 : 1
   const [key, text] = warning(life); if (key === 'end') { const l = collapse(life); save(l); put({ busy: null, goal: null, parcel: null }); if (l.over) { foot.act = null } else { fade('In hospital', () => {}); toast(l.lines[l.lines.length - 1].text) } return }
   if (key !== life.told) { life = { ...life, told: key }; if (text) toast(text) }
   if (busy) { const gone = busy.room !== s.room || !s.room && Math.hypot(foot.x - busy.x, foot.z - busy.z) > 5; if (gone) stopWork(); else if (t >= busy.until) { put({ busy: null, life }); foot.act = null; busy.done(); life = N().life } else if (!foot.act && foot.speed < .05) act('job ' + busy.hands) }

@@ -1,4 +1,5 @@
 // The life of the viewer's own character, by numbers: hunger, sleep, work, courses, hospital, death, and what is offered where. node --experimental-strip-types server/tests/life.mjs
+import * as B from '../../web/src/play/bills.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 const web = path.resolve(import.meta.dirname, '../../web/src/play'), L = await import(web + '/life.ts'), O = await import(web + '/offers.ts'), F = await import(web + '/firm.ts'), d = JSON.parse(fs.readFileSync(web + '/errands.json', 'utf8'))
@@ -21,9 +22,9 @@ ok('nobody pays what he does not have', L.eat({ ...l, money: 10 }, 'chai', 12, 1
 const j = { trade: 'cook', course: 'cooking', needed: false, does: '' }, doc = { trade: 'doctor', course: 'medicine', needed: true, does: '' }; ok('the wage of the city', O.pays(d, l, j) === 300 && O.pays(d, { ...l, certs: ['cooking'] }, j) === 450 && O.pays(d, { ...l, trades: { cook: 15 } }, j) === 350 && O.pays(d, { ...l, trades: { cook: 40 } }, j) === 400 && O.pays(d, { ...l, certs: ['medicine'] }, doc) === 1350)
 let w = l, n = 0; while (!L.unfit(w)) { w = L.work(w, 'cook', 300, 'x'); n++ } ok('a day has six shifts, and then one is tired', n === 6 && /Too tired/.test(L.unfit(w)), n); ok('too hungry to work', /hungry/.test(L.unfit({ ...l, food: 3 })))
 // a week of an ordinary life: work, eat, sleep in a rented room. One must be able to live, and to save a little
-let p = { ...l, room: { x: 0, z: 0, area: '', name: '' } }; for (let day = 0; day < 7; day++) { for (let k = 0; k < 5 && !L.unfit(p); k++) { p = run(L.work(p, 'cook', O.pays(d, p, j), ''), 90); if (p.food < 50) p = L.eat(p, 'thali', 150, 70, '') } p = L.sleep(p, 'room') } ok('honest work feeds and houses somebody, and something is left', p.health > 90 && p.money > 7000 && p.money < 14000 && p.day === 8, p.money)
+let p = B.moves(l, { x: 0, z: 0, area: '', name: '' }); for (let day = 0; day < 7; day++) { for (let k = 0; k < 5 && !L.unfit(p); k++) { p = run(L.work(p, 'cook', O.pays(d, p, j), ''), 90); if (p.food < 50) p = L.eat(p, 'thali', 150, 70, '') } p = B.month(L.sleep(p, 'room')); while (p.bills.length) p = B.settles(p, 0) } ok('honest work feeds and houses somebody, and something is left', p.health > 90 && p.money > 7000 && p.money < 14000 && p.day === 8, p.money)
 // nights
-ok('home, hotel, bench', L.sleep({ ...l, rest: 5 }, 'room').money === 3600 && L.sleep({ ...l, rest: 5 }, 'hotel').money === 2500 && L.sleep({ ...l, rest: 5 }, 'bench').money === 4000 && L.sleep({ ...l, rest: 5 }, 'bench').rest < 70 && L.sleep({ ...l, rest: 5 }, 'bench').health < 100 && L.sleep({ ...l, money: 399 }, 'room') === null && L.sleep({ ...l, health: 2 }, 'bench').health >= 1)
+ok('home, hotel, bench', L.sleep({ ...l, rest: 5, room: {} }, 'room').money === 4000 && L.sleep({ ...l, rest: 5 }, 'hotel').money === 2500 && L.sleep({ ...l, rest: 5 }, 'bench').money === 4000 && L.sleep({ ...l, rest: 5 }, 'bench').rest < 70 && L.sleep({ ...l, rest: 5 }, 'bench').health < 100 && L.sleep({ ...l, money: 399 }, 'hotel') === null && L.sleep({ ...l, health: 2 }, 'bench').health >= 1)
 // courses
 let c = l; for (let i = 0; i < 3; i++) c = L.learn(c, 'cooking', 'Cooking', 3, 400); ok('three lessons make a cook', c.certs[0] === 'cooking' && c.money === 2800 && L.learn(c, 'cooking', 'Cooking', 3, 400) === null)
 // what is offered
