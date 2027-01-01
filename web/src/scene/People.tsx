@@ -39,7 +39,7 @@ function bubbleTexture(name: string, text: string) {
 const ringGeo = new THREE.RingGeometry(.42, .5, 40).rotateX(-Math.PI / 2)
 /** What somebody does in a shop or a restaurant: which seat or place they take there. */
 const doing = (act: { kind: string; anim?: string | null; label?: string }) => act.kind === 'court' ? /^on the bench/.test(act.label ?? '') ? 'judge' : /^speaking for/.test(act.label ?? '') ? 'law' : 'party' : act.kind === 'work' ? 'work' : act.kind === 'hospital' ? 'lie' : /bedside/.test(act.label ?? '') ? 'bedside' : act.anim === 'eat' ? 'eat' : ''
-const hitGeo = new THREE.CapsuleGeometry(.42, 1.2, 3, 8).translate(0, .95, 0), hitMat = new THREE.MeshBasicMaterial({ visible: false })
+export const hitGeo = new THREE.CapsuleGeometry(.42, 1.2, 3, 8).translate(0, .95, 0), hitMat = new THREE.MeshBasicMaterial({ visible: false })
 const head = new THREE.Vector3(), ORIGIN = new THREE.Vector3()
 const zero: Spot = { x: 0, z: 0, face: 0, walked: 0, speed: 0 }
 /** True while the other one in a talk has a bubble up: two labels side by side cover each other. */

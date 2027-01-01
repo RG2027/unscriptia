@@ -3,7 +3,7 @@ import { foot } from './foot'
 import { seen } from './People'
 import type { Pose } from './character'
 
-// What the viewer's own character can do besides walking. Everything happens in his browser: the server hears nothing of it.
+// What the characters that people play can do besides walking.
 export type Deed = { id: string; name: string; /** The key on a keyboard. */ key: string; icon: string; /** Seconds, or 0: until he walks on. */ for: number }
 export const DEEDS: Deed[] = [
   { id: 'wave', name: 'Wave', key: '1', icon: 'wave', for: 4 }, { id: 'namaste', name: 'Namaste', key: '2', icon: 'namaste', for: 4 }, { id: 'dance', name: 'Dance', key: '3', icon: 'dance', for: 0 },
@@ -30,15 +30,15 @@ export function act(id: string) {
 /** The keys that do what is offered where he stands (play/now.ts). */
 export const hands = { key: null as ((key: string) => boolean) | null }
 type Way = { walked: number; speed: number; up: number; rain: boolean; bend: number; t: number; dt: number; phase: number }
-/** His body for one frame, in the words of character.ts. */
-export function pose(w: Way): Pose {
-  const a = w.speed > .05 ? null : foot.act?.what, base: Pose = { kind: w.speed > .05 ? 'walk' : 'look', speaking: false, mood: 'calm', walked: w.walked, speed: w.speed, t: w.t, dt: w.dt, phase: w.phase, bend: w.bend, rain: w.rain }
+/** A body for one frame, in the words of character.ts. a: what he does where he stands. bench: he sits on one. */
+export function pose(w: Way, does = foot.act?.what, bench = seat.on): Pose {
+  const a = w.speed > .05 ? null : does, base: Pose = { kind: w.speed > .05 ? 'walk' : 'look', speaking: false, mood: 'calm', walked: w.walked, speed: w.speed, t: w.t, dt: w.dt, phase: w.phase, bend: w.bend, rain: w.rain }
   if (w.up > .04) return { ...base, kind: 'rest', anim: 'leap', rain: false }
   if (a === 'wave' || a === 'cheer' || a === 'dance') return { ...base, kind: 'rest', anim: a, mood: 'happy', rain: false }
   if (a?.startsWith('job ')) return { ...base, kind: 'rest', anim: a.slice(4), rain: false }
   if (a === 'namaste') return { ...base, kind: 'rest', label: 'with folded hands', rain: false }
   if (a === 'phone') return { ...base, kind: 'rest', label: 'on the phone' }
-  if (a === 'sit') return seat.on ? { ...base, kind: 'rest', pose: 'sit' } : { ...base, kind: 'rest', anim: 'ground', rain: false }
+  if (a === 'sit') return bench ? { ...base, kind: 'rest', pose: 'sit' } : { ...base, kind: 'rest', anim: 'ground', rain: false }
   return base
 }
 /** A runner takes longer steps: so many metres count as one of a walker, or his legs would whirl. */

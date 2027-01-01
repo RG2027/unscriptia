@@ -21,14 +21,16 @@ function Sign({ text, bg, ink, w, h, ...rest }: { text: string; bg: string; ink:
   return <mesh {...rest}><planeGeometry args={[w, h]} /><meshStandardMaterial map={map} roughness={.9} emissiveMap={map} emissive="#ffffff" emissiveIntensity={.16} onBeforeCompile={lampAbove} /></mesh>
 }
 
-function ThingView({ t }: { t: Thing }) {
+export function ThingView({ t }: { t: Thing }) {
   const parts = useMemo(() => thingParts(t), [t.id, t.color, t.kind]), ref = useRef<THREE.Group>(null!), born = useRef(performance.now()), plate = NAMEPLATE[t.kind]
   useFrame(() => { const k = Math.min(1, (performance.now() - born.current) / 900), s = k < 1 ? 1 + Math.sin(k * Math.PI * 2.2) * .12 * (1 - k) - Math.pow(1 - k, 3) : 1; ref.current.scale.set(1, Math.max(.01, s), 1) })
   return <group ref={ref} position={[t.x, 0, t.z]} rotation-y={t.face}><Built parts={parts} />{plate && <Sign text={t.name} bg={t.kind === 'sign' ? t.color : '#f7ebd2'} ink={t.kind === 'sign' ? '#fff7e6' : '#4e3526'} w={plate[2]} h={plate[2] * (t.kind === 'sign' ? .38 : .17)} position={[0, plate[0], plate[1]]} />}</group>
 }
-/** The business of whoever plays: a stall, and a shop when it has grown. Nobody else sees it. */
+/** How the business of a player looks in the street: a stall, and a shop when it has grown. */
+export const standOf = (f: { id: string; kind: string; level: number; name: string; x: number; z: number; face: number }): Thing => ({ id: 'own' + f.kind, kind: f.level > 1 ? 'shop' : 'stall', name: f.name, owner: null, maker: '', text: '', color: TRADES[f.kind].color, x: f.x, z: f.z, face: f.face, item: TRADES[f.kind].shape, price: 0, stock: 1, members: [] })
+/** The business of whoever plays. Those of the others: Others.tsx. */
 export function Own() {
-  const on = useStore(s => s.walk && !!s.self && !s.replay), f = useNow(s => s.life.firm), t = useMemo<Thing | null>(() => f && { id: 'own' + f.kind, kind: f.level > 1 ? 'shop' : 'stall', name: f.name, owner: null, maker: '', text: '', color: TRADES[f.kind].color, x: f.x, z: f.z, face: f.face, item: TRADES[f.kind].shape, price: 0, stock: 1, members: [] }, [f?.kind, f?.name, f?.x, f?.z, f?.face, (f?.level ?? 0) > 1])
+  const on = useStore(s => s.walk && !!s.self && !s.replay), f = useNow(s => s.life.firm), t = useMemo<Thing | null>(() => f && standOf(f), [f?.kind, f?.name, f?.x, f?.z, f?.face, (f?.level ?? 0) > 1])
   return on && t ? <ThingView key={t.kind + t.x + t.name} t={t} /> : null
 }
 /** What people have built, with its name. Only near the viewer. */

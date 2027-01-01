@@ -31,6 +31,8 @@ from ..world import bank, body, characters, courts, feasts, feelings, growth, ha
 from ..world.engine import Engine
 from ..world.prices import rs
 from .guards import RateLimit, bad, clean
+from .lives import Lives, No
+from .players import Players
 
 REPLAY = ("walk", "act", "say", "mood", "thing_added", "thing_changed", "weather", "bond", "job")
 
@@ -212,6 +214,8 @@ def create_app(config=None):
     source, listed = outside.sky(c, VERSION), wire.source(c, VERSION)
     hub, rate = Hub(engine), RateLimit()
     planes = Flights(c, hub, engine)
+    lives = Lives(store, lambda: engine.hour)
+    players = Players(hub, lives)
     hashing = asyncio.Semaphore(2)
     cookie = "unscriptia" if c.local else "__Host-unscriptia"
     admin_cookie = cookie + "-admin"
@@ -222,8 +226,13 @@ def create_app(config=None):
         while True:
             await asyncio.sleep(.25)
             n += 1
-            if n % 40 == 0:  # every ten seconds: the clock and how many people watch
-                text = json.dumps(dict(v=hub.count(), now=round(engine.t, 2)))
+            if n % 2 == 0:
+                players.beat()
+            if n % 40 == 0:  # every ten seconds: the clock, how many people watch and how many play
+                lives.tick(0 if engine.s["paused"] else 10)
+                if n % 120 == 0:
+                    lives.flush()
+                text = json.dumps(dict(v=hub.count(), p=len(players.on), now=round(engine.t, 2)))
                 for q in list(hub.viewers):
                     hub.put(q, text)
             now = time.monotonic()
@@ -279,11 +288,12 @@ def create_app(config=None):
             pass
         engine.commit()
         engine.snapshot()
+        lives.flush()
         store.set_meta("clock", engine.t)
         store.close()
 
     app = FastAPI(title="Unscriptia", lifespan=awake, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.engine, app.state.hub, app.state.store, app.state.gateway, app.state.files = engine, hub, store, gateway, files
+    app.state.engine, app.state.hub, app.state.store, app.state.gateway, app.state.files, app.state.lives, app.state.players = engine, hub, store, gateway, files, lives, players
     own_host = urlsplit(c.origin).netloc
 
     def same_site(headers):
@@ -393,7 +403,8 @@ def create_app(config=None):
         if not u:
             return dict(user=None)
         return dict(user=dict(name=u["name"], admin=bool(u["admin"]), limits={k: u[k] for k in ("max_calls", "max_tokens", "max_usd")}, used=store.used(today(), "user:" + u["id"]),
-                              agents=[a["id"] for a in engine.s["agents"].values() if a["owner"] == u["id"]], room=c.agents_per_user))
+                              agents=[a["id"] for a in engine.s["agents"].values() if a["owner"] == u["id"]], room=c.agents_per_user),
+                    self=(r := lives.row(u["id"])) and r["self"], at=lives.last(r))
 
     board = dict(t=-99.0, data=None)
 
@@ -687,6 +698,69 @@ def create_app(config=None):
             raise HTTPException(401, "The name or the password is wrong.")
         return sign_in(JSONResponse(me(u)), u["id"])
 
+    # --- the characters that people play themselves ---
+    async def played(request: Request):
+        """What the browser hands over. It is read here and not by a model: a life has many parts, and lives.py looks at each that counts."""
+        try:
+            body = json.loads(await request.body())
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            raise HTTPException(422, "That was not understood.")
+        return body
+
+    def doing(f, *a):
+        try:
+            return f(*a)
+        except No as why:
+            raise HTTPException(409 if str(why) == "elsewhere" else 400, "Your character is being played on another device now." if str(why) == "elsewhere" else str(why))
+
+    def handed(u, body):
+        """Every wish comes with the life as it is now. Without one that can be true nothing is done."""
+        if body.get("life") is not None and not doing(lives.save, u["id"], body.get("key"), body["life"]):
+            r = lives.on[u["id"]]
+            log.warning("a life that cannot be: player %s", r["id"])
+            return dict(lives.state(r), life=r["life"])
+
+    @app.put("/api/play/self")
+    async def dress(u=Depends(user), body=Depends(played)):
+        limit("dress" + u["id"], 30, 3600)
+        me = doing(lives.dress, u["id"], body)
+        players.dress(u["id"])
+        return dict(self=me)
+
+    @app.post("/api/play/start")
+    async def start(u=Depends(user)):
+        return doing(lives.start, u["id"])
+
+    @app.post("/api/play/save")
+    async def save(u=Depends(user), body=Depends(played)):
+        return handed(u, body) or lives.state(lives.on[u["id"]])
+
+    @app.post("/api/play/anew")
+    async def begin_anew(u=Depends(user), body=Depends(played)):
+        out = doing(lives.anew, u["id"], body.get("key"))
+        players.dress(u["id"])
+        return out
+
+    @app.post("/api/play/give")
+    async def give(u=Depends(user), body=Depends(played)):
+        return handed(u, body) or doing(lives.give, u["id"], body.get("key"), body.get("to"), body.get("n"))
+
+    @app.post("/api/play/firm")
+    async def business(u=Depends(user), body=Depends(played)):
+        out = handed(u, body) or doing(lives.do, u["id"], body.get("key"), body)
+        players.dress(u["id"])
+        return out
+
+    @app.get("/api/players")
+    async def who_plays(id: str | None = None):
+        """Everybody who plays right now. For one name: where he is, or only what he is called if he is not here."""
+        on = players.who(id)
+        if id and not on and (r := lives.by_id(id)):
+            return dict(players=[], name=r["self"]["name"])
+        return dict(players=on)
+
     @app.post("/api/logout")
     async def logout(request: Request, u=Depends(user)):
         store.end_session(request.cookies.get(cookie))
@@ -707,6 +781,7 @@ def create_app(config=None):
         engine.snapshot()
         for table in ("connections", "sessions"):
             store.run(f"DELETE FROM {table} WHERE user=?", u["id"])
+        lives.forget(u["id"])
         store.run("DELETE FROM users WHERE id=?", u["id"])
         hub.drop_user(u["id"])
         return dict(ok=True)
@@ -947,9 +1022,10 @@ def create_app(config=None):
         for a in engine.s["agents"].values():
             if a["owner"]:
                 per[a["owner"]] = per.get(a["owner"], 0) + 1
+        plays = {x["user"]: json.loads(x["self"])["name"] for x in store.all("SELECT user,self FROM players")}
         return dict(paused=engine.s["paused"], viewers=hub.count(), reports=reports, world=store.used(today(), "world"), council=council.status(), files=files.say(), now=engine.t,
                     agents=[dict(card(a), resident=a["resident"], maker=who.get(a["owner"], {}).get("name", "") if a["owner"] else "", owner=a["owner"]) for a in engine.s["agents"].values()],
-                    users=[dict(id=x["id"], name=x["name"], banned=bool(x["banned"]), created=x["created"], agents=per.get(x["id"], 0), usd=round(store.used(today(), "user:" + x["id"])["usd"], 6)) for x in who.values()],
+                    users=[dict(id=x["id"], name=x["name"], banned=bool(x["banned"]), created=x["created"], plays=plays.get(x["id"], ""), agents=per.get(x["id"], 0), usd=round(store.used(today(), "user:" + x["id"])["usd"], 6)) for x in who.values()],
                     things=[dict(id=x["id"], name=x["name"], maker=x["maker"]) for x in engine.s["things"].values()],
                     audit=store.all("SELECT ts,user,action,target FROM audit ORDER BY id DESC LIMIT 40"))
 
@@ -1018,7 +1094,7 @@ def create_app(config=None):
         await ws.accept()
         u = store.session_user(ws.cookies.get(cookie))
         q = asyncio.Queue(300)
-        q.put_nowait(json.dumps(dict(hello=state.public_state(engine.s, engine.t), viewers=hub.count() + 1), separators=(",", ":"), ensure_ascii=False))
+        q.put_nowait(json.dumps(dict(hello=state.public_state(engine.s, engine.t), viewers=hub.count() + 1, players=len(players.on)), separators=(",", ":"), ensure_ascii=False))
         if air := planes.latest():
             q.put_nowait(air)
         hub.viewers[q] = (u["id"] if u else None, ip)
@@ -1031,8 +1107,8 @@ def create_app(config=None):
 
         async def listen():
             while True:
-                await ws.receive_text()  # viewers have nothing to say here: only pings
-                if not rate.allow("ping" + str(id(q)), 30, 60):
+                text = await ws.receive_text()  # most have nothing to say here: only pings. Those who play say where they are
+                if not rate.allow("ping" + str(id(q)), 170, 60) or text != "." and not players.hear(q, u and u["id"], text):
                     return
         jobs = [asyncio.create_task(send()), asyncio.create_task(listen())]
         try:
@@ -1046,6 +1122,7 @@ def create_app(config=None):
                 except (asyncio.CancelledError, WebSocketDisconnect, RuntimeError, Exception):
                     pass
             hub.viewers.pop(q, None)
+            players.gone(q)
             rate.hits.pop("ping" + str(id(q)), None)
 
     # --- the real map: small files that were packed when the map was made ---

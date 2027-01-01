@@ -5,7 +5,7 @@ import type { Seat } from './scene/aboard'
 import { create } from 'zustand'
 import { taken } from './ahead'
 import { clock, part } from './arrive'
-import { recall, type Self } from './me'
+import { whole, type Self } from './me'
 import { late, unpack, type Row } from './scene/timetable'
 
 export type Act = {
@@ -89,11 +89,14 @@ type Store = {
   /** Counts the cuts of the camera to another part of the city. */
   cuts: number
   /** Ids of the areas that are loaded, separated by spaces. */
-  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside' | 'board' | 'paper' | 'self' | 'life' | 'learn' | 'firm'; /** The morning paper: its day and its largest headline. */ paper: { day: number; head: string } | null; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
+  near: string; story: string | null; sel: string | null; follow: boolean; me: Me | null; mine: number; dialog: null | 'signin' | 'add' | 'keys' | 'people' | 'settings' | 'rules' | 'about' | 'line' | 'inside' | 'board' | 'paper' | 'self' | 'life' | 'learn' | 'firm' | 'mate' | 'players'; /** The morning paper: its day and its largest headline. */ paper: { day: number; head: string } | null; mineOpen: boolean; tab: string; /** The list of events is open at the side. */ eventsOpen: boolean
   /** The home or the mall that the camera looks into, else null: then the city is drawn. */ room: string | null
   /** The vehicle that the viewer rides in, seen from inside. */ aboard: Seat | null
   /** The viewer goes through the city on his own feet (scene/foot.ts). */ walk: boolean
-  /** The viewer's own character, if he has made one (me.ts). It stays in his browser. */ self: Self | null
+  /** The viewer's own character, if he has made one (me.ts). It belongs to his login, and the server keeps it. */ self: Self | null
+  /** What he wanted when he was asked to sign in: to play. */ then: '' | 'play'
+  /** Where he was when he stopped playing. */ last: [number, number] | null
+  /** How many people play in the city now. */ players: number
   /** A moment of the past that is being watched instead of the live city. */
   replay: Tape | null; still: boolean
   /** The camera that finds by itself what is worth watching. */
@@ -127,7 +130,7 @@ export function begins(name: string, small: boolean, cores = 8, memory = 8): 'lo
 }
 const start = () => begins(chip, phone, navigator.hardwareConcurrency, (navigator as { deviceMemory?: number }).deviceMemory)
 export const useStore = create<Store>(() => ({
-  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], paper: null, weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null, aboard: null, walk: false, self: recall(),
+  ready: false, status: 'loading', layout: null, people: 0, built: 0, events: 0, news: [], paper: null, weather: 'clear', air: null, viewers: 0, paused: false, near: '', here: 'churchgate', cuts: 0, mineOpen: false, tab: '', eventsOpen: !phone && localStorage.getItem('events') === '1', story: null, sel: null, follow: false, me: null, mine: 0, dialog: null, replay: null, still: false, director: null, room: null, aboard: null, walk: false, self: null, then: '', last: null, players: 0,
   quality: saved, ...split(saved === 'auto' ? start() : saved), toast: '', sound: false, recording: false, slow: false,
 }))
 export const set = useStore.setState
@@ -153,12 +156,14 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown)
   } catch { throw new Error('No connection to the city. Try again.') }
   const data = await r.json().catch(() => ({}))
   if (!r.ok) {
-    if (r.status === 401 && get().me) set({ me: null })
-    throw new Error(data.detail || 'Something went wrong.')
+    if (r.status === 401 && get().me) set({ me: null, self: null })
+    throw Object.assign(new Error(data.detail || 'Something went wrong.'), { status: r.status })
   }
   return data
 }
-export async function loadMe() { set({ me: (await api<{ user: Me | null }>('/me')).user }) }
+/** What the server says about a login: the account, and the character that belongs to it. */
+export const signed = (r: { user: Me | null; self?: unknown; at?: [number, number] | null }) => set({ me: r.user, self: whole(r.self), last: r.at ?? null })
+export async function loadMe() { signed(await api('/me')) }
 
 function sync(t: number) {
   const target = t - performance.now() / 1000, diff = target - world.offset
@@ -204,23 +209,27 @@ function apply(e: Ev) {
 }
 
 let socket: WebSocket | null = null, wait = 800
+/** For those who play (play/line.ts): what the server sends them, and a word to it. Nothing is said while there is no connection. */
+export const player = { hears: null as ((x: any) => void) | null }
+export const say = (x: unknown) => { if (socket?.readyState !== 1) return false; socket.send(JSON.stringify(x)); return true }
 export function connect() {
   socket?.close()
   const ws = (socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`))
   const ping = setInterval(() => ws.readyState === 1 && ws.send('.'), 25000)
   ws.onmessage = m => {
     const x = JSON.parse(m.data)
+    if (x.w || x.me || x.off || x.hello || x.near !== undefined) player.hears?.(x)
     if (get().replay) { if (x.v) set({ viewers: x.v }); if (x.hello) set({ status: 'live' }); return }
     if (x.hello) {
       wait = 800
       const h = x.hello
       world.agents = new Map((Object.entries(h.agents) as [string, Agent][]).map(([k, a]) => [k, { ...a, act: settle(a.act) }])); world.things = new Map(Object.entries(h.things)); world.meetings = new Map(Object.entries(h.meetings ?? {})); world.festival = h.festival ?? null; world.troubles = new Map(Object.entries(h.troubles ?? {})); late.set(Object.values(h.late ?? {}))
       world.offset = h.t - performance.now() / 1000; world.paused = h.paused; world.pausedAt = h.t
-      set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, paper: h.paper ?? null, weather: h.weather, air: h.air ?? null, paused: h.paused, viewers: x.viewers, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
+      set(s => ({ status: 'live', people: s.people + 1, built: s.built + 1, events: s.events + 1, news: h.news, paper: h.paper ?? null, weather: h.weather, air: h.air ?? null, paused: h.paused, viewers: x.viewers, players: x.players ?? 0, sel: s.sel && world.agents.has(s.sel) ? s.sel : null }))
       if (moment) watch(...moment)
       part('live'); const l = get().layout; if (l) clock(townMinutes(), l.minute)
     }
-    if (x.v) set({ viewers: x.v })
+    if (x.v) set({ viewers: x.v, players: x.p ?? 0 })
     if (x.now && !world.paused) sync(x.now)
     if (x.e) x.e.forEach(apply)
     if (x.planes) world.planes = x.planes

@@ -21,6 +21,7 @@ import { Replay } from './panels/Replay'
 import { Story } from './panels/Story'
 import { Play } from './panels/Play'
 import { play, Walk, walk } from './panels/Walk'
+import { MateSheet, Players, useMeeting } from './panels/Mates'
 import { Icon, Made } from './panels/ui'
 import { Needs3d } from './panels/No3d'
 import { Scene } from './scene/Scene'
@@ -44,7 +45,7 @@ function City() {
   const [late, setLate] = useState(false); useEffect(() => { const t0 = performance.now(), i = setInterval(() => { const t = performance.now() - t0; if (t > 12000 && still() > 5000 || t > 45000) setLate(true) }, 1000); return () => clearInterval(i) }, []) // never hide a city that has trouble with one street, but let a slow line bring what it is bringing
   const cuts = useStore(s => s.cuts), { ready, status, story, sel, dialog, replay, director, me, viewers, paused, toast, sound, recording, slow, room, aboard, walk: afoot, follow } = useStore(); useStore(s => s.people); const find = useFind(s => s.open)
   useEffect(() => { begin() }, [])
-  const open = ready || late || status === 'lost' || status === 'full'; useEffect(() => { if (open) leave() }, [open])
+  const open = ready || late || status === 'lost' || status === 'full'; useEffect(() => { if (open) leave() }, [open]); useMeeting(ready)
   // Nobody has touched anything for a while: the Director takes over, like a window on the city.
   useEffect(() => {
     let last = performance.now(); const touch = () => { last = performance.now() }, on = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']; on.forEach(e => addEventListener(e, touch, { passive: true }))
@@ -80,7 +81,7 @@ function City() {
       {status === 'lost' && <p className="banner">Lost the city for a moment. Reconnecting…</p>}{status === 'full' && <p className="banner">The city is full of visitors. Trying again soon…</p>}
     </div>
     {!replay && !director && <Events seat={visit} go={flyPlace} at={eye} />}{sel && !replay && !director && <AgentPanel id={sel} />}{!sel && !replay && !director && <Find />}{director && !replay && <><Director d={director} /><div className="cut long" key={'shot' + director.n} /></>}{replay && <Replay r={replay} key={replay.at + replay.who} />}{cuts > 0 && !director && !replay && <div className="cut" key={'go' + cuts} />}{replay && <div className="cut" key={'cut' + replay.at} />}
-    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'self' && <Play />}{dialog === 'life' && <LifeSheet />}{dialog === 'learn' && <Courses />}{dialog === 'firm' && <FirmSheet />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}{dialog === 'paper' && <Paper go={flyPlace} />}
+    {dialog === 'signin' && <SignIn />}{dialog === 'add' && me && <AddAgent />}{dialog === 'keys' && me && <Keys />}{dialog === 'self' && <Play />}{dialog === 'life' && <LifeSheet />}{dialog === 'learn' && <Courses />}{dialog === 'firm' && <FirmSheet />}{dialog === 'players' && <Players />}{dialog === 'mate' && <MateSheet />}{dialog === 'people' && <PeopleList />}{dialog === 'settings' && <Settings />}{dialog === 'line' && <LineMap />}{dialog === 'rules' && <Rules />}{dialog === 'about' && <About />}{dialog === 'inside' && <Places />}{dialog === 'board' && <Board />}{dialog === 'paper' && <Paper go={flyPlace} />}
     {story && <Story id={story} />}{Speed && <Suspense><Speed /></Suspense>}
     <div className={'toast' + (toast ? ' on' : '')} role="status">{toast}</div>
   </>

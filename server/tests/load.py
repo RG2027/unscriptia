@@ -1,9 +1,10 @@
-"""Proof under load: 20 agents beside the people of the suburbs and 50 viewers on the practice model, then a hard kill and a restart.
+"""Proof under load: 20 agents beside the people of the suburbs and 50 viewers on the practice model, then 30 people who play characters of their own in front of them, then a hard kill and a restart.
 
 Run: python server/tests/load.py [seconds]
 """
 import asyncio
 import json
+import math
 import os
 import shutil
 import signal
@@ -19,7 +20,7 @@ import websockets
 ROOT = Path(__file__).resolve().parents[2]
 DATA, PORT = ROOT / ".cache" / "load", 8011
 BASE = f"http://127.0.0.1:{PORT}"
-ENV = dict(os.environ, UNSCRIPTIA_DATA=str(DATA), UNSCRIPTIA_PORT=str(PORT), UNSCRIPTIA_SIGNUPS_PER_IP_DAY="99", UNSCRIPTIA_VIEWERS_PER_IP="80",
+ENV = dict(os.environ, UNSCRIPTIA_DATA=str(DATA), UNSCRIPTIA_PORT=str(PORT), UNSCRIPTIA_SIGNUPS_PER_IP_DAY="99", UNSCRIPTIA_VIEWERS_PER_IP="200",
            UNSCRIPTIA_START_HOUR="9", UNSCRIPTIA_THINK_GAP="60", UNSCRIPTIA_WARM_DAYS="1", PYTHONUTF8="1", PYTHONPATH=str(ROOT / "server"))
 
 
@@ -49,10 +50,12 @@ def usage(pid):
     return float(out[0]), int(out[1]) / 1e6
 
 
-async def watch(stats, stop):
+async def watch(stats, stop, at=None):
     async with websockets.connect(f"ws://127.0.0.1:{PORT}/ws", max_size=None) as ws:
         first = await ws.recv()
         stats["hello"] = len(first)
+        if at:
+            await ws.send(json.dumps(dict(at=at)))
         while not stop.is_set():
             try:
                 m = await asyncio.wait_for(ws.recv(), 1)
@@ -60,6 +63,32 @@ async def watch(stats, stop):
                 stats["messages"] += 1
             except asyncio.TimeoutError:
                 pass
+
+
+async def plays(i, stats, stop):
+    """One who plays as a browser does: he walks without a rest among ten others, and hands over his life once a minute."""
+    look = dict(form="man", height=1, build=1, skin="#b5794c", hair="short", hairColor="#1d1716", top="shirt", topColor="#2f7f94", bottom="trousers", bottomColor="#2f4a74", shoes="#3c2a20")
+    async with httpx.AsyncClient(base_url=BASE, timeout=60, transport=httpx.AsyncHTTPTransport(local_address=f"127.0.0.{10 + i}")) as c:
+        (await c.post("/api/signup", json=dict(name=f"player{i}", password="a long password"))).raise_for_status()
+        (await c.put("/api/play/self", json=dict(name="Ravi" + "abcdefghijklmnopqrstuvwxyzabcdef"[i], look=look, gait=dict(speed=1.3)))).raise_for_status()
+        key = (await c.post("/api/play/start")).json()["key"]
+        life = dict(money=4000, debt=0, got=0, food=70, rest=80, health=90, lines=[dict(day=1, text="Worked a shift as a cook at a place with a long name.", n=300)] * 60)
+        async with websockets.connect(f"ws://127.0.0.1:{PORT}/ws", max_size=None, additional_headers=dict(Cookie="; ".join(f"{k}={v}" for k, v in c.cookies.items()))) as ws:
+            await ws.send(json.dumps(dict(play=key)))
+
+            async def hear():
+                async for m in ws:
+                    stats["heard"] += len(m) * (m[:5] in ('{"w":', '{"nea'))
+            ear, n = asyncio.create_task(hear()), 0
+            while not stop.is_set():
+                x = 2000 * (i // 10) + 20 * math.sin(n / 9 + i)
+                await ws.send(json.dumps(dict(p=[round(x, 2), round(i % 10 * 3 + n % 7 / 5, 2), 0, round(n % 6 / 2, 2), "", ""])))
+                if n % 120 == 4 * i % 120:
+                    (await c.post("/api/play/save", json=dict(key=key, life=life))).raise_for_status()
+                n += 1
+                stats["said"] += 1
+                await asyncio.sleep(.5)
+            ear.cancel()
 
 
 async def main(seconds):
@@ -89,8 +118,17 @@ async def main(seconds):
     (c3, m3), took = usage(pid), time.time() - t0
     print(f"{there} agents, 50 viewers: CPU {(c3 - c2) / took * 100:.1f}% of one core, memory {m3:.0f} MB")
     print(f"each viewer: {stats['hello'] / 1000:.0f} kB at the start, then {(stats['bytes'] - b0) / 50 / took:.0f} bytes per second before compression")
+    more, seen = dict(bytes=0, messages=0, hello=0, heard=0, said=0), [asyncio.create_task(watch(dict(bytes=0, messages=0, hello=0), stop, [2000 * (k % 3), 10])) for k in range(20)]
+    seen += [asyncio.create_task(plays(i, more, stop)) for i in range(30)]
+    await asyncio.sleep(15)
+    on = len(httpx.get(BASE + "/api/players").json()["players"])
+    h0, s0, t0, (c4, _) = more["heard"], more["said"], time.time(), usage(pid)
+    await asyncio.sleep(seconds)
+    (c5, m5), took = usage(pid), time.time() - t0
+    print(f"{on} players in three crowds, all on their feet, 20 more viewers look at them: CPU {(c5 - c4) / took * 100:.1f}% of one core, memory {m5:.0f} MB")
+    print(f"each player: says {(more['said'] - s0) / 30 / took:.1f} words a second, hears {(more['heard'] - h0) / 30 / took:.0f} bytes per second of the others")
     stop.set()
-    await asyncio.gather(*jobs, return_exceptions=True)
+    assert on == 30 and not [r for r in await asyncio.gather(*jobs, *seen, return_exceptions=True) if isinstance(r, Exception)]
     kill(pid)
     p.wait()
     db = sqlite3.connect(DATA / "world.sqlite3")

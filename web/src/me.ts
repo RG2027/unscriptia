@@ -1,4 +1,4 @@
-// The viewer's own character: a name, a body and clothes that he chose himself. It lives in his browser and nowhere else. Without imports of the city, so that a test can read it.
+// The viewer's own character: a name, a body and clothes that he chose himself. It belongs to his login; the server keeps it and shows it to the others. Without imports of the city, so that a test can read it.
 export type Body = Record<string, any>
 export type Self = { name: string; look: Body; gait: Record<string, number> }
 type Choice = readonly [value: string, name: string]
@@ -24,7 +24,7 @@ const among = (list: readonly Choice[], v: unknown, or: string) => list.some(q =
 const pick = <T,>(list: readonly T[], r: () => number) => list[Math.min(list.length - 1, Math.floor(r() * list.length))]
 /** How different two colours are: 0 is the same. */
 const apart = (a: string, b: string) => [1, 3, 5].reduce((n, i) => n + Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)), 0)
-/** Whatever a browser has kept, made into somebody who can be drawn. Nothing that is not known gets through. */
+/** Whatever comes from the server, his own or somebody else's, made into somebody who can be drawn. Nothing that is not known gets through. */
 export function whole(raw: unknown): Self | null {
   const o = raw as Partial<Self> | null; if (!o || typeof o !== 'object' || !o.look || typeof o.look !== 'object') return null
   const k = o.look, g = o.gait ?? {}, hatColor = tone(k.hatColor, '#2f4a74'), extraColor = tone(k.extraColor, '#a33a4e')
@@ -37,7 +37,3 @@ export function chance(name = '', r: () => number = Math.random): Self {
   const hair = pick(her ? ['bob', 'long', 'ponytail', 'braids', 'bun', 'wavy', 'curly'] : ['short', 'short', 'sidepart', 'curly', 'afro', 'topknot'], r), walk = pick(Object.keys(WALKS) as (keyof typeof WALKS)[], r)
   return whole({ name, look: { form, height: TALL[0] + r() * (TALL[1] - TALL[0]), build: WIDE[0] + r() * .34, skin, hair, hairColor: HAIRS[Math.floor(r() * 5)], beard: her ? 'none' : pick(['none', 'none', 'stubble', 'moustache', 'full'], r), eyes: pick(EYES, r), eyeSize: .85 + r() * .35, nose: .7 + r() * .75, face: .92 + r() * .18, brow: -.2 + r() * .45, cheeks: r() < .5, freckles: r() < .15, glasses: r() < .2, top, topColor, accent: pick(rest, r), bottom: top === 'saree' ? 'skirt' : pick(her ? ['trousers', 'trousers', 'skirt'] : ['trousers', 'trousers', 'shorts'], r), bottomColor: pick(rest, r), shoes: pick(SHOES, r), hat: top === 'saree' || r() < .65 ? 'none' : pick(['flatcap', 'bucket', 'beanie', 'topi', 'straw'], r), hatColor: pick(rest, r), extra: r() < .5 ? 'none' : pick(['backpack', 'satchel', 'scarf'], r), extraColor: pick(rest, r) }, gait: { ...WALKS[walk][1], phase: r() * 6.28 } })!
 }
-const KEY = 'self'
-/** Who was here before, or nobody. A browser that keeps nothing, or something broken, is no reason to stop. */
-export const recall = (): Self | null => { try { return whole(JSON.parse(localStorage.getItem(KEY) ?? 'null')) } catch { return null } }
-export const keep = (who: Self | null) => { try { if (who) localStorage.setItem(KEY, JSON.stringify(who)); else localStorage.removeItem(KEY) } catch { /* then only for this visit */ } }

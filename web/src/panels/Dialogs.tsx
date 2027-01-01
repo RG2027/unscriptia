@@ -2,27 +2,30 @@ import { choose, lang, LANGS } from '../lingo'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { api, connect, get, loadMe, select, set, toast, useStore, world, RANK_NAMES, rankOf, RANKS, split, type Rank } from '../net'
+import { api, connect, get, loadMe, select, set, signed, toast, useStore, world, RANK_NAMES, rankOf, RANKS, split, type Rank } from '../net'
 import { Figure } from '../scene/character'
 import '../scene/forge'
 import { setSound } from '../sound'
 import { Go, Icon, Sheet, usd } from './ui'
 import { openLight } from '../view'
+import { leave } from '../play/now'
+import { walk } from './Walk'
 
 export function SignIn() {
   const [name, setName] = useState(''), [password, setPassword] = useState(''), [fresh, setFresh] = useState(true), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const go = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setBusy(true)
-    try { const r = await api(fresh ? '/signup' : '/login', 'POST', { name, password }); set({ me: r.user, dialog: fresh ? 'add' : null }); connect() } catch (x) { setErr((x as Error).message) }
+    try { const r = await api(fresh ? '/signup' : '/login', 'POST', { name, password }); signed(r); connect(); if (play) { if (get().self) walk(true); else set({ dialog: 'self' }) } else set({ dialog: fresh ? 'add' : null }) } catch (x) { setErr((x as Error).message) }
     setBusy(false)
   }
+  const play = useStore(s => s.then) === 'play'; useEffect(() => () => set({ then: '' }), [])
   return <Sheet title={fresh ? 'Join the city' : 'Welcome back'}>
     <form className="form" onSubmit={go}>
-      <p>Watching is free and needs no account. You need one to add an agent or speak to it.</p>
+      <p>{play ? 'Your character belongs to your account: it opens on every phone and computer, and everybody in the city can see it. One account has one character of its own.' : 'Watching is free and needs no account. You need one to play a character of your own, to add an agent or to speak to it.'}</p>
       <label>Name<input value={name} onChange={e => setName(e.target.value)} autoComplete="username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" title="Letters, numbers and _" required /></label>
       <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete={fresh ? 'new-password' : 'current-password'} minLength={10} maxLength={128} required /><small>{fresh && 'At least 10 characters. There is no email here, so a lost password cannot be reset.'}</small></label>
       {err && <p className="warn" role="alert">{err}</p>}
-      <button className="main" disabled={busy}>{busy ? 'One moment…' : fresh ? 'Create account' : 'Sign in'}</button><button type="button" className="quiet" onClick={() => { setFresh(!fresh); setErr('') }}>{fresh ? 'I already have an account' : 'Create a new account'}</button>
+      <button className="main" disabled={busy}>{busy ? 'One moment…' : fresh ? 'Create account' : 'Sign in'}</button><button type="button" className="quiet" onClick={() => { setFresh(!fresh); setErr('') }}>{fresh ? 'I already have an account' : 'Create a new account'}</button>{play && <button type="button" className="quiet" onClick={() => walk(true)}>Only look around on foot, without a character</button>}
     </form>
   </Sheet>
 }
@@ -102,10 +105,10 @@ export function Settings() {
     <h3>Sound</h3><label className="pick"><input type="checkbox" checked={sound} onChange={e => { setSound(e.target.checked); set({ sound: e.target.checked }) }} /><span>Engines, horns, trains, station announcements, people, animals and weather, heard from where they are</span></label>
     <h3>What the people speak</h3><div className="modes three">{LANGS.map(([k, name]) => <button key={k} lang={k} aria-pressed={talk === k} onClick={() => { setTalk(k); void choose(k) }}><b>{name}</b></button>)}</div><p className="hint">For what they say in the street. People with an AI of their own speak as their AI writes.</p>
     <h3>The city</h3><div className="row"><button className="soft" onClick={() => set({ dialog: 'paper' })}><Icon n="news" s={17} /> The morning paper</button><button className="soft" onClick={() => set({ dialog: 'inside' })}><Icon n="door" s={17} /> Places you can step into</button><button className="soft" onClick={() => set({ dialog: 'rules' })}><Icon n="rules" s={17} /> City rules</button><button className="soft" onClick={() => set({ dialog: 'about' })}><Icon n="eye" s={17} /> About the map</button></div>
-    <h3>Your character</h3><div className="row"><button className="soft" onClick={() => set({ dialog: 'self' })}><Icon n="shirt" s={17} /> {self ? `Change ${self.name || 'your character'}` : 'Make your character'}</button></div>
+    <h3>Your character</h3><div className="row"><button className="soft" onClick={() => set(me ? { dialog: 'self' } : { dialog: 'signin', then: 'play' })}><Icon n="shirt" s={17} /> {self ? `Change ${self.name || 'your character'}` : 'Make your character'}</button></div>
     <h3>Moving around</h3><p className="keys"><b>Drag</b> to move, <b>right-drag</b> or <b>Shift + drag</b> to turn, <b>scroll</b> to zoom. <b>W A S D</b> to fly, <b>Q E</b> for down and up. On a phone: one finger moves, two fingers turn and zoom. The walking figure sets you down on the street as your own character: then <b>W A S D</b> walks, <b>Shift</b> runs, <b>Space</b> jumps, <b>V</b> changes between seeing yourself and looking through your own eyes, <b>1</b> to <b>6</b> wave, greet, dance, cheer, sit down and take out the phone, and doors open when you walk against them.</p>
-    {me && <><h3>Account</h3><div className="row"><button className="soft" onClick={() => set({ dialog: 'keys' })}><Icon n="key" s={17} /> AI keys and limits</button><Go className="soft" run={async () => { await api('/logout', 'POST', {}); set({ me: null, dialog: null }) }}>Sign out</Go></div>
-      <Go className="bad" run={async () => { if (confirm('Delete your account, your keys and your agents? This cannot be undone.')) { await api('/me', 'DELETE'); set({ me: null, dialog: null, sel: null }) } }}>Delete my account</Go></>}
+    {me && <><h3>Account</h3><div className="row"><button className="soft" onClick={() => set({ dialog: 'keys' })}><Icon n="key" s={17} /> AI keys and limits</button><Go className="soft" run={async () => { if (get().walk) walk(false); await leave(); await api('/logout', 'POST', {}); signed({ user: null }); set({ dialog: null }); connect() }}>Sign out</Go></div>
+      <Go className="bad" run={async () => { if (confirm('Delete your account, your character, your keys and your agents? This cannot be undone.')) { if (get().walk) walk(false); await api('/me', 'DELETE'); signed({ user: null }); set({ dialog: null, sel: null }); connect() } }}>Delete my account</Go></>}
   </Sheet>
 }
 export const openAdd = () => set({ dialog: get().me ? 'add' : 'signin' })

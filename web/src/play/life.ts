@@ -1,4 +1,5 @@
-// The life of somebody's own character: the money in the pocket, hunger, sleep and health, and what becomes of them. Only numbers and words are here, nothing is drawn and the server is never asked.
+// The life of somebody's own character: the money in the pocket, hunger, sleep and health, and what becomes of them. Only numbers and words are here; nothing is drawn.
+// The browser plays it, and the server keeps it for the login (play/keep.ts).
 // A life goes on while one plays, and stands still while one is away: nobody starves because somebody had to go to work. A day of it lasts from one sleep to the next.
 import { rs } from '../rupees.ts'
 import { wholeFirm, type Firm } from './firm.ts'
@@ -12,12 +13,12 @@ export type Life = {
   /** Seconds of play, and how many of them there were at the last sleep. */
   age: number; woke: number; day: number
   /** The rented room, if there is one. */ room: Room | null
-  /** A business of his own (firm.ts). */ firm: Firm | null
+  /** A business of his own (firm.ts). The server keeps it apart from the life. */ firm: Firm | null
   /** All that was ever earned, shifts that were worked, and those in each trade. */
   earned: number; shifts: number; trades: Record<string, number>
   /** Courses: lessons that were taken, and what is finished. */ study: Record<string, number>; certs: string[]
   lines: Line[]; /** Warned already, so that it is said once. */ told: string
-  /** The day of the last free plate. */ fed: number; /** How it ended, when it has. */ over: string
+  /** The day of the last free plate. */ fed: number; /** Where he was last: there he is again on the next day, on whatever device. */ at: [number, number] | null; /** The last line of the server's book that is in here: money that passed between players, and the business. */ got: number; /** How it ended, when it has. */ over: string
 }
 
 export const START = 4000, RENT = 400, BILL = 1200, DOCTOR = 300, FINE = 500, HOTEL = 1500, LESSON = 30, SHIFT = 45
@@ -28,9 +29,11 @@ const WORK = { food: 9, rest: 15 }, BED = { rest: 100, health: 14 }, ROUGH = { r
 export const WEAK = 30, LINES = 60
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n))
 
-export const born = (): Life => ({ money: START, debt: 0, food: 75, rest: 90, health: 100, age: 0, woke: 0, day: 1, room: null, firm: null, earned: 0, shifts: 0, trades: {}, study: {}, certs: [], lines: [{ day: 1, text: `Came to Mumbai with ${rs(START)}.` }], told: '', fed: 0, over: '' })
+export const born = (): Life => ({ money: START, debt: 0, food: 75, rest: 90, health: 100, age: 0, woke: 0, day: 1, room: null, firm: null, earned: 0, shifts: 0, trades: {}, study: {}, certs: [], lines: [{ day: 1, text: `Came to Mumbai with ${rs(START)}.` }], told: '', fed: 0, at: null, got: 0, over: '' })
 
-/** A life as it was kept, or nothing if it makes no sense. Whatever a browser gives back may be old, cut off or changed by hand. */
+/** A point of the map, or nothing. */
+export const spot = (v: unknown): [number, number] | null => Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Math.abs(n) < 1e5) ? [v[0], v[1]] : null
+/** A life as it was kept, or nothing if it makes no sense. What was kept may be old, cut off or changed by hand. */
 export function whole(raw: unknown): Life | null {
   if (!raw || typeof raw !== 'object') return null; const r = raw as Record<string, unknown>, b = born()
   const num = (k: keyof Life, lo: number, hi: number) => { const v = r[k]; return typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : b[k] as number }, str = (v: unknown, most: number) => typeof v === 'string' ? v.slice(0, most) : ''
@@ -38,7 +41,7 @@ export function whole(raw: unknown): Life | null {
   const q = r.room as Room | null, room = q && typeof q === 'object' && Number.isFinite(q.x) && Number.isFinite(q.z) ? { x: q.x, z: q.z, area: str(q.area, 40), name: str(q.name, 80) } : null
   const lines = Array.isArray(r.lines) ? (r.lines as Line[]).filter(l => l && typeof l.text === 'string' && Number.isFinite(l.day)).slice(-LINES).map(l => ({ day: Math.round(l.day), text: l.text.slice(0, 160), ...(Number.isFinite(l.n) && { n: Math.round(l.n!) }) })) : b.lines
   return { money: Math.round(num('money', 0, 1e10)), debt: Math.round(num('debt', 0, 1e7)), food: num('food', 0, 100), rest: num('rest', 0, 100), health: num('health', 0, 100), age: num('age', 0, 1e9), woke: num('woke', 0, 1e9), day: Math.round(num('day', 1, 1e6)), room, firm: wholeFirm(r.firm), earned: Math.round(num('earned', 0, 1e12)), shifts: Math.round(num('shifts', 0, 1e7)),
-    trades: counts(r.trades, 1e6), study: counts(r.study, 50), certs: Array.isArray(r.certs) ? [...new Set((r.certs as unknown[]).filter((c): c is string => typeof c === 'string' && c.length < 30))].slice(0, 30) : [], lines, told: str(r.told, 40), fed: Math.round(num('fed', 0, 1e6)), over: str(r.over, 160) }
+    trades: counts(r.trades, 1e6), study: counts(r.study, 50), certs: Array.isArray(r.certs) ? [...new Set((r.certs as unknown[]).filter((c): c is string => typeof c === 'string' && c.length < 30))].slice(0, 30) : [], lines, told: str(r.told, 40), fed: Math.round(num('fed', 0, 1e6)), at: spot(r.at), got: Math.round(num('got', 0, 1e9)), over: str(r.over, 160) }
 }
 
 export const note = (l: Life, text: string, n?: number): Life => ({ ...l, lines: [...l.lines, { day: l.day, text, ...(n !== undefined && { n }) }].slice(-LINES) })
@@ -100,6 +103,9 @@ export function collapse(l: Life): Life {
 /** Rupees of a life, in a word: what there is less what is owed. */
 export const worth = (l: Life) => l.money - l.debt
 
-const KEY = 'life'
-export const recall = (): Life => { try { return whole(JSON.parse(localStorage.getItem(KEY) ?? 'null')) ?? born() } catch { return born() } }
-export const keep = (l: Life) => { try { localStorage.setItem(KEY, JSON.stringify(l)) } catch { /* only for this visit */ } }
+/** A line of the server's book. e: it counts as earned. */
+export type Booked = { i: number; n: number; text: string; e?: 1 }
+/** Writes what the server has booked into the life, each line once, however often it is heard of. Nobody is asked whether he can pay: the server has looked. */
+export function hears(l: Life, news: Booked[]): Life {
+  for (const q of news) if (q.i > l.got) { l = q.n < 0 ? owe(l, -q.n, q.text) : note({ ...l, money: l.money + q.n, earned: l.earned + (q.e ? q.n : 0) }, q.text, q.n || undefined); l = { ...l, got: q.i } } return l
+}

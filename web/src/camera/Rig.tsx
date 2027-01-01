@@ -5,7 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { scenes, skip, stop } from './director'
-import { get, now, set, small, toast, type Agent, townMinutes, useStore, world } from '../net'
+import { connect, get, now, set, small, toast, type Agent, townMinutes, useStore, world } from '../net'
 import { loose, travel, trip } from '../find/nav'
 import { cover } from '../panels/slide'
 import { origin } from '../scene/bend'
@@ -23,6 +23,8 @@ import { choices } from '../scene/ride'
 import { foot, hop, land, leave, sill, solid, stride } from '../scene/foot'
 import { act, DEEDS, hands, ready, seat, view, zoom } from '../scene/play'
 import { boxBehind, past, shown, wallBehind } from '../scene/shown'
+import { arrive, company, steps } from '../play/together'
+import { others } from '../play/others'
 import { pace } from '../scene/Pace'
 
 /** Is the camera above the roof or the footbridge that somebody stands under? Then the height of that station above the ground (a viaduct), else -1. over: from which height above the platform. */
@@ -120,7 +122,7 @@ const UP = new THREE.Vector3(0, 1, 0), keys = new Set<string>(), v = new THREE.V
 export function Rig() {
   const controls = useRef<any>(null), { camera, size, gl, scene, events } = useThree(), touched = useRef(false), held = useRef(false), intro = useRef(0), shift = useRef([0, 0]), wanted = useRef(0), talk = useRef(0), ride = useRef({ t0: 0, end: 0 }), shot = useRef(0), test = useRef({ at: 0, bad: 0, n: 0, cuts: 0 }), stood = useRef({ on: false, p: new THREE.Vector3(), t: new THREE.Vector3() }), swing = useRef({ at: 0, by: 0, wall: 0 }), sel = useStore(s => s.sel)
   // A small handle for tests and screenshots: town.look(camera x, y, z, target x, y, z)
-  useEffect(() => { Object.assign(window, { town: { aboard, pace, foot, land, roof: roofAt, air, tube: { get plans() { return tube.plans }, news: tubeNews }, ferry: { boat: (id: string, t: number) => boatOf(get().layout!, id, t), leaves: (id: string) => leaves(get().layout!, ROUTES.find(q => q.id === id)!) }, road, rides: () => choices(get().layout!, now()), fly: flyTo, door: (x: number, z: number, eye = true, home = false) => { const r = home ? byDoor.home?.(x, z, 60) ?? null : roomNear(x, z, 60); if (r) { if (r.hall) open(r); indoors.shot = { id: r.id, eye }; set({ room: r.id, sel: null, follow: false }) } return r }, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
+  useEffect(() => { Object.assign(window, { town: { aboard, connect, others, pace, foot, land, roof: roofAt, air, tube: { get plans() { return tube.plans }, news: tubeNews }, ferry: { boat: (id: string, t: number) => boatOf(get().layout!, id, t), leaves: (id: string) => leaves(get().layout!, ROUTES.find(q => q.id === id)!) }, road, rides: () => choices(get().layout!, now()), fly: flyTo, door: (x: number, z: number, eye = true, home = false) => { const r = home ? byDoor.home?.(x, z, 60) ?? null : roomNear(x, z, 60); if (r) { if (r.hall) open(r); indoors.shot = { id: r.id, eye }; set({ room: r.id, sel: null, follow: false }) } return r }, room: (id: string | null, eye = false) => { if (id) indoors.shot = { id, eye }; set({ room: id, sel: null, follow: false }) }, indoors, heard, meter, lines: () => lines, origin, world, get, set, seen, gl, scene, camera, time: (h: number) => { const l = get().layout!, m = townMinutes() % 1440; world.offset += ((h * 60 - m + 1440) % 1440) * l.minute }, look: (...n: number[]) => { touched.current = true; wanted.current = 0; set({ follow: false }); camera.position.set(n[0], n[1], n[2]); controls.current.target.set(n[3], n[4], n[5]) } } }) }, [])
   useEffect(() => {
     camera.position.set(...HOME[0]); controls.current?.target.set(...HOME[1])
     const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')
@@ -172,10 +174,10 @@ export function Rig() {
   const walked = (dt: number, T: THREE.Vector3) => {
     foot.folk = seen; shown.where = 'street'; shown.pulled = false
     const typed = (a: string, b = a) => keys.has(a) || keys.has(b) ? 1 : 0, f = typed('w', 'arrowup') - typed('s', 'arrowdown') + foot.stick[1], l = typed('a') - typed('d') + foot.stick[0], turn = typed('q', 'arrowleft') - typed('e', 'arrowright'); foot.yaw += turn * dt * 1.9
-    stride(dt, f, l, keys.has('shift') || Math.hypot(foot.stick[0], foot.stick[1]) > .95); const bob = calm ? 0 : Math.sin(foot.gone * 4.4) * .022 * Math.min(1, foot.speed / 2)
+    const to = f || l ? null : steps(); stride(dt, to ? to[0] : f, to ? to[1] : l, to ? to[2] : keys.has('shift') || Math.hypot(foot.stick[0], foot.stick[1]) > .95); const bob = calm ? 0 : Math.sin(foot.gone * 4.4) * .022 * Math.min(1, foot.speed / 2)
     camera.quaternion.setFromEuler(eu.set(foot.tilt, foot.yaw + Math.PI, 0, 'YXZ')); T.set(foot.x + Math.sin(foot.yaw) * 5, foot.y + 1.2, foot.z + Math.cos(foot.yaw) * 5)
     if (foot.back && get().self) { // from behind, over the right shoulder; a wall brings the camera closer, and it goes back softly
-      if (l && Math.abs(f) + Math.abs(l) > .2 && !turn && performance.now() - turned_.at > 900) foot.yaw += l * dt * .75 // the view comes round by itself after whoever runs to the side
+      const L = to ? to[1] : l; if (L && (to || Math.abs(f) + Math.abs(l) > .2) && !turn && performance.now() - turned_.at > 900) foot.yaw += L * dt * .75 // the view comes round by itself after whoever runs to the side
       const h = get().self!.look.height, s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), side_ = size.width > size.height ? Math.min(.42, foot.back * .13) : 0; eye.set(foot.x, foot.eye - 1.62 + (foot.act?.what === 'sit' ? seat.on ? 1.2 + seat.high : .8 : 1.38) * h, foot.z); there.set(-c * side_, 0, s * side_); v.set(0, 0, 1).applyQuaternion(camera.quaternion)
       const way = (k: number, out: THREE.Vector3) => out.copy(eye).addScaledVector(there, Math.min(1, k)).addScaledVector(v, k); let open = cam.open; if (cam.n++ % 2 === 0) { open = foot.back; way(open, side); open = Math.min(open, sight(eye.x, eye.y, eye.z, side.x, side.y, side.z) - .35); for (let k = .35; k < open; k += .3) { way(k, side); if (solid(side.x, side.y, side.z)) { open = k - .25; break } } cam.open = open } // looked up in every other frame: that is enough for a walker, and half the work
       open = Math.max(.25, open); cam.d = open < cam.d ? open : cam.d + (open - cam.d) * (1 - Math.exp(-dt * 3.5)); way(cam.d, camera.position); const roof = roofed(camera.position, eye, 3); if (roof >= 0) camera.position.y = Math.min(camera.position.y, roof + PLAT + 2.9); camera.position.y = Math.max(camera.position.y, foot.y + .25, rise(camera.position.x, camera.position.z) + .3); T.set(foot.x, foot.y + 1.2, foot.z)
@@ -198,7 +200,7 @@ export function Rig() {
       const s = get(), busy = flight.to !== null || trip.on || s.director || s.replay || s.follow && s.sel
       if (!s.walk || busy) { foot.on = false; if (s.walk) set({ walk: false }); else { cut(); const a = foot.yaw, view = [0, 2.4, 0, -Math.sin(a) * 15, 9, -Math.cos(a) * 15]; T.set(foot.x, foot.y + 2.4, foot.z); camera.position.set(foot.x + view[3], foot.y + 9, foot.z + view[5]); Object.assign(flight, { spot: true, over: false, to: foot.x, z: foot.z, view, k: -1, best: null, late: 0 }) } }
       else {
-        if (!foot.on && !s.room) { camera.getWorldDirection(v); if (land(T.x, T.z, Math.atan2(v.x, v.z), T.y > 5 ? T.y - 1 : 0)) { cut(); ready(); cam.d = foot.back; foot.tilt = foot.back ? -.17 : 0; touched.current = true; wanted.current = 0; stood.current.on = false } else { set({ walk: false }); toast('There is no ground to stand on here. Look at a street first.') } }
+        if (!foot.on && !s.room) { camera.getWorldDirection(v); if (land(T.x, T.z, Math.atan2(v.x, v.z), T.y > 5 ? T.y - 1 : 0)) { cut(); ready(); cam.d = foot.back; foot.tilt = foot.back ? -.17 : 0; touched.current = true; wanted.current = 0; stood.current.on = false } else if (company.going) { /* on his way, and the street is not there yet */ } else if (s.self) arrive(); else { set({ walk: false }); toast('There is no ground to stand on here. Look at a street first.') } }
         if (foot.on && aboard.out && aboard.at) { const q = aboard.at, [x, z] = [out(q, 3, 0), out(q, -3, 0)].sort((a, b) => stationFloors(...b).length - stationFloors(...a).length || Math.sign(aboard.away[0]) * (a[0] === b[0] ? 0 : 1))[0]; aboard.out = false; aboard.at = null; if (land(x, z, Math.atan2(q.x - x, q.z - z), q.y)) cut(); else { foot.on = false; set({ walk: false }) } }
         if (foot.on && !s.room) { c.enabled = false; walked(dt, T); frame(dt); return }
         if (foot.on && indoors.on !== s.room) { c.enabled = false; walked(0, T); frame(dt); return } // the door is still being opened

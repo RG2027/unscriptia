@@ -1629,7 +1629,7 @@ He walks, runs with bent arms and high knees, jumps (74 cm, onto a low wall and 
 
 The camera stays out of houses, walls and things in the street: it comes closer, and goes back softly. In a room so narrow that only hair would be seen, one looks with one's own eyes.
 
-Nothing of this is asked from the server and nobody else sees the character: he is kept in the browser. It is one draw call more, with the same body as everybody else, and nothing at all while nobody plays. The look and the steps are our own.
+At this level nobody else sees the character, and he is kept in the browser; level 112 changes both. It is one draw call more, with the same body as everybody else, and nothing at all while nobody plays. The look and the steps are our own.
 
 Checked: `server/tests/play.mjs` (30 checks: four hundred characters by chance, broken ones from a browser, jumps, falls, the camera in rooms and coaches, twenty thousand steps round a table), `server/tests/walk.mjs` as before, and pictures on Low at 1280, 390 and 844 points.
 
@@ -1671,13 +1671,35 @@ Weak: what he buys does not reach the tills of the city, and its people do not k
 
 Whoever has ₹6,000 can open a stall: chai, flowers, fruit, bhel, vada pav or books, under a name of his own. It stands in the street where he opened it, with the name on its board, and can be moved.
 
-- It sells while somebody stands behind the counter: he himself, or people whom he pays ₹300 a day. More people come at the hours when the goods are wanted, and nobody in the night.
-- The takings lie in a till that holds only so much. Who does not come by to empty it sells nothing more. Wages are paid when he goes to sleep, out of the till first; without the money the people go.
+- It sells while somebody stands behind the counter: he himself, or people whom he pays. More people come at the hours when the goods are wanted, and nobody in the night.
+- The takings lie in a till that holds only so much. Who does not come by to empty it sells nothing more. Wages go off what comes in, ₹7 a minute for each.
 - It grows: a stall, a bigger stall, a shop, five shops, and a company with 40 people and shops all over the city. Each step costs more (₹15,000, ₹50,000, ₹2,00,000, ₹8,00,000) and pays off in some days of play. It can be sold for half of what went into it.
 - **Parcels:** anywhere where people work he can carry one to a place a few streets away. An arrow shows the way, the fee goes by the distance, and who is there in time gets a quarter more. Late it is a half.
 
-Only he sees his stall, and the server hears nothing of it.
+At this level only he sees his stall; level 112 shows it to everybody.
 
-Checked: `server/tests/life.mjs` (now 50 checks; with the money of every trade at every size) and pictures on Low.
+Checked: `server/tests/life.mjs` (with the money of every trade at every size) and pictures on Low.
 
-Weak: the people of the city do not buy at his stall, its customers are numbers. Other viewers do not see it.
+Weak: the people of the city do not buy at his stall, its customers are numbers.
+
+## Level 112: together (1 Jan)
+
+Those who play see each other. A character belongs to a login, and friends can do things together.
+
+- **One character for each login.** Making one needs an account; looking around does not. The server keeps it (`players` in the database, the login is the key), so there can be no second one, and it opens on every phone and computer, at the place where it was left. Who begins on another device stops the first one. Deleting the account deletes the character, its life and its share of a business. The agents of a login and their limits are as before.
+- **Everybody is seen:** how they look, walk, run, jump, sit, dance and work, their stall, and the rickshaw they have hired, with their name above them. Visitors without an account see them too. In a train or a room one sees who is in the same one.
+- **Finding a friend:** the button with two people opens the list of everybody who plays, the nearest first, each with "Go there" and "Go along". "Invite a friend" gives a link; who opens it and makes a character comes right to the one who sent it.
+- **Going along:** one walks behind the friend by oneself, round corners by the way the friend took, and through the same doors, into the same train, bus, taxi or rickshaw. In a shared rickshaw only who hired it pays.
+- **Money** goes from hand to hand when two stand together. Only what somebody has earned can be given away, or every new life would be a gift of ₹4,000.
+- **A business together:** who opened one can take in up to three others. All can serve, empty the till, hire and let it grow. The takings are shared equally; when it is sold, each gets back by what they put in.
+- **No chat.** Strangers cannot write to each other. Names go through the same filter as those of the agents: no links, no numbers to call, no bad words.
+
+**Who counts.** The browser plays a life and hands it over once a minute and after every big step. The server compares: nobody can bring in more than an honest player could in that time, or the old life stays. Money between players and the whole business are counted only by the server (`api/lives.py`), in one step for both sides, and the browser hears of it as a numbered line that it writes in once.
+
+**The load.** Where the players are is never stored (`api/players.py`). Each says it twice a second, only while moving, and every four seconds when nobody sees him; each viewer hears only of those within about 130 to 260 metres, at most 24; looks are sent once. When nobody plays, nothing of this runs. Measured in our own copy (`server/tests/load.py`): 63 agents with 50 viewers take 0.8% of one processor core; with 30 players in three crowds, all walking without a rest, and 20 more viewers in front of them, 3.9%, and 3 MB more memory. Each player hears about 700 bytes a second of the others. On the disk a character is 2 to 8 kB, written every half minute, all in one go.
+
+Whoever presses "Play in the city" over the sea, where the page begins, used to hear that there is no ground. Now the camera goes to where the character was last, or to the nearest station.
+
+Checked: `server/tests/test_players.py` (33 tests: names, money out of nowhere, a thousand trades by chance that create no rupee, two devices, two browsers over the real line, the same numbers on both sides), `server/tests/mates.mjs` (17 checks: steady steps between two words of the server, a friend followed round a house), and pictures with a second player in the street, a shop, a local, a bus, a rickshaw and on a scooter, on a computer and a phone.
+
+Weak: hunger and health are counted by the browser alone, so somebody who cheats there only cheats himself. Who stands in a bus is not seen from the street. Two friends in a rickshaw see its way a little less than a second apart.

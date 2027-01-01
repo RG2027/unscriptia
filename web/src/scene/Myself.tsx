@@ -13,7 +13,7 @@ import { shown } from './shown'
 import { stationFloor } from './rails'
 import { wet } from './weather'
 
-// The viewer's own character, one draw call like everybody else. He is only there while the viewer walks, and nobody else sees him.
+// The viewer's own character, one draw call like everybody else. He is only there while the viewer walks. The others see him through scene/Others.tsx.
 function Body({ who }: { who: Self }) {
   const fig = useMemo(() => new Figure(who.look, who.gait), [who]), group = useRef<THREE.Group>(null!), camera = useThree(s => s.camera), S = useRef({ gone: foot.gone, walked: 0, turn: foot.turn, bend: 0 })
   useEffect(() => () => fig.dispose(), [fig])

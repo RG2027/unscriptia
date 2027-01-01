@@ -5,7 +5,7 @@ import type { Spot } from './ride'
 
 // Riding along on the road: the bus, and what is inside it. The traffic itself (real/moving.ts) lives in the browser and tells here what drives near the viewer. No three.js here: the tests read this file too.
 /** Something that drives near the viewer. */
-export type Mover = { id: string; x: number; y: number; z: number; turn: number; pitch: number; v: number }
+export type Mover = { id: string; x: number; y: number; z: number; turn: number; pitch: number; v: number; /** Hired by another player: his name. */ mate?: string }
 /** Somebody's bus: his id follows the mark. */
 export const MARK = 'a:'
 /** A bus: its number, where it goes, its next stop and how many metres away that is, the seconds it still stands, and how many stops lie behind it. */
@@ -14,7 +14,7 @@ export type BusNow = Mover & { ref: string; to: string; next: string; far: numbe
 export type Small = 'auto' | 'taxi' | 'scooter'
 export type CarNow = Mover & { kind: Small; tone: string; went: number; note?: string; until?: number }
 /** What the traffic can tell. `drive` moves one that is ridden on to a time of the city's clock, before anything else is drawn in this frame. */
-export const road = { cars: (_: Small) => [] as CarNow[], /** Whatever drives there, for those who play in the lane. */ near: (_x: number, _z: number, _r: number) => [] as { x: number; z: number }[], car: (_id: string): CarNow | null => null, buses: () => [] as BusNow[], bus: (_id: string): BusNow | null => null, drive: (_id: string, _t: number) => {} }
+export const road = { cars: (_: Small) => [] as CarNow[], /** Whatever drives there, for those who play in the lane. */ near: (_x: number, _z: number, _r: number) => [] as { x: number; z: number }[], car: (_id: string): CarNow | null => null, buses: () => [] as BusNow[], bus: (_id: string): BusNow | null => null, drive: (_id: string, _t: number) => {}, /** The one that another player has hired, by his name after an @: it is where he says it is (Others.tsx). */ mate: (_id: string): CarNow | BusNow | null => null }
 
 /** The inside of the bus in metres, from the middle of its floor plan: x to the left, z to the front. */
 export const BUS_IN = { x: 1.17, back: -5.08, front: 5.1, floor: .84, roof: 3.0, doors: [4.18, -.62], dw: 1.16, cab: 3.55 }
@@ -58,7 +58,7 @@ export function busRide(_: Layout, seat: Seat): Ride | null {
     pose: t => { road.drive(seat.id, t); const o = road.bus(seat.id); if (!o) return null; const s = Math.min(1, o.v / 9); return { x: o.x, z: o.z, y: o.y + .07 + s * (.007 * Math.sin(t * 8.3) + .005 * Math.sin(t * 13.1 + 1)), turn: o.turn, pitch: o.pitch + s * .0016 * Math.sin(t * 5.1), roll: s * (.004 * Math.sin(t * 2.3) + .002 * Math.sin(t * 6.1 + 2)), moving: o.v } },
     news: (): News => {
       const o = road.bus(seat.id); if (!o) return { title: last?.name ?? 'Bus', text: '', left: 0, next: '', gone: 'This bus has reached the end of its line.' }
-      const title = `Bus ${o.ref}${o.to ? ` to ${o.to}` : ''}`; last = { name: title, text: '' }
+      if (o.mate) return { title: `On a bus with ${o.mate}`, text: 'On its way', left: 1e3, next: '', gone: null }; const title = `Bus ${o.ref}${o.to ? ` to ${o.to}` : ''}`; last = { name: title, text: '' }
       return { title, text: o.note !== undefined ? `${o.note ? o.note[0].toUpperCase() + o.note.slice(1) : 'On the way'}. ${o.rest > 0 ? 'People get in' : `Gets off${o.next ? ` at ${o.next}` : ''} in ${clock(o.until ?? 0)}`}` : o.rest > 0 ? `At ${o.next || 'a stop'}, goes on in ${Math.ceil(o.rest)} s` : o.next ? `Next stop: ${o.next}, ${far(o.far)}` : 'On its way', left: o.rest > 0 ? o.rest : o.far / 6, next: o.rest > 0 ? '' : o.next, gone: null }
     },
   }
@@ -97,7 +97,7 @@ export function smallRide(l: Layout, seat: Seat): Ride | null {
     },
     news: t => {
       const o = road.car(seat.id), title = NAMES[kind]; if (!o) return { title, text: '', left: 0, next: '', gone: 'The ride is over.' }; const way = `${(o.went / 1000).toFixed(1)} km`, pay = kind === 'scooter' ? `${Math.round(o.v * 3.6)} km/h` : `₹${fare(kind, o.went, townHour(l, t))} on the meter`
-      return { title, text: o.note !== undefined ? `${o.note ? o.note[0].toUpperCase() + o.note.slice(1) : 'On the way'}. ${way}${kind === 'scooter' ? '' : `, ${pay}`}, gets off in ${clock(o.until ?? 0)}` : `${way}, ${pay}`, left: 1e3, next: '', gone: null }
+      if (o.mate) return { title: `${title} with ${o.mate}`, text: kind === 'scooter' ? way : `${way}, ${o.mate} pays`, left: 1e3, next: '', gone: null }; return { title, text: o.note !== undefined ? `${o.note ? o.note[0].toUpperCase() + o.note.slice(1) : 'On the way'}. ${way}${kind === 'scooter' ? '' : `, ${pay}`}, gets off in ${clock(o.until ?? 0)}` : `${way}, ${pay}`, left: 1e3, next: '', gone: null }
     },
   }
 }

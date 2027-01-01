@@ -1,8 +1,8 @@
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { BEARDS, BOTTOMS, chance, CLOTHS, EXTRAS, EYES, FORMS, HAIR, HAIRS, HATS, keep, named, SHOES, SKINS, TALL, TOPS, WALKS, whole, WIDE, type Self } from '../me'
-import { set, useStore } from '../net'
+import { BEARDS, BOTTOMS, chance, CLOTHS, EXTRAS, EYES, FORMS, HAIR, HAIRS, HATS, named, SHOES, SKINS, TALL, TOPS, WALKS, whole, WIDE, type Self } from '../me'
+import { api, set, useStore } from '../net'
 import { Figure } from '../scene/character'
 import '../scene/forge'
 import { Icon, Sheet } from './ui'
@@ -26,16 +26,16 @@ const Words = ({ name, list, value, put }: { name: string; list: readonly (reado
 const Tones = ({ name, list, value, put }: { name: string; list: string[]; value: string; put: (v: string) => void }) => <Row name={name}>{list.map((k, i) => <button type="button" key={k} className="tone" style={{ background: k }} aria-label={`${name} ${i + 1} of ${list.length}`} aria-pressed={value === k} onClick={() => put(k)} />)}</Row>
 const Slide = ({ name, range, value, put }: { name: string; range: [number, number]; value: number; put: (v: number) => void }) => <label className="pickrow"><span>{name}</span><input type="range" min={range[0]} max={range[1]} step={.01} value={value} onChange={e => put(+e.target.value)} /></label>
 const TABS = ['Body', 'Hair', 'Clothes', 'Extras'] as const
-/** The viewer makes his own character, or changes it. It is kept in his browser; the server never hears of it. */
+/** The viewer makes his own character, or changes it. His login has this one and no other; the server keeps it (server/unscriptia/api/lives.py). */
 export function Play() {
   const old = useStore(s => s.self), on = useStore(s => s.walk), [who, setWho] = useState<Self>(() => old ?? chance()), [tab, setTab] = useState<typeof TABS[number]>('Body'), calm = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches).current
   const k = who.look, wear = (more: Record<string, unknown>) => setWho(w => whole({ ...w, name: w.name, look: { ...w.look, ...more } })!), one = (key: string) => (v: unknown) => wear({ [key]: v }), gait = (Object.keys(WALKS) as (keyof typeof WALKS)[]).find(q => WALKS[q][1].bounce === who.gait.bounce) ?? 'easy'
-  const done = () => { const me = { ...who, name: who.name.trim() }; keep(me); set({ self: me, dialog: null }); if (!on) walk(true) }, long = k.top === 'saree' || k.top === 'dress'
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), done = async () => { setErr(''); setBusy(true); try { set({ self: whole((await api<{ self: unknown }>('/play/self', 'PUT', { ...who, name: who.name.trim() })).self), dialog: null }); if (!on) walk(true) } catch (e) { setErr((e as Error).message); setBusy(false) } }, long = k.top === 'saree' || k.top === 'dress'
   return <Sheet title={old ? 'Your character' : 'Who are you in this city?'} wide>
-    <form className="maker two mine" onSubmit={e => { e.preventDefault(); done() }}>
+    <form className="maker two mine" onSubmit={e => { e.preventDefault(); void done() }}>
       <div className="stage"><Canvas shadows camera={{ position: [0, .25, 4.1], fov: 34 }} dpr={[1, 1.75]} aria-label="Your character"><hemisphereLight args={['#e5eef0', '#b08c66', 1.5]} /><directionalLight position={[2.5, 4, 4]} intensity={2.6} color="#ffe6c0" castShadow /><Model who={who} calm={calm} /><mesh rotation-x={-Math.PI / 2} position-y={-.8} receiveShadow><circleGeometry args={[1.1, 40]} /><meshStandardMaterial color="#d9b98a" /></mesh></Canvas><button type="button" className="soft" onClick={() => setWho(w => chance(w.name))}><Icon n="dice" s={17} /> Surprise me</button></div>
       <div className="form">
-        <label>Name<input value={who.name} maxLength={24} onChange={e => setWho({ ...who, name: named(e.target.value) })} placeholder="What people call you" autoComplete="nickname" /></label>
+        <label>Name<input value={who.name} maxLength={24} onChange={e => setWho({ ...who, name: named(e.target.value) })} placeholder="What people call you" autoComplete="nickname" required minLength={2} /></label>
         <div className="tabs" role="tablist" aria-label="Parts of your character">{TABS.map(t => <button type="button" role="tab" key={t} aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
         <div className="picks" role="tabpanel" aria-label={tab}>
           {tab === 'Body' && <><Words name="Shape" list={FORMS} value={k.form} put={v => wear({ form: v, ...(v === 'woman' ? { beard: 'none' } : {}) })} /><Tones name="Skin" list={SKINS} value={k.skin} put={one('skin')} /><Slide name="Height" range={TALL} value={k.height} put={one('height')} /><Slide name="Build" range={WIDE} value={k.build} put={one('build')} /><Tones name="Eyes" list={EYES} value={k.eyes} put={one('eyes')} /><Slide name="Nose" range={[.7, 1.45]} value={k.nose} put={one('nose')} />
@@ -44,8 +44,8 @@ export function Play() {
           {tab === 'Clothes' && <><Words name="Top" list={TOPS} value={k.top} put={v => wear({ top: v, ...(v === 'saree' ? { bottom: 'skirt' } : {}) })} /><Tones name="Top colour" list={CLOTHS} value={k.topColor} put={one('topColor')} /><Tones name="Trim" list={CLOTHS} value={k.accent} put={one('accent')} />{!long && <Words name="Below" list={BOTTOMS} value={k.bottom} put={one('bottom')} />}<Tones name={long ? 'Second colour' : 'Its colour'} list={CLOTHS} value={k.bottomColor} put={one('bottomColor')} /><Tones name="Shoes" list={SHOES} value={k.shoes} put={one('shoes')} /></>}
           {tab === 'Extras' && <><Words name="Hat" list={HATS} value={k.hat} put={one('hat')} />{k.hat !== 'none' && <Tones name="Hat colour" list={CLOTHS} value={k.hatColor} put={one('hatColor')} />}<Words name="Glasses" list={[['', 'None'], ['1', 'Glasses']]} value={k.glasses ? '1' : ''} put={v => wear({ glasses: !!v })} /><Words name="With you" list={EXTRAS} value={k.extra} put={one('extra')} />{/scarf|backpack|bowtie/.test(k.extra) && <Tones name="Its colour" list={CLOTHS} value={k.extraColor} put={one('extraColor')} />}</>}
         </div>
-        <button className="main">{on ? 'Done' : 'Step into the city'}</button>{!old && !on && <button type="button" className="quiet" onClick={() => walk(true)}>Only look around, without a character</button>}
-        <small className="hint">Your character stays in this browser. No account is needed, and only you see it.</small>
+        {err && <p className="warn" role="alert">{err}</p>}<button className="main" disabled={busy}>{busy ? 'One moment…' : on ? 'Done' : 'Step into the city'}</button>{!old && !on && <button type="button" className="quiet" onClick={() => walk(true)}>Only look around, without a character</button>}
+        <small className="hint">Everybody in the city sees this name and these looks, so take no name that gives away who you are. It opens on every device on which you sign in.</small>
       </div>
     </form>
   </Sheet>
